@@ -1,3 +1,4 @@
+import { authFetch } from '../../lib/authClient';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import confetti from 'canvas-confetti';
@@ -1077,7 +1078,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
     if (currentUser) {
       // Optional legacy local-server background sync (only applies if Firestore adminSettings does not have an entry yet)
-      fetch(`/api/profile/background?username=${encodeURIComponent(currentUser)}`)
+      authFetch(`/api/profile/background?username=${encodeURIComponent(currentUser)}`)
         .then(r => (r.ok && r.headers.get('content-type')?.includes('application/json') ? r.json() : null))
         .then((res) => {
           if (!res?.success || !res.background?.imageUrl) return;
@@ -1094,7 +1095,7 @@ export const GymApp: React.FC<GymAppProps> = ({
       // Only push local water count to backend if this browser actually logged water updates today
       if (storedWater.updatedAt > 0) {
         const storedGoal = computeWaterGoalFromBodyWeightEntries(readStoredBodyWeight(currentUser).entries);
-        fetch('/api/water-intake/sync', {
+        authFetch('/api/water-intake/sync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1168,7 +1169,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           // ignore
         }
         // Keep backend live bot cache synchronized with Firestore value
-        fetch('/api/water-intake/sync', {
+        authFetch('/api/water-intake/sync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1906,7 +1907,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     endAtMs: number;
   }) => {
     if (!hasTelegramUsernameRef.current) return;
-    fetch('/api/rest-timer/schedule', {
+    authFetch('/api/rest-timer/schedule', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1921,7 +1922,7 @@ export const GymApp: React.FC<GymAppProps> = ({
   };
 
   const cancelBackendRestTimer = (timerKey?: string) => {
-    fetch('/api/rest-timer/cancel', {
+    authFetch('/api/rest-timer/cancel', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: currentUser, timerKey }),
@@ -2515,7 +2516,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     const goalInfo = goalOverride || computeWaterGoalFromBodyWeightEntries(bodyWeightEntries);
 
     // Always sync live count & personalized target to backend server cache so /water & closed-tab reminders stay current immediately
-    fetch('/api/water-intake/sync', {
+    authFetch('/api/water-intake/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -2632,7 +2633,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     const tzOffset = -new Date().getTimezoneOffset();
     const nowIso = new Date().toISOString();
 
-    fetch('/api/water-intake/sync', {
+    authFetch('/api/water-intake/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -2733,7 +2734,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     const tzOffset = -new Date().getTimezoneOffset();
     const nowIso = new Date().toISOString();
 
-    fetch('/api/water-intake/sync', {
+    authFetch('/api/water-intake/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -2799,7 +2800,7 @@ export const GymApp: React.FC<GymAppProps> = ({
       saveStoredUserBg(currentUser, dataUrl, clampedDim);
 
       // Optional best-effort local Node Express mirror (never throws if absent on Vercel serverless)
-      fetch('/api/profile/background', {
+      authFetch('/api/profile/background', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2835,7 +2836,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         dimPercent: clamped,
         updatedAt: new Date().toISOString(),
       } as AdminSetting).catch(() => {});
-      fetch('/api/profile/background', {
+      authFetch('/api/profile/background', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: currentUser, dimPercent: clamped }),
@@ -2856,7 +2857,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         dimPercent: 72,
         updatedAt: new Date().toISOString(),
       } as AdminSetting);
-      fetch(`/api/profile/background?username=${encodeURIComponent(currentUser)}`, {
+      authFetch(`/api/profile/background?username=${encodeURIComponent(currentUser)}`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: currentUser }),
@@ -2922,7 +2923,7 @@ export const GymApp: React.FC<GymAppProps> = ({
       );
       const res = await sendDirectTelegramMessage(tgCfg.botToken, targetChat, msg);
       if (res.success) {
-        fetch('/api/water-intake/mark-sent', {
+        authFetch('/api/water-intake/mark-sent', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ username: currentUser, sentAtMs: Date.now() }),

@@ -1,3 +1,4 @@
+import { authFetch } from './authClient';
 import { createClient } from '@supabase/supabase-js';
 
 const env = (import.meta as any).env || {};
@@ -36,7 +37,7 @@ export function isAnySupabaseConfigured(): boolean {
 }
 
 export async function callSupabaseProxy(payload: Record<string, any>): Promise<any> {
-  const response = await fetch('/api/supabase', {
+  const response = await authFetch('/api/supabase', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),

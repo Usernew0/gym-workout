@@ -4,21 +4,14 @@ import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { Login } from './components/Login';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
-import { sendTelegramAlert, formatSecurityAlertTelegramMessage } from './lib/telegramService';
-import { UserAccount, AdminSetting, AdminAccount } from './types';
+import { UserAccount, AdminSetting } from './types';
 import {
   subscribeToUserAccounts,
   subscribeToAdminSettings,
-  saveAdminSettingDoc,
-  getFirestoreAdminSettings,
   logActivity
 } from './lib/syncService';
-import { createSessionToken, verifySessionToken, getClientIp, hashPassword } from './utils/crypto';
-
-// Default bootstrap admin, seeded once on a brand-new empty database.
-// The password MUST be changed immediately from Admin Portal Credentials.
-const BOOTSTRAP_ADMIN_USERNAME = 'admin';
-const BOOTSTRAP_ADMIN_PASSWORD = 'admin123123';
+import { apiSession, clearAuthToken, LoginResponse, setAuthToken } from './lib/authClient';
+import { signInFirebase, signOutFirebase } from './lib/firebase';
 
 // Resilient dynamic import helper with automatic retry and stale-chunk recovery
 function lazyWithRetry<T extends React.ComponentType<any>>(
@@ -117,81 +110,59 @@ export default function App() {
     document.title = 'Gym Workout';
   }, []);
 
-  // First-run bootstrap: seed a default admin account only when the database has
-  // no admin credentials at all (fresh install / new Firebase project).
-  useEffect(() => {
-    let cancelled = false;
+  const [authEpoch, setAuthEpoch] = useState(0);
 
-    const seedIfNoAdmin = async () => {
-      const settings = await getFirestoreAdminSettings();
-      const hasAdminAccounts = settings.some(
-        s => s.id === 'adminAccounts' && Array.isArray(s.adminAccounts) && s.adminAccounts.length > 0
-      );
-      const hasLegacyCreds = settings.some(s => s.id === 'credentials' && !!s.username);
-      if (hasAdminAccounts || hasLegacyCreds || cancelled) return;
-
-      const hashedPassword = await hashPassword(BOOTSTRAP_ADMIN_PASSWORD);
-      const defaultAdmin: AdminAccount = {
-        id: 'admin_primary',
-        username: BOOTSTRAP_ADMIN_USERNAME,
-        password: hashedPassword,
-        role: 'Super Admin',
-        createdAt: new Date().toISOString(),
-        notes: 'Default bootstrap admin — change this password in Admin Portal Credentials.'
-      };
-
-      await saveAdminSettingDoc({ id: 'adminAccounts', adminAccounts: [defaultAdmin] } as AdminSetting);
-      await saveAdminSettingDoc({ id: 'credentials', username: BOOTSTRAP_ADMIN_USERNAME, password: hashedPassword } as AdminSetting);
-      logActivity(
-        BOOTSTRAP_ADMIN_USERNAME,
-        'admin_credentials_updated',
-        'Created default bootstrap admin account. Change the password in Admin Portal Credentials.'
-      ).catch(() => {});
-    };
-
-    // Give Firestore a moment to deliver any existing settings before seeding.
-    const timer = setTimeout(seedIfNoAdmin, 5000);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, []);
-
-  // Session restore + system config subscriptions
+  // Session restore: the server validates the signed token (nothing is trusted from localStorage alone).
   useEffect(() => {
     const checkSession = async () => {
       const savedLogin = localStorage.getItem('love_app_is_logged_in');
-      const sessionToken = localStorage.getItem('love_app_session_token');
+      if (savedLogin !== 'true') return;
 
-      if (savedLogin === 'true') {
-        const verifyResult = await verifySessionToken(sessionToken);
-        if (verifyResult.valid && verifyResult.username) {
-          setIsLoggedIn(true);
-          setCurrentUser(verifyResult.username);
-        } else {
-          console.warn("[Security Alert] Session token check failed:", verifyResult.reason);
-          setIsLoggedIn(false);
-          setCurrentUser('');
-          localStorage.removeItem('love_app_is_logged_in');
-          localStorage.removeItem('love_app_session_token');
-          localStorage.removeItem('love_app_username');
-          setLogoutMessage("Session expired or unauthorized token detected. Please sign in securely.");
-
-          getClientIp().then(ip => {
-            const detailMsg = `Attempted unauthorized session bypass via modified browser storage. IP: ${ip} | Reason: ${verifyResult.reason}`;
-            logActivity('Unauthorized Client', 'security_tamper_attempt', detailMsg).catch(() => {});
-            sendTelegramAlert(
-              formatSecurityAlertTelegramMessage('Unauthorized Client', 'security_tamper_attempt', detailMsg),
-              'security',
-              adminSettings
-            ).catch(() => {});
-          });
-        }
+      const res = await apiSession();
+      if (res.success && res.username && res.token) {
+        setAuthToken(res.token);
+        localStorage.setItem('love_app_username', res.username);
+        await signInFirebase(res.firebaseToken);
+        setIsLoggedIn(true);
+        setCurrentUser(res.username);
+        setAuthEpoch((n) => n + 1);
+        return;
       }
+
+      // Server unreachable: keep the saved session instead of logging people out on a network blip.
+      if (res.error === 'Could not reach the server.') {
+        const saved = localStorage.getItem('love_app_username');
+        if (saved) {
+          setIsLoggedIn(true);
+          setCurrentUser(saved);
+        }
+        return;
+      }
+
+      setIsLoggedIn(false);
+      setCurrentUser('');
+      clearAuthToken();
+      localStorage.removeItem('love_app_is_logged_in');
+      localStorage.removeItem('love_app_username');
+      setLogoutMessage('Session expired. Please sign in again.');
     };
     checkSession();
 
+    const onExpired = () => {
+      setIsLoggedIn(false);
+      setCurrentUser('');
+      clearAuthToken();
+      localStorage.removeItem('love_app_is_logged_in');
+      localStorage.removeItem('love_app_username');
+      void signOutFirebase();
+      setLogoutMessage('Session expired. Please sign in again.');
+    };
+    window.addEventListener('auth:expired', onExpired);
+    return () => window.removeEventListener('auth:expired', onExpired);
+  }, []);
+
+  // Live data subscriptions. They restart after login so they run with the signed-in Firebase session.
+  useEffect(() => {
     let unsubUserAccounts = () => {};
     let unsubAdminSettings = () => {};
     let hydratedOnce = false;
@@ -220,16 +191,17 @@ export default function App() {
       unsubUserAccounts();
       unsubAdminSettings();
     };
-  }, []);
+  }, [authEpoch]);
 
-  const handleLoginSuccess = async (username: string) => {
+  const handleLoginSuccess = async (username: string, session?: LoginResponse) => {
     setLogoutMessage(null);
-    setIsLoggedIn(true);
-    setCurrentUser(username);
-    const token = await createSessionToken(username);
-    localStorage.setItem('love_app_session_token', token);
+    if (session?.token) setAuthToken(session.token);
     localStorage.setItem('love_app_is_logged_in', 'true');
     localStorage.setItem('love_app_username', username);
+    await signInFirebase(session?.firebaseToken);
+    setIsLoggedIn(true);
+    setCurrentUser(username);
+    setAuthEpoch((n) => n + 1);
     logActivity(username, 'login', 'Logged into the gym website successfully.');
   };
 
@@ -237,11 +209,15 @@ export default function App() {
     const userBeforeLogout = currentUser;
     setIsLoggedIn(false);
     setCurrentUser('');
+    clearAuthToken();
     localStorage.removeItem('love_app_is_logged_in');
-    localStorage.removeItem('love_app_session_token');
     localStorage.removeItem('love_app_username');
     if (userBeforeLogout) {
-      logActivity(userBeforeLogout, 'logout', 'Logged out of the gym website.');
+      logActivity(userBeforeLogout, 'logout', 'Logged out of the gym website.').finally(() => {
+        void signOutFirebase();
+      });
+    } else {
+      void signOutFirebase();
     }
   };
 
@@ -250,8 +226,9 @@ export default function App() {
     if (!cleanNew) return;
     const prevUser = currentUser;
     setCurrentUser(cleanNew);
-    const token = await createSessionToken(cleanNew);
-    localStorage.setItem('love_app_session_token', token);
+    // The token is tied to the account id; the server re-issues it for the new username.
+    const res = await apiSession(cleanNew);
+    if (res.success && res.token) setAuthToken(res.token);
     localStorage.setItem('love_app_is_logged_in', 'true');
     localStorage.setItem('love_app_username', cleanNew);
     if (prevUser && prevUser.toLowerCase() !== cleanNew.toLowerCase()) {

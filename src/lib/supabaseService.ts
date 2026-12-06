@@ -1,3 +1,4 @@
+import { authFetch } from './authClient';
 import {
   supabase,
   isSupabaseConfigured,
@@ -88,7 +89,7 @@ export async function ensureSupabaseConfigured(forceRecheck = false): Promise<bo
 
   pendingServerCheck = (async () => {
     try {
-      const res = await fetch('/api/supabase', { method: 'GET' });
+      const res = await authFetch('/api/supabase', { method: 'GET' });
       if (res.ok) {
         const json = await res.json();
         const configured = Boolean(json?.configured);
@@ -187,7 +188,7 @@ export async function verifySupabaseConnection(): Promise<{
 }> {
   // 1. Check server-side private environment variables via /api/supabase proxy first
   try {
-    const res = await fetch('/api/supabase', { method: 'GET' });
+    const res = await authFetch('/api/supabase', { method: 'GET' });
     if (res.ok) {
       const json = await res.json();
       setServerSupabaseConfigured(Boolean(json?.configured));

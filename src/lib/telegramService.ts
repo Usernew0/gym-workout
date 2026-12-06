@@ -1,3 +1,4 @@
+import { authFetch } from './authClient';
 import { 
   TelegramConfig, 
   DEFAULT_TELEGRAM_CONFIG, 
@@ -138,7 +139,7 @@ export async function testTelegramConnection(
 
   // 1. Try server proxy endpoint first
   try {
-    const response = await fetch('/api/telegram/test', {
+    const response = await authFetch('/api/telegram/test', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ botToken: cleanToken, chatId: cleanChat })
@@ -196,7 +197,7 @@ export async function testTelegramConnection(
  */
 export async function fetchCapturedTelegramSenders(): Promise<TelegramCapturedSender[]> {
   try {
-    const res = await fetch('/api/telegram/senders');
+    const res = await authFetch('/api/telegram/senders');
     const parsed = await safeParseResponse(res);
     if (parsed.isJson && res.ok && Array.isArray(parsed.data?.senders)) {
       try {
@@ -224,7 +225,7 @@ export async function fetchCapturedTelegramSenders(): Promise<TelegramCapturedSe
 export async function clearCapturedTelegramSenders(): Promise<boolean> {
   try {
     localStorage.removeItem('love_telegram_captured_senders');
-    await fetch('/api/telegram/senders/clear', { method: 'POST' });
+    await authFetch('/api/telegram/senders/clear', { method: 'POST' });
     return true;
   } catch (e) {
     return false;
@@ -253,7 +254,7 @@ export async function fetchTelegramChatIdsDetailed(
 
   // 1. Try server endpoint first
   try {
-    const res = await fetch('/api/telegram/updates', {
+    const res = await authFetch('/api/telegram/updates', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ botToken: cleanToken })
@@ -683,7 +684,7 @@ export async function sendTelegramAlert(
 
     // 1. Try server proxy endpoint first
     try {
-      const res = await fetch('/api/telegram/send', {
+      const res = await authFetch('/api/telegram/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -756,7 +757,7 @@ export async function sendDirectTelegramMessage(
 
   // 1. Try server proxy endpoint
   try {
-    const res = await fetch('/api/telegram/send', {
+    const res = await authFetch('/api/telegram/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -832,7 +833,7 @@ export async function sendTelegramDocumentFile(params: {
 
   try {
     const fileBase64 = uint8ArrayToBase64(params.bytes);
-    const res = await fetch('/api/telegram/send-document', {
+    const res = await authFetch('/api/telegram/send-document', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -899,7 +900,7 @@ export async function setTelegramWebhook(
 
   // 1. Try server endpoint
   try {
-    const res = await fetch('/api/telegram/webhook/set', {
+    const res = await authFetch('/api/telegram/webhook/set', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ botToken: cleanToken, webhookUrl: cleanUrl })
@@ -942,7 +943,7 @@ export async function getTelegramWebhookInfo(
 
   // 1. Try server endpoint
   try {
-    const res = await fetch('/api/telegram/webhook/info', {
+    const res = await authFetch('/api/telegram/webhook/info', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ botToken: cleanToken })
@@ -976,7 +977,7 @@ export async function deleteTelegramWebhook(
 
   // 1. Try server endpoint
   try {
-    const res = await fetch('/api/telegram/webhook/delete', {
+    const res = await authFetch('/api/telegram/webhook/delete', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ botToken: cleanToken })
@@ -1027,7 +1028,7 @@ export async function syncTelegramBotCommands(
 
   // 1. Try server endpoint (registers menu + checks webhook/polling + processes pending commands)
   try {
-    const res = await fetch('/api/telegram/commands/sync', {
+    const res = await authFetch('/api/telegram/commands/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ botToken: cleanToken })

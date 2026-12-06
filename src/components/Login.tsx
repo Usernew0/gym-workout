@@ -1,26 +1,23 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { Heart, Lock, User, Sparkles, KeyRound, ShieldAlert, ShieldCheck, Dumbbell } from 'lucide-react';
-import { UserAccount, AdminSetting, AdminAccount } from '../types';
-import { verifyPassword, getClientIp, isUnusualAccessHour } from '../utils/crypto';
-import { logActivity, saveUserAccountDoc, saveAdminSettingDoc } from '../lib/syncService';
+import { UserAccount, AdminSetting } from '../types';
+import { getClientIp, isUnusualAccessHour } from '../utils/crypto';
+import { apiLogin, apiVerify2FA, LoginResponse } from '../lib/authClient';
+import { logActivity } from '../lib/syncService';
 import { TwoFactorAuthStep } from './TwoFactorAuthStep';
-import { verifyTOTP, verifyAndConsumeBackupCode } from '../lib/totp';
-import { sendTelegramAlert, formatSecurityAlertTelegramMessage } from '../lib/telegramService';
 
 interface LoginProps {
-  onLoginSuccess: (username: string) => void;
+  onLoginSuccess: (username: string, session: LoginResponse) => void;
   userAccounts: UserAccount[];
   adminSettings: AdminSetting[];
   logoutMessage?: string | null;
 }
 
 interface TwoFactorPendingAccount {
-  type: 'adminAccount' | 'legacyAdmin' | 'userAccount';
   username: string;
-  secret: string;
-  backupCodes: string[];
-  accountObj: any;
+  /** short-lived signed challenge from the server; contains no secret */
+  challenge: string;
 }
 
 export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, adminSettings, logoutMessage }) => {
@@ -77,6 +74,34 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
   const configuredMaxAttempts = Math.max(1, secDoc?.loginMaxAttempts ?? 5);
   const configuredLockoutSeconds = Math.max(5, secDoc?.loginLockoutSeconds ?? 60);
 
+  const clearFailures = () => {
+    setFailedAttempts(0);
+    setLockoutUntil(0);
+    localStorage.removeItem('love_login_failed_attempts');
+    localStorage.removeItem('love_login_lockout_until');
+  };
+
+  /** Counts a rejected credential/code client-side (same lockout behaviour as before). Returns true when locked out. */
+  const registerFailure = (who: string, action: string, detail: string, ip: string, timeLabel: string): boolean => {
+    const nextFailed = failedAttempts + 1;
+    setFailedAttempts(nextFailed);
+    localStorage.setItem('love_login_failed_attempts', nextFailed.toString());
+
+    if (nextFailed >= configuredMaxAttempts) {
+      const lockoutTime = Date.now() + configuredLockoutSeconds * 1000;
+      setLockoutUntil(lockoutTime);
+      localStorage.setItem('love_login_lockout_until', lockoutTime.toString());
+      logActivity(
+        who || 'Unknown User',
+        'security_lockout_triggered',
+        `🚨 Account locked out for ${configuredLockoutSeconds}s after ${nextFailed} failed attempts. IP: ${ip} | ${timeLabel}`
+      ).catch(() => {});
+      return true;
+    }
+    logActivity(who || 'Unknown User', action, `${detail} (${nextFailed}/${configuredMaxAttempts}). IP: ${ip} | ${timeLabel}`).catch(() => {});
+    return false;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -85,7 +110,6 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
       setError(`Too many failed attempts. Please wait ${lockoutRemaining}s before trying again.`);
       return;
     }
-
     if (!username.trim()) {
       setError('Please enter your username');
       return;
@@ -97,376 +121,109 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
 
     setIsSubmitting(true);
 
-    const inputUserClean = username.trim().toLowerCase();
-    const inputPass = password;
-
-    let isAuthorized = false;
-    let authenticatedUsername = username.trim();
-    let accountWith2FA: TwoFactorPendingAccount | null = null;
-
-    // Retrieve active admin settings from database if any
-    const adminAccountsDoc = adminSettings.find(s => s.id === 'adminAccounts');
-    const adminAccounts: AdminAccount[] = adminAccountsDoc?.adminAccounts || [];
-    const legacyAdminCreds = adminSettings.find(s => s.id === 'credentials');
-
-    // 1. Check against multi-admin accounts database
-    const matchingAdminAccount = adminAccounts.find(a => a.username.toLowerCase().trim() === inputUserClean);
-    if (matchingAdminAccount) {
-      const isMatch = !matchingAdminAccount.password || (await verifyPassword(inputPass, matchingAdminAccount.password));
-      if (isMatch) {
-        isAuthorized = true;
-        authenticatedUsername = matchingAdminAccount.username;
-        if (matchingAdminAccount.twoFactorEnabled && matchingAdminAccount.twoFactorSecret) {
-          accountWith2FA = {
-            type: 'adminAccount',
-            username: matchingAdminAccount.username,
-            secret: matchingAdminAccount.twoFactorSecret,
-            backupCodes: matchingAdminAccount.twoFactorBackupCodes || [],
-            accountObj: matchingAdminAccount
-          };
-        }
-      }
-    }
-
-    // 1b. Check legacy admin credentials setting from database
-    if (!isAuthorized && legacyAdminCreds?.username && legacyAdminCreds.username.toLowerCase().trim() === inputUserClean) {
-      if (legacyAdminCreds.password && (await verifyPassword(inputPass, legacyAdminCreds.password))) {
-        isAuthorized = true;
-        authenticatedUsername = legacyAdminCreds.username;
-        if (legacyAdminCreds.twoFactorEnabled && legacyAdminCreds.twoFactorSecret) {
-          accountWith2FA = {
-            type: 'legacyAdmin',
-            username: legacyAdminCreds.username,
-            secret: legacyAdminCreds.twoFactorSecret,
-            backupCodes: legacyAdminCreds.twoFactorBackupCodes || [],
-            accountObj: legacyAdminCreds
-          };
-        }
-      }
-    }
-
-    // 2. Supabase / Firestore database users check
-    if (!isAuthorized) {
-      const dbUser = userAccounts.find(u => 
-        u.username.toLowerCase().trim() === inputUserClean ||
-        u.id.toLowerCase() === inputUserClean ||
-        u.id.toLowerCase() === `user_${inputUserClean}`
-      );
-
-      if (dbUser && dbUser.password && (await verifyPassword(inputPass, dbUser.password))) {
-        isAuthorized = true;
-        authenticatedUsername = dbUser.username;
-        if (dbUser.twoFactorEnabled && dbUser.twoFactorSecret) {
-          accountWith2FA = {
-            type: 'userAccount',
-            username: dbUser.username,
-            secret: dbUser.twoFactorSecret,
-            backupCodes: dbUser.twoFactorBackupCodes || [],
-            accountObj: dbUser
-          };
-        }
-      }
-    }
-
+    // The server checks the password (scrypt, with automatic upgrade of old hashes),
+    // sends the security alerts, and issues the session token.
+    const res = await apiLogin(username.trim(), password);
     const clientIp = await getClientIp();
     const unusualTime = isUnusualAccessHour();
 
-    if (isAuthorized) {
-      // If the account has Two-Factor Authentication enabled, transition to 2FA Step!
-      if (accountWith2FA) {
-        setIsSubmitting(false);
-        setPending2FA(accountWith2FA);
-        logActivity(
-          authenticatedUsername,
-          'security_2fa_prompted',
-          `Password verified. 2FA verification step prompted for "${authenticatedUsername}". IP: ${clientIp}`
-        ).catch(() => {});
-        return;
-      }
-
-      // 2FA is not enabled on this account; proceed with normal login
-      setFailedAttempts(0);
-      setLockoutUntil(0);
-      localStorage.removeItem('love_login_failed_attempts');
-      localStorage.removeItem('love_login_lockout_until');
-
-      if (unusualTime.isUnusual) {
-        logActivity(
-          authenticatedUsername,
-          'security_unusual_time_login',
-          `Login detected during unusual off-hours (${unusualTime.label}) from IP: ${clientIp}`
-        ).catch(() => {});
-      }
-
-      // Dispatch Telegram Security Alert for Successful Login
-      sendTelegramAlert(
-        formatSecurityAlertTelegramMessage(
-          authenticatedUsername,
-          unusualTime.isUnusual ? 'security_unusual_time_login' : 'security_login_success',
-          `User '${authenticatedUsername}' logged in successfully. IP: ${clientIp} | ${unusualTime.label}`
-        ),
-        'security',
-        {
-          targetUsername: authenticatedUsername,
-          adminSettings,
-          userAccounts
-        }
-      ).catch(() => {});
-
-      onLoginSuccess(authenticatedUsername);
-    } else {
-      const nextFailed = failedAttempts + 1;
-      setFailedAttempts(nextFailed);
-      localStorage.setItem('love_login_failed_attempts', nextFailed.toString());
-
-      if (nextFailed >= configuredMaxAttempts) {
-        const lockoutTime = Date.now() + configuredLockoutSeconds * 1000;
-        setLockoutUntil(lockoutTime);
-        localStorage.setItem('love_login_lockout_until', lockoutTime.toString());
-        setError(`Too many failed login attempts. Please wait ${configuredLockoutSeconds} seconds.`);
-
-        const lockoutDetails = `🚨 Account locked out for ${configuredLockoutSeconds}s after ${nextFailed} failed password attempts. IP: ${clientIp} | ${unusualTime.label}`;
-        logActivity(
-          username.trim() || 'Unknown User',
-          'security_lockout_triggered',
-          lockoutDetails
-        ).catch(() => {});
-
-        // Dispatch Telegram Security Alert for Account Lockout
-        sendTelegramAlert(
-          formatSecurityAlertTelegramMessage(
-            username.trim() || 'Unknown User',
-            'security_lockout_triggered',
-            lockoutDetails
-          ),
-          'security',
-          {
-            targetUsername: username.trim(),
-            adminSettings,
-            userAccounts
-          }
-        ).catch(() => {});
-      } else {
-        const remainingAttempts = configuredMaxAttempts - nextFailed;
-        setError(`Incorrect username or password. (${remainingAttempts} attempts remaining)`);
-
-        const failedDetails = `Failed login password attempt (${nextFailed}/${configuredMaxAttempts}). IP: ${clientIp} | ${unusualTime.label}`;
-        logActivity(
-          username.trim() || 'Unknown User',
-          'security_failed_login',
-          failedDetails
-        ).catch(() => {});
-
-        // Dispatch Telegram Security Alert for Failed Password Attempt
-        sendTelegramAlert(
-          formatSecurityAlertTelegramMessage(
-            username.trim() || 'Unknown User',
-            'security_failed_login',
-            failedDetails
-          ),
-          'security',
-          {
-            targetUsername: username.trim(),
-            adminSettings,
-            userAccounts
-          }
-        ).catch(() => {});
-      }
+    if (res.success && res.requires2FA && res.challenge) {
       setIsSubmitting(false);
-    }
-  };
-
-  // Verify TOTP 6-digit code
-  const handleVerifyTOTP = async (code: string): Promise<{ success: boolean; message?: string }> => {
-    if (!pending2FA) return { success: false, message: 'No 2FA session found.' };
-
-    const clientIp = await getClientIp();
-    const unusualTime = isUnusualAccessHour();
-
-    const verifyResult = await verifyTOTP(code, pending2FA.secret, 1);
-
-    if (verifyResult.valid) {
-      // Successful 2FA verification
-      setFailedAttempts(0);
-      setLockoutUntil(0);
-      localStorage.removeItem('love_login_failed_attempts');
-      localStorage.removeItem('love_login_lockout_until');
-
-      await logActivity(
-        pending2FA.username,
-        'security_2fa_success',
-        `🔐 Two-factor authentication (TOTP) successful for "${pending2FA.username}". IP: ${clientIp} | ${unusualTime.label}`
+      setPending2FA({ username: res.username || username.trim(), challenge: res.challenge });
+      logActivity(
+        res.username || username.trim(),
+        'security_2fa_prompted',
+        `Password verified. 2FA verification step prompted for "${res.username || username.trim()}". IP: ${clientIp}`
       ).catch(() => {});
+      return;
+    }
 
+    if (res.success && res.token) {
+      clearFailures();
       if (unusualTime.isUnusual) {
-        await logActivity(
-          pending2FA.username,
+        logActivity(
+          res.username || username.trim(),
           'security_unusual_time_login',
           `Login detected during unusual off-hours (${unusualTime.label}) from IP: ${clientIp}`
         ).catch(() => {});
       }
-
-      sendTelegramAlert(
-        formatSecurityAlertTelegramMessage(
-          pending2FA.username,
-          'security_2fa_success',
-          `🔐 Two-factor authentication (TOTP) successful for "${pending2FA.username}". IP: ${clientIp} | ${unusualTime.label}`
-        ),
-        'security',
-        {
-          targetUsername: pending2FA.username,
-          adminSettings,
-          userAccounts
-        }
-      ).catch(() => {});
-
-      const userToLogin = pending2FA.username;
-      setPending2FA(null);
-      onLoginSuccess(userToLogin);
-      return { success: true };
+      onLoginSuccess(res.username || username.trim(), res);
+      return;
     }
 
-    // Failed TOTP attempt
-    const nextFailed = failedAttempts + 1;
-    setFailedAttempts(nextFailed);
-    localStorage.setItem('love_login_failed_attempts', nextFailed.toString());
-
-    if (nextFailed >= configuredMaxAttempts) {
-      const lockoutTime = Date.now() + configuredLockoutSeconds * 1000;
-      setLockoutUntil(lockoutTime);
-      localStorage.setItem('love_login_lockout_until', lockoutTime.toString());
-      setPending2FA(null);
-      setError(`Too many failed 2FA verification attempts. Locked out for ${configuredLockoutSeconds}s.`);
-
-      const lockoutDetails = `🚨 Account locked out for ${configuredLockoutSeconds}s after ${nextFailed} failed 2FA attempts. IP: ${clientIp} | ${unusualTime.label}`;
-      logActivity(
-        pending2FA.username,
-        'security_lockout_triggered',
-        lockoutDetails
-      ).catch(() => {});
-
-      sendTelegramAlert(
-        formatSecurityAlertTelegramMessage(
-          pending2FA.username,
-          'security_lockout_triggered',
-          lockoutDetails
-        ),
-        'security',
-        {
-          targetUsername: pending2FA.username,
-          adminSettings,
-          userAccounts
-        }
-      ).catch(() => {});
-
-      return { success: false, message: `Account locked out for ${configuredLockoutSeconds} seconds.` };
+    // Server or network problem (not a wrong password): do not count it as a failed attempt.
+    if (res.status !== 401 && res.status !== 400) {
+      setError(res.error || 'Sign in is unavailable right now. Try again.');
+      setIsSubmitting(false);
+      return;
     }
 
-    const remainingAttempts = configuredMaxAttempts - nextFailed;
-    logActivity(
-      pending2FA.username,
-      'security_2fa_failed',
-      `🚨 Failed 2FA TOTP code attempt (${nextFailed}/${configuredMaxAttempts}). IP: ${clientIp} | ${unusualTime.label}`
-    ).catch(() => {});
-
-    return {
-      success: false,
-      message: `Invalid 6-digit code. Please verify your authenticator app clock. (${remainingAttempts} attempts remaining)`
-    };
+    const locked = registerFailure(username.trim(), 'security_failed_login', 'Failed login password attempt', clientIp, unusualTime.label);
+    if (locked) {
+      setError(`Too many failed login attempts. Please wait ${configuredLockoutSeconds} seconds.`);
+    } else {
+      setError(`Incorrect username or password. (${Math.max(0, configuredMaxAttempts - (failedAttempts + 1))} attempts remaining)`);
+    }
+    setIsSubmitting(false);
   };
 
-  // Verify Single-Use Emergency Recovery Backup Code
-  const handleVerifyBackupCode = async (code: string): Promise<{ success: boolean; message?: string }> => {
+  const verifySecondFactor = async (
+    code: string,
+    kind: 'totp' | 'backup'
+  ): Promise<{ success: boolean; message?: string }> => {
     if (!pending2FA) return { success: false, message: 'No 2FA session found.' };
-
     const clientIp = await getClientIp();
     const unusualTime = isUnusualAccessHour();
 
-    const result = verifyAndConsumeBackupCode(code, pending2FA.backupCodes);
-
-    if (result.valid) {
-      // Consume the code in the database so it cannot be reused
-      try {
-        if (pending2FA.type === 'adminAccount') {
-          const adminAccountsDoc = adminSettings.find(s => s.id === 'adminAccounts');
-          const currentList: AdminAccount[] = adminAccountsDoc?.adminAccounts || [];
-          const updatedList = currentList.map(a => {
-            if (a.id === pending2FA.accountObj.id) {
-              return { ...a, twoFactorBackupCodes: result.remainingCodes };
-            }
-            return a;
-          });
-          await saveAdminSettingDoc({
-            id: 'adminAccounts',
-            adminAccounts: updatedList
-          });
-        } else if (pending2FA.type === 'legacyAdmin') {
-          const legacyAdminCreds = adminSettings.find(s => s.id === 'credentials');
-          await saveAdminSettingDoc({
-            ...legacyAdminCreds,
-            id: 'credentials',
-            twoFactorBackupCodes: result.remainingCodes
-          });
-        } else if (pending2FA.type === 'userAccount') {
-          await saveUserAccountDoc({
-            ...pending2FA.accountObj,
-            twoFactorBackupCodes: result.remainingCodes
-          });
-        }
-      } catch (err) {
-        console.error("Failed to update burned backup codes:", err);
-      }
-
-      setFailedAttempts(0);
-      setLockoutUntil(0);
-      localStorage.removeItem('love_login_failed_attempts');
-      localStorage.removeItem('love_login_lockout_until');
-
-      await logActivity(
-        pending2FA.username,
-        'security_backup_code_used',
-        `🚨 Emergency single-use backup recovery code was used to bypass TOTP for "${pending2FA.username}". Code permanently burned (${result.remainingCodes.length} remaining). IP: ${clientIp} | ${unusualTime.label}`
-      ).catch(() => {});
-
+    const res = await apiVerify2FA(pending2FA.challenge, code, kind);
+    if (res.success && res.token) {
+      clearFailures();
       const userToLogin = pending2FA.username;
+      await logActivity(
+        userToLogin,
+        kind === 'backup' ? 'security_backup_code_used' : 'security_2fa_success',
+        kind === 'backup'
+          ? `🚨 Emergency single-use backup recovery code was used for "${userToLogin}". IP: ${clientIp} | ${unusualTime.label}`
+          : `🔐 Two-factor authentication (TOTP) successful for "${userToLogin}". IP: ${clientIp} | ${unusualTime.label}`
+      ).catch(() => {});
       setPending2FA(null);
-      onLoginSuccess(userToLogin);
+      onLoginSuccess(userToLogin, res);
       return { success: true };
     }
 
-    // Invalid backup code
-    const nextFailed = failedAttempts + 1;
-    setFailedAttempts(nextFailed);
-    localStorage.setItem('love_login_failed_attempts', nextFailed.toString());
-
-    if (nextFailed >= configuredMaxAttempts) {
-      const lockoutTime = Date.now() + configuredLockoutSeconds * 1000;
-      setLockoutUntil(lockoutTime);
-      localStorage.setItem('love_login_lockout_until', lockoutTime.toString());
+    if (res.status !== 401 && res.status !== 400) {
+      return { success: false, message: res.error || 'Verification is unavailable right now. Try again.' };
+    }
+    if (/expired|sign in again/i.test(res.error || '')) {
       setPending2FA(null);
-      setError(`Too many failed 2FA verification attempts. Locked out for ${configuredLockoutSeconds}s.`);
-
-      logActivity(
-        pending2FA.username,
-        'security_lockout_triggered',
-        `🚨 Account locked out for ${configuredLockoutSeconds}s after failed recovery code attempt. IP: ${clientIp} | ${unusualTime.label}`
-      ).catch(() => {});
-
-      return { success: false, message: `Account locked out for ${configuredLockoutSeconds} seconds.` };
+      setError('Verification expired. Please sign in again.');
+      return { success: false, message: res.error };
     }
 
-    const remainingAttempts = configuredMaxAttempts - nextFailed;
-    logActivity(
+    const locked = registerFailure(
       pending2FA.username,
       'security_2fa_failed',
-      `🚨 Failed emergency backup recovery code attempt (${nextFailed}/${configuredMaxAttempts}). IP: ${clientIp} | ${unusualTime.label}`
-    ).catch(() => {});
-
+      kind === 'backup' ? '🚨 Failed recovery code attempt' : '🚨 Failed 2FA TOTP code attempt',
+      clientIp,
+      unusualTime.label
+    );
+    if (locked) {
+      setPending2FA(null);
+      setError(`Too many failed 2FA verification attempts. Locked out for ${configuredLockoutSeconds}s.`);
+      return { success: false, message: `Account locked out for ${configuredLockoutSeconds} seconds.` };
+    }
+    const remaining = Math.max(0, configuredMaxAttempts - (failedAttempts + 1));
     return {
       success: false,
-      message: `Invalid or already consumed emergency recovery code. (${remainingAttempts} attempts remaining)`
+      message:
+        kind === 'backup'
+          ? `Invalid or already consumed emergency recovery code. (${remaining} attempts remaining)`
+          : `Invalid 6-digit code. Please verify your authenticator app clock. (${remaining} attempts remaining)`,
     };
   };
+
+  const handleVerifyTOTP = (code: string) => verifySecondFactor(code, 'totp');
+  const handleVerifyBackupCode = (code: string) => verifySecondFactor(code, 'backup');
 
   return (
     <main id="login_container" className="min-h-screen min-h-[100dvh] w-full flex items-center justify-center bg-neutral-950 text-white relative px-4 overflow-hidden">

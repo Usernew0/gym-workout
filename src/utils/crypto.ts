@@ -36,6 +36,22 @@ export function isHashedPassword(password: string): boolean {
  */
 export async function verifyPassword(inputPlain: string, storedPassword: string, salt: string = "OurHome_Secret_Salt"): Promise<boolean> {
   if (!storedPassword) return false;
+
+  // New hashes are scrypt and only the server can check them.
+  if (storedPassword.startsWith('scrypt$')) {
+    try {
+      const { authFetch } = await import('../lib/authClient');
+      const res = await authFetch('/api/auth/check-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: localStorage.getItem('love_app_username') || '', password: inputPlain })
+      });
+      const json = await res.json().catch(() => null);
+      return Boolean(json?.valid);
+    } catch {
+      return false;
+    }
+  }
   
   // If stored password is in hash format
   if (storedPassword.startsWith(HASH_PREFIX)) {

@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { initializeFirestore, doc, getDocFromServer, setLogLevel } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
+import { getAuth, signInWithCustomToken, signOut } from 'firebase/auth';
 import config from '../../firebase-applet-config.json';
 
 // Suppress internal WebChannel transport-cycling warnings (e.g. transient RPC 'Listen' stream warnings during socket cycling)
@@ -41,6 +42,29 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+
+// Firebase Auth: the server returns a custom token at login. Once the Phase 2 Firestore
+// rules are published, Firestore only answers signed-in users.
+export const firebaseAuth = getAuth(app);
+
+export async function signInFirebase(customToken?: string | null): Promise<boolean> {
+  if (!customToken) return false;
+  try {
+    await signInWithCustomToken(firebaseAuth, customToken);
+    return true;
+  } catch (err) {
+    console.warn('Firebase sign-in failed (Firestore stays in its current access mode):', err);
+    return false;
+  }
+}
+
+export async function signOutFirebase(): Promise<void> {
+  try {
+    await signOut(firebaseAuth);
+  } catch {
+    // ignore
+  }
+}
 
 // Initialize Firebase Storage
 export const firebaseStorage = getStorage(app);
