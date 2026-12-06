@@ -1,0 +1,152 @@
+rules_version = '2';
+// ============================================================================
+// Gym Workout - Firestore rules, PHASE 2 (not deployed by this change set)
+// ============================================================================
+// Do NOT publish these rules until ALL of the following are true:
+//   1. The new code (server auth + api/auth/* + firebase custom token) is deployed.
+//   2. FIREBASE_SERVICE_ACCOUNT_JSON and SESSION_SECRET exist in Vercel
+//      (Production AND Preview), and the server can read Firestore with the admin SDK.
+//   3. You can log in with a real account on the deployed site and the dashboard
+//      loads (users, plans, settings) with these rules active in the Firebase Rules
+//      Playground / a staging project first.
+//
+// What this phase changes:
+//   - Anonymous access is gone: every read and write needs a signed-in Firebase user
+//     (the server issues a custom token at login).
+//   - Admin-only collections and destructive operations are admin-only.
+//   - Nothing is deleted by the rules. Old data stays exactly where it is.
+//
+// Known limitation (stated honestly):
+//   Firestore rules cannot hide a single field. The `password` and `twoFactor*`
+//   fields still live inside each userAccounts document, so any signed-in user can
+//   still read them until you run the scrub step in supabase_rls_migration.sql /
+//   the Firestore copy script AND stop the Admin Panel from writing them there.
+//   That follow-up is NOT part of this change set.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.role == 'admin';
+    }
+
+    function myUsername() {
+      return signedIn() ? request.auth.token.u : '';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    // Same shape checks as the current live rules (kept so data stays valid).
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['id', 'username'])
+        && data.keys().hasOnly([
+          'id', 'username', 'displayName', 'password', 'role', 'gender',
+          'weightUnitPreference', 'telegramUsername', 'telegramChatId',
+          'telegramNotificationsEnabled', 'waterIntake', 'bodyWeightHistory',
+          'restTimerPrefs', 'twoFactorEnabled', 'twoFactorSecret',
+          'twoFactorBackupCodes', 'twoFactorCreatedAt', 'visibleTabs',
+          'coupleId', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.username is string && data.username.size() >= 2 && data.username.size() <= 128
+        && (!('password' in data) || (data.password is string && data.password.size() <= 256))
+        && (!('twoFactorSecret' in data) || (data.twoFactorSecret is string && data.twoFactorSecret.size() <= 256))
+        && (!('twoFactorBackupCodes' in data) || (data.twoFactorBackupCodes is list && data.twoFactorBackupCodes.size() <= 50));
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['id', 'username', 'action', 'details', 'timestamp'])
+        && data.keys().hasOnly(['id', 'username', 'action', 'details', 'timestamp', 'coupleId', 'couple_id'])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.username is string && data.username.size() <= 100
+        && data.action is string && data.action.size() <= 100
+        && data.details is string && data.details.size() <= 2000
+        && data.timestamp is string && data.timestamp.size() <= 64;
+    }
+
+    function isValidWorkoutPlan(data) {
+      return data.keys().hasAll(['id', 'ownerUsername', 'title', 'weeks', 'exercises'])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.ownerUsername is string && data.ownerUsername.size() <= 128
+        && data.title is string && data.title.size() <= 200
+        && data.weeks is number && data.weeks >= 1 && data.weeks <= 104
+        && data.exercises is list && data.exercises.size() <= 500;
+    }
+
+    // Member accounts.
+    // The app lists all members (ranking, admin screens), so reads stay collection-wide
+    // for signed-in users. Writes: admins anywhere, everyone else only their own document,
+    // and nobody can give themselves a new role.
+    match /userAccounts/{userId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && isValidId(userId)
+        && incoming().id == userId
+        && isValidUserAccount(incoming())
+        && incoming().username.lower() != 'admin'
+        && (isAdmin() || (!('role' in incoming()) || incoming().role == 'user'));
+      allow update: if signedIn()
+        && isValidId(userId)
+        && incoming().id == userId
+        && isValidUserAccount(incoming())
+        && incoming().username.lower() != 'admin'
+        && (isAdmin() || (
+             existing().username == myUsername()
+             && incoming().username == existing().username
+             && (!('role' in incoming()) || incoming().role == existing().role)
+           ));
+      allow delete: if isAdmin();
+    }
+
+    // Admin settings (telegram bot token, admin list, site config). Admin writes only.
+    match /adminSettings/{settingId} {
+      allow read: if signedIn();
+      allow create, update: if isAdmin()
+        && isValidId(settingId)
+        && incoming().id == settingId;
+      allow delete: if false;
+    }
+
+    // Audit trail: append-only for signed-in users, readable and deletable by admins.
+    match /activityLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if signedIn() && isValidId(logId) && incoming().id == logId && isValidActivityLog(incoming());
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // Workout plans: members write their own plans, admins write anything.
+    match /workoutPlans/{planId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && isValidId(planId)
+        && incoming().id == planId
+        && isValidWorkoutPlan(incoming())
+        && (isAdmin() || incoming().ownerUsername == myUsername());
+      allow update: if signedIn()
+        && isValidId(planId)
+        && incoming().id == planId
+        && isValidWorkoutPlan(incoming())
+        && (isAdmin() || existing().ownerUsername == myUsername());
+      allow delete: if isAdmin() || (signedIn() && existing().ownerUsername == myUsername());
+    }
+
+    match /_connection_test_metadata_/{docId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+  }
+}

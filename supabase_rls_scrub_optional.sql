@@ -1,0 +1,30 @@
+-- =====================================================================
+-- OPTIONAL, DESTRUCTIVE, SEPARATE STEP. Do not run this with the main file.
+-- =====================================================================
+-- This is the only place where old secret columns are cleared from
+-- public.user_accounts. Run it only when ALL of these are true:
+--   1. supabase_rls_migration.sql has run and /api/supabase works in production.
+--   2. user_secrets has one row per account and the hashes match what the app uses
+--      (compare counts, spot-check one account by logging in).
+--   3. You have a fresh backup: pg_dump ... -Fc -f before_scrub.dump
+--
+-- It keeps the columns (no DROP COLUMN, no row deletion), it only sets the secret
+-- values to NULL after they have been copied.
+--
+-- BEGIN;
+-- UPDATE public.user_accounts ua
+--   SET password = NULL,
+--       two_factor_secret = NULL,
+--       two_factor_backup_codes = NULL
+--   WHERE EXISTS (
+--     SELECT 1 FROM public.user_secrets us
+--     WHERE us.user_id = ua.id AND us.password_hash IS NOT NULL
+--   );
+-- COMMIT;
+--
+-- Rollback: copy the values back from user_secrets:
+--   UPDATE public.user_accounts ua
+--     SET password = us.password_hash,
+--         two_factor_secret = us.two_factor_secret,
+--         two_factor_backup_codes = us.two_factor_backup_codes
+--     FROM public.user_secrets us WHERE us.user_id = ua.id;
