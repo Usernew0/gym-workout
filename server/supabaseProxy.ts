@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import type { AuthClaims } from './security.js';
 
 export const ALLOWED_SUPABASE_TABLES = new Set([
   'user_accounts',
@@ -195,9 +196,38 @@ async function serverSafeUpsert(
   return { success: false, error: 'Max upsert retries exceeded' };
 }
 
-export async function handleSupabaseProxyAction(body: any): Promise<{ status: number; json: any }> {
+const SECRET_COLUMNS = ['password', 'two_factor_secret', 'two_factor_backup_codes'];
+const SAFE_IDENT = /^[A-Za-z0-9_]+$/;
+const SAFE_SELECT = /^[A-Za-z0-9_,\s*]+$/;
+const MAX_ROWS = 5000;
+
+function stripSecrets(rows: any[]): any[] {
+  return rows.map((r) => {
+    const copy = { ...r };
+    for (const c of SECRET_COLUMNS) delete copy[c];
+    return copy;
+  });
+}
+
+/**
+ * `claims` comes from the shared auth guard (Express and Vercel both pass it).
+ *  - no claims: only the minimal `status` answer
+ *  - any signed-in user: normal tables, but never other people's accounts or admin settings
+ *  - admin: everything
+ */
+export async function handleSupabaseProxyAction(
+  body: any,
+  claims: AuthClaims | null = null
+): Promise<{ status: number; json: any }> {
   const action = String(body?.action || 'status').trim();
+  const isAdmin = claims?.role === 'admin';
   const { client, configured, keySource, hasUrl, hasKey } = getServerSupabaseClient();
+  // Internal error text (table/column names, constraints) only goes to admins.
+  const errText = (msg: string) => (isAdmin || /already exists/i.test(msg) ? msg : 'Request failed');
+
+  if (action !== 'status' && !claims) {
+    return { status: 401, json: { success: false, error: 'Unauthorized' } };
+  }
 
   if (action === 'status') {
     if (!configured || !client) {
@@ -235,9 +265,8 @@ export async function handleSupabaseProxyAction(body: any): Promise<{ status: nu
             online: false,
             configured: true,
             latencyMs,
-            keySource,
+            ...(isAdmin ? { keySource, error: error.message } : {}),
             details: 'Network Unreachable',
-            error: error.message,
           },
         };
       }
@@ -248,7 +277,7 @@ export async function handleSupabaseProxyAction(body: any): Promise<{ status: nu
           online: true,
           configured: true,
           latencyMs,
-          keySource,
+          ...(isAdmin ? { keySource } : {}),
           details: `Connected (${latencyMs}ms via private server env)`,
         },
       };
@@ -260,15 +289,15 @@ export async function handleSupabaseProxyAction(body: any): Promise<{ status: nu
           online: false,
           configured: true,
           latencyMs,
-          keySource,
+          ...(isAdmin ? { keySource, error: err?.message || String(err) } : {}),
           details: 'Connection Failed',
-          error: err?.message || String(err),
         },
       };
     }
   }
 
   if (action === 'check_tables') {
+    if (!isAdmin) return { status: 403, json: { success: false, error: 'Forbidden' } };
     const criticalTables = [
       { tableName: 'user_accounts', displayName: 'User Accounts' },
       { tableName: 'profiles', displayName: 'User Profiles' },
@@ -357,55 +386,81 @@ export async function handleSupabaseProxyAction(body: any): Promise<{ status: nu
 
   try {
     const table = assertAllowedTable(body?.table);
+    const ownName = String(claims?.u || '').trim().toLowerCase();
 
     if (action === 'select') {
-      let query = client.from(table).select(typeof body?.select === 'string' ? body.select : '*');
-      if (body?.orderBy) {
+      if (!isAdmin && table === 'admin_settings') {
+        return { status: 200, json: { success: true, configured: true, data: [] } };
+      }
+      const requested = typeof body?.select === 'string' && SAFE_SELECT.test(body.select) ? body.select : '*';
+      let query: any = client.from(table).select(requested);
+      if (!isAdmin && table === 'user_accounts') {
+        query = query.ilike('username', String(claims?.u || ''));
+      }
+      if (body?.orderBy && SAFE_IDENT.test(String(body.orderBy))) {
         query = query.order(String(body.orderBy), { ascending: Boolean(body?.ascending) });
       }
-      if (typeof body?.limit === 'number' && body.limit > 0) {
-        query = query.limit(body.limit);
-      }
+      const wanted = typeof body?.limit === 'number' && body.limit > 0 ? body.limit : MAX_ROWS;
+      query = query.limit(Math.min(wanted, MAX_ROWS));
       const { data, error } = await query;
       if (error) {
-        return { status: 200, json: { success: false, configured: true, error: error.message } };
+        return { status: 200, json: { success: false, configured: true, error: errText(error.message) } };
       }
-      return { status: 200, json: { success: true, configured: true, data: data || [] } };
+      const rows: any[] = (data as any[]) || [];
+      return { status: 200, json: { success: true, configured: true, data: isAdmin ? rows : stripSecrets(rows) } };
     }
 
-    if (action === 'upsert') {
-      const res = await serverSafeUpsert(
-        client,
-        table,
-        body?.payload || {},
-        typeof body?.onConflict === 'string' ? body.onConflict : 'id'
-      );
-      return { status: 200, json: { ...res, configured: true } };
-    }
-
-    if (action === 'insert') {
-      const { error } = await client.from(table).insert(body?.payload || {});
+    if (action === 'upsert' || action === 'insert') {
+      const payload: Record<string, any> = { ...(body?.payload || {}) };
+      if (!isAdmin) {
+        if (table === 'admin_settings') return { status: 403, json: { success: false, error: 'Forbidden' } };
+        if (table === 'user_accounts') {
+          if (String(payload.username || '').trim().toLowerCase() !== ownName) {
+            return { status: 403, json: { success: false, error: 'Forbidden' } };
+          }
+          delete payload.role; // users cannot promote themselves
+        }
+      }
+      if (action === 'upsert') {
+        const res = await serverSafeUpsert(
+          client,
+          table,
+          payload,
+          typeof body?.onConflict === 'string' && SAFE_IDENT.test(body.onConflict) ? body.onConflict : 'id'
+        );
+        return {
+          status: 200,
+          json: { ...res, ...(res.error ? { error: errText(res.error) } : {}), configured: true },
+        };
+      }
+      const { error } = await client.from(table).insert(payload);
       if (error) {
-        return { status: 200, json: { success: false, configured: true, error: error.message } };
+        return { status: 200, json: { success: false, configured: true, error: errText(error.message) } };
       }
       return { status: 200, json: { success: true, configured: true } };
     }
 
     if (action === 'delete') {
+      if (!isAdmin && (table === 'admin_settings' || table === 'user_accounts')) {
+        return { status: 403, json: { success: false, error: 'Forbidden' } };
+      }
       const col = typeof body?.column === 'string' && body.column.trim() ? body.column.trim() : 'id';
+      if (!SAFE_IDENT.test(col)) {
+        return { status: 400, json: { success: false, configured: true, error: 'Invalid column' } };
+      }
       const val = body?.value;
       if (val === undefined || val === null || val === '') {
         return { status: 400, json: { success: false, configured: true, error: 'Delete value is required' } };
       }
       const { error } = await (client.from(table) as any).delete().eq(col, String(val));
       if (error) {
-        return { status: 200, json: { success: false, configured: true, error: error.message } };
+        return { status: 200, json: { success: false, configured: true, error: errText(error.message) } };
       }
       return { status: 200, json: { success: true, configured: true } };
     }
 
-    return { status: 400, json: { success: false, error: `Unsupported action: ${action}` } };
+    return { status: 400, json: { success: false, error: 'Unsupported action' } };
   } catch (err: any) {
-    return { status: 400, json: { success: false, error: err?.message || String(err) } };
+    return { status: 400, json: { success: false, error: errText(err?.message || String(err)) } };
   }
 }

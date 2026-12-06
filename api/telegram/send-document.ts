@@ -1,9 +1,13 @@
+import { publicError, requireAuth } from '../../server/security.js';
 import { sendTelegramDocument } from '../../server/telegramBotEngine';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
+
+  const claims = requireAuth(req, res, { admin: true });
+  if (!claims) return;
 
   try {
     const { botToken, chatId, fileBase64, filename, mimeType = 'application/octet-stream', caption } = req.body || {};
@@ -34,6 +38,6 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({ success: true, messageId: result.messageId });
   } catch (err: any) {
     console.error('Vercel Telegram send-document error:', err);
-    return res.status(500).json({ success: false, error: err?.message || 'Server error' });
+    return res.status(500).json({ success: false, error: publicError(err, 'Server error') });
   }
 }

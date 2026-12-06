@@ -24,6 +24,16 @@ import {
   upsertServerWaterIntakeOverride,
 } from './server/telegramBotEngine';
 import { handleSupabaseProxyAction } from './server/supabaseProxy';
+import { handleCheckPassword, handleLogin, handleSession, handleVerify2FA } from './server/authService';
+import {
+  AuthClaims,
+  canActAs,
+  getBearerToken,
+  publicError,
+  requireAuth,
+  verifyTelegramWebhook,
+  verifyToken,
+} from './server/security';
 
 const app = express();
 const PORT = 3000;
@@ -43,8 +53,45 @@ const ai = new GoogleGenAI({
 
 
 async function startServer() {
-  app.use(express.json({ limit: '50mb' }));
-  app.use(express.urlencoded({ limit: '50mb', extended: true }));
+  app.use(express.json({ limit: '20mb' }));
+  app.use(express.urlencoded({ limit: '20mb', extended: true }));
+
+  // Same rules as the Vercel functions in api/*: they share server/security.ts.
+  const guardUser = (req: any, res: any, next: any) => {
+    const claims = requireAuth(req, res);
+    if (!claims) return;
+    req.auth = claims;
+    next();
+  };
+  const guardAdmin = (req: any, res: any, next: any) => {
+    const claims = requireAuth(req, res, { admin: true });
+    if (!claims) return;
+    req.auth = claims;
+    next();
+  };
+  const optionalClaims = (req: any): AuthClaims | null => verifyToken(getBearerToken(req), 'session');
+
+  // Auth endpoints (stateless HMAC tokens, scrypt password hashing)
+  app.post('/api/auth/login', async (req, res) => {
+    const r = await handleLogin(req.body || {});
+    return res.status(r.status).json(r.json);
+  });
+  app.post('/api/auth/verify-2fa', async (req, res) => {
+    const r = await handleVerify2FA(req.body || {});
+    return res.status(r.status).json(r.json);
+  });
+  app.post('/api/auth/check-password', async (req, res) => {
+    const r = await handleCheckPassword(getBearerToken(req), req.body || {});
+    return res.status(r.status).json(r.json);
+  });
+  app.get('/api/auth/session', async (req, res) => {
+    const r = await handleSession(getBearerToken(req));
+    return res.status(r.status).json(r.json);
+  });
+  app.post('/api/auth/session', async (req, res) => {
+    const r = await handleSession(getBearerToken(req), req.body || {});
+    return res.status(r.status).json(r.json);
+  });
 
   // API health check
   app.get('/api/health', (req, res) => {
@@ -54,24 +101,24 @@ async function startServer() {
   // Private server-side Supabase proxy routes (reads SUPABASE_URL & SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY without VITE_ exposure)
   app.get('/api/supabase', async (req, res) => {
     try {
-      const result = await handleSupabaseProxyAction({ action: 'status' });
+      const result = await handleSupabaseProxyAction({ action: 'status' }, optionalClaims(req));
       return res.status(result.status).json(result.json);
     } catch (err: any) {
-      return res.status(500).json({ online: false, configured: false, error: err?.message || String(err) });
+      return res.status(500).json({ online: false, configured: false, error: publicError(err, 'Internal error') });
     }
   });
 
   app.post('/api/supabase', async (req, res) => {
     try {
-      const result = await handleSupabaseProxyAction(req.body || {});
+      const result = await handleSupabaseProxyAction(req.body || {}, optionalClaims(req));
       return res.status(result.status).json(result.json);
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err?.message || String(err) });
+      return res.status(500).json({ success: false, error: publicError(err, 'Internal error') });
     }
   });
 
   // AI Date Night Itinerary Generator Endpoint (Pro Feature)
-  app.post('/api/generate-date', async (req, res) => {
+  app.post('/api/generate-date', guardUser, async (req, res) => {
     try {
       const { budget, mood, location, duration, occasion } = req.body;
 
@@ -145,12 +192,12 @@ Return a structured JSON object containing:
       }
     } catch (err: any) {
       console.error('Error generating AI date itinerary:', err);
-      return res.status(500).json({ success: false, error: err.message || 'Failed to generate date plan' });
+      return res.status(500).json({ success: false, error: publicError(err, 'Failed to generate date plan') });
     }
   });
 
   // Stripe Checkout Session Endpoint (Simulated / Real Handler)
-  app.post('/api/stripe/checkout', async (req, res) => {
+  app.post('/api/stripe/checkout', guardUser, async (req, res) => {
     try {
       const { plan, coupleId, email, promoCode } = req.body;
       const checkoutId = 'cs_live_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
@@ -167,7 +214,7 @@ Return a structured JSON object containing:
         customerEmail: email || 'couple@ourhome.app'
       });
     } catch (err: any) {
-      res.status(500).json({ success: false, error: err.message });
+      res.status(500).json({ success: false, error: publicError(err, 'Request failed') });
     }
   });
 
@@ -528,7 +575,7 @@ Return a structured JSON object containing:
   }, 15_000);
 
   // Live Water Intake Sync & Alert Coordination Endpoints
-  app.post('/api/water-intake/sync', (req, res) => {
+  app.post('/api/water-intake/sync', guardUser, (req, res) => {
     try {
       const {
         username,
@@ -544,6 +591,9 @@ Return a structured JSON object containing:
       const uname = String(username || '').trim();
       if (!uname || !date) {
         return res.status(400).json({ success: false, error: 'Missing username or date' });
+      }
+      if (!canActAs((req as any).auth, uname)) {
+        return res.status(403).json({ success: false, error: 'Forbidden' });
       }
       const cleanGlasses = Math.max(0, Math.min(40, Math.floor(Number(glasses) || 0)));
       const parsedGoal = Number(goalGlasses);
@@ -569,30 +619,33 @@ Return a structured JSON object containing:
       saveBotState();
       return res.json({ success: true, glasses: cleanGlasses });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err?.message || 'Failed to sync water intake' });
+      return res.status(500).json({ success: false, error: publicError(err, 'Failed to sync water intake') });
     }
   });
 
-  app.post('/api/water-intake/mark-sent', (req, res) => {
+  app.post('/api/water-intake/mark-sent', guardUser, (req, res) => {
     try {
       const { username, sentAtMs } = req.body || {};
       const userKey = String(username || '').trim().toLowerCase();
       if (!userKey) {
         return res.status(400).json({ success: false, error: 'Missing username' });
       }
+      if (!canActAs((req as any).auth, userKey)) {
+        return res.status(403).json({ success: false, error: 'Forbidden' });
+      }
       const ts = Number(sentAtMs);
       lastWaterReminderSentAt[userKey] = Number.isFinite(ts) && ts > 0 ? ts : Date.now();
       saveBotState();
       return res.json({ success: true });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err?.message || 'Failed to record water alert timestamp' });
+      return res.status(500).json({ success: false, error: publicError(err, 'Failed to record water alert timestamp') });
     }
   });
 
   // Server-Side Rest Timer Schedule / Cancel (ensures Telegram push fires even if website is closed)
   const scheduledRestTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-  app.post('/api/rest-timer/schedule', (req, res) => {
+  app.post('/api/rest-timer/schedule', guardUser, (req, res) => {
     try {
       const { timerKey, username, exerciseName, setNumber, endAtMs, totalSec } = req.body || {};
       const key = String(timerKey || '').trim();
@@ -600,6 +653,9 @@ Return a structured JSON object containing:
       const endMs = Number(endAtMs);
       if (!key || !targetUsername || !Number.isFinite(endMs)) {
         return res.status(400).json({ success: false, error: 'Missing timerKey, username, or endAtMs.' });
+      }
+      if (!canActAs((req as any).auth, targetUsername)) {
+        return res.status(403).json({ success: false, error: 'Forbidden' });
       }
 
       const prev = scheduledRestTimers.get(key);
@@ -649,11 +705,11 @@ Return a structured JSON object containing:
       scheduledRestTimers.set(key, timeoutHandle);
       return res.json({ success: true, timerKey: key, scheduledInMs: delayMs });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err?.message || 'Failed to schedule timer' });
+      return res.status(500).json({ success: false, error: publicError(err, 'Failed to schedule timer') });
     }
   });
 
-  app.post('/api/rest-timer/cancel', (req, res) => {
+  app.post('/api/rest-timer/cancel', guardUser, (req, res) => {
     try {
       const { timerKey } = req.body || {};
       const key = String(timerKey || '').trim();
@@ -663,12 +719,12 @@ Return a structured JSON object containing:
       }
       return res.json({ success: true });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err?.message || 'Failed to cancel timer' });
+      return res.status(500).json({ success: false, error: publicError(err, 'Failed to cancel timer') });
     }
   });
 
   // Telegram Bot Dispatch Endpoint
-  app.post('/api/telegram/send', async (req, res) => {
+  app.post('/api/telegram/send', guardUser, async (req, res) => {
     try {
       const { botToken, chatId, text, parseMode = 'HTML' } = req.body;
       const token = await resolveEffectiveBotToken(botToken);
@@ -710,12 +766,12 @@ Return a structured JSON object containing:
       return res.json({ success: true, messageId: result.result?.message_id });
     } catch (err: any) {
       console.error('Telegram send message error:', err);
-      return res.status(500).json({ success: false, error: err.message || 'Internal server error dispatching Telegram alert' });
+      return res.status(500).json({ success: false, error: publicError(err, 'Internal server error dispatching Telegram alert') });
     }
   });
 
   // Telegram Bot Document Dispatch Endpoint (.pdf / .xlsx)
-  app.post('/api/telegram/send-document', async (req, res) => {
+  app.post('/api/telegram/send-document', guardAdmin, async (req, res) => {
     try {
       const { botToken, chatId, fileBase64, filename, mimeType = 'application/octet-stream', caption } = req.body || {};
       const token = await resolveEffectiveBotToken(botToken);
@@ -744,12 +800,12 @@ Return a structured JSON object containing:
       return res.json({ success: true, messageId: sent.messageId });
     } catch (err: any) {
       console.error('Telegram send-document error:', err);
-      return res.status(500).json({ success: false, error: err.message || 'Internal server error dispatching document' });
+      return res.status(500).json({ success: false, error: publicError(err, 'Internal server error dispatching document') });
     }
   });
 
   // Telegram Bot Connection Test Endpoint
-  app.post('/api/telegram/test', async (req, res) => {
+  app.post('/api/telegram/test', guardAdmin, async (req, res) => {
     try {
       const { botToken, chatId } = req.body;
       const token = await resolveEffectiveBotToken(botToken);
@@ -794,12 +850,12 @@ Return a structured JSON object containing:
       return res.json({ success: true, message: 'Test message sent successfully to Telegram!' });
     } catch (err: any) {
       console.error('Telegram test error:', err);
-      return res.status(500).json({ success: false, error: err.message || 'Failed to connect to Telegram API' });
+      return res.status(500).json({ success: false, error: publicError(err, 'Failed to connect to Telegram API') });
     }
   });
 
   // Register Telegram Bot '/' Command Menu & Check Active Mode
-  app.post('/api/telegram/commands/sync', async (req, res) => {
+  app.post('/api/telegram/commands/sync', guardAdmin, async (req, res) => {
     try {
       const { botToken } = req.body || {};
       const token = await resolveEffectiveBotToken(botToken);
@@ -842,12 +898,12 @@ Return a structured JSON object containing:
       });
     } catch (err: any) {
       console.error('Sync bot commands error:', err);
-      return res.status(500).json({ success: false, error: err.message || 'Failed to sync bot commands' });
+      return res.status(500).json({ success: false, error: publicError(err, 'Failed to sync bot commands') });
     }
   });
 
   // Trigger Immediate Command Poll Pass
-  app.post('/api/telegram/poll', async (req, res) => {
+  app.post('/api/telegram/poll', guardAdmin, async (req, res) => {
     try {
       const { botToken } = req.body || {};
       const token = await resolveEffectiveBotToken(botToken);
@@ -857,12 +913,12 @@ Return a structured JSON object containing:
       const result = await pollTelegramCommandsOnce(token);
       return res.json({ success: true, ...result });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message || 'Polling failed' });
+      return res.status(500).json({ success: false, error: publicError(err, 'Polling failed') });
     }
   });
 
   // Telegram Get Updates & Map Usernames Route (with auto-409 webhook unlock & command replies)
-  app.post('/api/telegram/updates', async (req, res) => {
+  app.post('/api/telegram/updates', guardAdmin, async (req, res) => {
     try {
       const { botToken } = req.body;
       const token = await resolveEffectiveBotToken(botToken);
@@ -980,12 +1036,12 @@ Return a structured JSON object containing:
       });
     } catch (err: any) {
       console.error('Get updates error:', err);
-      return res.status(500).json({ success: false, error: err.message || 'Error fetching updates' });
+      return res.status(500).json({ success: false, error: publicError(err, 'Error fetching updates') });
     }
   });
 
   // Captured Senders Feed Endpoint
-  app.get('/api/telegram/senders', (req, res) => {
+  app.get('/api/telegram/senders', guardAdmin, (req, res) => {
     res.json({
       success: true,
       count: capturedTelegramSenders.length,
@@ -994,7 +1050,7 @@ Return a structured JSON object containing:
   });
 
   // Clear Captured Senders Endpoint
-  app.post('/api/telegram/senders/clear', (req, res) => {
+  app.post('/api/telegram/senders/clear', guardAdmin, (req, res) => {
     capturedTelegramSenders = [];
     try {
       if (fs.existsSync(sendersCachePath)) {
@@ -1007,7 +1063,7 @@ Return a structured JSON object containing:
   });
 
   // Client record sender endpoint
-  app.post('/api/telegram/senders/record', (req, res) => {
+  app.post('/api/telegram/senders/record', guardAdmin, (req, res) => {
     const sender = req.body;
     if (sender && sender.chatId) {
       recordCapturedSender(sender);
@@ -1017,6 +1073,9 @@ Return a structured JSON object containing:
 
   // Telegram Incoming Webhook Handler (Receives updates when users message the bot)
   app.post('/api/telegram/webhook', async (req, res) => {
+    if (!verifyTelegramWebhook(req)) {
+      return res.status(401).json({ ok: false, error: 'Unauthorized' });
+    }
     try {
       const update = req.body;
       const message = update?.message || update?.edited_message;
@@ -1063,12 +1122,12 @@ Return a structured JSON object containing:
       return res.json({ ok: true, received: true, chatId, username: tgUsername, text, count: capturedTelegramSenders.length });
     } catch (err: any) {
       console.error('Telegram webhook handler error:', err);
-      return res.status(200).json({ ok: true, error: err.message });
+      return res.status(200).json({ ok: true, error: publicError(err, 'Request failed') });
     }
   });
 
   // Telegram Webhook Configuration Route
-  app.post('/api/telegram/webhook/set', async (req, res) => {
+  app.post('/api/telegram/webhook/set', guardAdmin, async (req, res) => {
     try {
       const { botToken, webhookUrl } = req.body;
       const token = await resolveEffectiveBotToken(botToken);
@@ -1083,7 +1142,10 @@ Return a structured JSON object containing:
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           url,
-          drop_pending_updates: false
+          drop_pending_updates: false,
+          ...(process.env.TELEGRAM_WEBHOOK_SECRET?.trim()
+            ? { secret_token: process.env.TELEGRAM_WEBHOOK_SECRET.trim() }
+            : {})
         })
       });
 
@@ -1103,12 +1165,12 @@ Return a structured JSON object containing:
       return res.json({ success: true, message: result.description || 'Webhook activated & bot commands registered!' });
     } catch (err: any) {
       console.error('Set webhook error:', err);
-      return res.status(500).json({ success: false, error: err.message || 'Server error setting webhook' });
+      return res.status(500).json({ success: false, error: publicError(err, 'Server error setting webhook') });
     }
   });
 
   // Telegram Webhook Info Route
-  app.post('/api/telegram/webhook/info', async (req, res) => {
+  app.post('/api/telegram/webhook/info', guardAdmin, async (req, res) => {
     try {
       const { botToken } = req.body;
       const token = await resolveEffectiveBotToken(botToken);
@@ -1131,12 +1193,12 @@ Return a structured JSON object containing:
       return res.json({ success: true, info: result.result });
     } catch (err: any) {
       console.error('Get webhook info error:', err);
-      return res.status(500).json({ success: false, error: err.message || 'Server error fetching webhook info' });
+      return res.status(500).json({ success: false, error: publicError(err, 'Server error fetching webhook info') });
     }
   });
 
   // Telegram Webhook Delete Route
-  app.post('/api/telegram/webhook/delete', async (req, res) => {
+  app.post('/api/telegram/webhook/delete', guardAdmin, async (req, res) => {
     try {
       const { botToken } = req.body;
       const token = await resolveEffectiveBotToken(botToken);
@@ -1163,13 +1225,13 @@ Return a structured JSON object containing:
       return res.json({ success: true, message: result.description || 'Webhook deleted! Direct polling command handler resumed.' });
     } catch (err: any) {
       console.error('Delete webhook error:', err);
-      return res.status(500).json({ success: false, error: err.message || 'Server error deleting webhook' });
+      return res.status(500).json({ success: false, error: publicError(err, 'Server error deleting webhook') });
     }
   });
 
 
   // Dedicated Audio / MP3 Upload Endpoint
-  app.post('/api/upload-audio', async (req, res) => {
+  app.post('/api/upload-audio', guardAdmin, async (req, res) => {
     try {
       const { fileName, dataUrl, title, artist } = req.body;
       if (!fileName || !dataUrl) {
@@ -1181,11 +1243,17 @@ Return a structured JSON object containing:
         fs.mkdirSync(uploadsDir, { recursive: true });
       }
 
-      const ext = path.extname(fileName) || '.mp3';
+      const ext = (path.extname(String(fileName)) || '.mp3').toLowerCase();
+      if (!['.mp3', '.m4a', '.aac', '.ogg', '.wav'].includes(ext)) {
+        return res.status(400).json({ success: false, error: 'Only mp3, m4a, aac, ogg or wav audio files are allowed.' });
+      }
       const cleanBase = path.basename(fileName, ext).replace(/[^a-zA-Z0-9_\-\u0600-\u06FF]/g, '_');
       const safeName = `${Date.now()}_${cleanBase}${ext}`;
       const filePath = path.join(uploadsDir, safeName);
 
+      if (typeof dataUrl !== 'string' || dataUrl.length > 22 * 1024 * 1024) {
+        return res.status(400).json({ success: false, error: 'Audio file is too large (max about 15 MB).' });
+      }
       const matches = dataUrl.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
       if (matches && matches[2]) {
         const buffer = Buffer.from(matches[2], 'base64');
@@ -1204,7 +1272,7 @@ Return a structured JSON object containing:
       });
     } catch (err: any) {
       console.error('Audio upload error:', err);
-      return res.status(500).json({ success: false, error: err.message || 'Failed to save audio file.' });
+      return res.status(500).json({ success: false, error: publicError(err, 'Failed to save audio file.') });
     }
   });
 
@@ -1252,10 +1320,13 @@ Return a structured JSON object containing:
     }
   }
 
-  app.get('/api/profile/background', (req, res) => {
+  app.get('/api/profile/background', guardUser, (req, res) => {
     const rawUser = String(req.query.username || '').trim().toLowerCase();
     if (!rawUser) {
       return res.status(400).json({ success: false, error: 'Username is required.' });
+    }
+    if (!canActAs((req as any).auth, rawUser)) {
+      return res.status(403).json({ success: false, error: 'Forbidden' });
     }
     const map = readUserBackgroundsMap();
     const record = map[rawUser] || null;
@@ -1268,12 +1339,15 @@ Return a structured JSON object containing:
     return res.json({ success: true, background: record });
   });
 
-  app.post('/api/profile/background', (req, res) => {
+  app.post('/api/profile/background', guardUser, (req, res) => {
     try {
       const { username, dataUrl, dimPercent } = req.body || {};
       const normUser = String(username || '').trim().toLowerCase();
       if (!normUser) {
         return res.status(400).json({ success: false, error: 'Username is required.' });
+      }
+      if (!canActAs((req as any).auth, normUser)) {
+        return res.status(403).json({ success: false, error: 'Forbidden' });
       }
 
       const map = readUserBackgroundsMap();
@@ -1338,15 +1412,18 @@ Return a structured JSON object containing:
       return res.json({ success: true, background: nextRecord });
     } catch (err: any) {
       console.error('Background upload error:', err);
-      return res.status(500).json({ success: false, error: err?.message || 'Failed to save background image.' });
+      return res.status(500).json({ success: false, error: publicError(err, 'Failed to save background image.') });
     }
   });
 
-  app.delete('/api/profile/background', (req, res) => {
+  app.delete('/api/profile/background', guardUser, (req, res) => {
     try {
       const normUser = String(req.body?.username || req.query.username || '').trim().toLowerCase();
       if (!normUser) {
         return res.status(400).json({ success: false, error: 'Username is required.' });
+      }
+      if (!canActAs((req as any).auth, normUser)) {
+        return res.status(403).json({ success: false, error: 'Forbidden' });
       }
       const map = readUserBackgroundsMap();
       const existing = map[normUser];
@@ -1358,7 +1435,7 @@ Return a structured JSON object containing:
       return res.json({ success: true });
     } catch (err: any) {
       console.error('Background delete error:', err);
-      return res.status(500).json({ success: false, error: err?.message || 'Failed to remove background image.' });
+      return res.status(500).json({ success: false, error: publicError(err, 'Failed to remove background image.') });
     }
   });
 

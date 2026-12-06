@@ -1,7 +1,11 @@
+import { publicError, requireAuth } from '../../server/security.js';
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
+
+  const claims = requireAuth(req, res);
+  if (!claims) return;
 
   try {
     const { botToken, chatId, text, parseMode = 'HTML' } = req.body || {};
@@ -44,6 +48,6 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({ success: true, messageId: result.result?.message_id });
   } catch (err: any) {
     console.error('Vercel Telegram send error:', err);
-    return res.status(500).json({ success: false, error: err.message || 'Server error' });
+    return res.status(500).json({ success: false, error: publicError(err, 'Server error') });
   }
 }

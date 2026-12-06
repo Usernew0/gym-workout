@@ -1,7 +1,11 @@
+import { publicError, requireAuth } from '../../server/security.js';
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
+
+  const claims = requireAuth(req, res, { admin: true });
+  if (!claims) return;
 
   try {
     const { botToken } = req.body || {};
@@ -95,6 +99,6 @@ export default async function handler(req: any, res: any) {
     });
   } catch (err: any) {
     console.error('Vercel Get updates error:', err);
-    return res.status(500).json({ success: false, error: err.message || 'Error fetching updates' });
+    return res.status(500).json({ success: false, error: publicError(err, 'Error fetching updates') });
   }
 }

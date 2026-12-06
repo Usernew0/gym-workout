@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { getAdminDb } from './firestoreAdmin.js';
 import type { WorkoutPlan } from '../src/types';
 import { exportWorkoutPlanToPdfBuffer } from '../src/lib/workoutPdfExport';
 import { exportWorkoutPlanToExcelBuffer } from '../src/lib/workoutExcelExport';
@@ -155,6 +156,18 @@ function decodeFirestoreDoc(doc: any): Record<string, any> | null {
 }
 
 export async function fetchFirestoreTelegramConfig(): Promise<FirestoreTelegramConfigRecord | null> {
+  // Preferred path: firebase-admin (works once the Firestore rules stop allowing public reads).
+  try {
+    const db = await getAdminDb();
+    if (db) {
+      const snap = await db.collection('adminSettings').doc('telegramConfig').get();
+      const cfg = snap.exists ? snap.data()?.telegramConfig : null;
+      if (cfg && typeof cfg === 'object') return cfg as FirestoreTelegramConfigRecord;
+      return null;
+    }
+  } catch {
+    // fall through to the public REST read
+  }
   try {
     const projectId = getFirebaseProjectId();
     const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/adminSettings/telegramConfig`;
@@ -173,6 +186,17 @@ export async function fetchFirestoreTelegramConfig(): Promise<FirestoreTelegramC
 
 export async function fetchFirestoreUserAccounts(): Promise<FirestoreUserRecord[]> {
   try {
+    const db = await getAdminDb();
+    if (db) {
+      const snap = await db.collection('userAccounts').limit(300).get();
+      return snap.docs
+        .map((d: any) => ({ ...(d.data() || {}), id: d.data()?.id || d.id }))
+        .filter((d: any) => Boolean(d && d.username));
+    }
+  } catch {
+    // fall through to the public REST read
+  }
+  try {
     const projectId = getFirebaseProjectId();
     const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/userAccounts?pageSize=200`;
     const res = await fetch(url);
@@ -188,6 +212,17 @@ export async function fetchFirestoreUserAccounts(): Promise<FirestoreUserRecord[
 }
 
 export async function fetchFirestoreWorkoutPlans(): Promise<FirestoreWorkoutPlanRecord[]> {
+  try {
+    const db = await getAdminDb();
+    if (db) {
+      const snap = await db.collection('workoutPlans').limit(300).get();
+      return snap.docs
+        .map((d: any) => ({ ...(d.data() || {}), id: d.data()?.id || d.id }))
+        .filter((d: any) => Boolean(d && d.title));
+    }
+  } catch {
+    // fall through to the public REST read
+  }
   try {
     const projectId = getFirebaseProjectId();
     const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/workoutPlans?pageSize=200`;

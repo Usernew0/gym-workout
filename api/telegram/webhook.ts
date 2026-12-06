@@ -1,3 +1,4 @@
+import { verifyTelegramWebhook } from '../../server/security.js';
 import {
   fetchFirestoreTelegramConfig,
   replyToTelegramMessage,
@@ -6,6 +7,10 @@ import {
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
+  }
+
+  if (!verifyTelegramWebhook(req)) {
+    return res.status(401).json({ ok: false, error: 'Unauthorized' });
   }
 
   try {
@@ -37,6 +42,6 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({ ok: true, received: true, chatId, username: tgUsername, text });
   } catch (err: any) {
     console.error('Vercel Telegram webhook handler error:', err);
-    return res.status(200).json({ ok: true, error: err.message });
+    return res.status(200).json({ ok: true });
   }
 }
