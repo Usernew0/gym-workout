@@ -967,15 +967,32 @@ export async function syncAllDataToSupabase(seedData?: {
       getFirestoreActivityLogs()
     ]);
 
+    // The published rules let a session read only its own account document, so an
+    // admin's client read of userAccounts comes back empty. Fall back to the server
+    // list, which checks the admin claim, so the count and the Supabase upsert
+    // reflect the real members instead of zero.
+    let users = fsUsers;
+    if (!users.length) {
+      try {
+        const res = await authFetch('/api/admin/account-list');
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.success && Array.isArray(data.accounts)) {
+          users = data.accounts as typeof fsUsers;
+        }
+      } catch {
+        // keep the empty list rather than failing the whole sync
+      }
+    }
+
     if (!hasSupabase) {
-      summary.userAccountsSynced = fsUsers.length;
+      summary.userAccountsSynced = users.length;
       summary.adminSettingsSynced = fsSettings.length;
       summary.workoutPlansSynced = fsWorkouts.length;
       summary.activityLogsSynced = fsLogs.length;
       return summary;
     }
 
-    for (const u of fsUsers) {
+    for (const u of users) {
       const res = await safeUpsert('user_accounts', mapToDb(u), 'id');
       if (res.success) {
         summary.userAccountsSynced++;
