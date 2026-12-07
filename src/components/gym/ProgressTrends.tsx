@@ -39,7 +39,7 @@ const emptyBox = (text: string, hint: string) => (
  * (plan.exerciseLogs / plan.progress), so it works offline and adds no reads.
  */
 export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
-  const { t } = useLang();
+  const { t, rtl } = useLang();
   const weeks = Math.max(1, plan.weeks || 1);
   const displayUnit: WeightUnit = plan.defaultWeightUnit || 'kg';
   const fromKg = (kg: number) => (displayUnit === 'lbs' ? kg * LBS_PER_KG : kg);
@@ -66,7 +66,7 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
 
       const done = (plan.progress?.[key] || []).length;
       return {
-        week: `W${i + 1}`,
+        week: rtl ? String(i + 1) : `W${i + 1}`,
         volume: Math.round(fromKg(volumeKg)),
         sets,
         topSet: Math.round(fromKg(topKg) * 10) / 10,
@@ -113,7 +113,7 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
         }
       });
       return {
-        week: `W${i + 1}`,
+        week: rtl ? String(i + 1) : `W${i + 1}`,
         // A week with nothing logged is a gap in the line, not a drop to zero.
         topSet: topKg > 0 ? Math.round(fromKg(topKg) * 10) / 10 : null,
         reps,
@@ -161,7 +161,7 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
                 <Tooltip
                   contentStyle={tooltipStyle}
                   formatter={(val: unknown) => [`${val} ${displayUnit}`, t('trends.volume')]}
-                  labelFormatter={(label) => `Week ${String(label).replace('W', '')}`}
+                  labelFormatter={(label) => (rtl ? `${t('progress.week')} ${String(label).replace('W', '')}` : `Week ${String(label).replace('W', '')}`)}
                 />
                 <Bar dataKey="volume" fill="#ef4444" radius={[6, 6, 0, 0]} />
               </BarChart>
@@ -209,7 +209,7 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
                       `${val} ${displayUnit}${item?.payload?.reps ? ` × ${item.payload.reps}` : ''}`,
                       t('trends.topSet'),
                     ]}
-                    labelFormatter={(label) => `Week ${String(label).replace('W', '')}`}
+                    labelFormatter={(label) => (rtl ? `${t('progress.week')} ${String(label).replace('W', '')}` : `Week ${String(label).replace('W', '')}`)}
                   />
                   <Line
                     type="monotone"
