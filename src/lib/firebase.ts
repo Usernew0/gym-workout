@@ -1,5 +1,12 @@
 import { initializeApp } from 'firebase/app';
-import { initializeFirestore, doc, getDocFromServer, setLogLevel } from 'firebase/firestore';
+import {
+  initializeFirestore,
+  doc,
+  getDocFromServer,
+  setLogLevel,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getAuth, signInWithCustomToken, signOut } from 'firebase/auth';
 import config from '../../firebase-applet-config.json';
@@ -73,6 +80,10 @@ export const firebaseStorage = getStorage(app);
 // This prevents intermediate proxies/sandboxes from abruptly severing the hanging GET connection,
 // completely eliminating WebChannel "RPC 'Listen' stream transport errored" warnings.
 export const db = initializeFirestore(app, {
+  // IndexedDB persistence: a set logged in a basement with no signal is written to the
+  // device first and synced when the connection comes back, instead of failing and being
+  // dropped. Multiple tabs share one cache so they cannot fight over the lease.
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
   experimentalForceLongPolling: true,
   experimentalLongPollingOptions: {
     timeoutSeconds: 15

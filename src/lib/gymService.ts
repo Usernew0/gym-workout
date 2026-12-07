@@ -23,14 +23,38 @@ export function newId(prefix = 'wp'): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
+export interface WorkoutPlansSyncState {
+  /** true while the listener is answering from the local cache (offline or not yet caught up). */
+  fromCache: boolean;
+  /** true while a write of ours is still queued for the server. */
+  pendingWrites: boolean;
+}
+
+const syncStateListeners = new Set<(state: WorkoutPlansSyncState) => void>();
+
+/** Lets the UI show "saved on this device, waiting to sync" instead of guessing. */
+export function onWorkoutPlansSyncState(
+  listener: (state: WorkoutPlansSyncState) => void
+): () => void {
+  syncStateListeners.add(listener);
+  return () => {
+    syncStateListeners.delete(listener);
+  };
+}
+
 export function subscribeToWorkoutPlans(callback: (plans: WorkoutPlan[]) => void): () => void {
   let unsubscribe = () => {};
   try {
     unsubscribe = onSnapshot(
       collection(db, 'workoutPlans'),
+      { includeMetadataChanges: true },
       (snapshot) => {
         const list: WorkoutPlan[] = [];
         snapshot.forEach((d) => list.push(d.data() as WorkoutPlan));
+        const meta = (snapshot.metadata || {}) as { fromCache?: boolean; hasPendingWrites?: boolean };
+        syncStateListeners.forEach((listener) =>
+          listener({ fromCache: Boolean(meta.fromCache), pendingWrites: Boolean(meta.hasPendingWrites) })
+        );
         callback(list);
       },
       (error) => {

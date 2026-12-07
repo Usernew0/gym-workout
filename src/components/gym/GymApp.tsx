@@ -9,7 +9,7 @@ import {
   ChevronDown, ChevronUp, Plus, Minus, Zap, Pencil,
   FileSpreadsheet, Maximize2, ShieldCheck, Loader2, Download,
   User, KeyRound, Eye, EyeOff, Send, ShieldAlert, AlertCircle, Bell,
-  Droplets, RotateCcw, Clock, Timer, Volume2, Scale, Image as ImageIcon, Layers, Search
+  Droplets, RotateCcw, Clock, Timer, Volume2, Scale, Image as ImageIcon, Layers, Search, CloudOff
 } from 'lucide-react';
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip
@@ -20,6 +20,7 @@ import {
 } from '../../types';
 import {
   subscribeToWorkoutPlans,
+  onWorkoutPlansSyncState,
   saveWorkoutPlanDoc,
   deleteWorkoutPlanDoc,
   mergeUpdatedWorksheetIntoPlan,
@@ -971,6 +972,30 @@ export const GymApp: React.FC<GymAppProps> = ({
   const [sessionNoteEnabledOverrides, setSessionNoteEnabledOverrides] = useState<Record<string, boolean>>({});
   const [sessionNoteDrafts, setSessionNoteDrafts] = useState<Record<string, string>>({});
   const [savedNoticeId, setSavedNoticeId] = useState<string | null>(null);
+  // A write can land in the local cache while the phone has no signal. That is a queued
+  // save, not a saved one, so it gets its own badge and a banner instead of a green tick.
+  const [queuedNoticeId, setQueuedNoticeId] = useState<string | null>(null);
+  const [saveFailure, setSaveFailure] = useState<{ message: string; retry: () => void } | null>(null);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine
+  );
+  const [planSyncState, setPlanSyncState] = useState<{ fromCache: boolean; pendingWrites: boolean }>({
+    fromCache: false,
+    pendingWrites: false,
+  });
+
+  useEffect(() => {
+    const goOnline = () => setIsOnline(true);
+    const goOffline = () => setIsOnline(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    const unsubscribeSyncState = onWorkoutPlansSyncState(setPlanSyncState);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+      unsubscribeSyncState();
+    };
+  }, []);
 
   // Auto-complete exercise celebration animation state & manual check/uncheck override tracking
   const manuallyUncheckedRef = useRef<Set<string>>(new Set());
@@ -1742,8 +1767,17 @@ export const GymApp: React.FC<GymAppProps> = ({
 
     try {
       await saveWorkoutPlanDoc(nextPlan);
-      setSavedNoticeId(ex.id);
-      setTimeout(() => setSavedNoticeId(prev => (prev === ex.id ? null : prev)), 2000);
+      setSaveFailure(null);
+      const offlineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+      if (offlineNow) {
+        setSavedNoticeId(null);
+        setQueuedNoticeId(ex.id);
+        setTimeout(() => setQueuedNoticeId(prev => (prev === ex.id ? null : prev)), 4000);
+      } else {
+        setQueuedNoticeId(null);
+        setSavedNoticeId(ex.id);
+        setTimeout(() => setSavedNoticeId(prev => (prev === ex.id ? null : prev)), 2000);
+      }
       if (shouldAutoCheck) {
         triggerExerciseCompleteCelebration(dKey);
       } else if (shouldAutoUncheck) {
@@ -1751,6 +1785,14 @@ export const GymApp: React.FC<GymAppProps> = ({
       }
     } catch (err) {
       console.warn('Failed to save exercise sets:', err);
+      setSavedNoticeId(null);
+      setQueuedNoticeId(null);
+      setSaveFailure({
+        message: `Your sets for ${ex.name || 'this exercise'} were not saved.`,
+        retry: () => {
+          void saveExerciseSets(plan, wk, ex, cleanedEntries);
+        },
+      });
     }
   };
 
@@ -3077,7 +3119,19 @@ export const GymApp: React.FC<GymAppProps> = ({
       ? current.filter((id) => id !== exerciseId)
       : [...current, exerciseId];
     const next: WorkoutPlan = { ...plan, progress: { ...(plan.progress || {}), [key]: updated } };
-    saveWorkoutPlanDoc(next).catch((err) => console.warn('Failed to save progress to Firestore:', err));
+    saveWorkoutPlanDoc(next)
+      .then(() => setSaveFailure(null))
+      .catch((err) => {
+        console.warn('Failed to save progress to Firestore:', err);
+        setSaveFailure({
+          message: 'That tick was not saved.',
+          retry: () => {
+            saveWorkoutPlanDoc(next)
+              .then(() => setSaveFailure(null))
+              .catch((retryErr) => console.warn('Retry failed for the progress save:', retryErr));
+          },
+        });
+      });
   };
 
   const confirmDeletePlan = async () => {
@@ -5683,6 +5737,11 @@ export const GymApp: React.FC<GymAppProps> = ({
                             <Check className="w-3 h-3" /> Saved
                           </span>
                         )}
+                        {queuedNoticeId === ex.id && (
+                          <span className="text-[10px] font-mono text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                            <CloudOff className="w-3 h-3" /> Saved on device
+                          </span>
+                        )}
                       </div>
 
                       {isCelebrating && justCompletedMotivation && (
@@ -7725,6 +7784,32 @@ export const GymApp: React.FC<GymAppProps> = ({
       {/* Content */}
         <main className="relative z-10 flex-1 overflow-y-auto overscroll-contain">
           <div className="max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-8">
+          {(saveFailure || !isOnline || planSyncState.pendingWrites) && (
+            <div className="mb-3">
+              {saveFailure ? (
+                <div className="flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-950/60 px-3 py-2.5">
+                  <AlertCircle className="w-4 h-4 text-rose-300 mt-0.5 shrink-0" />
+                  <div className="flex-1">
+                    <p className="text-xs font-bold text-rose-100">Not saved</p>
+                    <p className="text-[13px] text-rose-200/90">{saveFailure.message}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => saveFailure.retry()}
+                    className="rounded-lg bg-rose-600 hover:bg-rose-500 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-amber-500/40 bg-amber-950/40 px-3 py-2 text-[13px] text-amber-100">
+                  {isOnline
+                    ? 'Saving… your sets are on this device and will reach the server in a moment.'
+                    : 'You are offline. Sets are saved on this device and will sync when you are back online.'}
+                </div>
+              )}
+            </div>
+          )}
           {activeTab === 'dashboard' && renderDashboard()}
           {activeTab === 'workouts' && renderWorkoutsWorkspace(true, true)}
           {activeTab === 'weight' && renderBodyWeight()}
