@@ -709,22 +709,32 @@ export async function runCopyStep(body: any): Promise<Result> {
         run.tableIndex++;
         continue;
       }
+      let batchFailures = 0;
       for (const item of batch) {
         const outcome = await writeOne(state.table, item.id, item.payload);
         processed++;
         if (outcome === 'written') state.written++;
         else if (outcome === 'skipped') state.skipped++;
-        else state.failed++;
+        else {
+          state.failed++;
+          batchFailures++;
+        }
         if (outcome !== 'failed') state.cursor = item.id;
         if (processed >= batchSize) break;
+      }
+      // Nothing in this batch could be written: stop instead of spinning on the same rows.
+      if (batchFailures === batch.length) {
+        run.status = 'failed';
+        errors.push(`stopped: every document in the ${state.table} batch failed, cursor left at ${state.cursor || 'start'}`);
+        break;
       }
     }
   } catch (err: any) {
     errors.push(`batch: ${String(err?.message || err).slice(0, 160)}`);
   }
 
-  const finished = run.tableIndex >= tables.length;
-  run.status = finished ? 'done' : 'running';
+  const finished = run.tableIndex >= tables.length || run.status === 'failed';
+  run.status = run.status === 'failed' ? 'failed' : finished ? 'done' : 'running';
   run.errors = errors.slice(-40);
   run.updatedAt = new Date().toISOString();
   await db.collection(RUN_COLLECTION).doc(run.id).set(run, { merge: true });
@@ -746,5 +756,5 @@ export async function runCopyStep(body: any): Promise<Result> {
     { written: 0, skipped: 0, failed: 0 }
   );
 
-  return { status: 200, json: { success: true, finished, run, totals, batchSize } };
+  return { status: 200, json: { success: run.status !== 'failed', finished, failed: run.status === 'failed', run, totals, batchSize } };
 }
