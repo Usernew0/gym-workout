@@ -18,6 +18,7 @@ import {
 } from '../../lib/sheetParser';
 import { exportWorkoutPlanToPdf } from '../../lib/workoutPdfExport';
 import { SheetUploader } from './SheetUploader';
+import CoachAdherence from './CoachAdherence';
 
 interface AdminWorkoutManagerProps {
   userAccounts: UserAccount[];
@@ -328,6 +329,12 @@ export const AdminWorkoutManager: React.FC<AdminWorkoutManagerProps> = ({ userAc
 
   return (
     <div className="space-y-5">
+      <CoachAdherence
+        plans={plans}
+        userAccounts={userAccounts}
+        activeMember={filterUser}
+        onSelectMember={setFilterUser}
+      />
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-neutral-900 border border-white/10 text-xs text-neutral-300">
