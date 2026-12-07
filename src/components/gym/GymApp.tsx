@@ -1297,6 +1297,30 @@ export const GymApp: React.FC<GymAppProps> = ({
   // Inline WebView video player state (plays directly inside exercise card)
   const [inlineVideoExId, setInlineVideoExId] = useState<string | null>(null);
 
+
+  // Exercise cards start collapsed; which ones are open is remembered per member for the session.
+  const openExStorageKey = () => `gymworkout_open_ex_${String(currentUser || 'member').toLowerCase().trim()}`;
+  const [openExerciseIds, setOpenExerciseIds] = useState<string[]>(() => {
+    try {
+      const raw = sessionStorage.getItem(`gymworkout_open_ex_${String((typeof localStorage !== 'undefined' && localStorage.getItem('love_app_username')) || 'member').toLowerCase().trim()}`);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [openHistoryIds, setOpenHistoryIds] = useState<string[]>([]);
+  const toggleHistoryOpen = (id: string) =>
+    setOpenHistoryIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
+  const isExerciseOpen = (id: string) => openExerciseIds.includes(id);
+  const toggleExerciseOpen = (id: string) => {
+    setOpenExerciseIds(prev => {
+      const next = prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id];
+      try { sessionStorage.setItem(openExStorageKey(), JSON.stringify(next)); } catch { /* private mode */ }
+      return next;
+    });
+  };
+
   // Full Worksheet Modifier state (edits plan & rows or re-imports file without losing saved logs/history)
   const worksheetFileInputRef = useRef<HTMLInputElement>(null);
   const [worksheetEditPlanId, setWorksheetEditPlanId] = useState<string | null>(null);
@@ -5749,8 +5773,18 @@ export const GymApp: React.FC<GymAppProps> = ({
                             <CloudOff className="w-3 h-3" /> Saved on device
                           </span>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => toggleExerciseOpen(ex.id)}
+                          aria-expanded={isExerciseOpen(ex.id)}
+                          aria-label={isExerciseOpen(ex.id) ? `Collapse ${ex.name}` : `Expand ${ex.name}`}
+                          className="ml-auto text-neutral-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2 py-0.5 inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          {isExerciseOpen(ex.id) ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                        </button>
                       </div>
 
+                      {isExerciseOpen(ex.id) && (<>
                       {isCelebrating && justCompletedMotivation && (
                         <div className="-ml-9 sm:ml-0 flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-100 animate-motivation-slide">
                           <Trophy className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -6217,10 +6251,16 @@ export const GymApp: React.FC<GymAppProps> = ({
                         return (
                           <div className="-ml-9 sm:ml-0 rounded-xl border border-indigo-500/20 bg-indigo-950/15 p-3 space-y-2">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-300">
+                              <button
+                                type="button"
+                                onClick={() => toggleHistoryOpen(ex.id)}
+                                aria-expanded={openHistoryIds.includes(ex.id)}
+                                className={`flex items-center gap-1.5 text-xs font-bold text-indigo-300 cursor-pointer ${rtl ? '' : 'uppercase tracking-wider'}`}
+                              >
                                 <History className="w-3.5 h-3.5 text-indigo-400" />
                                 <span>{t('sheet.history')}</span>
-                              </div>
+                                {openHistoryIds.includes(ex.id) ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                              </button>
                               {hasAnyHistoryRpe && (
                                 <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-neutral-400">
                                   <span className="inline-flex items-center gap-1">
@@ -6238,6 +6278,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                 </div>
                               )}
                             </div>
+                            {openHistoryIds.includes(ex.id) && (
                             <div className="space-y-1.5">
                               {weeklyHistory.map((rec, rIdx) => (
                                 <div
@@ -6288,14 +6329,16 @@ export const GymApp: React.FC<GymAppProps> = ({
                                 </div>
                               ))}
                             </div>
+                            )}
                           </div>
                         );
                       })()}
+                      </>)}
                       </div>  
                    </div>
 
                   {/* Right: VIDEO THUMBNAIL CARD (Opens inline WebView player directly on page) */}
-                  {videoInfo && (
+                  {isExerciseOpen(ex.id) && videoInfo && (
                     <div className="hidden sm:block w-44 shrink-0 space-y-1.5">
                       <button
                         type="button"
@@ -6350,7 +6393,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 </div>
 
                 {/* INLINE IN-PAGE WEBVIEW VIDEO PLAYER (YOUTUBE / VIMEO / DRIVE / DIRECT) */}
-                {videoInfo && inlineVideoExId === ex.id && (
+                {isExerciseOpen(ex.id) && videoInfo && inlineVideoExId === ex.id && (
                   <div className="mt-3 rounded-xl border border-red-500/35 bg-black overflow-hidden shadow-xl">
                     <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-neutral-950 border-b border-white/10">
                       <div className="flex items-center gap-2 min-w-0">
