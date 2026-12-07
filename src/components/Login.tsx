@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Heart, Lock, User, Sparkles, KeyRound, ShieldAlert, ShieldCheck, Dumbbell } from 'lucide-react';
+import { Heart, Lock, User, Sparkles, KeyRound, ShieldAlert, ShieldCheck, Dumbbell, Eye, EyeOff } from 'lucide-react';
 import { UserAccount, AdminSetting } from '../types';
 import { getClientIp, isUnusualAccessHour } from '../utils/crypto';
 import { apiLogin, apiVerify2FA, LoginResponse } from '../lib/authClient';
@@ -23,6 +23,7 @@ interface TwoFactorPendingAccount {
 export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, adminSettings, logoutMessage }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [quoteIndex, setQuoteIndex] = useState(0);
@@ -301,7 +302,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
               
               {/* Username Input */}
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-red-200/80 tracking-wide uppercase block">
+                <label htmlFor="login-username" className="text-xs font-semibold text-red-200/80 tracking-wide uppercase block">
                   Username
                 </label>
                 <div className="relative">
@@ -309,7 +310,14 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
                     <User className="w-4 h-4" />
                   </div>
                   <input
+                    id="login-username"
+                    name="username"
                     type="text"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="next"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     className="w-full bg-neutral-950/80 border border-white/10 rounded-2xl pl-10 pr-4 py-3 text-white placeholder-neutral-500 focus:outline-none focus:border-red-500/60 focus:ring-2 focus:ring-red-500/20 transition-all font-sans"
@@ -321,7 +329,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
 
               {/* Password Input */}
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-red-200/80 tracking-wide uppercase block">
+                <label htmlFor="login-password" className="text-xs font-semibold text-red-200/80 tracking-wide uppercase block">
                   Password
                 </label>
                 <div className="relative">
@@ -329,13 +337,26 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
                     <KeyRound className="w-4 h-4" />
                   </div>
                   <input
-                    type="password"
+                    id="login-password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    enterKeyHint="go"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-neutral-950/80 border border-white/10 rounded-2xl pl-10 pr-4 py-3 text-white placeholder-neutral-500 focus:outline-none focus:border-red-500/60 focus:ring-2 focus:ring-red-500/20 transition-all font-sans"
+                    className="w-full bg-neutral-950/80 border border-white/10 rounded-2xl pl-10 pr-12 py-3 text-white placeholder-neutral-500 focus:outline-none focus:border-red-500/60 focus:ring-2 focus:ring-red-500/20 transition-all font-sans"
                     placeholder="••••••••"
                     disabled={isSubmitting}
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showPassword}
+                    className="absolute inset-y-0 right-0 px-3.5 flex items-center text-neutral-400 hover:text-red-300 transition-colors"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
               </div>
 
