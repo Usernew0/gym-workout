@@ -1,5 +1,6 @@
 import { apiChangePassword, authFetch } from '../../lib/authClient';
 import ProgressTrends from './ProgressTrends';
+import { useLang } from '../../lib/lang';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import confetti from 'canvas-confetti';
@@ -10,7 +11,7 @@ import {
   ChevronDown, ChevronUp, Plus, Minus, Zap, Pencil,
   FileSpreadsheet, Maximize2, ShieldCheck, Loader2, Download,
   User, KeyRound, Eye, EyeOff, Send, ShieldAlert, AlertCircle, Bell,
-  Droplets, RotateCcw, Clock, Timer, Volume2, Scale, Image as ImageIcon, Layers, Search, CloudOff
+  Droplets, RotateCcw, Clock, Timer, Volume2, Scale, Image as ImageIcon, Layers, Search, CloudOff, Globe
 } from 'lucide-react';
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip
@@ -853,6 +854,7 @@ export const GymApp: React.FC<GymAppProps> = ({
   const [activeTab, setActiveTab] = useState<GymTab>('dashboard');
   const [plans, setPlans] = useState<WorkoutPlan[]>([]);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  const { t, lang, toggleLang } = useLang();
   const [selectedWeek, setSelectedWeek] = useState(1);
   const [selectedDayFilter, setSelectedDayFilter] = useState<string>('ALL');
   const [exerciseSearchQuery, setExerciseSearchQuery] = useState('');
@@ -7087,7 +7089,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
   const renderProgress = () => (
     <div className="space-y-4">
-      <h2 className="text-sm font-bold text-white uppercase tracking-wider">Progress Overview</h2>
+      <h2 className="text-sm font-bold text-white uppercase tracking-wider">{t('progress.title')}</h2>
       {myPlans.length === 0 ? (
         <EmptyPlans onUpload={() => setActiveTab('upload')} />
       ) : (
@@ -7760,12 +7762,21 @@ export const GymApp: React.FC<GymAppProps> = ({
               <span className="max-w-[120px] truncate">{resolvedDisplayName}</span>
             </button>
             <button
+              onClick={toggleLang}
+              aria-label={lang === 'ar' ? 'Switch to English' : 'التبديل إلى العربية'}
+              title={lang === 'ar' ? 'Switch to English' : 'التبديل إلى العربية'}
+              className="h-10 px-2.5 inline-flex items-center justify-center gap-1.5 rounded-xl bg-neutral-900 border border-white/10 hover:border-red-500/40 text-xs font-semibold text-neutral-200 cursor-pointer"
+            >
+              <Globe className="w-4 h-4" />
+              <span className="hidden sm:inline">{lang === 'ar' ? 'EN' : 'ع'}</span>
+            </button>
+            <button
               onClick={onLogout}
-              aria-label="Logout"
+              aria-label={t('nav.logout')}
               className="h-10 w-10 sm:w-auto sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-xl bg-neutral-900 border border-white/10 hover:border-red-500/40 text-xs font-semibold text-neutral-200 cursor-pointer"
             >
               <LogOut className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-              <span className="hidden sm:inline">Logout</span>
+              <span className="hidden sm:inline">{t('nav.logout')}</span>
             </button>
           </div>
         </div>
@@ -7783,7 +7794,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     : 'border-transparent text-neutral-500 hover:text-neutral-300'
                 }`}
               >
-                <tab.icon className="w-4 h-4" /> {tab.label}
+                <tab.icon className="w-4 h-4" /> {t(`nav.${tab.id}`)}
               </button>
             ))}
           </div>
@@ -7865,7 +7876,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               >
                 {active && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-red-500" />}
                 <tab.icon className={`w-5 h-5 ${active ? 'text-red-400' : 'text-neutral-500'}`} />
-                <span className={active ? 'text-red-300' : 'text-neutral-500'}>{tab.short}</span>
+                <span className={active ? 'text-red-300' : 'text-neutral-500'}>{t(`nav.${tab.id}`)}</span>
               </button>
             );
           })}

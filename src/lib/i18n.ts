@@ -1,0 +1,129 @@
+/**
+ * Language support: English and Arabic, with the layout mirrored for Arabic.
+ *
+ * Every string the app shows is looked up here by key. Screens that are not
+ * translated yet fall back to their English text, so adding a language never
+ * leaves a blank label on screen.
+ */
+export type Lang = 'en' | 'ar';
+
+export const LANG_STORAGE_KEY = 'love_app_lang';
+
+export const LANGS: { id: Lang; label: string; native: string }[] = [
+  { id: 'en', label: 'English', native: 'English' },
+  { id: 'ar', label: 'Arabic', native: 'العربية' },
+];
+
+type Entry = { en: string; ar: string };
+
+export const strings: Record<string, Entry> = {
+  // Login screen
+  'login.tagline': { en: 'Train Hard · Track Everything', ar: 'تدرّب بجد · تابع كل حاجة' },
+  'login.username': { en: 'Username', ar: 'اسم المستخدم' },
+  'login.password': { en: 'Password', ar: 'كلمة المرور' },
+  'login.usernamePlaceholder': { en: 'e.g. username', ar: 'مثال: username' },
+  'login.showPassword': { en: 'Show password', ar: 'إظهار كلمة المرور' },
+  'login.hidePassword': { en: 'Hide password', ar: 'إخفاء كلمة المرور' },
+  'login.submit': { en: 'Enter the Gym', ar: 'ادخل الجيم' },
+  'login.forgot': { en: 'Forgot your password?', ar: 'نسيت كلمة المرور؟' },
+  'login.forgotHelp': {
+    en: 'Enter your username. The gym gets a request and sets a new password for you.',
+    ar: 'اكتب اسم المستخدم. الطلب هيوصل للجيم وهيحدد لك كلمة مرور جديدة.',
+  },
+  'login.forgotPlaceholder': { en: 'Your username', ar: 'اسم المستخدم بتاعك' },
+  'login.forgotAria': { en: 'Username for the password request', ar: 'اسم المستخدم لطلب كلمة المرور' },
+  'login.sendRequest': { en: 'Send request', ar: 'أرسل الطلب' },
+  'login.sending': { en: 'Sending…', ar: 'جاري الإرسال…' },
+  'login.requestSent': {
+    en: 'Request sent. The gym will set a new password for you, then you can sign in with it.',
+    ar: 'تم إرسال الطلب. الجيم هيحدد لك كلمة مرور جديدة وبعدها تقدر تدخل بيها.',
+  },
+  'login.language': { en: 'Language', ar: 'اللغة' },
+
+  // App shell
+  'nav.dashboard': { en: 'Dashboard', ar: 'الرئيسية' },
+  'nav.workouts': { en: 'My Workouts', ar: 'تماريني' },
+  'nav.weight': { en: 'Body Weight', ar: 'وزن الجسم' },
+  'nav.upload': { en: 'Upload Sheet', ar: 'رفع شيت' },
+  'nav.progress': { en: 'Progress', ar: 'التقدم' },
+  'nav.profile': { en: 'Profile', ar: 'الملف الشخصي' },
+  'nav.logout': { en: 'Logout', ar: 'خروج' },
+
+  // Progress page
+  'progress.title': { en: 'Progress Overview', ar: 'نظرة على التقدم' },
+  'trends.volume': { en: 'Volume', ar: 'الحجم' },
+  'trends.setsLogged': { en: 'Sets logged', ar: 'المجموعات المسجلة' },
+  'trends.avgCompletion': { en: 'Avg completion', ar: 'متوسط الإنجاز' },
+  'trends.bestWeek': { en: 'Best week', ar: 'أفضل أسبوع' },
+  'trends.weeklyVolume': { en: 'Weekly volume', ar: 'الحجم الأسبوعي' },
+  'trends.topSetPerWeek': { en: 'Top set per week', ar: 'أعلى مجموعة كل أسبوع' },
+  'trends.topSet': { en: 'Top set', ar: 'أعلى مجموعة' },
+  'trends.noSets': { en: 'No sets logged yet', ar: 'لسه مفيش مجموعات مسجلة' },
+  'trends.noSetsHint': {
+    en: 'Log your sets during a workout and the weekly trend builds itself.',
+    ar: 'سجّل مجموعاتك أثناء التمرين والرسم الأسبوعي هيتبني لوحده.',
+  },
+  'trends.noWeight': { en: 'No weight logged for this exercise', ar: 'مفيش أوزان مسجلة للتمرين ده' },
+  'trends.noWeightHint': {
+    en: 'Log a weight and reps on any set to see it here.',
+    ar: 'سجّل وزن وعدّات في أي مجموعة وهتشوفها هنا.',
+  },
+
+  // Coach adherence
+  'coach.title': { en: 'Coach adherence', ar: 'متابعة المدرب' },
+  'coach.subtitle': {
+    en: 'Sets logged in the last 7 days against the sets each member\'s own plan asks for in a week.',
+    ar: 'المجموعات المسجلة في آخر ٧ أيام مقابل اللي خطة كل عضو بتطلبه في الأسبوع.',
+  },
+  'coach.nudge': { en: 'member needs a nudge', ar: 'عضو محتاج متابعة' },
+  'coach.nudgePlural': { en: 'members need a nudge', ar: 'أعضاء محتاجين متابعة' },
+  'coach.allGood': { en: 'Everyone is on their plan.', ar: 'كل الأعضاء ماشيين على خطتهم.' },
+  'coach.member': { en: 'Member', ar: 'العضو' },
+  'coach.status': { en: 'Status', ar: 'الحالة' },
+  'coach.sets7': { en: '7-day sets', ar: 'مجموعات ٧ أيام' },
+  'coach.adherence': { en: 'Adherence', ar: 'الالتزام' },
+  'coach.planDone': { en: 'Plan done', ar: 'إنجاز الخطة' },
+  'coach.lastLogged': { en: 'Last logged', ar: 'آخر تسجيل' },
+  'coach.noMembers': { en: 'No members yet', ar: 'لسه مفيش أعضاء' },
+  'coach.onTrack': { en: 'On track', ar: 'ملتزم' },
+  'coach.slipping': { en: 'Slipping', ar: 'بيتأخر' },
+  'coach.behind': { en: 'Behind', ar: 'متأخر' },
+  'coach.inactive': { en: 'Inactive', ar: 'متوقف' },
+  'coach.noPlan': { en: 'No plan', ar: 'مفيش خطة' },
+  'coach.never': { en: 'never', ar: 'أبدًا' },
+  'coach.today': { en: 'today', ar: 'النهاردة' },
+  'coach.yesterday': { en: 'yesterday', ar: 'امبارح' },
+  'coach.daysAgo': { en: 'd ago', ar: ' يوم' },
+};
+
+export function readStoredLang(): Lang {
+  try {
+    const raw = (typeof localStorage !== 'undefined' ? localStorage.getItem(LANG_STORAGE_KEY) : null) || '';
+    return raw === 'ar' ? 'ar' : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
+export function storeLang(lang: Lang) {
+  try {
+    localStorage.setItem(LANG_STORAGE_KEY, lang);
+  } catch {
+    // storage can be unavailable in private mode; the toggle still works for the session
+  }
+}
+
+export const isRtl = (lang: Lang) => lang === 'ar';
+
+/** Mirrors the whole document, so every `dir`-aware style and the browser follow along. */
+export function applyDocumentLang(lang: Lang) {
+  if (typeof document === 'undefined') return;
+  document.documentElement.lang = lang;
+  document.documentElement.dir = isRtl(lang) ? 'rtl' : 'ltr';
+}
+
+export function translate(lang: Lang, key: string): string {
+  const entry = strings[key];
+  if (!entry) return key;
+  return entry[lang] || entry.en;
+}

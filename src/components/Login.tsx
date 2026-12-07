@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Heart, Lock, User, Sparkles, KeyRound, ShieldAlert, ShieldCheck, Dumbbell, Eye, EyeOff } from 'lucide-react';
+import { Heart, Lock, User, Sparkles, KeyRound, ShieldAlert, ShieldCheck, Dumbbell, Eye, EyeOff, Globe } from 'lucide-react';
 import { UserAccount, AdminSetting } from '../types';
 import { getClientIp, isUnusualAccessHour } from '../utils/crypto';
 import { apiLogin, apiRequestPasswordReset, apiVerify2FA, LoginResponse } from '../lib/authClient';
 import { logActivity } from '../lib/syncService';
 import { TwoFactorAuthStep } from './TwoFactorAuthStep';
+import { useLang } from '../lib/lang';
 
 interface LoginProps {
   onLoginSuccess: (username: string, session: LoginResponse) => void;
@@ -55,6 +56,15 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
     "“Sweat is just fat crying. Show up and train.”",
     "“Strength doesn’t come from what you can do. It comes from overcoming what you couldn’t.”"
   ];
+
+  const loveQuotesAr = [
+    "التمرين الوحيد الوحش هو اللي معملتوش.",
+    "الالتزام إنك تختار بين اللي عايزه دلوقتي واللي عايزه أكتر.",
+    "العرق مش تعب، ده شغل. انزل واتمرن.",
+    "القوة مش بتيجي من اللي بتقدر تعمله، بتيجي من إنك تغلب اللي مش قدرت تعمله."
+  ];
+
+  const { t, lang, toggleLang } = useLang();
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -280,8 +290,24 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
             transition={{ delay: 0.2, duration: 0.5 }}
             className="text-xs text-red-200/60 font-mono tracking-widest uppercase"
           >
-            Train Hard · Track Everything
+            {t('login.tagline')}
           </motion.p>
+          <motion.div
+            initial={{ y: 20, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ delay: 0.25, duration: 0.5 }}
+            className="mt-3"
+          >
+            <button
+              type="button"
+              onClick={toggleLang}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 text-[11px] font-semibold text-neutral-300 hover:border-red-500/40 hover:text-red-200 transition-colors cursor-pointer"
+              aria-label={lang === 'ar' ? 'Switch to English' : 'التبديل إلى العربية'}
+            >
+              <Globe className="w-3.5 h-3.5" />
+              {lang === 'ar' ? 'English' : 'العربية'}
+            </button>
+          </motion.div>
         </div>
 
         {/* LOGIN FORM / 2FA CARD */}
@@ -292,7 +318,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
           className="bg-neutral-900/60 border border-white/10 backdrop-blur-xl rounded-3xl p-6 sm:p-8 shadow-2xl shadow-neutral-950/80 relative"
         >
           {/* Subtle sparkles decoration */}
-          <div className="absolute top-4 right-4 text-red-500/30">
+          <div className="absolute top-4 end-4 text-red-500/30">
             <Sparkles className="w-5 h-5 animate-spin-slow" />
           </div>
 
@@ -324,10 +350,10 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
               {/* Username Input */}
               <div className="space-y-2">
                 <label htmlFor="login-username" className="text-xs font-semibold text-red-200/80 tracking-wide uppercase block">
-                  Username
+                  {t('login.username')}
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-400">
+                  <div className="absolute inset-y-0 start-0 ps-3.5 flex items-center pointer-events-none text-neutral-400">
                     <User className="w-4 h-4" />
                   </div>
                   <input
@@ -341,8 +367,8 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
                     enterKeyHint="next"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    className="w-full bg-neutral-950/80 border border-white/10 rounded-2xl pl-10 pr-4 py-3 text-white placeholder-neutral-500 focus:outline-none focus:border-red-500/60 focus:ring-2 focus:ring-red-500/20 transition-all font-sans"
-                    placeholder="e.g. username"
+                    className="w-full bg-neutral-950/80 border border-white/10 rounded-2xl ps-10 pe-4 py-3 text-white placeholder-neutral-500 focus:outline-none focus:border-red-500/60 focus:ring-2 focus:ring-red-500/20 transition-all font-sans"
+                    placeholder={t('login.usernamePlaceholder')}
                     disabled={isSubmitting}
                   />
                 </div>
@@ -351,10 +377,10 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
               {/* Password Input */}
               <div className="space-y-2">
                 <label htmlFor="login-password" className="text-xs font-semibold text-red-200/80 tracking-wide uppercase block">
-                  Password
+                  {t('login.password')}
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-400">
+                  <div className="absolute inset-y-0 start-0 ps-3.5 flex items-center pointer-events-none text-neutral-400">
                     <KeyRound className="w-4 h-4" />
                   </div>
                   <input
@@ -365,16 +391,16 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
                     enterKeyHint="go"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-neutral-950/80 border border-white/10 rounded-2xl pl-10 pr-12 py-3 text-white placeholder-neutral-500 focus:outline-none focus:border-red-500/60 focus:ring-2 focus:ring-red-500/20 transition-all font-sans"
+                    className="w-full bg-neutral-950/80 border border-white/10 rounded-2xl ps-10 pe-12 py-3 text-white placeholder-neutral-500 focus:outline-none focus:border-red-500/60 focus:ring-2 focus:ring-red-500/20 transition-all font-sans"
                     placeholder="••••••••"
                     disabled={isSubmitting}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? t('login.hidePassword') : t('login.showPassword')}
                     aria-pressed={showPassword}
-                    className="absolute inset-y-0 right-0 px-3.5 flex items-center text-neutral-400 hover:text-red-300 transition-colors"
+                    className="absolute inset-y-0 end-0 px-3.5 flex items-center text-neutral-400 hover:text-red-300 transition-colors"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -402,7 +428,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
                   <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
                 ) : (
                   <>
-                    <span>Enter the Gym</span>
+                    <span>{t('login.submit')}</span>
                     <Dumbbell className="w-4 h-4" />
                   </>
                 )}
@@ -416,7 +442,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
                   aria-expanded={forgotOpen}
                   className="min-h-11 px-3 text-xs text-neutral-400 hover:text-red-300 underline underline-offset-4 transition-colors"
                 >
-                  Forgot your password?
+                  {t('login.forgot')}
                 </button>
               </div>
 
@@ -424,12 +450,12 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
                 <div className="rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2.5">
                   {forgotSent ? (
                     <p className="text-xs text-emerald-300 leading-relaxed">
-                      Request sent. The gym will set a new password for you, then you can sign in with it.
+                      {t('login.requestSent')}
                     </p>
                   ) : (
                     <>
                       <p className="text-xs text-neutral-400 leading-relaxed">
-                        Enter your username. The gym gets a request and sets a new password for you.
+                        {t('login.forgotHelp')}
                       </p>
                       <input
                         type="text"
@@ -443,8 +469,8 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
                         value={forgotUsername}
                         onChange={(e) => setForgotUsername(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleForgotRequest(); } }}
-                        placeholder="Your username"
-                        aria-label="Username for the password request"
+                        placeholder={t('login.forgotPlaceholder')}
+                        aria-label={t('login.forgotAria')}
                         className="w-full min-h-11 px-3.5 rounded-xl bg-neutral-900 border border-white/15 focus:border-red-500/60 text-white text-sm outline-none placeholder:text-neutral-500"
                       />
                       {forgotError && <p className="text-xs text-red-300">{forgotError}</p>}
@@ -454,7 +480,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
                         disabled={forgotSending}
                         className="w-full min-h-11 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-neutral-200 transition-colors disabled:opacity-50"
                       >
-                        {forgotSending ? 'Sending…' : 'Send request'}
+                        {forgotSending ? t('login.sending') : t('login.sendRequest')}
                       </button>
                     </>
                   )}
@@ -475,7 +501,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
             transition={{ duration: 0.5 }}
             className="text-xs text-neutral-400 italic font-serif leading-relaxed max-w-sm"
           >
-            {loveQuotes[quoteIndex]}
+            {(lang === 'ar' ? loveQuotesAr : loveQuotes)[quoteIndex % loveQuotes.length]}
           </motion.p>
         </div>
 
