@@ -282,9 +282,34 @@ interface TablePlan {
   wouldOverwrite: number | null;
   wouldSkip: number | null;
   targetReadFailed?: boolean;
+  derived?: boolean;
+  fieldMap?: Record<string, string>;
   sourceIds: string[];
   sampleIds: string[];
   note?: string;
+}
+
+/**
+ * Firestore has no profiles collection: the Supabase mirror writes one profiles row per account
+ * (`id`, `username`, `display_name`) in saveUserAccountDoc and in the sync pass. Copying from
+ * Firestore therefore derives those rows from userAccounts the same way, rather than inventing a
+ * value for columns that have no source (`avatar_url`, and the timestamps that come from the
+ * table's own defaults).
+ */
+const PROFILE_FIELD_MAP: Record<string, string> = {
+  id: 'userAccounts doc id',
+  username: 'userAccounts.username',
+  display_name: 'userAccounts.displayName, trimmed, falling back to username',
+};
+const PROFILE_UNSOURCED = ['avatar_url', 'created_at', 'updated_at'];
+
+async function deriveProfilesFromAccounts(db: any): Promise<Array<{ id: string; username: string; display_name: string }>> {
+  const snap = await db.collection('userAccounts').get();
+  return snap.docs.map((d: any) => {
+    const a = d.data() || {};
+    const username = String(a.username || '');
+    return { id: d.id, username, display_name: String(a.displayName || '').trim() || username };
+  });
 }
 
 async function readFirestoreIds(db: any, collectionName: string): Promise<{ ids: string[]; error?: string }> {
@@ -355,12 +380,24 @@ export async function runDryRun(body: any): Promise<Result> {
       let targetIds: string[] | null = null;
       let note: string | undefined;
       let targetReadFailed = false;
+      let derived = false;
+      let derivedNote: string | undefined;
+
+      // Firestore has no profiles collection: when copying out of Firestore, derive the rows from
+      // userAccounts whether or not a target is selected, so the inventory shows what would be written.
+      let firestoreIds = firestoreRead.ids;
+      if (table === 'profiles' && direction === 'to_target' && firestoreIds.length === 0) {
+        const rows = await deriveProfilesFromAccounts(db);
+        firestoreIds = rows.map((r) => r.id);
+        derived = true;
+        derivedNote = 'Derived from userAccounts (id, username, display_name) because Firestore has no profiles collection';
+      }
 
       if (!target) {
-        sourceIds = firestoreRead.ids;
+        sourceIds = firestoreIds;
         note = firestoreRead.error ? `Firestore read failed: ${firestoreRead.error}` : 'No target selected: source inventory only';
       } else if (direction === 'to_target') {
-        sourceIds = firestoreRead.ids;
+        sourceIds = firestoreIds;
         if (targetKind === 'supabase') {
           targetIds = supabaseRead?.ids || [];
           if (supabaseRead?.error) { targetReadFailed = true; note = supabaseRead.error; }
@@ -397,9 +434,11 @@ export async function runDryRun(body: any): Promise<Result> {
         wouldOverwrite: targetReadFailed ? null : mode === 'overwrite' ? existing.length : 0,
         wouldSkip: targetReadFailed ? null : mode === 'skip' ? existing.length : 0,
         targetReadFailed,
+        derived,
+        fieldMap: derived ? PROFILE_FIELD_MAP : undefined,
         sourceIds,
         sampleIds: sourceIds.slice(0, 5),
-        note,
+        note: derivedNote ? `${derivedNote}${note ? ` · ${note}` : ''}` : note,
       });
     }
   } finally {
@@ -428,6 +467,11 @@ export async function runDryRun(body: any): Promise<Result> {
       mode,
       targetId: id || null,
       targetIdentifier: target ? String(target.doc.identifier || '') : null,
+      profilesDerivation: {
+        applied: plans.some((p) => p.table === 'profiles' && p.derived),
+        fields: PROFILE_FIELD_MAP,
+        noSourceInFirestore: PROFILE_UNSOURCED,
+      },
       tables: plans,
       totals,
     },
