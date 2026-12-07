@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Activity, AlertTriangle, CheckCircle2, MinusCircle, UserX, Users } from 'lucide-react';
+import { Activity, AlertTriangle, CheckCircle2, MinusCircle, UserX, Users, X } from 'lucide-react';
 
 import { UserAccount, WorkoutPlan } from '../../types';
 
@@ -192,6 +192,29 @@ export default function CoachAdherence({
         {needsAttention > 0 ? ` ${needsAttention} member${needsAttention === 1 ? '' : 's'} need a nudge.` : ' Everyone is on their plan.'}
       </p>
 
+      {onSelectMember && (
+        <div className="flex flex-wrap items-center gap-2">
+          {activeMember ? (
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg pl-2 pr-1 py-1 border border-red-500/40 bg-red-500/10 text-red-200">
+              Showing {sorted.find((r) => r.username === activeMember)?.displayName || activeMember} only
+              <button
+                type="button"
+                onClick={() => onSelectMember('all')}
+                className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-bold text-red-100 hover:bg-red-500/20"
+                aria-label="Clear the member filter and show every member"
+              >
+                <X className="w-3 h-3" /> Clear
+              </button>
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-xs text-neutral-500">
+              <Activity className="w-3.5 h-3.5 text-neutral-600" />
+              Tap a row to filter the rest of this page to that member.
+            </span>
+          )}
+        </div>
+      )}
+
       {sorted.length === 0 ? (
         <div className="h-32 rounded-xl border border-dashed border-white/10 bg-neutral-950/50 flex flex-col items-center justify-center text-center p-4">
           <Users className="w-7 h-7 text-neutral-600 mb-2" />
@@ -220,7 +243,7 @@ export default function CoachAdherence({
                     key={row.username}
                     onClick={() => onSelectMember?.(isActive ? 'all' : row.username)}
                     className={`border-t border-white/5 text-xs ${onSelectMember ? 'cursor-pointer hover:bg-white/5' : ''} ${
-                      isActive ? 'bg-red-500/5' : ''
+                      isActive ? 'bg-red-500/10 ring-1 ring-inset ring-red-500/30' : ''
                     }`}
                   >
                     <td className="py-2 pr-3">
