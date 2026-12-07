@@ -21,7 +21,7 @@ export default async function handler(req: any, res: any) {
 
   try {
     const admin = await getFirebaseAdmin();
-    const db = admin ? admin.firestore() : null;
+    const db = admin?.db || null;
     if (!db) {
       return res.status(503).json({ success: false, error: 'Firestore admin access is not configured.' });
     }
