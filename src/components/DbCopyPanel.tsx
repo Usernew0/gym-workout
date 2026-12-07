@@ -327,9 +327,9 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
                     <td className="py-1 pr-3 font-mono">{row.table}</td>
                     <td className="py-1 pr-3">{row.sourceCount}</td>
                     <td className="py-1 pr-3">{row.targetCount === null ? '—' : row.targetCount}</td>
-                    <td className="py-1 pr-3">{row.wouldCreate}</td>
-                    <td className="py-1 pr-3">{row.wouldOverwrite}</td>
-                    <td className="py-1 pr-3">{row.wouldSkip}</td>
+                    <td className="py-1 pr-3">{row.wouldCreate === null ? '—' : row.wouldCreate}</td>
+                    <td className="py-1 pr-3">{row.wouldOverwrite === null ? '—' : row.wouldOverwrite}</td>
+                    <td className="py-1 pr-3">{row.wouldSkip === null ? '—' : row.wouldSkip}</td>
                   </tr>
                 ))}
               </tbody>
@@ -338,6 +338,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
           <div className="text-[11px] text-neutral-400 font-mono">
             totals · source {dryRun.totals?.sourceCount} · create {dryRun.totals?.wouldCreate} · overwrite{' '}
             {dryRun.totals?.wouldOverwrite} · skip {dryRun.totals?.wouldSkip} · wrote {dryRun.wrote}
+            {dryRun.totals?.incomplete ? ' · incomplete: at least one table could not be read from the target' : ''}
           </div>
           {(dryRun.tables || []).map((row: any) =>
             row.note ? (

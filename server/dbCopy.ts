@@ -278,9 +278,10 @@ interface TablePlan {
   source: string;
   sourceCount: number;
   targetCount: number | null;
-  wouldCreate: number;
-  wouldOverwrite: number;
-  wouldSkip: number;
+  wouldCreate: number | null;
+  wouldOverwrite: number | null;
+  wouldSkip: number | null;
+  targetReadFailed?: boolean;
   sourceIds: string[];
   sampleIds: string[];
   note?: string;
@@ -353,6 +354,7 @@ export async function runDryRun(body: any): Promise<Result> {
       let sourceIds: string[] = [];
       let targetIds: string[] | null = null;
       let note: string | undefined;
+      let targetReadFailed = false;
 
       if (!target) {
         sourceIds = firestoreRead.ids;
@@ -361,22 +363,22 @@ export async function runDryRun(body: any): Promise<Result> {
         sourceIds = firestoreRead.ids;
         if (targetKind === 'supabase') {
           targetIds = supabaseRead?.ids || [];
-          if (supabaseRead?.error) note = supabaseRead.error;
+          if (supabaseRead?.error) { targetReadFailed = true; note = supabaseRead.error; }
         } else {
           const t = await readFirestoreIds(firebaseApp!.firestore(), map.firestore);
           targetIds = t.ids;
-          if (t.error) note = t.error;
+          if (t.error) { targetReadFailed = true; note = t.error; }
         }
         if (firestoreRead.error) note = `Firestore read failed: ${firestoreRead.error}`;
       } else {
         // from_target: the target is the source
         if (targetKind === 'supabase') {
           sourceIds = supabaseRead?.ids || [];
-          if (supabaseRead?.error) note = supabaseRead.error;
+          if (supabaseRead?.error) { targetReadFailed = true; note = supabaseRead.error; }
         } else {
           const t = await readFirestoreIds(firebaseApp!.firestore(), map.firestore);
           sourceIds = t.ids;
-          if (t.error) note = t.error;
+          if (t.error) { targetReadFailed = true; note = t.error; }
         }
         targetIds = firestoreRead.ids;
         if (firestoreRead.error) note = `Firestore read failed: ${firestoreRead.error}`;
@@ -389,10 +391,12 @@ export async function runDryRun(body: any): Promise<Result> {
         table,
         source: direction === 'to_target' ? 'firestore' : String(targetKind || 'none'),
         sourceCount: sourceIds.length,
-        targetCount: targetIds ? targetIds.length : null,
-        wouldCreate: missing.length,
-        wouldOverwrite: mode === 'overwrite' ? existing.length : 0,
-        wouldSkip: mode === 'skip' ? existing.length : 0,
+        // A failed target read is not an empty target: report unknown, never zero.
+        targetCount: targetReadFailed ? null : targetIds ? targetIds.length : null,
+        wouldCreate: targetReadFailed ? null : missing.length,
+        wouldOverwrite: targetReadFailed ? null : mode === 'overwrite' ? existing.length : 0,
+        wouldSkip: targetReadFailed ? null : mode === 'skip' ? existing.length : 0,
+        targetReadFailed,
         sourceIds,
         sampleIds: sourceIds.slice(0, 5),
         note,
@@ -405,12 +409,13 @@ export async function runDryRun(body: any): Promise<Result> {
   const totals = plans.reduce(
     (acc, p) => {
       acc.sourceCount += p.sourceCount;
-      acc.wouldCreate += p.wouldCreate;
-      acc.wouldOverwrite += p.wouldOverwrite;
-      acc.wouldSkip += p.wouldSkip;
+      acc.wouldCreate += p.wouldCreate ?? 0;
+      acc.wouldOverwrite += p.wouldOverwrite ?? 0;
+      acc.wouldSkip += p.wouldSkip ?? 0;
+      if (p.targetReadFailed) acc.incomplete = true;
       return acc;
     },
-    { sourceCount: 0, wouldCreate: 0, wouldOverwrite: 0, wouldSkip: 0 }
+    { sourceCount: 0, wouldCreate: 0, wouldOverwrite: 0, wouldSkip: 0, incomplete: false }
   );
 
   return {
