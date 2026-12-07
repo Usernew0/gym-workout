@@ -620,7 +620,8 @@ export async function sendTelegramAlert(
   for (const targetChatId of recipientChatIds) {
     let delivered = false;
 
-    // 1. Try server proxy endpoint first
+    // Server endpoint only. The browser must never hold the bot token, so a failed
+    // server call is reported instead of being retried against api.telegram.org.
     try {
       const res = await authFetch('/api/telegram/send', {
         method: 'POST',
@@ -637,37 +638,12 @@ export async function sendTelegramAlert(
       if (parsed.isJson && res.ok && parsed.data?.success) {
         delivered = true;
         sentCount++;
+      } else {
+        lastError =
+          (parsed.isJson && (parsed.data as any)?.error) || `Server returned HTTP ${res.status}`;
       }
-    } catch (proxyErr) {
-      console.warn(`Proxy dispatch failed for chat ${targetChatId}, trying direct API:`, proxyErr);
-    }
-
-    // 2. Direct fallback to Telegram Bot API
-    if (!delivered) {
-      try {
-        const directRes = await fetch(`https://api.telegram.org/bot${cleanToken}/sendMessage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: targetChatId,
-            text: message,
-            parse_mode: 'HTML',
-            disable_web_page_preview: true
-          })
-        });
-
-        const directParsed = await safeParseResponse(directRes);
-        if (directRes.ok && directParsed.isJson && directParsed.data?.ok) {
-          delivered = true;
-          sentCount++;
-        } else {
-          lastError = directParsed.isJson && directParsed.data?.description 
-            ? directParsed.data.description 
-            : `HTTP ${directRes.status}`;
-        }
-      } catch (err: any) {
-        lastError = err.message || 'Direct dispatch failed';
-      }
+    } catch (proxyErr: any) {
+      lastError = proxyErr?.message || 'Could not reach the server.';
     }
   }
 
@@ -713,31 +689,8 @@ export async function sendDirectTelegramMessage(
     console.warn("Proxy direct send failed, trying direct API:", proxyErr);
   }
 
-  // 2. Direct fallback to Telegram Bot API
-  try {
-    const directRes = await fetch(`https://api.telegram.org/bot${cleanToken}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: cleanChat,
-        text: message,
-        parse_mode: 'HTML',
-        disable_web_page_preview: true
-      })
-    });
-
-    const directParsed = await safeParseResponse(directRes);
-    if (directRes.ok && directParsed.isJson && directParsed.data?.ok) {
-      return { success: true, message: 'Message delivered directly via Bot API!' };
-    }
-
-    return { 
-      success: false, 
-      error: directParsed.isJson && directParsed.data?.description ? directParsed.data.description : `HTTP ${directRes.status}` 
-    };
-  } catch (err: any) {
-    return { success: false, error: err.message || 'Network error sending direct message' };
-  }
+  // No direct fallback: the bot token stays on the server.
+  return { success: false, error: 'Telegram is unavailable right now. Try again in a moment.' };
 }
 
 function uint8ArrayToBase64(bytes: Uint8Array): string {
@@ -791,34 +744,9 @@ export async function sendTelegramDocumentFile(params: {
     console.warn('Proxy send-document failed, trying direct Telegram upload:', proxyErr);
   }
 
-  try {
-    const form = new FormData();
-    form.append('chat_id', cleanChat);
-    const blob = new Blob([new Uint8Array(params.bytes)], { type: params.mimeType });
-    form.append('document', blob, params.filename);
-    if (params.caption?.trim()) {
-      form.append('caption', params.caption.trim());
-      form.append('parse_mode', 'HTML');
-    }
-
-    const directRes = await fetch(`https://api.telegram.org/bot${cleanToken}/sendDocument`, {
-      method: 'POST',
-      body: form,
-    });
-    const directParsed = await safeParseResponse(directRes);
-    if (directRes.ok && directParsed.isJson && directParsed.data?.ok) {
-      return { success: true, message: `Delivered ${params.filename} to Telegram!` };
-    }
-    return {
-      success: false,
-      error:
-        directParsed.isJson && directParsed.data?.description
-          ? directParsed.data.description
-          : `HTTP ${directRes.status}`,
-    };
-  } catch (err: any) {
-    return { success: false, error: err?.message || 'Network error uploading document to Telegram' };
-  }
+  // No direct fallback: uploading straight to api.telegram.org is what required the
+  // bot token in the member's browser.
+  return { success: false, error: 'Could not send the file to Telegram right now. Try again.' };
 }
 
 // ==========================================
