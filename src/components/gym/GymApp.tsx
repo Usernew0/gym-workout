@@ -4338,7 +4338,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   }`}
                 >
                   <span className="truncate max-w-[150px]">{p.title}</span>
-                  <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md ${sel ? 'bg-black/25' : 'bg-white/5 text-neutral-400'}`}>
+                  <span className={`text-xs font-mono px-1.5 py-0.5 rounded-md ${sel ? 'bg-black/25' : 'bg-white/5 text-neutral-400'}`}>
                     {p.exercises.length}
                   </span>
                 </button>
@@ -4371,7 +4371,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               )}
             </div>
             {trimmedSearchQuery && (
-              <div className="text-[11px] font-semibold text-neutral-300 px-2 shrink-0 flex items-center justify-between sm:justify-start gap-2">
+              <div className="text-xs font-semibold text-neutral-300 px-2 shrink-0 flex items-center justify-between sm:justify-start gap-2">
                 <span>
                   <strong className="text-white">{globalExerciseSearchResults.length}</strong> match{globalExerciseSearchResults.length === 1 ? '' : 'es'} across all plans
                 </span>
@@ -4408,7 +4408,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                             {item.ex.name}
                           </span>
                           <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
+                            className={`text-xs font-bold px-2 py-0.5 rounded-md border ${
                               item.isCurrentPlan
                                 ? 'bg-red-500/15 text-red-300 border-red-500/30'
                                 : 'bg-white/5 text-neutral-300 border-white/10'
@@ -4417,18 +4417,18 @@ export const GymApp: React.FC<GymAppProps> = ({
                             {item.planTitle}
                           </span>
                           {item.ex.day?.trim() && (
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-200 border border-amber-500/30">
+                            <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-200 border border-amber-500/30">
                               {item.ex.day.trim()}
                             </span>
                           )}
                         </div>
                         {(target.setsDisplay || target.repsDisplay) && (
-                          <div className="text-[11px] text-neutral-400 mt-0.5">
+                          <div className="text-xs text-neutral-400 mt-0.5">
                             Target: {[target.setsDisplay && `${target.setsDisplay} sets`, target.repsDisplay && `${target.repsDisplay} reps`].filter(Boolean).join(' × ')}
                           </div>
                         )}
                       </div>
-                      <span className="shrink-0 text-[11px] font-bold text-red-400 group-hover:text-red-300">
+                      <span className="shrink-0 text-xs font-bold text-red-400 group-hover:text-red-300">
                         Jump →
                       </span>
                     </button>
@@ -4445,16 +4445,16 @@ export const GymApp: React.FC<GymAppProps> = ({
             <div>
               <h2 className="text-lg font-black text-white">{plan.title}</h2>
               {plan.description && <p className="text-[13px] text-neutral-400 mt-1">{plan.description}</p>}
-              <div className="flex flex-wrap items-center gap-2 mt-2 text-[11px] text-neutral-500">
+              <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-neutral-500">
                 <span className="inline-flex items-center gap-1"><Dumbbell className="w-3.5 h-3.5 text-red-500" /> {plan.exercises.length} exercises</span>
                 <span className="inline-flex items-center gap-1"><CalendarDays className="w-3.5 h-3.5 text-red-500" /> {weeks} week{weeks === 1 ? '' : 's'}</span>
                 {plan.exercises.some(e => e.isSuperset) && (
-                  <span className="inline-flex items-center gap-1 text-fuchsia-300 bg-fuchsia-500/15 border border-fuchsia-400/30 rounded-full px-2 py-0.5 font-semibold text-[10px]">
+                  <span className="inline-flex items-center gap-1 text-fuchsia-300 bg-fuchsia-500/15 border border-fuchsia-400/30 rounded-full px-2 py-0.5 font-semibold text-xs">
                     <Zap className="w-3 h-3" /> Includes Supersets
                   </span>
                 )}
                 {plan.sheetName && (
-                  <span className="text-neutral-400 bg-white/5 border border-white/10 rounded-full px-2 py-0.5 font-mono text-[10px]">
+                  <span className="text-neutral-400 bg-white/5 border border-white/10 rounded-full px-2 py-0.5 font-mono text-xs">
                     Tab: {plan.sheetName}
                   </span>
                 )}
@@ -4471,7 +4471,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     key={u}
                     type="button"
                     onClick={() => changePlanWeightUnit(plan, u)}
-                    className={`h-8 px-2.5 rounded-lg text-[11px] font-bold uppercase transition-all cursor-pointer ${
+                    className={`h-8 px-2.5 rounded-lg text-xs font-bold uppercase transition-all cursor-pointer ${
                       planUnit === u ? 'bg-red-600 text-white shadow' : 'text-neutral-400 hover:text-white'
                     }`}
                   >
@@ -4526,7 +4526,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           )}
 
           <div className="mt-4">
-            <div className="flex items-center justify-between text-[11px] text-neutral-400 mb-1">
+            <div className="flex items-center justify-between text-xs text-neutral-400 mb-1">
               <span>Overall progress</span>
               <span className="text-red-300 font-bold">{completion.pct}%</span>
             </div>
@@ -4545,7 +4545,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
                   Modify Worksheet — {plan.title}
                 </h3>
-                <p className="text-[11px] text-emerald-300/90 mt-0.5 flex items-center gap-1.5">
+                <p className="text-xs text-emerald-300/90 mt-0.5 flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                   Saved data protection active: all existing weights, reps, weekly history, and completion checkmarks are preserved.
                 </p>
@@ -4575,7 +4575,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               <div className="text-xs text-sky-200 bg-sky-950/40 border border-sky-500/30 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
                 <span>{worksheetImportNotice}</span>
                 {worksheetDraft.exercises.some(m => m.weeklyLogs || m.loggedWeight || m.loggedReps || m.completed) && (
-                  <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-amber-200 bg-black/40 border border-amber-400/30 rounded-lg px-2.5 py-1 cursor-pointer shrink-0">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-amber-200 bg-black/40 border border-amber-400/30 rounded-lg px-2.5 py-1 cursor-pointer shrink-0">
                     <input
                       type="checkbox"
                       checked={Boolean(worksheetDraft.replaceExistingWeekLogs)}
@@ -4590,7 +4590,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <label className="flex flex-col gap-1">
-                <span className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">Workout Title</span>
+                <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Workout Title</span>
                 <input
                   value={worksheetDraft.title}
                   onChange={(e) => setWorksheetDraft({ ...worksheetDraft, title: e.target.value })}
@@ -4598,7 +4598,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">Weeks</span>
+                <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Weeks</span>
                 <input
                   type="number"
                   min={1}
@@ -4609,7 +4609,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 />
               </label>
               <div className="flex flex-col gap-1">
-                <span className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">Default Weight Unit</span>
+                <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Default Weight Unit</span>
                 <div className="inline-flex rounded-xl bg-neutral-900 border border-white/15 p-1 w-fit">
                   {(['kg', 'lbs'] as WeightUnit[]).map((u) => (
                     <button
@@ -4629,7 +4629,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="flex flex-col gap-1">
-                <span className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">Information &amp; Instructions</span>
+                <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Information &amp; Instructions</span>
                 <textarea
                   rows={2}
                   value={worksheetDraft.instructions}
@@ -4639,7 +4639,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">Description</span>
+                <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Description</span>
                 <textarea
                   rows={2}
                   value={worksheetDraft.description}
@@ -4654,7 +4654,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             <div className="rounded-xl border border-white/10 bg-black/40 overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[960px]">
                 <thead>
-                  <tr className="text-[10px] uppercase tracking-wider text-neutral-500 bg-neutral-900/80">
+                  <tr className="text-xs uppercase tracking-wider text-neutral-500 bg-neutral-900/80">
                     <th className="px-2 py-2 w-32">Day</th>
                     <th className="px-2 py-2 w-20">Type</th>
                     <th className="px-2 py-2">Exercise Name</th>
@@ -4682,7 +4682,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                             setWorksheetDraft({ ...worksheetDraft, exercises: next });
                           }}
                           placeholder="Day..."
-                          className="w-full bg-neutral-900 border border-white/10 rounded-lg px-2 py-1 text-[11px] text-amber-200 outline-none"
+                          className="w-full bg-neutral-900 border border-white/10 rounded-lg px-2 py-1 text-xs text-amber-200 outline-none"
                         />
                       </td>
                       <td className="px-1.5 py-1">
@@ -4693,7 +4693,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                             next[rIdx] = { ...next[rIdx], isSuperset: !next[rIdx].isSuperset };
                             setWorksheetDraft({ ...worksheetDraft, exercises: next });
                           }}
-                          className={`px-2 py-1 rounded-lg text-[10px] font-bold border inline-flex items-center gap-1 cursor-pointer ${
+                          className={`px-2 py-1 rounded-lg text-xs font-bold border inline-flex items-center gap-1 cursor-pointer ${
                             row.isSuperset
                               ? 'bg-fuchsia-500/25 border-fuchsia-400/60 text-fuchsia-200'
                               : 'bg-neutral-900 border-white/10 text-neutral-400'
@@ -4785,7 +4785,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                             setWorksheetDraft({ ...worksheetDraft, exercises: next });
                           }}
                           placeholder="https://youtube.com/..."
-                          className="w-full bg-neutral-900 border border-white/10 rounded-lg px-2 py-1 text-[11px] font-mono text-sky-300 outline-none"
+                          className="w-full bg-neutral-900 border border-white/10 rounded-lg px-2 py-1 text-xs font-mono text-sky-300 outline-none"
                         />
                       </td>
                       <td className="px-1 py-1 text-right">
@@ -4887,7 +4887,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         <div className="space-y-2.5">
           {weeks > 1 && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] uppercase tracking-wider text-neutral-500 font-bold mr-1">Week:</span>
+              <span className="text-xs uppercase tracking-wider text-neutral-500 font-bold mr-1">Week:</span>
               {Array.from({ length: weeks }, (_, i) => i + 1).map((w) => {
                 const wkDone = (plan.progress?.[weekKey(w - 1)] || []).length;
                 const complete = plan.exercises.length > 0 && wkDone === plan.exercises.length;
@@ -4911,7 +4911,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
           {activePlanDays.length > 1 && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] uppercase tracking-wider text-amber-400 font-bold mr-1">Day:</span>
+              <span className="text-xs uppercase tracking-wider text-amber-400 font-bold mr-1">Day:</span>
               <button
                 type="button"
                 onClick={() => setSelectedDayFilter('ALL')}
@@ -4947,7 +4947,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
         {/* Week progress bar */}
         <div>
-          <div className="flex items-center justify-between text-[11px] text-neutral-400 mb-1">
+          <div className="flex items-center justify-between text-xs text-neutral-400 mb-1">
             <span>Week {selectedWeek} — {weekDone}/{plan.exercises.length} done</span>
             <span className="text-red-300 font-bold">{weekPct}%</span>
           </div>
@@ -4975,7 +4975,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     Warm-up ({warmupList.length})
                   </span>
                   {warmupList.length > 0 && (
-                    <span className="text-[11px] font-mono tabular-nums text-amber-300/90">
+                    <span className="text-xs font-mono tabular-nums text-amber-300/90">
                       {warmupDoneCount}/{warmupList.length} done · Week {selectedWeek}
                     </span>
                   )}
@@ -5006,7 +5006,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     <div className="rounded-xl border border-amber-500/30 bg-neutral-950/80 p-3 space-y-2.5">
                       <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                         <label className="flex flex-col gap-1 sm:col-span-5">
-                          <span className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">Warm-up Movement / Drill</span>
+                          <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Warm-up Movement / Drill</span>
                           <input
                             value={newWarmupDraft.name}
                             onChange={(e) => setNewWarmupDraft({ ...newWarmupDraft, name: e.target.value })}
@@ -5022,7 +5022,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                         </label>
 
                         <div className="flex flex-col gap-1 sm:col-span-3">
-                          <span className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">Minutes</span>
+                          <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Minutes</span>
                           <div className="flex items-center gap-1">
                             <input
                               type="number"
@@ -5039,7 +5039,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                 key={preset}
                                 type="button"
                                 onClick={() => setNewWarmupDraft(prev => ({ ...prev, minutes: preset }))}
-                                className={`h-7 px-1.5 rounded text-[10px] font-mono font-bold border cursor-pointer shrink-0 ${
+                                className={`h-7 px-1.5 rounded text-xs font-mono font-bold border cursor-pointer shrink-0 ${
                                   newWarmupDraft.minutes === preset
                                     ? 'bg-amber-500/25 border-amber-400/60 text-amber-200'
                                     : 'bg-neutral-900 border-white/10 text-neutral-400 hover:text-white'
@@ -5052,7 +5052,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                         </div>
 
                         <div className="flex flex-col gap-1 sm:col-span-2">
-                          <span className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">Target Sets</span>
+                          <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Target Sets</span>
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
@@ -5089,7 +5089,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                         </div>
 
                         <label className="flex flex-col gap-1 sm:col-span-2">
-                          <span className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">Reps / Pace</span>
+                          <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Reps / Pace</span>
                           <input
                             value={newWarmupDraft.target}
                             onChange={(e) => setNewWarmupDraft({ ...newWarmupDraft, target: e.target.value })}
@@ -5099,7 +5099,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                         </label>
                       </div>
                       <label className="flex flex-col gap-1">
-                        <span className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">Warm-up Cue (optional)</span>
+                        <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Warm-up Cue (optional)</span>
                         <input
                           value={newWarmupDraft.notes}
                           onChange={(e) => setNewWarmupDraft({ ...newWarmupDraft, notes: e.target.value })}
@@ -5170,12 +5170,12 @@ export const GymApp: React.FC<GymAppProps> = ({
                                 </button>
                                 <div className="min-w-0">
                                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                    <span className="text-[11px] font-mono text-amber-400/80">W#{wuIdx + 1}</span>
+                                    <span className="text-xs font-mono text-amber-400/80">W#{wuIdx + 1}</span>
                                     <span className={`text-sm font-bold ${wuDone ? 'line-through opacity-75' : 'text-white'}`}>
                                       {wu.name}
                                     </span>
                                     {(hasMinutes || targetSetsNum || wu.target) && (
-                                      <span className="text-[11px] font-mono tabular-nums text-amber-200/90 inline-flex items-center gap-1.5">
+                                      <span className="text-xs font-mono tabular-nums text-amber-200/90 inline-flex items-center gap-1.5">
                                         {hasMinutes && (
                                           <span className="inline-flex items-center gap-1">
                                             <Clock className="w-3 h-3 text-amber-400" />
@@ -5189,7 +5189,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                       </span>
                                     )}
                                     {isWuSavedRecently && (
-                                      <span className="text-[10px] font-mono text-emerald-300 inline-flex items-center gap-1">
+                                      <span className="text-xs font-mono text-emerald-300 inline-flex items-center gap-1">
                                         <Check className="w-3 h-3" /> Saved
                                       </span>
                                     )}
@@ -5206,7 +5206,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => startOrToggleWarmupTimer(wu)}
-                                      className={`h-7 px-2 rounded-lg border text-[11px] font-mono tabular-nums font-bold inline-flex items-center gap-1 cursor-pointer ${
+                                      className={`h-7 px-2 rounded-lg border text-xs font-mono tabular-nums font-bold inline-flex items-center gap-1 cursor-pointer ${
                                         activeTimer?.finished
                                           ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
                                           : activeTimer?.running
@@ -5264,7 +5264,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                               <div className="rounded-xl border border-amber-500/30 bg-black/50 p-3 space-y-2 text-xs">
                                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                                   <label className="flex flex-col gap-1 sm:col-span-5">
-                                    <span className="text-[10px] uppercase text-neutral-400 font-semibold">Warm-up Movement</span>
+                                    <span className="text-xs uppercase text-neutral-400 font-semibold">Warm-up Movement</span>
                                     <input
                                       value={editWarmupDraft.name}
                                       onChange={(e) => setEditWarmupDraft({ ...editWarmupDraft, name: e.target.value })}
@@ -5272,7 +5272,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                     />
                                   </label>
                                   <label className="flex flex-col gap-1 sm:col-span-2">
-                                    <span className="text-[10px] uppercase text-neutral-400 font-semibold">Minutes</span>
+                                    <span className="text-xs uppercase text-neutral-400 font-semibold">Minutes</span>
                                     <input
                                       type="number"
                                       min="0"
@@ -5284,7 +5284,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                     />
                                   </label>
                                   <label className="flex flex-col gap-1 sm:col-span-2">
-                                    <span className="text-[10px] uppercase text-neutral-400 font-semibold">Target Sets</span>
+                                    <span className="text-xs uppercase text-neutral-400 font-semibold">Target Sets</span>
                                     <input
                                       type="number"
                                       min="1"
@@ -5296,7 +5296,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                     />
                                   </label>
                                   <label className="flex flex-col gap-1 sm:col-span-3">
-                                    <span className="text-[10px] uppercase text-neutral-400 font-semibold">Reps / Pace</span>
+                                    <span className="text-xs uppercase text-neutral-400 font-semibold">Reps / Pace</span>
                                     <input
                                       value={editWarmupDraft.target}
                                       onChange={(e) => setEditWarmupDraft({ ...editWarmupDraft, target: e.target.value })}
@@ -5305,7 +5305,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                     />
                                   </label>
                                   <label className="flex flex-col gap-1 sm:col-span-12">
-                                    <span className="text-[10px] uppercase text-neutral-400 font-semibold">Notes</span>
+                                    <span className="text-xs uppercase text-neutral-400 font-semibold">Notes</span>
                                     <input
                                       value={editWarmupDraft.notes}
                                       onChange={(e) => setEditWarmupDraft({ ...editWarmupDraft, notes: e.target.value })}
@@ -5335,7 +5335,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                             {/* Warm-up separate set logging rows */}
                             <div className="rounded-lg border border-white/10 bg-neutral-950/70 p-2.5 space-y-2">
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300/90 font-mono tabular-nums">
+                                <span className="text-xs font-bold uppercase tracking-wider text-amber-300/90 font-mono tabular-nums">
                                   Warm-up Sets ({wuSetEntries.length}{targetSetsNum ? ` / Target ${targetSetsNum}` : ''})
                                 </span>
                                 <div className="flex items-center gap-1">
@@ -5359,7 +5359,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => saveWarmupSets(plan, selectedWeek, wu)}
-                                    className="h-7 px-2 rounded-md bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/35 text-amber-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                    className="h-7 px-2 rounded-md bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/35 text-amber-200 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                                   >
                                     <Check className="w-3 h-3" /> Save
                                   </button>
@@ -5371,7 +5371,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                   showRpe
                                     ? 'grid-cols-[30px_minmax(0,1.35fr)_minmax(0,0.85fr)_minmax(0,0.75fr)]'
                                     : 'grid-cols-[34px_minmax(0,1.4fr)_minmax(0,1fr)]'
-                                } gap-1.5 sm:hidden text-[9px] uppercase tracking-wider text-neutral-500 font-mono px-0.5`}
+                                } gap-1.5 sm:hidden text-xs uppercase tracking-wider text-neutral-500 font-mono px-0.5`}
                               >
                                 <span className="text-center">Set</span><span>Weight</span><span>Reps</span>{showRpe && <span>RPE</span>}
                               </div>
@@ -5388,12 +5388,12 @@ export const GymApp: React.FC<GymAppProps> = ({
                                           : 'grid-cols-[34px_minmax(0,1.4fr)_minmax(0,1fr)] sm:grid-cols-[60px_155px_125px]'
                                       } items-center gap-1.5 sm:gap-2`}
                                     >
-                                      <span className="h-10 sm:h-auto flex items-center justify-center text-[11px] font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg sm:py-1">
+                                      <span className="h-10 sm:h-auto flex items-center justify-center text-xs font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg sm:py-1">
                                         <span className="sm:hidden">W{sIdx + 1}</span>
                                         <span className="hidden sm:inline">Set {sIdx + 1}</span>
                                       </span>
                                       <div className="relative flex items-center min-w-0">
-                                        <span className="hidden sm:block absolute left-2 text-[9px] uppercase font-mono text-neutral-500 pointer-events-none">Wt</span>
+                                        <span className="hidden sm:block absolute left-2 text-xs uppercase font-mono text-neutral-500 pointer-events-none">Wt</span>
                                         <input
                                           type="text"
                                           inputMode="decimal"
@@ -5408,13 +5408,13 @@ export const GymApp: React.FC<GymAppProps> = ({
                                           type="button"
                                           onClick={() => updateWarmupSetField(plan, selectedWeek, wu, sIdx, 'unit', sUnit === 'kg' ? 'lbs' : 'kg')}
                                           aria-label="Switch warm-up weight unit"
-                                          className="absolute right-1 h-7 sm:h-auto px-1 sm:py-0.5 rounded bg-white/10 text-[9px] font-bold uppercase text-neutral-200 cursor-pointer"
+                                          className="absolute right-1 h-7 sm:h-auto px-1 sm:py-0.5 rounded bg-white/10 text-xs font-bold uppercase text-neutral-200 cursor-pointer"
                                         >
                                           {sUnit}
                                         </button>
                                       </div>
                                       <label className="relative flex items-center min-w-0">
-                                        <span className="hidden sm:block absolute left-2 text-[9px] uppercase font-mono text-neutral-500 pointer-events-none">Reps</span>
+                                        <span className="hidden sm:block absolute left-2 text-xs uppercase font-mono text-neutral-500 pointer-events-none">Reps</span>
                                         <input
                                           type="text"
                                           inputMode="numeric"
@@ -5428,7 +5428,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                       </label>
                                       {showRpe && (
                                         <label className="relative flex items-center min-w-0">
-                                          <span className="hidden sm:block absolute left-2 text-[9px] uppercase font-mono text-neutral-500 pointer-events-none">RPE</span>
+                                          <span className="hidden sm:block absolute left-2 text-xs uppercase font-mono text-neutral-500 pointer-events-none">RPE</span>
                                           <input
                                             type="text"
                                             inputMode="decimal"
@@ -5460,7 +5460,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         {/* REST TIMER CONFIG BAR + ACTIVE COUNTDOWN STATUS */}
         <div className="rounded-xl border border-white/10 bg-neutral-900/75 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-bold text-neutral-300">
+            <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider font-bold text-neutral-300">
               <Timer className="w-3.5 h-3.5 text-amber-400" />
               Rest Timer
             </span>
@@ -5472,7 +5472,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     key={sec}
                     type="button"
                     onClick={() => updateDefaultRestSeconds(sec)}
-                    className={`h-7 px-2 rounded-lg text-[11px] font-mono tabular-nums font-bold border transition-all cursor-pointer ${
+                    className={`h-7 px-2 rounded-lg text-xs font-mono tabular-nums font-bold border transition-all cursor-pointer ${
                       activePreset
                         ? 'bg-amber-500/25 border-amber-400/60 text-amber-200'
                         : 'bg-neutral-950 border-white/10 text-neutral-400 hover:text-white'
@@ -5507,9 +5507,9 @@ export const GymApp: React.FC<GymAppProps> = ({
                     }
                   }}
                   aria-label="Custom rest seconds"
-                  className="w-14 h-7 bg-neutral-950 border border-white/15 focus:border-amber-500/70 rounded-lg px-1.5 text-[11px] font-mono tabular-nums text-amber-200 text-center outline-none"
+                  className="w-14 h-7 bg-neutral-950 border border-white/15 focus:border-amber-500/70 rounded-lg px-1.5 text-xs font-mono tabular-nums text-amber-200 text-center outline-none"
                 />
-                <span className="text-[10px] font-mono text-neutral-500">sec</span>
+                <span className="text-xs font-mono text-neutral-500">sec</span>
               </div>
 
               {/* Sound Variety Selector + Preview */}
@@ -5523,7 +5523,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     playRestFinishedChime(nextSound);
                   }}
                   aria-label="Rest timer notification sound"
-                  className="h-7 bg-neutral-950 border border-white/15 focus:border-amber-500/70 rounded-lg px-2 text-[11px] text-neutral-200 outline-none cursor-pointer"
+                  className="h-7 bg-neutral-950 border border-white/15 focus:border-amber-500/70 rounded-lg px-2 text-xs text-neutral-200 outline-none cursor-pointer"
                 >
                   {REST_SOUND_OPTIONS.map(opt => (
                     <option key={opt.id} value={opt.id}>{opt.label}</option>
@@ -5532,7 +5532,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 <button
                   type="button"
                   onClick={() => playRestFinishedChime(restSound)}
-                  className="h-7 px-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-semibold text-neutral-300 hover:text-white cursor-pointer"
+                  className="h-7 px-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-neutral-300 hover:text-white cursor-pointer"
                   title="Preview selected timer sound"
                 >
                   Test
@@ -5543,7 +5543,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
           {setRestTimer && (
             <div className="flex flex-wrap items-center gap-2 bg-black/50 border border-amber-500/35 rounded-xl px-2.5 py-1">
-              <span className="text-[11px] text-neutral-300 truncate max-w-[170px]">
+              <span className="text-xs text-neutral-300 truncate max-w-[170px]">
                 {setRestTimer.exerciseName} · S{setRestTimer.setNumber}
               </span>
               <span
@@ -5560,7 +5560,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               <button
                 type="button"
                 onClick={() => addSecondsToActiveRestTimer(15)}
-                className="h-6 px-1.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-mono text-neutral-200 cursor-pointer"
+                className="h-6 px-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-mono text-neutral-200 cursor-pointer"
                 title="Add 15 seconds"
               >
                 +15s
@@ -5683,33 +5683,33 @@ export const GymApp: React.FC<GymAppProps> = ({
 
                     <div className="min-w-0 flex-1 space-y-3">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="text-[11px] font-mono text-neutral-500">#{idx + 1}</span>
+                        <span className="text-xs font-mono text-neutral-500">#{idx + 1}</span>
                         <span className={`font-bold text-[15px] ${checked ? 'line-through opacity-75' : ''} ${isSuperset ? 'text-fuchsia-100' : 'text-white'}`}>
                           {ex.name}
                         </span>
                         {isSuperset && (
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-fuchsia-200 bg-fuchsia-500/25 border border-fuchsia-400/50 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                          <span className="text-xs font-bold uppercase tracking-wider text-fuchsia-200 bg-fuchsia-500/25 border border-fuchsia-400/50 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
                             <Zap className="w-3 h-3 text-fuchsia-300" />
                             Superset{ex.supersetGroup && ex.supersetGroup.toUpperCase() !== 'SUPERSET' ? ` · ${ex.supersetGroup}` : ''}
                           </span>
                         )}
                         {ex.day && (
-                          <span className="text-[10px] font-semibold text-amber-200 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full">
+                          <span className="text-xs font-semibold text-amber-200 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full">
                             {ex.day}
                           </span>
                         )}
                         {(setsDisplay || repsDisplay) && (
-                          <span className="text-[11px] text-neutral-200 font-mono bg-white/5 border border-white/10 px-2 py-0.5 rounded-md">
+                          <span className="text-xs text-neutral-200 font-mono bg-white/5 border border-white/10 px-2 py-0.5 rounded-md">
                             Target: {[setsDisplay && `${setsDisplay} sets`, repsDisplay && `${repsDisplay} reps`].filter(Boolean).join(' × ')}
                           </span>
                         )}
                         {showRpe && ex.targetRpe && (
-                          <span className="text-[11px] text-amber-200 font-mono font-semibold bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-md">
+                          <span className="text-xs text-amber-200 font-mono font-semibold bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-md">
                             Target RPE: {ex.targetRpe}
                           </span>
                         )}
                         {ex.targetRir?.trim() && (
-                          <span className="text-[11px] text-sky-200 font-mono font-semibold bg-sky-500/15 border border-sky-500/30 px-2 py-0.5 rounded-md">
+                          <span className="text-xs text-sky-200 font-mono font-semibold bg-sky-500/15 border border-sky-500/30 px-2 py-0.5 rounded-md">
                             Target RIR: {ex.targetRir}
                           </span>
                         )}
@@ -5717,7 +5717,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                           <button
                             type="button"
                             onClick={() => setInlineVideoExId(prev => (prev === ex.id ? null : ex.id))}
-                            className="sm:hidden text-[11px] font-bold text-red-200 bg-red-600/25 border border-red-500/40 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 cursor-pointer"
+                            className="sm:hidden text-xs font-bold text-red-200 bg-red-600/25 border border-red-500/40 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 cursor-pointer"
                           >
                             {inlineVideoExId === ex.id ? <X className="w-3 h-3" /> : <Play className="w-3 h-3 fill-current" />} Demo
                           </button>
@@ -5726,19 +5726,19 @@ export const GymApp: React.FC<GymAppProps> = ({
                           <button
                             type="button"
                             onClick={() => (isEditingThis ? setEditingExerciseId(null) : startEditExercise(ex))}
-                            className="text-[10px] font-semibold text-neutral-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2 py-0.5 inline-flex items-center gap-1 cursor-pointer"
+                            className="text-xs font-semibold text-neutral-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2 py-0.5 inline-flex items-center gap-1 cursor-pointer"
                             title="Freely modify target sets, reps, superset or notes"
                           >
                             <Pencil className="w-3 h-3" /> {isEditingThis ? 'Close' : 'Edit'}
                           </button>
                         )}
                         {isSavedRecently && (
-                          <span className="text-[10px] font-mono text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                          <span className="text-xs font-mono text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
                             <Check className="w-3 h-3" /> Saved
                           </span>
                         )}
                         {queuedNoticeId === ex.id && (
-                          <span className="text-[10px] font-mono text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                          <span className="text-xs font-mono text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
                             <CloudOff className="w-3 h-3" /> Saved on device
                           </span>
                         )}
@@ -5761,7 +5761,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                         <div className="-ml-9 sm:ml-0 rounded-xl border border-amber-500/30 bg-black/50 p-3 space-y-2.5 text-xs">
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <label className="flex flex-col gap-1">
-                              <span className="text-[10px] uppercase text-neutral-400 font-semibold">Exercise Name</span>
+                              <span className="text-xs uppercase text-neutral-400 font-semibold">Exercise Name</span>
                               <input
                                 value={editDraft.name}
                                 onChange={(e) => setEditDraft({ ...editDraft, name: e.target.value })}
@@ -5769,7 +5769,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                               />
                             </label>
                             <label className="flex flex-col gap-1">
-                              <span className="text-[10px] uppercase text-neutral-400 font-semibold">Day Header</span>
+                              <span className="text-xs uppercase text-neutral-400 font-semibold">Day Header</span>
                               <input
                                 value={editDraft.day}
                                 onChange={(e) => setEditDraft({ ...editDraft, day: e.target.value })}
@@ -5778,7 +5778,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                               />
                             </label>
                             <label className="flex flex-col gap-1">
-                              <span className="text-[10px] uppercase text-neutral-400 font-semibold">Target Sets (or e.g. 4 × 5–12)</span>
+                              <span className="text-xs uppercase text-neutral-400 font-semibold">Target Sets (or e.g. 4 × 5–12)</span>
                               <input
                                 value={editDraft.sets}
                                 onChange={(e) => {
@@ -5795,7 +5795,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                               />
                             </label>
                             <label className="flex flex-col gap-1">
-                              <span className="text-[10px] uppercase text-neutral-400 font-semibold">Target Reps Range</span>
+                              <span className="text-xs uppercase text-neutral-400 font-semibold">Target Reps Range</span>
                               <input
                                 value={editDraft.reps}
                                 onChange={(e) => setEditDraft({ ...editDraft, reps: e.target.value })}
@@ -5804,7 +5804,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                               />
                             </label>
                             <label className="flex flex-col gap-1">
-                              <span className="text-[10px] uppercase text-neutral-400 font-semibold">Target RPE (from sheet / goal)</span>
+                              <span className="text-xs uppercase text-neutral-400 font-semibold">Target RPE (from sheet / goal)</span>
                               <input
                                 value={editDraft.targetRpe}
                                 onChange={(e) => setEditDraft({ ...editDraft, targetRpe: e.target.value })}
@@ -5814,14 +5814,14 @@ export const GymApp: React.FC<GymAppProps> = ({
                             </label>
                             {editDraft.targetRir?.trim() && (
                               <div className="flex flex-col gap-1">
-                                <span className="text-[10px] uppercase text-neutral-400 font-semibold">Target RIR (from workout sheet)</span>
+                                <span className="text-xs uppercase text-neutral-400 font-semibold">Target RIR (from workout sheet)</span>
                                 <div className="bg-neutral-900/60 border border-sky-500/25 rounded-lg px-2.5 py-1.5 text-sky-200 font-mono select-text">
                                   {editDraft.targetRir}
                                 </div>
                               </div>
                             )}
                             <label className="flex flex-col gap-1 sm:col-span-2">
-                              <span className="text-[10px] uppercase text-neutral-400 font-semibold">Video URL</span>
+                              <span className="text-xs uppercase text-neutral-400 font-semibold">Video URL</span>
                               <input
                                 value={editDraft.videoUrl}
                                 onChange={(e) => setEditDraft({ ...editDraft, videoUrl: e.target.value })}
@@ -5830,7 +5830,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                               />
                             </label>
                             <label className="flex flex-col gap-1 sm:col-span-2">
-                              <span className="text-[10px] uppercase text-neutral-400 font-semibold">Notes</span>
+                              <span className="text-xs uppercase text-neutral-400 font-semibold">Notes</span>
                               <input
                                 value={editDraft.notes}
                                 onChange={(e) => setEditDraft({ ...editDraft, notes: e.target.value })}
@@ -5844,7 +5844,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setEditDraft({ ...editDraft, isSuperset: !editDraft.isSuperset })}
-                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1 cursor-pointer ${
+                                className={`px-2.5 py-1 rounded-lg text-xs font-bold border inline-flex items-center gap-1 cursor-pointer ${
                                   editDraft.isSuperset
                                     ? 'bg-fuchsia-500/25 border-fuchsia-400/60 text-fuchsia-200'
                                     : 'bg-neutral-900 border-white/15 text-neutral-400'
@@ -5858,7 +5858,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                   value={editDraft.supersetGroup}
                                   onChange={(e) => setEditDraft({ ...editDraft, supersetGroup: e.target.value })}
                                   placeholder="Group (e.g. A1)"
-                                  className="w-28 bg-neutral-900 border border-fuchsia-500/40 rounded-lg px-2 py-1 text-[11px] text-fuchsia-200 outline-none"
+                                  className="w-28 bg-neutral-900 border border-fuchsia-500/40 rounded-lg px-2 py-1 text-xs text-fuchsia-200 outline-none"
                                 />
                               )}
                             </div>
@@ -5886,7 +5886,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                       {/* SETS TABLE (Weight + Reps + RPE + Per-Set Rest Timer) */}
                       <div className={`-ml-9 sm:ml-0 rounded-xl border p-3 space-y-2 ${isSuperset ? 'border-fuchsia-500/30 bg-black/45' : 'border-white/10 bg-neutral-950/60'}`}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+                          <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">
                             Week {selectedWeek} Sets ({setEntries.length})
                           </span>
                           <div className="flex items-center gap-1.5">
@@ -5910,7 +5910,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                             <button
                               type="button"
                               onClick={() => saveExerciseSets(plan, selectedWeek, ex)}
-                              className={`h-8 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                              className={`h-8 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 cursor-pointer ${
                                 isSuperset
                                   ? 'bg-fuchsia-600/25 hover:bg-fuchsia-600/40 border-fuchsia-400/40 text-fuchsia-200'
                                   : 'bg-red-600/25 hover:bg-red-600/40 border-red-500/30 text-red-200'
@@ -5935,7 +5935,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                     : showRpe || hasSheetRirDisplay
                                     ? 'grid-cols-[26px_minmax(0,1.35fr)_minmax(0,0.8fr)_minmax(0,0.65fr)_auto]'
                                     : 'grid-cols-[28px_minmax(0,1.4fr)_minmax(0,0.9fr)_auto]'
-                                } gap-1 sm:hidden text-[9px] uppercase tracking-wider text-neutral-500 font-mono px-0.5`}
+                                } gap-1 sm:hidden text-xs uppercase tracking-wider text-neutral-500 font-mono px-0.5`}
                               >
                                 <span className="text-center">Set</span>
                                 <span>Weight</span>
@@ -5968,7 +5968,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                       className={`grid ${rowGridClasses} items-center gap-1 sm:gap-2`}
                                     >
                                       <span
-                                        className={`h-11 sm:h-auto flex items-center justify-center text-[11px] font-mono font-bold border rounded-lg sm:py-1.5 ${
+                                        className={`h-11 sm:h-auto flex items-center justify-center text-xs font-mono font-bold border rounded-lg sm:py-1.5 ${
                                           isSuperset
                                             ? 'text-fuchsia-200 bg-fuchsia-500/20 border-fuchsia-400/35'
                                             : 'text-red-300 bg-red-500/10 border-red-500/20'
@@ -5980,7 +5980,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
                                       {/* Weight */}
                                       <div className="relative flex items-center min-w-0">
-                                        <span className="hidden sm:block absolute left-2.5 text-[9px] uppercase font-mono text-neutral-500 pointer-events-none">Wt</span>
+                                        <span className="hidden sm:block absolute left-2.5 text-xs uppercase font-mono text-neutral-500 pointer-events-none">Wt</span>
                                         <input
                                           type="text"
                                           inputMode="decimal"
@@ -6001,7 +6001,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                           type="button"
                                           onClick={() => updateSetField(plan, selectedWeek, ex, sIdx, 'unit', setUnit === 'kg' ? 'lbs' : 'kg')}
                                           aria-label="Switch between kg and lbs"
-                                          className="absolute right-1 h-8 sm:h-auto px-1.5 sm:py-0.5 rounded-md bg-white/10 active:bg-white/25 text-[10px] font-bold uppercase text-neutral-200 cursor-pointer"
+                                          className="absolute right-1 h-8 sm:h-auto px-1.5 sm:py-0.5 rounded-md bg-white/10 active:bg-white/25 text-xs font-bold uppercase text-neutral-200 cursor-pointer"
                                         >
                                           {setUnit}
                                         </button>
@@ -6009,7 +6009,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
                                       {/* Reps */}
                                       <label className="relative flex items-center min-w-0">
-                                        <span className="hidden sm:block absolute left-2 text-[9px] uppercase font-mono text-neutral-500 pointer-events-none">Reps</span>
+                                        <span className="hidden sm:block absolute left-2 text-xs uppercase font-mono text-neutral-500 pointer-events-none">Reps</span>
                                         <input
                                           type="text"
                                           inputMode="numeric"
@@ -6031,7 +6031,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                       {/* Conditional RPE (only if sheet/plan includes RPE column) */}
                                       {showRpe && (
                                         <label className="relative flex items-center min-w-0">
-                                          <span className="hidden sm:block absolute left-2 text-[9px] uppercase font-mono text-neutral-500 pointer-events-none">RPE</span>
+                                          <span className="hidden sm:block absolute left-2 text-xs uppercase font-mono text-neutral-500 pointer-events-none">RPE</span>
                                           <input
                                             type="text"
                                             inputMode="decimal"
@@ -6062,7 +6062,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                               : 'bg-neutral-900/40 border-white/10 text-neutral-600'
                                           }`}
                                         >
-                                          <span className="hidden sm:inline text-[9px] uppercase text-sky-400/80">RIR</span>
+                                          <span className="hidden sm:inline text-xs uppercase text-sky-400/80">RIR</span>
                                           <span className="truncate font-semibold">{sheetRirDisplay || '—'}</span>
                                         </div>
                                       )}
@@ -6088,7 +6088,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                           : 'Resume / Restart rest timer'
                                         : `Start ${defaultRestSeconds}s rest timer`
                                     }
-                                    className={`h-11 sm:h-auto sm:py-1.5 px-2 sm:px-2.5 rounded-lg border text-[11px] font-mono tabular-nums font-bold inline-flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
+                                    className={`h-11 sm:h-auto sm:py-1.5 px-2 sm:px-2.5 rounded-lg border text-xs font-mono tabular-nums font-bold inline-flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
                                       isTimerDone
                                         ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
                                         : isTimerRunning
@@ -6110,7 +6110,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                     ) : (
                                       <>
                                         <span className="hidden sm:inline">Rest {defaultRestSeconds}s</span>
-                                        <span className="sm:hidden text-[10px]">{defaultRestSeconds}s</span>
+                                        <span className="sm:hidden text-xs">{defaultRestSeconds}s</span>
                                       </>
                                     )}
                                   </button>
@@ -6164,14 +6164,14 @@ export const GymApp: React.FC<GymAppProps> = ({
                               {noteEnabled && (
                                 <div className="flex items-center gap-2">
                                   {isExNoteSaved && (
-                                    <span className="text-[10px] font-mono text-emerald-300 inline-flex items-center gap-1">
+                                    <span className="text-xs font-mono text-emerald-300 inline-flex items-center gap-1">
                                       <Check className="w-3 h-3" /> Saved
                                     </span>
                                   )}
                                   <button
                                     type="button"
                                     onClick={() => saveExerciseWeekNote(plan, selectedWeek, ex)}
-                                    className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold border inline-flex items-center gap-1 cursor-pointer ${
+                                    className={`h-7 px-2.5 rounded-lg text-xs font-semibold border inline-flex items-center gap-1 cursor-pointer ${
                                       hasUnsavedExNote
                                         ? 'bg-red-600/80 hover:bg-red-500 border-red-400 text-white'
                                         : 'bg-white/5 hover:bg-white/10 border-white/15 text-neutral-200'
@@ -6206,12 +6206,12 @@ export const GymApp: React.FC<GymAppProps> = ({
                         return (
                           <div className="-ml-9 sm:ml-0 rounded-xl border border-indigo-500/20 bg-indigo-950/15 p-3 space-y-2">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-300">
+                              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-300">
                                 <History className="w-3.5 h-3.5 text-indigo-400" />
                                 <span>History by Weeks</span>
                               </div>
                               {hasAnyHistoryRpe && (
-                                <div className="flex flex-wrap items-center gap-2 text-[9px] font-medium text-neutral-400">
+                                <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-neutral-400">
                                   <span className="inline-flex items-center gap-1">
                                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Light (&lt;6.5)
                                   </span>
@@ -6231,7 +6231,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                               {weeklyHistory.map((rec, rIdx) => (
                                 <div
                                   key={`${rec.weekLabel}-${rIdx}`}
-                                  className="flex flex-col gap-1 text-[11px] bg-black/30 border border-white/5 rounded-lg px-2.5 py-1.5"
+                                  className="flex flex-col gap-1 text-xs bg-black/30 border border-white/5 rounded-lg px-2.5 py-1.5"
                                 >
                                   <div className="flex flex-wrap items-center gap-2">
                                     <span className="font-bold text-indigo-200 min-w-[68px]">{rec.weekLabel}</span>
@@ -6242,7 +6242,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                           <span
                                             key={s.setNumber}
                                             title={rpeMeta ? `RPE ${s.rpe} — ${rpeMeta.level} Intensity` : undefined}
-                                            className={`inline-flex items-center gap-1.5 font-mono text-[10px] px-2 py-0.5 rounded border ${
+                                            className={`inline-flex items-center gap-1.5 font-mono text-xs px-2 py-0.5 rounded border ${
                                               rpeMeta
                                                 ? rpeMeta.chipClass
                                                 : 'bg-neutral-900 border-white/10 text-neutral-200'
@@ -6270,7 +6270,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                     </div>
                                   </div>
                                   {rec.note && (
-                                    <p className="text-[11px] text-neutral-300 pl-[76px] italic">
+                                    <p className="text-xs text-neutral-300 pl-[76px] italic">
                                       Note: {rec.note}
                                     </p>
                                   )}
@@ -6314,7 +6314,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                         ) : (
                           <div className="w-full h-full bg-gradient-to-br from-neutral-900 via-red-950/30 to-black flex flex-col items-center justify-center p-2">
                             <Video className="w-6 h-6 text-red-400/80 mb-1" />
-                            <span className="text-[10px] text-neutral-300 font-semibold truncate max-w-full">
+                            <span className="text-xs text-neutral-300 font-semibold truncate max-w-full">
                               {videoInfo.providerLabel}
                             </span>
                           </div>
@@ -6330,7 +6330,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                           </div>
                         </div>
 
-                        <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/75 border border-white/10 text-[9px] font-mono text-white">
+                        <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/75 border border-white/10 text-xs font-mono text-white">
                           {inlineVideoExId === ex.id ? 'Playing Inline' : `${videoInfo.providerLabel} · Watch`}
                         </span>
                       </button>
@@ -6359,7 +6359,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                               provider: videoInfo.provider,
                             })
                           }
-                          className="text-[11px] font-semibold text-neutral-200 hover:text-white inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer"
+                          className="text-xs font-semibold text-neutral-200 hover:text-white inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer"
                           title="Expand in large modal view"
                         >
                           <Maximize2 className="w-3 h-3" /> Expand
@@ -6368,7 +6368,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                           href={videoInfo.normalizedUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[11px] font-semibold text-red-300 hover:text-red-200 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-red-500/10 border border-red-500/20"
+                          className="text-xs font-semibold text-red-300 hover:text-red-200 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-red-500/10 border border-red-500/20"
                         >
                           Link <ExternalLink className="w-3 h-3" />
                         </a>
@@ -6477,7 +6477,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   {sessionEnabled && (
                     <div className="flex items-center gap-2 shrink-0">
                       {isNoteSavedRecently && (
-                        <span className="text-[11px] font-mono text-emerald-300 inline-flex items-center gap-1">
+                        <span className="text-xs font-mono text-emerald-300 inline-flex items-center gap-1">
                           <Check className="w-3.5 h-3.5" /> Saved
                         </span>
                       )}
