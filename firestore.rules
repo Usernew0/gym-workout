@@ -1,19 +1,31 @@
 rules_version = '2';
 
 // ============================================================================
-// TARGET STATE. NOT DEPLOYED YET.
+// TARGET STATE.
 //
-// Production currently runs the ruleset in firestore.rules.phase2, which lets any
+// Why this exists: production still runs firestore.rules.phase2, which lets any
 // signed-in user read every document in userAccounts (password hash, 2FA secret,
 // backup codes) and every document in adminSettings (including the Telegram bot
-// token). Do not paste this file into the console until the batch-2 code is live:
-// the member UI still reads adminSettings for the favicon, tab visibility and the
-// Telegram config, so this ruleset would blank parts of it.
+// token). Every member's phone can read every other member's secrets today.
 //
-// Once the batch-2 code is deployed (members read publicSettings instead of
-// adminSettings, members read only their own account doc, token server-side only),
-// publish this file as the single source of truth. The publicSettings mirror is
-// already being written; the member-side switch is the remaining code change.
+// State of the code this depends on (all deployed and verified):
+//   - Members read publicSettings/app and their own account document only. The
+//     public document is written by the admin panel on every settings save, and a
+//     member falls back to adminSettings only while that document does not exist.
+//     Make one settings save in the admin panel before pasting, so the mirror exists.
+//   - Admins read the full adminSettings and the full userAccounts collection.
+//   - The bot token is server-side only: the browser no longer calls
+//     api.telegram.org for anything.
+//   - The server issues the Firebase custom token with { u: username, role }, so
+//     myUsername() and isAdmin() below read real claims (checked in
+//     server/authService.ts, both are plain strings).
+//
+// One known gap, member-side: the Profile tab's Telegram section reads
+// adminSettings.telegramConfig through getTelegramConfig(). Under this ruleset a
+// member's read of that document is denied, so that section loses its Telegram
+// status and shows its empty state. It does not blank the app, and the token was
+// never needed to display it. The fix is to move the member-visible part of that
+// config into publicSettings; do it before or right after pasting.
 // ============================================================================
 service cloud.firestore {
   match /databases/{database}/documents {
