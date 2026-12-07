@@ -179,15 +179,21 @@ export async function applyWorksheetChanges(
       if (!snap.exists()) throw new Error('This plan no longer exists.');
       const data: any = snap.data() || {};
       const current: any[] = Array.isArray(data.exercises) ? data.exercises : [];
+      const clean = (input: Record<string, unknown>) => {
+        const out: Record<string, unknown> = {};
+        Object.entries(input).forEach(([key, value]) => {
+          if (value !== undefined) out[key] = sanitizeForFirestore(value);
+        });
+        return out;
+      };
       const nextExercises = current.map((ex) => {
         const id = String(ex?.id || '');
         const changes = id ? exerciseChanges[id] : undefined;
-        return changes ? { ...ex, ...sanitizeForFirestore(changes) } : ex;
+        if (!changes) return ex;
+        const cleaned = clean(changes);
+        return Object.keys(cleaned).length > 0 ? { ...ex, ...cleaned } : ex;
       });
-      const patch: Record<string, unknown> = {};
-      Object.entries(scalarChanges).forEach(([key, value]) => {
-        patch[key] = sanitizeForFirestore(value);
-      });
+      const patch: Record<string, unknown> = clean(scalarChanges);
       if (Object.keys(exerciseChanges).length > 0) patch.exercises = nextExercises;
       patch.updatedAt = new Date().toISOString();
       tx.update(ref, patch);
