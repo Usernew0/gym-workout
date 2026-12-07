@@ -259,6 +259,10 @@ export default function App() {
     clearAuthToken();
     localStorage.removeItem('love_app_is_logged_in');
     localStorage.removeItem('love_app_username');
+    localStorage.removeItem('love_app_role');
+    localStorage.removeItem('love_app_account_doc_id');
+    setUserRole('');
+    setUserDocId('');
     if (userBeforeLogout) {
       logActivity(userBeforeLogout, 'logout', 'Logged out of the gym website.').finally(() => {
         void signOutFirebase();
