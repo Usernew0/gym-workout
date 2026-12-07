@@ -111,6 +111,26 @@ export default async function handler(req: any, res: any) {
         });
       }
 
+      case 'get-me': {
+        const r = await call('getMe');
+        const j: any = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) {
+          return res
+            .status(r.status || 400)
+            .json({ success: false, error: j.description || 'Telegram authentication failed' });
+        }
+        const b = j.result || {};
+        return res.json({
+          success: true,
+          bot: {
+            id: b.id,
+            username: b.username || '',
+            firstName: b.first_name || 'Bot',
+            canJoinGroups: b.can_join_groups,
+          },
+        });
+      }
+
       default:
         return res.status(404).json({ success: false, error: 'Unknown telegram admin action' });
     }

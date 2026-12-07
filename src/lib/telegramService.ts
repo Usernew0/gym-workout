@@ -157,40 +157,11 @@ export async function testTelegramConnection(
     console.warn("Proxy connection error, falling back to direct Telegram API:", proxyErr);
   }
 
-  // 2. Direct fallback to Telegram Bot API (handles Vercel and CORS automatically)
-  try {
-    const directRes = await fetch(`https://api.telegram.org/bot${cleanToken}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: cleanChat,
-        text: testMessage,
-        parse_mode: 'HTML',
-        disable_web_page_preview: true
-      })
-    });
-
-    const directParsed = await safeParseResponse(directRes);
-    if (directRes.ok && directParsed.isJson && directParsed.data?.ok) {
-      return {
-        success: true,
-        message: 'Test message received successfully in Telegram (via Direct Bot API)!'
-      };
-    }
-
-    const errorDesc = directParsed.isJson && directParsed.data?.description 
-      ? directParsed.data.description 
-      : `Telegram API error status ${directRes.status}`;
-    return {
-      success: false,
-      error: errorDesc
-    };
-  } catch (err: any) {
-    return {
-      success: false,
-      error: err.message || 'Network error while attempting to connect to Telegram'
-    };
-  }
+  // No direct fallback: the bot token stays on the server.
+  return {
+    success: false,
+    error: 'Telegram is unavailable right now. Try again in a moment.'
+  };
 }
 
 /**
@@ -779,29 +750,8 @@ export async function setTelegramWebhook(
     console.warn("Server webhook set failed, using direct API:", e);
   }
 
-  // 2. Direct fallback. The secret is derived from the bot token so this path
-  // registers exactly the same secret the webhook handler expects.
-  try {
-    const secretToken = await deriveTelegramWebhookSecret(cleanToken);
-    const directRes = await fetch(`https://api.telegram.org/bot${cleanToken}/setWebhook`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        url: cleanUrl,
-        drop_pending_updates: true,
-        ...(secretToken ? { secret_token: secretToken } : {})
-      })
-    });
-
-    const parsed = await safeParseResponse(directRes);
-    if (directRes.ok && parsed.isJson && parsed.data?.ok) {
-      return { success: true, message: parsed.data.description || 'Webhook activated successfully on Telegram!' };
-    }
-
-    return { success: false, error: parsed.data?.description || `HTTP ${directRes.status}` };
-  } catch (err: any) {
-    return { success: false, error: err.message || 'Failed to set webhook' };
-  }
+  // No direct fallback: the bot token stays on the server.
+  return { success: false, error: 'Telegram webhook setup is only available through the server. Try again in a moment.' };
 }
 
 export async function getTelegramWebhookInfo(
@@ -825,17 +775,8 @@ export async function getTelegramWebhookInfo(
     console.warn("Server webhook info failed, using direct API:", e);
   }
 
-  // 2. Direct fallback
-  try {
-    const directRes = await fetch(`https://api.telegram.org/bot${cleanToken}/getWebhookInfo`);
-    const parsed = await safeParseResponse(directRes);
-    if (directRes.ok && parsed.isJson && parsed.data?.ok) {
-      return { success: true, info: parsed.data.result };
-    }
-    return { success: false, error: parsed.data?.description || `HTTP ${directRes.status}` };
-  } catch (err: any) {
-    return { success: false, error: err.message || 'Failed to fetch webhook info' };
-  }
+  // No direct fallback: the bot token stays on the server.
+  return { success: false, error: 'Webhook status is only available through the server. Try again in a moment.' };
 }
 
 export async function deleteTelegramWebhook(
@@ -904,28 +845,8 @@ export async function syncTelegramBotCommands(
     console.warn('Server command sync failed, using direct Telegram setMyCommands:', e);
   }
 
-  // 2. Direct fallback to Telegram Bot API setMyCommands
-  try {
-    const directRes = await fetch(`https://api.telegram.org/bot${cleanToken}/setMyCommands`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ commands: TELEGRAM_COMMAND_DEFINITIONS })
-    });
-    const parsed = await safeParseResponse(directRes);
-    if (directRes.ok && parsed.isJson && parsed.data?.ok) {
-      return {
-        success: true,
-        mode: 'polling',
-        message: `Registered ${TELEGRAM_COMMAND_DEFINITIONS.length} bot commands via Telegram Bot API!`
-      };
-    }
-    return {
-      success: false,
-      error: (parsed.isJson && parsed.data?.description) || `HTTP ${directRes.status}`
-    };
-  } catch (err: any) {
-    return { success: false, error: err?.message || 'Failed to sync bot commands' };
-  }
+  // No direct fallback: the bot token stays on the server.
+  return { success: false, error: 'Command sync is only available through the server. Try again in a moment.' };
 }
 
 // ==========================================
@@ -1209,24 +1130,29 @@ export async function runTelegramBotDiagnostics(
 
   try {
     // 1. Validate bot identity via getMe
-    const meRes = await fetch(`https://api.telegram.org/bot${cleanToken}/getMe`);
+    // Through the server: the bot token never has to reach the browser.
+    const meRes = await authFetch('/api/telegram-admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'get-me' })
+    });
     const meParsed = await safeParseResponse(meRes);
-    report.checks.apiReachable = true;
+    report.checks.apiReachable = meRes.ok;
     report.rawTelegramResponse = meParsed.data ?? meParsed.rawText;
 
-    if (!meRes.ok || !meParsed.isJson || !meParsed.data?.ok) {
+    if (!meRes.ok || !meParsed.isJson || !meParsed.data?.success) {
       report.error = meParsed.data?.description || `Telegram authentication failed (HTTP ${meRes.status})`;
       report.latencyMs = Math.round(performance.now() - start);
       return report;
     }
 
     report.checks.botAuthenticated = true;
-    const botResult = meParsed.data.result || {};
+    const botResult = meParsed.data.bot || {};
     report.bot = {
       id: botResult.id,
       username: botResult.username || '',
-      firstName: botResult.first_name || 'Bot',
-      canJoinGroups: botResult.can_join_groups
+      firstName: botResult.firstName || 'Bot',
+      canJoinGroups: botResult.canJoinGroups
     };
 
     // 2. Inspect webhook status
