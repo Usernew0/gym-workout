@@ -164,6 +164,14 @@ export const strings: Record<string, Entry> = {
   'sheet.note': { en: 'Note', ar: 'ملاحظة' },
   'sheet.history': { en: 'History by Weeks', ar: 'السجل حسب الأسابيع' },
 
+  'sheet.warmup': { en: 'Warm-up', ar: 'الإحماء' },
+  'sheet.addWarmup': { en: 'Add Warm-up', ar: 'إضافة إحماء' },
+  'sheet.doneWord': { en: 'done', ar: 'مكتمل' },
+  'sheet.noWarmup': {
+    en: 'No warm-up drills added yet. Click + Add Warm-up above to set minutes, target sets & ramp-up sets.',
+    ar: 'لا توجد تمارين إحماء بعد. اضغط + إضافة إحماء أعلاه لتحديد الدقائق والمجموعات المستهدفة ومجموعات التسخين.',
+  },
+
 };
 
 export function readStoredLang(): Lang {

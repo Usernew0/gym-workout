@@ -4974,12 +4974,12 @@ export const GymApp: React.FC<GymAppProps> = ({
                   className="flex items-center gap-2 text-left cursor-pointer min-w-0"
                 >
                   <Flame className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span className="text-xs font-bold text-amber-200 uppercase tracking-wider">
-                    Warm-up ({warmupList.length})
+                  <span className={`text-xs font-bold text-amber-200 ${rtl ? '' : 'uppercase tracking-wider'}`}>
+                    {t('sheet.warmup')} (<bdi dir="ltr">{warmupList.length}</bdi>)
                   </span>
                   {warmupList.length > 0 && (
                     <span className="text-xs font-mono tabular-nums text-amber-300/90">
-                      {warmupDoneCount}/{warmupList.length} done · Week {selectedWeek}
+                      <bdi dir="ltr">{warmupDoneCount}/{warmupList.length}</bdi> {t('sheet.doneWord')} · {t('sheet.weekN')} <bdi dir="ltr">{selectedWeek}</bdi>
                     </span>
                   )}
                   {showWarmupSection ? (
@@ -4998,7 +4998,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     }}
                     className="h-8 px-2.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                   >
-                    <Plus className="w-3.5 h-3.5" /> Add Warm-up
+                    <Plus className="w-3.5 h-3.5" /> {t('sheet.addWarmup')}
                   </button>
                 )}
               </div>
@@ -5135,7 +5135,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
                   {warmupList.length === 0 ? (
                     <p className="text-xs text-neutral-400">
-                      No warm-up drills added yet. Click <span className="text-amber-300 font-semibold">+ Add Warm-up</span> above to set minutes, target sets &amp; ramp-up sets.
+                      {t('sheet.noWarmup')}
                     </p>
                   ) : (
                     <div className="space-y-2.5">
