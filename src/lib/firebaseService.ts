@@ -283,6 +283,25 @@ const ALLOWED_FIRESTORE_USER_ACCOUNT_KEYS = new Set([
   'updatedAt',
 ]);
 
+/** One server-side write for an account document; the server checks who may write what. */
+async function writeUserAccountViaServer(account: Record<string, any>): Promise<void> {
+  const res = await authFetch('/api/admin/account-save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ account }),
+  });
+  if (!res.ok) {
+    let message = `Saving the account failed (${res.status})`;
+    try {
+      const body = await res.json();
+      if (body?.error) message = String(body.error);
+    } catch {
+      // keep the status message
+    }
+    throw new Error(message);
+  }
+}
+
 export async function saveFirestoreUserAccountDoc(user: UserAccount): Promise<UserAccount> {
   try {
     const cleanUsername = (user?.username || '').trim();
@@ -375,7 +394,9 @@ export async function saveFirestoreUserAccountDoc(user: UserAccount): Promise<Us
     }
 
     try {
-      await setDoc(doc(db, 'userAccounts', targetId), finalPayload);
+      // The panel and the profile screen both write through the server now: the
+      // published rules keep userAccounts closed to client writes.
+      await writeUserAccountViaServer(finalPayload);
       return finalPayload as UserAccount;
     } catch (writeErr: any) {
       const code = String(writeErr?.code || '');
@@ -417,7 +438,22 @@ export async function saveFirestoreUserAccountDoc(user: UserAccount): Promise<Us
 
 export async function deleteFirestoreUserAccountDoc(id: string) {
   try {
-    await deleteDoc(doc(db, 'userAccounts', id));
+    const res = await authFetch('/api/admin/account-delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    });
+    if (!res.ok) {
+      let message = `Deleting the account failed (${res.status})`;
+      try {
+        const body = await res.json();
+        if (body?.error) message = String(body.error);
+      } catch {
+        // keep the status message
+      }
+      throw new Error(message);
+    }
+    return;
   } catch (err) {
     console.warn("Firestore deleteUserAccountDoc error:", err);
     throw err;

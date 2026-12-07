@@ -38,6 +38,14 @@
       "destination": "/api/seo?action=admin-setting-delete"
     },
     {
+      "source": "/api/admin/account-save",
+      "destination": "/api/seo?action=account-save"
+    },
+    {
+      "source": "/api/admin/account-delete",
+      "destination": "/api/seo?action=account-delete"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },

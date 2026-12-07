@@ -31,6 +31,22 @@ const DEFAULTS = {
 type Seo = typeof DEFAULTS;
 
 
+/** Fields a member may write on their own account document through the server. */
+const MEMBER_WRITABLE_ACCOUNT_KEYS = [
+  'displayName',
+  'gender',
+  'weightUnitPreference',
+  'telegramUsername',
+  'telegramChatId',
+  'telegramNotificationsEnabled',
+  'waterIntake',
+  'bodyWeightHistory',
+  'restTimerPrefs',
+  'visibleTabs',
+  'coupleId',
+  'updatedAt',
+];
+
 /** The member-safe subset of an adminSettings document, mirrored into publicSettings/app. */
 const PUBLIC_SETTING_KEYS = [
   'favicon',
@@ -178,8 +194,12 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
-    const claims = requireAuth(req, res, { admin: true });
+    const claims = requireAuth(req, res);
     if (!claims) return;
+    (req as any).__claims = claims;
+    if (action !== 'account-save' && claims.role !== 'admin') {
+      return res.status(403).json({ success: false, error: 'Forbidden' });
+    }
 
     if (action === 'get') {
       const { seo, stored } = await readSeo();
@@ -203,6 +223,45 @@ export default async function handler(req: any, res: any) {
       if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
       await db.collection(COLLECTION).doc(DOC_ID).delete();
       return res.status(200).json({ success: true, settings: normalize(null) });
+    }
+
+    if (action === 'account-save') {
+      const db = await getAdminDb();
+      if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
+      const account = req.body?.account || {};
+      const accountId = String(account.id || '').trim();
+      const username = String(account.username || '').trim();
+      if (!accountId || !username) {
+        return res.status(400).json({ success: false, error: 'id and username are required' });
+      }
+      if (username.toLowerCase() === 'admin') {
+        return res.status(400).json({ success: false, error: 'The admin login lives in adminSettings, not here.' });
+      }
+      const isAdmin = String((req as any).__claims?.role || '') === 'admin';
+      if (!isAdmin) {
+        // A member may only touch their own document, and never the fields the
+        // rules used to guard: role, password and the 2FA material.
+        if (username.toLowerCase() !== String((req as any).__claims?.u || '').toLowerCase()) {
+          return res.status(403).json({ success: false, error: 'Forbidden' });
+        }
+        const memberPayload: Record<string, unknown> = {};
+        for (const key of MEMBER_WRITABLE_ACCOUNT_KEYS) {
+          if (account[key] !== undefined) memberPayload[key] = account[key];
+        }
+        await db.collection('userAccounts').doc(accountId).set(memberPayload, { merge: true });
+        return res.status(200).json({ success: true, id: accountId });
+      }
+      await db.collection('userAccounts').doc(accountId).set({ ...account, id: accountId }, { merge: true });
+      return res.status(200).json({ success: true, id: accountId });
+    }
+
+    if (action === 'account-delete') {
+      const db = await getAdminDb();
+      if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
+      const accountId = String(req.body?.id || '').trim();
+      if (!accountId) return res.status(400).json({ success: false, error: 'id is required' });
+      await db.collection('userAccounts').doc(accountId).delete();
+      return res.status(200).json({ success: true, deleted: accountId });
     }
 
     if (action === 'admin-setting-save') {
