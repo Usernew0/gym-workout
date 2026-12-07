@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { publicError, requireAuth } from '../server/security.js';
 import { getAdminDb } from '../server/firestoreAdmin.js';
+import { listTargets, saveTarget, deleteTarget, testTarget } from '../server/dbCopy.js';
 
 /**
  * SEO settings and the HTML shell.
@@ -231,6 +232,29 @@ export default async function handler(req: any, res: any) {
       const snap = await db.collection('userAccounts').get();
       const accounts = snap.docs.map((d: any) => ({ ...(d.data() || {}), id: d.data()?.id || d.id }));
       return res.status(200).json({ success: true, accounts });
+    }
+
+    // Cross-database copy targets. Credentials are encrypted at rest and never leave the
+    // server: these actions return the label, the project/host identifier, the last four
+    // characters of the key, and the last test result, nothing more.
+    if (action === 'dbcopy-target-list') {
+      const result = await listTargets();
+      return res.status(result.status).json(result.json);
+    }
+
+    if (action === 'dbcopy-target-save') {
+      const result = await saveTarget(req.body || {});
+      return res.status(result.status).json(result.json);
+    }
+
+    if (action === 'dbcopy-target-delete') {
+      const result = await deleteTarget(req.body || {});
+      return res.status(result.status).json(result.json);
+    }
+
+    if (action === 'dbcopy-target-test') {
+      const result = await testTarget(req.body || {});
+      return res.status(result.status).json(result.json);
     }
 
     // plan-repair: admin-only, rewrites a single workoutPlans document's `exercises`

@@ -1,0 +1,262 @@
+/**
+ * Cross-database copy: target credentials, connection tests and (later) the copy itself.
+ *
+ * Credentials live only here, on the server. They are encrypted with AES-256-GCM using a key
+ * derived from DB_COPY_KEY (falling back to SESSION_SECRET) and stored in a collection the
+ * Firestore rules keep shut to browsers. No endpoint returns a secret: the panel sees the label,
+ * the project/host identifier, the last four characters of the key, and when it was last tested.
+ */
+
+import crypto from 'node:crypto';
+import { getAdminDb } from './firestoreAdmin.js';
+
+const TARGET_COLLECTION = 'dbCopyTargets';
+const ALGO = 'aes-256-gcm';
+const KEY_SALT = 'gym-dbcopy-v1';
+
+export const COPY_TABLES = [
+  'user_accounts',
+  'profiles',
+  'admin_settings',
+  'workout_plans',
+  'activity_logs',
+] as const;
+
+export type CopyTable = (typeof COPY_TABLES)[number];
+export type TargetKind = 'supabase' | 'firebase';
+
+export interface SupabaseCredentials {
+  projectUrl: string;
+  serviceRoleKey: string;
+}
+
+export interface FirebaseCredentials {
+  projectId: string;
+  clientEmail: string;
+  privateKey: string;
+}
+
+export interface TargetView {
+  id: string;
+  label: string;
+  kind: TargetKind;
+  identifier: string;
+  keyHint: string;
+  createdAt: string;
+  updatedAt: string;
+  lastTestedAt?: string;
+  lastTestOk?: boolean;
+  lastTestMessage?: string;
+}
+
+export interface Result {
+  status: number;
+  json: any;
+}
+
+function copyKey(): Buffer | null {
+  const secret = String(process.env.DB_COPY_KEY || process.env.SESSION_SECRET || '').trim();
+  if (!secret) return null;
+  return crypto.scryptSync(secret, KEY_SALT, 32);
+}
+
+export function isCopyConfigured(): boolean {
+  return copyKey() !== null;
+}
+
+/** `v1.<iv>.<tag>.<ciphertext>`, all base64url. */
+export function encryptCredentials(payload: unknown): string {
+  const key = copyKey();
+  if (!key) throw new Error('DB_COPY_KEY or SESSION_SECRET is not configured');
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv(ALGO, key, iv);
+  const plain = Buffer.from(JSON.stringify(payload), 'utf8');
+  const enc = Buffer.concat([cipher.update(plain), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return ['v1', iv.toString('base64url'), tag.toString('base64url'), enc.toString('base64url')].join('.');
+}
+
+export function decryptCredentials<T>(blob: string): T {
+  const key = copyKey();
+  if (!key) throw new Error('DB_COPY_KEY or SESSION_SECRET is not configured');
+  const [version, ivB64, tagB64, dataB64] = String(blob || '').split('.');
+  if (version !== 'v1' || !ivB64 || !tagB64 || !dataB64) throw new Error('Unreadable credential blob');
+  const decipher = crypto.createDecipheriv(ALGO, key, Buffer.from(ivB64, 'base64url'));
+  decipher.setAuthTag(Buffer.from(tagB64, 'base64url'));
+  const plain = Buffer.concat([decipher.update(Buffer.from(dataB64, 'base64url')), decipher.final()]);
+  return JSON.parse(plain.toString('utf8')) as T;
+}
+
+function cleanId(value: unknown): string {
+  const id = String(value || '').trim();
+  return /^[A-Za-z0-9_-]{1,128}$/.test(id) ? id : '';
+}
+
+function normaliseUrl(value: unknown): string {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  try {
+    const url = new URL(raw);
+    if (!/^https?:$/.test(url.protocol)) return '';
+    return `${url.protocol}//${url.host}`;
+  } catch {
+    return '';
+  }
+}
+
+function keyHint(secret: string): string {
+  const clean = String(secret || '').trim();
+  return clean ? `…${clean.slice(-4)}` : '';
+}
+
+function toView(id: string, data: any): TargetView {
+  return {
+    id,
+    label: String(data?.label || ''),
+    kind: data?.kind === 'firebase' ? 'firebase' : 'supabase',
+    identifier: String(data?.identifier || ''),
+    keyHint: String(data?.keyHint || ''),
+    createdAt: String(data?.createdAt || ''),
+    updatedAt: String(data?.updatedAt || ''),
+    lastTestedAt: data?.lastTestedAt ? String(data.lastTestedAt) : undefined,
+    lastTestOk: typeof data?.lastTestOk === 'boolean' ? data.lastTestOk : undefined,
+    lastTestMessage: data?.lastTestMessage ? String(data.lastTestMessage) : undefined,
+  };
+}
+
+/** Validates and normalises the credentials the panel submits. Returns an error string on failure. */
+export function parseCredentials(kind: TargetKind, raw: any): { credentials?: SupabaseCredentials | FirebaseCredentials; identifier?: string; error?: string } {
+  if (kind === 'supabase') {
+    const projectUrl = normaliseUrl(raw?.projectUrl);
+    const serviceRoleKey = String(raw?.serviceRoleKey || '').trim();
+    if (!projectUrl) return { error: 'A valid Supabase project URL is required' };
+    if (serviceRoleKey.length < 20) return { error: 'A Supabase service_role key is required' };
+    return { credentials: { projectUrl, serviceRoleKey }, identifier: projectUrl };
+  }
+  if (kind === 'firebase') {
+    const projectId = String(raw?.projectId || '').trim();
+    const clientEmail = String(raw?.clientEmail || '').trim();
+    const privateKey = String(raw?.privateKey || '').trim();
+    if (!/^[a-z0-9-]{4,64}$/i.test(projectId)) return { error: 'A valid Firebase project id is required' };
+    if (!/^[^@\s]+@[^@\s]+$/.test(clientEmail)) return { error: 'A valid service account client email is required' };
+    if (!privateKey.includes('PRIVATE KEY')) return { error: 'The service account private key is required' };
+    return { credentials: { projectId, clientEmail, privateKey }, identifier: projectId };
+  }
+  return { error: 'Unknown target kind' };
+}
+
+export async function listTargets(): Promise<Result> {
+  const db = await getAdminDb();
+  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
+  const snap = await db.collection(TARGET_COLLECTION).get();
+  const targets: TargetView[] = [];
+  snap.forEach((doc: any) => targets.push(toView(doc.id, doc.data())));
+  targets.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  return { status: 200, json: { success: true, targets } };
+}
+
+export async function saveTarget(body: any): Promise<Result> {
+  if (!isCopyConfigured()) return { status: 503, json: { success: false, error: 'Copy targets are not configured (DB_COPY_KEY or SESSION_SECRET missing)' } };
+  const db = await getAdminDb();
+  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
+  const label = String(body?.label || '').trim().slice(0, 80);
+  const kind: TargetKind = body?.kind === 'firebase' ? 'firebase' : 'supabase';
+  if (!label) return { status: 400, json: { success: false, error: 'A label is required' } };
+  const parsed = parseCredentials(kind, body?.credentials || {});
+  if (parsed.error) return { status: 400, json: { success: false, error: parsed.error } };
+  const now = new Date().toISOString();
+  const id = cleanId(body?.id) || `target_${Date.now()}`;
+  const ref = db.collection(TARGET_COLLECTION).doc(id);
+  const existing = await ref.get();
+  const hint = keyHint(kind === 'supabase' ? (parsed.credentials as SupabaseCredentials).serviceRoleKey : (parsed.credentials as FirebaseCredentials).privateKey);
+  await ref.set(
+    {
+      id,
+      label,
+      kind,
+      identifier: parsed.identifier || '',
+      keyHint: hint,
+      credentials: encryptCredentials(parsed.credentials),
+      createdAt: existing.exists ? existing.data()?.createdAt || now : now,
+      updatedAt: now,
+      // A new credential invalidates the last test result.
+      lastTestedAt: null,
+      lastTestOk: null,
+      lastTestMessage: null,
+    },
+    { merge: true }
+  );
+  const view = toView(id, { ...(existing.exists ? existing.data() : {}), label, kind, identifier: parsed.identifier, keyHint: hint, createdAt: now, updatedAt: now });
+  return { status: 200, json: { success: true, target: view } };
+}
+
+export async function deleteTarget(body: any): Promise<Result> {
+  const db = await getAdminDb();
+  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
+  const id = cleanId(body?.id);
+  if (!id) return { status: 400, json: { success: false, error: 'id is required' } };
+  await db.collection(TARGET_COLLECTION).doc(id).delete();
+  return { status: 200, json: { success: true, deleted: id } };
+}
+
+async function loadTarget(id: string): Promise<{ doc: any; credentials: any } | { error: string; status: number }> {
+  const db = await getAdminDb();
+  if (!db) return { error: 'Database unavailable', status: 503 };
+  const snap = await db.collection(TARGET_COLLECTION).doc(id).get();
+  if (!snap.exists) return { error: 'Target not found', status: 404 };
+  const data = snap.data() || {};
+  try {
+    return { doc: data, credentials: decryptCredentials(data.credentials) };
+  } catch {
+    return { error: 'Stored credentials could not be decrypted with the current key', status: 500 };
+  }
+}
+
+/** Reachability check. Never writes anything. */
+export async function testTarget(body: any): Promise<Result> {
+  const id = cleanId(body?.id);
+  if (!id) return { status: 400, json: { success: false, error: 'id is required' } };
+  const loaded = await loadTarget(id);
+  if ('error' in loaded) return { status: loaded.status, json: { success: false, error: loaded.error } };
+  const db = await getAdminDb();
+  const now = new Date().toISOString();
+  let ok = false;
+  let message = '';
+
+  if (loaded.doc.kind === 'supabase') {
+    const creds = loaded.credentials as SupabaseCredentials;
+    try {
+      const res = await fetch(`${creds.projectUrl}/rest/v1/user_accounts?select=id&limit=1`, {
+        headers: { apikey: creds.serviceRoleKey, Authorization: `Bearer ${creds.serviceRoleKey}` },
+      });
+      ok = res.ok;
+      message = ok ? 'Connected' : `Supabase answered ${res.status}`;
+    } catch (err: any) {
+      message = `Could not reach the project: ${String(err?.message || err).slice(0, 120)}`;
+    }
+  } else {
+    const creds = loaded.credentials as FirebaseCredentials;
+    try {
+      const admin = await import('firebase-admin');
+      const appName = `dbcopy-test-${id}-${Date.now()}`;
+      const app = admin.initializeApp(
+        { credential: admin.credential.cert({ projectId: creds.projectId, clientEmail: creds.clientEmail, privateKey: creds.privateKey }) },
+        appName
+      );
+      try {
+        await app.firestore().collection('userAccounts').limit(1).get();
+        ok = true;
+        message = 'Connected';
+      } finally {
+        await app.delete().catch(() => {});
+      }
+    } catch (err: any) {
+      message = `Could not reach the project: ${String(err?.message || err).slice(0, 120)}`;
+    }
+  }
+
+  if (db) {
+    await db.collection(TARGET_COLLECTION).doc(id).set({ lastTestedAt: now, lastTestOk: ok, lastTestMessage: message }, { merge: true });
+  }
+  return { status: ok ? 200 : 502, json: { success: ok, connected: ok, identifier: loaded.doc.identifier, message } };
+}
