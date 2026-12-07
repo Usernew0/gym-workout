@@ -18,13 +18,13 @@ type Entry = { en: string; ar: string };
 
 export const strings: Record<string, Entry> = {
   // Login screen
-  'login.tagline': { en: 'Train Hard · Track Everything', ar: 'تدرّب بجد · تابع كل حاجة' },
+  'login.tagline': { en: 'Train Hard · Track Everything', ar: 'تدرّب بجد · تابع كل شيء' },
   'login.username': { en: 'Username', ar: 'اسم المستخدم' },
   'login.password': { en: 'Password', ar: 'كلمة المرور' },
   'login.usernamePlaceholder': { en: 'e.g. username', ar: 'مثال: username' },
   'login.showPassword': { en: 'Show password', ar: 'إظهار كلمة المرور' },
   'login.hidePassword': { en: 'Hide password', ar: 'إخفاء كلمة المرور' },
-  'login.submit': { en: 'Enter the Gym', ar: 'ادخل الجيم' },
+  'login.submit': { en: 'Enter the Gym', ar: 'تسجيل الدخول إلى النادي' },
   'login.forgot': { en: 'Forgot your password?', ar: 'نسيت كلمة المرور؟' },
   'login.forgotHelp': {
     en: 'Enter your username. The gym gets a request and sets a new password for you.',
