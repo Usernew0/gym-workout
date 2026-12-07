@@ -24,6 +24,9 @@ import {
   subscribeToWorkoutPlans,
   onWorkoutPlansSyncState,
   saveWorkoutPlanDoc,
+  saveExerciseSetLog,
+  patchExerciseLogEntry,
+  patchWorkoutPlanFields,
   setExerciseCompletion,
   deleteWorkoutPlanDoc,
   mergeUpdatedWorksheetIntoPlan,
@@ -1762,7 +1765,8 @@ export const GymApp: React.FC<GymAppProps> = ({
       return updated;
     });
     try {
-      await saveWorkoutPlanDoc(nextPlan);
+      // Only the unit field: a tab that logged sets meanwhile keeps its log.
+      await patchWorkoutPlanFields(plan.id, { defaultWeightUnit: unit });
     } catch (err) {
       console.warn('Failed to update plan defaultWeightUnit:', err);
     }
@@ -1848,18 +1852,20 @@ export const GymApp: React.FC<GymAppProps> = ({
         }
       : plan.progress;
 
-    const nextPlan: WorkoutPlan = {
-      ...plan,
-      ...(updatedProgress ? { progress: updatedProgress } : {}),
-      exerciseLogs: {
-        ...(plan.exerciseLogs || {}),
-        [wKey]: updatedWeekLogs,
-      },
-      previousLogs: updatedPreviousLogs,
-    };
-
     try {
-      await saveWorkoutPlanDoc(nextPlan);
+      // Field-path write inside a transaction: this exercise's log, plus the
+      // week's completed list read fresh, so another tab's tick is not lost.
+      await saveExerciseSetLog({
+        planId: plan.id,
+        weekKeyValue: wKey,
+        exerciseId: ex.id,
+        entry: updatedWeekLogs[ex.id],
+        previousEntry:
+          prevLogged && entryHasLoggedData(prevLogged) && prevNormalized !== nextNormalized
+            ? prevLogged
+            : null,
+        markDone: shouldAutoCheck ? true : shouldAutoUncheck ? false : undefined,
+      });
       setSaveFailure(null);
       const offlineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
       if (offlineNow) {
@@ -1914,23 +1920,11 @@ export const GymApp: React.FC<GymAppProps> = ({
     const key = draftKey(plan.id, wk, ex.id);
     setExerciseNoteEnabledOverrides(prev => ({ ...prev, [key]: enabled }));
     const wKey = weekKey(wk - 1);
-    const prevLogged = plan.exerciseLogs?.[wKey]?.[ex.id] || {};
-    const nextPlan: WorkoutPlan = {
-      ...plan,
-      exerciseLogs: {
-        ...(plan.exerciseLogs || {}),
-        [wKey]: {
-          ...(plan.exerciseLogs?.[wKey] || {}),
-          [ex.id]: {
-            ...prevLogged,
-            noteEnabled: enabled,
-            updatedAt: new Date().toISOString(),
-          },
-        },
-      },
-    };
     try {
-      await saveWorkoutPlanDoc(nextPlan);
+      await patchExerciseLogEntry(plan.id, wKey, ex.id, {
+        noteEnabled: enabled,
+        updatedAt: new Date().toISOString(),
+      });
     } catch (err) {
       console.warn('Failed to toggle exercise week note:', err);
     }
@@ -1947,24 +1941,12 @@ export const GymApp: React.FC<GymAppProps> = ({
     const isEnabled = isExerciseNoteEnabled(plan, wk, ex.id);
     if (cleaned === prevNotes && prevLogged.noteEnabled === isEnabled) return;
 
-    const nextPlan: WorkoutPlan = {
-      ...plan,
-      exerciseLogs: {
-        ...(plan.exerciseLogs || {}),
-        [wKey]: {
-          ...(plan.exerciseLogs?.[wKey] || {}),
-          [ex.id]: {
-            ...prevLogged,
-            notes: cleaned,
-            noteEnabled: isEnabled,
-            updatedAt: new Date().toISOString(),
-          },
-        },
-      },
-    };
-
     try {
-      await saveWorkoutPlanDoc(nextPlan);
+      await patchExerciseLogEntry(plan.id, wKey, ex.id, {
+        notes: cleaned,
+        noteEnabled: isEnabled,
+        updatedAt: new Date().toISOString(),
+      });
       setExerciseNoteDrafts(prev => {
         const next = { ...prev };
         delete next[key];

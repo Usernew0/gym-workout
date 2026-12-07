@@ -4,7 +4,7 @@
  * to Firestore with no local cache.
  */
 
-import { collection, doc, onSnapshot, query, setDoc, deleteDoc, runTransaction, updateDoc, where } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, setDoc, deleteDoc, runTransaction, updateDoc, where, FieldPath } from 'firebase/firestore';
 import { db } from './firebase.js';
 import { sanitizeForFirestore, handleFirestoreError, OperationType } from './firebaseService.js';
 import {
@@ -129,6 +129,102 @@ export async function saveExerciseLogEntry(
     await updateDoc(doc(db, 'workoutPlans', planId), {
       [`exerciseLogs.${weekKeyValue}.${exerciseId}`]: sanitizeForFirestore(entry),
       updatedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `workoutPlans/${planId}`);
+    throw err;
+  }
+}
+
+/**
+ * Write only the named top-level fields of a plan. Anything another tab changed
+ * (logs, notes, weeks) is left exactly as it is.
+ */
+export async function patchWorkoutPlanFields(
+  planId: string,
+  fields: Record<string, unknown>,
+): Promise<void> {
+  const ref = doc(db, 'workoutPlans', planId);
+  try {
+    const args: any[] = [];
+    Object.entries(fields).forEach(([key, value]) => {
+      args.push(key, sanitizeForFirestore(value));
+    });
+    args.push('updatedAt', new Date().toISOString());
+    await (updateDoc as any)(ref, ...args);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `workoutPlans/${planId}`);
+    throw err;
+  }
+}
+
+/**
+ * Write only the named sub-fields of one exercise's log entry. Two tabs editing
+ * the same exercise (sets here, the note there) no longer erase each other.
+ */
+export async function patchExerciseLogEntry(
+  planId: string,
+  weekKeyValue: string,
+  exerciseId: string,
+  patch: Record<string, unknown>,
+): Promise<void> {
+  const ref = doc(db, 'workoutPlans', planId);
+  try {
+    const args: any[] = [];
+    Object.entries(patch).forEach(([key, value]) => {
+      args.push(new FieldPath('exerciseLogs', weekKeyValue, exerciseId, key), sanitizeForFirestore(value));
+    });
+    args.push('updatedAt', new Date().toISOString());
+    await (updateDoc as any)(ref, ...args);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `workoutPlans/${planId}`);
+    throw err;
+  }
+}
+
+/**
+ * Save one exercise's set log and, when the caller asked for it, its completion
+ * tick. The week's completed list is read inside the transaction, so a second tab
+ * ticking a different exercise at the same moment keeps both ticks.
+ * Returns the completed exercise ids for the week after the write.
+ */
+export async function saveExerciseSetLog(params: {
+  planId: string;
+  weekKeyValue: string;
+  exerciseId: string;
+  entry: ExerciseLogEntry;
+  previousEntry?: ExerciseLogEntry | null;
+  markDone?: boolean;
+}): Promise<string[]> {
+  const { planId, weekKeyValue, exerciseId, entry, previousEntry, markDone } = params;
+  const ref = doc(db, 'workoutPlans', planId);
+  try {
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      const data: any = snap.data() || {};
+      const currentDone: string[] = Array.isArray(data?.progress?.[weekKeyValue])
+        ? data.progress[weekKeyValue]
+        : [];
+      let nextDone = currentDone;
+      if (markDone === true && !currentDone.includes(exerciseId)) {
+        nextDone = [...currentDone, exerciseId];
+      } else if (markDone === false) {
+        nextDone = currentDone.filter((id: string) => id !== exerciseId);
+      }
+
+      const args: any[] = [];
+      Object.entries(sanitizeForFirestore(entry) as Record<string, unknown>).forEach(([key, value]) => {
+        args.push(new FieldPath('exerciseLogs', weekKeyValue, exerciseId, key), value);
+      });
+      if (previousEntry) {
+        args.push(new FieldPath('previousLogs', exerciseId), sanitizeForFirestore(previousEntry));
+      }
+      if (nextDone !== currentDone) {
+        args.push(new FieldPath('progress', weekKeyValue), nextDone);
+      }
+      args.push('updatedAt', new Date().toISOString());
+      (tx.update as any)(ref, ...args);
+      return nextDone;
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `workoutPlans/${planId}`);
