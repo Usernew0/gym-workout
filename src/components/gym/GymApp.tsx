@@ -7439,19 +7439,20 @@ export const GymApp: React.FC<GymAppProps> = ({
 
             <div className="space-y-3">
               <label className="block space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">Telegram Username</span>
+                <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Telegram Username</span>
                 <input
                   type="text"
                   value={tgUsernameInput}
                   onChange={(e) => setTgUsernameInput(e.target.value)}
                   placeholder="@yourusername"
-                  className="w-full bg-neutral-950 border border-white/15 focus:border-sky-500/60 rounded-xl px-3.5 py-2.5 text-sm text-white font-mono outline-none"
+                  dir="ltr"
+                  className="w-full bg-neutral-950 border border-white/15 focus:border-sky-500/60 rounded-xl px-3.5 py-2.5 text-sm text-white font-mono outline-none text-start"
                 />
               </label>
 
               <div className="space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">Telegram Chat ID</span>
+                  <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Telegram Chat ID</span>
                   <button
                     type="button"
                     disabled={isDetectingTelegram || !isBotTokenReady}
