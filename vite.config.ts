@@ -45,7 +45,24 @@ export default defineConfig(() => {
     },
     build: {
       target: 'es2020',
-      modulePreload: false,
+      // Preload hints stay on: with the vendor chunks split out below, the browser can
+      // fetch them in parallel instead of discovering each import in sequence.
+      modulePreload: { polyfill: false },
+      rollupOptions: {
+        output: {
+          // One 1.4 MB entry chunk meant a member on a phone downloaded Firestore,
+          // Supabase, jsPDF and xlsx before the login screen painted. Split the heavy
+          // dependencies so the login screen only needs react + firebase, and the
+          // document/export libraries are fetched the first time a feature asks for them.
+          manualChunks(id: string) {
+            if (!id.includes('node_modules')) return;
+            if (id.includes('/react-dom/') || id.includes('/react/') || id.includes('/scheduler/')) {
+              return 'react-vendor';
+            }
+            return;
+          },
+        },
+      },
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
