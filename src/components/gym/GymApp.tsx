@@ -6518,6 +6518,17 @@ export const GymApp: React.FC<GymAppProps> = ({
     );
   };
 
+  const renderDashboardWorkouts = () => (
+    <>
+      {/* ACTIVE WORKOUT DIRECTLY IN DASHBOARD FOR EASY TRAINING (MODIFICATIONS HIDDEN — USE MY WORKOUTS TO EDIT) */}
+      {myPlans.length === 0 ? (
+        <EmptyPlans onUpload={() => setActiveTab('upload')} />
+      ) : (
+        renderWorkoutsWorkspace(false, false)
+      )}
+    </>
+  );
+
   const renderDashboard = () => (
     <div className="space-y-5">
       <div className="rounded-2xl border border-red-500/20 bg-gradient-to-r from-red-950/50 via-neutral-900 to-neutral-900 p-5 sm:p-6 relative z-20">
@@ -6561,6 +6572,8 @@ export const GymApp: React.FC<GymAppProps> = ({
           </div>
         </div>
       </div>
+
+      {renderDashboardWorkouts()}
 
       {/* WORKOUT HYDRATION / WATER INTAKE TRACKER + BODY-WEIGHT LITERS CALCULATION */}
       {(() => {
@@ -6775,12 +6788,6 @@ export const GymApp: React.FC<GymAppProps> = ({
         );
       })()}
 
-      {/* ACTIVE WORKOUT DIRECTLY IN DASHBOARD FOR EASY TRAINING (MODIFICATIONS HIDDEN — USE MY WORKOUTS TO EDIT) */}
-      {myPlans.length === 0 ? (
-        <EmptyPlans onUpload={() => setActiveTab('upload')} />
-      ) : (
-        renderWorkoutsWorkspace(false, false)
-      )}
     </div>
   );
 
