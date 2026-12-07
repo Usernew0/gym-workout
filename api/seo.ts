@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { publicError, requireAuth } from '../server/security.js';
 import { getAdminDb } from '../server/firestoreAdmin.js';
-import { listTargets, saveTarget, deleteTarget, testTarget, runDryRun, runCopyStep, listSnapshots, restoreSnapshotStep, cleanupCopyData, deleteRun, listRuns } from '../server/dbCopy.js';
+import { listTargets, saveTarget, deleteTarget, testTarget, runDryRun, runCopyStep, listSnapshots, restoreSnapshotStep, cleanupCopyData, deleteRun, listRuns, createSnapshot } from '../server/dbCopy.js';
 
 /**
  * SEO settings and the HTML shell.
@@ -276,6 +276,11 @@ export default async function handler(req: any, res: any) {
 
     if (action === 'dbcopy-run-delete') {
       const result = await deleteRun(req.body || {});
+      return res.status(result.status).json(result.json);
+    }
+
+    if (action === 'dbcopy-snapshot-create') {
+      const result = await createSnapshot(req.body || {});
       return res.status(result.status).json(result.json);
     }
 

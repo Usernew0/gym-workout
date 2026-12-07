@@ -906,3 +906,36 @@ export async function listRuns(): Promise<Result> {
     .sort((a: any, b: any) => (a.createdAt < b.createdAt ? 1 : -1));
   return { status: 200, json: { success: true, runs } };
 }
+
+/**
+ * Snapshots the five tables without copying anything, so the restore path can be proven on its
+ * own and the reverse direction unlocked on evidence rather than in principle.
+ */
+export async function createSnapshot(body: any): Promise<Result> {
+  const db = await getAdminDb();
+  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
+  if (String(body?.confirm || '') !== 'take-snapshot') {
+    return { status: 400, json: { success: false, error: 'Taking a snapshot needs explicit confirmation: send confirm="take-snapshot".' } };
+  }
+  const snapshotId = `snap_${Date.now()}`;
+  const now = new Date().toISOString();
+  const expiresAt = new Date(Date.now() + SNAPSHOT_TTL_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  let documents = 0;
+  const perTable: Record<string, number> = {};
+  for (const table of COPY_TABLES) {
+    const map = TABLE_MAP[table];
+    const all = await db.collection(map.firestore).get();
+    for (const doc of all.docs) {
+      await db
+        .collection(SNAPSHOT_COLLECTION)
+        .doc(`${snapshotId}__${map.firestore}__${doc.id}`)
+        .set({ snapshotId, collection: map.firestore, docId: doc.id, data: doc.data() || {}, createdAt: now, expiresAt });
+      documents++;
+      perTable[table] = (perTable[table] || 0) + 1;
+    }
+  }
+  return {
+    status: 200,
+    json: { success: true, snapshotId, documents, perTable, createdAt: now, expiresAt, collection: SNAPSHOT_COLLECTION, ttlDays: SNAPSHOT_TTL_DAYS },
+  };
+}
