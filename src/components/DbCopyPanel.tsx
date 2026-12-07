@@ -53,6 +53,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
   const [takingSnapshot, setTakingSnapshot] = useState(false);
   const [confirmSnapshot, setConfirmSnapshot] = useState(false);
   const [armed, setArmed] = useState<string | null>(null);
+  const [lastRestore, setLastRestore] = useState<any>(null);
 
   const call = useCallback(async (action: string, body: any) => {
     const res = await authFetch(`/api/seo?action=${action}`, {
@@ -240,6 +241,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
   };
 
   const handleDeleteRun = async (runId: string) => {
+    if (!requireArm(`run:${runId}`, 'Click again to delete this run record. The run history entry is removed; no documents are touched.')) return;
     try {
       await call('dbcopy-run-delete', { runId });
       await refreshOps();
@@ -259,15 +261,24 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       let cursor = '';
       let finished = false;
       let total = 0;
+      let extras: Record<string, string[]> = {};
       let guard = 0;
       while (!finished && guard < 500) {
         guard++;
         const json = await call('dbcopy-restore', { snapshotId, confirm: 'restore-snapshot', cursor, batchSize: 20 });
         total += json.written || 0;
+        if (json.notInSnapshot) extras = json.notInSnapshot;
         cursor = json.cursor || cursor;
         finished = Boolean(json.finished);
       }
+      const extraIds = Object.entries(extras || {}).flatMap(([table, ids]) =>
+        (ids as string[]).map((id) => `${table}/${id}`)
+      );
+      setLastRestore({ snapshotId, total, extraIds });
       showToast('success', `Restored ${total} document(s) from ${snapshotId}.`);
+      if (extraIds.length) {
+        showToast('info', `Left in place, not in the snapshot: ${extraIds.join(', ')}`);
+      }
       await refreshOps();
     } catch (err: any) {
       showToast('error', String(err?.message || err));
@@ -545,6 +556,14 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
           </div>
         </div>
 
+        {lastRestore && (
+          <div className="text-[11px] text-neutral-400">
+            Last restore: {lastRestore.total} document(s) from {lastRestore.snapshotId}.{' '}
+            {lastRestore.extraIds.length === 0
+              ? 'Every document in the five tables was in the snapshot; nothing was created after it.'
+              : `Left in place because they were not in the snapshot: ${lastRestore.extraIds.join(', ')}.`}
+          </div>
+        )}
         {(snapshots || []).length === 0 && <div className="text-[11px] text-neutral-500">No snapshots.</div>}
         {(snapshots || []).map((s: any) => (
           <div key={s.snapshotId} className="rounded-xl border border-white/10 bg-black/30 p-3 flex flex-wrap items-center gap-3">
@@ -586,7 +605,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
               onClick={() => handleDeleteRun(r.id)}
               className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-rose-900/30 text-rose-300 hover:bg-rose-950/30 cursor-pointer"
             >
-              Delete run
+              {armed === `run:${r.id}` ? 'Confirm delete run' : 'Delete run'}
             </button>
           </div>
         ))}

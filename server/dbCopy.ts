@@ -487,6 +487,11 @@ export async function runDryRun(body: any): Promise<Result> {
 
 const RUN_COLLECTION = 'dbCopyRuns';
 const SNAPSHOT_COLLECTION = 'dbCopySnapshots';
+/**
+ * Snapshot and restore also cover these, so a restore is a real safety net for what the admin
+ * console edits. The copy itself keeps the five COPY_TABLES and nothing else.
+ */
+const SNAPSHOT_EXTRA_COLLECTIONS = ['seo_settings', 'publicSettings'] as const;
 const DEFAULT_BATCH = 20;
 const MAX_BATCH = 100;
 const SNAPSHOT_TTL_DAYS = 30;
@@ -954,8 +959,19 @@ export async function createSnapshot(body: any): Promise<Result> {
       perTable[table] = (perTable[table] || 0) + 1;
     }
   }
+  for (const collection of SNAPSHOT_EXTRA_COLLECTIONS) {
+    const all = await db.collection(collection).get();
+    for (const doc of all.docs) {
+      await db
+        .collection(SNAPSHOT_COLLECTION)
+        .doc(`${snapshotId}__${collection}__${doc.id}`)
+        .set({ snapshotId, collection, docId: doc.id, data: doc.data() || {}, createdAt: now, expiresAt });
+      documents++;
+      perTable[collection] = (perTable[collection] || 0) + 1;
+    }
+  }
   return {
     status: 200,
-    json: { success: true, snapshotId, documents, perTable, createdAt: now, expiresAt, collection: SNAPSHOT_COLLECTION, ttlDays: SNAPSHOT_TTL_DAYS },
+    json: { success: true, snapshotId, documents, perTable, createdAt: now, expiresAt, collection: SNAPSHOT_COLLECTION, ttlDays: SNAPSHOT_TTL_DAYS, extraCollections: SNAPSHOT_EXTRA_COLLECTIONS },
   };
 }
