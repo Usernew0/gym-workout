@@ -7552,7 +7552,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             <button
               type="button"
               onClick={() => setIs2FAModalOpen(true)}
-              className={`w-full py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-all ${
+              className={`w-full min-h-11 py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-all ${
                 is2FAEnabled
                   ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300'
                   : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow'
@@ -7763,7 +7763,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               onClick={toggleLang}
               aria-label={lang === 'ar' ? 'Switch to English' : 'التبديل إلى العربية'}
               title={lang === 'ar' ? 'Switch to English' : 'التبديل إلى العربية'}
-              className="h-10 px-2.5 inline-flex items-center justify-center gap-1.5 rounded-xl bg-neutral-900 border border-white/10 hover:border-red-500/40 text-xs font-semibold text-neutral-200 cursor-pointer"
+              className="min-h-11 min-w-11 px-2.5 inline-flex items-center justify-center gap-1.5 rounded-xl bg-neutral-900 border border-white/10 hover:border-red-500/40 text-xs font-semibold text-neutral-200 cursor-pointer"
             >
               <Globe className="w-4 h-4" />
               <span className="hidden sm:inline">{lang === 'ar' ? 'EN' : 'ع'}</span>
@@ -7870,7 +7870,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className="relative flex flex-col items-center gap-0.5 pt-2.5 pb-1.5 text-[10px] font-bold tracking-wide active:scale-95 transition-transform cursor-pointer"
+                className="relative flex flex-col items-center gap-0.5 pt-2.5 pb-1.5 text-xs font-bold tracking-wide active:scale-95 transition-transform cursor-pointer"
               >
                 {active && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-red-500" />}
                 <tab.icon className={`w-5 h-5 ${active ? 'text-red-400' : 'text-neutral-500'}`} />
