@@ -30,6 +30,14 @@
       "destination": "/api/seo?action=:action"
     },
     {
+      "source": "/api/admin/settings/save",
+      "destination": "/api/seo?action=admin-setting-save"
+    },
+    {
+      "source": "/api/admin/settings/delete",
+      "destination": "/api/seo?action=admin-setting-delete"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },

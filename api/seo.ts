@@ -30,6 +30,31 @@ const DEFAULTS = {
 
 type Seo = typeof DEFAULTS;
 
+
+/** The member-safe subset of an adminSettings document, mirrored into publicSettings/app. */
+const PUBLIC_SETTING_KEYS = [
+  'favicon',
+  'imageUrl',
+  'dimPercent',
+  'autoLogoutEnabled',
+  'autoLogoutMinutes',
+  'loginLockoutSeconds',
+  'loginMaxAttempts',
+];
+
+function buildPublicSettings(setting: any): Record<string, any> {
+  const out: Record<string, any> = { updatedAt: new Date().toISOString() };
+  for (const key of PUBLIC_SETTING_KEYS) {
+    const value = setting?.[key];
+    if (value !== undefined) out[key] = value;
+  }
+  const tg: any = setting?.telegramConfig || {};
+  out.telegramBotConfigured = Boolean(String(tg.botToken || '').trim());
+  out.telegramEnabled = Boolean(tg.enabled);
+  out.telegramNotifyWater = tg.notifyWater !== false;
+  return out;
+}
+
 function clean(value: unknown, max: number): string {
   return String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 }
@@ -178,6 +203,29 @@ export default async function handler(req: any, res: any) {
       if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
       await db.collection(COLLECTION).doc(DOC_ID).delete();
       return res.status(200).json({ success: true, settings: normalize(null) });
+    }
+
+    if (action === 'admin-setting-save') {
+      const db = await getAdminDb();
+      if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
+      const setting = req.body?.setting;
+      const settingId = String(setting?.id || '').trim();
+      if (!settingId || !/^[A-Za-z0-9_-]{1,128}$/.test(settingId)) {
+        return res.status(400).json({ success: false, error: 'A valid setting id is required' });
+      }
+      await db.collection('adminSettings').doc(settingId).set({ ...setting, id: settingId }, { merge: true });
+      // Keep the member-readable mirror in step, the same way the client used to.
+      await db.collection('publicSettings').doc('app').set(buildPublicSettings(setting), { merge: true });
+      return res.status(200).json({ success: true, id: settingId });
+    }
+
+    if (action === 'admin-setting-delete') {
+      const db = await getAdminDb();
+      if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
+      const settingId = String(req.body?.id || '').trim();
+      if (!settingId) return res.status(400).json({ success: false, error: 'id is required' });
+      await db.collection('adminSettings').doc(settingId).delete();
+      return res.status(200).json({ success: true, deleted: settingId });
     }
 
     return res.status(400).json({ success: false, error: 'Unknown action' });

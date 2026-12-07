@@ -12,6 +12,7 @@ import {
   getDocFromServer
 } from 'firebase/firestore';
 import { db, isFirestoreOnline } from './firebase.js';
+import { authFetch } from './authClient.js';
 import { 
   UserActivityLog, 
   AdminSetting, 
@@ -186,8 +187,13 @@ export async function getFirestoreAdminSettings(): Promise<AdminSetting[]> {
 
 export async function deleteFirestoreAdminSettingDoc(id: string): Promise<boolean> {
   try {
-    await deleteDoc(doc(db, 'adminSettings', id));
-    return true;
+    // Same reason as the save above: adminSettings is closed to client writes.
+    const res = await authFetch('/api/admin/settings/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    });
+    return res.ok;
   } catch (err) {
     console.warn(`Failed to purge Firestore adminSetting ${id}:`, err);
     return false;
@@ -434,14 +440,30 @@ export function subscribeToFirestoreAdminSettings(callback: (data: AdminSetting[
   });
 }
 
+/**
+ * Admin settings are written by the server, not by the browser.
+ *
+ * The published rules keep adminSettings closed to clients (it holds the admin
+ * list, the Telegram bot token and other secrets), so a direct Firestore write
+ * fails with "Missing or insufficient permissions". The server checks the admin
+ * claim, writes the document with the Admin SDK and refreshes the public mirror.
+ */
 export async function saveFirestoreAdminSettingDoc(setting: AdminSetting) {
-  try {
-    await setDoc(doc(db, 'adminSettings', setting.id), sanitizeForFirestore(setting));
-    // Keep the member-readable mirror in step with the admin document.
-    await saveFirestorePublicSettings(setting);
-  } catch (err) {
-    console.warn("Firestore saveAdminSettingDoc error:", err);
-    throw err;
+  const res = await authFetch('/api/admin/settings/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ setting }),
+  });
+  if (!res.ok) {
+    let message = `Saving ${setting.id} failed (${res.status})`;
+    try {
+      const body = await res.json();
+      if (body?.error) message = String(body.error);
+    } catch {
+      // keep the status message
+    }
+    console.warn("saveAdminSettingDoc error:", message);
+    throw new Error(message);
   }
 }
 
