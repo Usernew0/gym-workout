@@ -2,6 +2,22 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/api/telegram/webhook/set",
+      "destination": "/api/telegram-admin?action=webhook-set"
+    },
+    {
+      "source": "/api/telegram/webhook/info",
+      "destination": "/api/telegram-admin?action=webhook-info"
+    },
+    {
+      "source": "/api/telegram/webhook-delete",
+      "destination": "/api/telegram-admin?action=webhook-delete"
+    },
+    {
+      "source": "/api/telegram/commands/sync",
+      "destination": "/api/telegram-admin?action=commands-sync"
+    },
+    {
       "source": "/api/auth/:action",
       "destination": "/api/auth-actions?action=:action"
     },
