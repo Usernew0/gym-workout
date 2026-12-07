@@ -2,7 +2,7 @@ import { verifyTelegramWebhook } from '../../server/security.js';
 import {
   fetchFirestoreTelegramConfig,
   replyToTelegramMessage,
-} from '../../server/telegramBotEngine';
+} from '../../server/telegramBotEngine.js';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {

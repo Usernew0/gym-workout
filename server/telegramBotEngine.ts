@@ -1,9 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { getAdminDb } from './firestoreAdmin.js';
-import type { WorkoutPlan } from '../src/types';
-import { exportWorkoutPlanToPdfBuffer } from '../src/lib/workoutPdfExport';
-import { exportWorkoutPlanToExcelBuffer } from '../src/lib/workoutExcelExport';
+import type { WorkoutPlan } from '../src/types.js';
 
 export interface BotCommandSpec {
   command: string;
@@ -1331,6 +1329,7 @@ export async function replyToTelegramMessage(
 
     try {
       if (command === 'pdf') {
+        const { exportWorkoutPlanToPdfBuffer } = await import('../src/lib/workoutPdfExport.js');
         const { filename, buffer } = exportWorkoutPlanToPdfBuffer(fullPlan, {
           ownerName,
           waterGlasses,
@@ -1347,6 +1346,7 @@ export async function replyToTelegramMessage(
         }
         return { replied: true, replyText: `[PDF Sent: ${filename}]` };
       } else {
+        const { exportWorkoutPlanToExcelBuffer } = await import('../src/lib/workoutExcelExport.js');
         const { filename, buffer } = await exportWorkoutPlanToExcelBuffer(fullPlan, { ownerName, waterGlasses });
         const caption =
           `📊 <b>${escapeHtml(fullPlan.title)}</b> (Excel .xlsx)\n` +

@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
-import { ExerciseLogEntry, SetLogEntry, WeightUnit, WorkoutExercise, WorkoutPlan } from '../types';
-import { planHasRirColumn, planHasRpeColumn } from './gymService';
-import { parseSetsCount, splitSetsAndReps } from './sheetParser';
+import type { ExerciseLogEntry, SetLogEntry, WeightUnit, WorkoutExercise, WorkoutPlan } from '../types.js';
+import { planHasRirColumn, planHasRpeColumn } from './planColumns.js';
+import { parseSetsCount, splitSetsAndReps } from './sheetParser.js';
 
 const weekKey = (weekIdx: number) => `w${weekIdx + 1}`;
 

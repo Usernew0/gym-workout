@@ -11,13 +11,13 @@ import {
   getDocs,
   getDocFromServer
 } from 'firebase/firestore';
-import { db, isFirestoreOnline } from './firebase';
+import { db, isFirestoreOnline } from './firebase.js';
 import { 
   UserActivityLog, 
   AdminSetting, 
   UserAccount,
   WorkoutPlan
-} from '../types';
+} from '../types.js';
 
 export enum OperationType {
   CREATE = 'create',

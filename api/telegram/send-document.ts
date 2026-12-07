@@ -1,5 +1,5 @@
 import { publicError, requireAuth } from '../../server/security.js';
-import { sendTelegramDocument } from '../../server/telegramBotEngine';
+import { sendTelegramDocument } from '../../server/telegramBotEngine.js';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {

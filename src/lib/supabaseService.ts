@@ -1,17 +1,17 @@
-import { authFetch } from './authClient';
+import { authFetch } from './authClient.js';
 import {
   supabase,
   isSupabaseConfigured,
   isServerSupabaseConfigured,
   setServerSupabaseConfigured,
   callSupabaseProxy,
-} from './supabase';
+} from './supabase.js';
 import {
   UserAccount,
   AdminSetting,
   AdminAccount,
   UserActivityLog
-} from '../types';
+} from '../types.js';
 import {
   subscribeToFirestoreActivityLogs,
   saveActivityLogDoc,
@@ -26,7 +26,7 @@ import {
   getFirestoreWorkoutPlans,
   verifyFirestoreConnection,
   sanitizeForFirestore
-} from './firebaseService';
+} from './firebaseService.js';
 
 // Helper to convert snake_case Supabase DB record to camelCase TS object
 export function mapFromDb<T>(record: any): T {
