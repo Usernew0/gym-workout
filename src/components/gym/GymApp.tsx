@@ -6562,6 +6562,219 @@ export const GymApp: React.FC<GymAppProps> = ({
         </div>
       </div>
 
+      {/* WORKOUT HYDRATION / WATER INTAKE TRACKER + BODY-WEIGHT LITERS CALCULATION */}
+      {(() => {
+        const targetGlasses = waterGoalSummary.targetGlasses;
+        const targetLiters = waterGoalSummary.targetLiters;
+        const consumedLiters = Number((waterGlasses * 0.25).toFixed(2));
+        const remainingLiters = Math.max(0, Number((targetLiters - consumedLiters).toFixed(2)));
+        const pct = Math.min(100, Math.round((waterGlasses / Math.max(1, targetGlasses)) * 100));
+        return (
+      <div className="rounded-2xl border border-white/10 bg-neutral-900/75 backdrop-blur-sm p-4 sm:p-5 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="p-2.5 rounded-xl bg-sky-500/15 border border-sky-500/25 text-sky-400 shrink-0">
+              <Droplets className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-sm font-bold text-white">Water Intake</h2>
+                <span className="text-xs font-mono font-bold text-sky-300 bg-sky-500/15 border border-sky-500/25 px-2 py-0.5 rounded-md tabular-nums">
+                  {consumedLiters} / {targetLiters} L
+                </span>
+                <span className="text-xs text-neutral-400">
+                  {waterGlasses >= targetGlasses ? 'Daily target reached!' : `${remainingLiters} L left`}
+                </span>
+              </div>
+              <div className="mt-2 flex items-center gap-3 flex-wrap">
+                <div className="h-2 w-40 sm:w-56 rounded-full bg-neutral-800 overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-200 ${
+                      waterGlasses >= targetGlasses ? 'bg-emerald-500' : 'bg-sky-500'
+                    }`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <span className="text-xs font-mono tabular-nums text-sky-300 font-semibold">
+                  {waterGlasses} / {targetGlasses} glasses <span className="text-neutral-500">(250ml)</span>
+                </span>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-neutral-400">
+                {waterGoalSummary.hasWeight ? (
+                  <span className="inline-flex items-center gap-1.5 text-sky-200/90 bg-sky-950/40 border border-sky-500/25 rounded-lg px-2 py-0.5">
+                    <Scale className="w-3 h-3 text-sky-400" />
+                    Calculated from body weight ({waterGoalSummary.weightDisplay} × 35 ml/kg = <strong className="text-white">{targetLiters} L/day</strong>)
+                  </span>
+                ) : (
+                  <form onSubmit={handleQuickWaterWeightSave} className="inline-flex flex-wrap items-center gap-1.5">
+                    <span className="text-neutral-400">Enter weight to auto-calculate L/day:</span>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="20"
+                      max="400"
+                      value={quickWaterWeightInput}
+                      onChange={(e) => setQuickWaterWeightInput(e.target.value)}
+                      placeholder="e.g. 75"
+                      className="w-20 h-7 bg-neutral-950 border border-white/15 focus:border-sky-500/60 rounded-lg px-2 text-xs text-white font-mono outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setQuickWaterWeightUnit(u => (u === 'kg' ? 'lbs' : 'kg'))}
+                      className="h-7 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold uppercase text-neutral-200 cursor-pointer"
+                    >
+                      {quickWaterWeightUnit}
+                    </button>
+                    <button
+                      type="submit"
+                      className="h-7 px-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      Calculate
+                    </button>
+                  </form>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 self-start sm:self-center shrink-0">
+            <button
+              type="button"
+              onClick={() => adjustWaterGlasses(-1)}
+              disabled={waterGlasses <= 0}
+              aria-label="Decrease water glasses"
+              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:opacity-35 border border-white/20 text-neutral-100 cursor-pointer transition-colors"
+            >
+              <Minus className="w-4 h-4" />
+            </button>
+
+            <div
+              className="min-w-[74px] h-10 px-3 rounded-xl bg-neutral-950 border border-sky-500/30 flex items-center justify-center gap-1.5 font-mono tabular-nums"
+              aria-live="polite"
+            >
+              <span className="text-lg font-black text-white">{waterGlasses}</span>
+              <span className="text-[11px] text-neutral-400">{waterGlasses === 1 ? 'glass' : 'glasses'}</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => adjustWaterGlasses(1)}
+              disabled={waterGlasses >= 40}
+              aria-label="Increase water glasses"
+              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-35 border border-sky-400/50 text-white cursor-pointer transition-colors shadow"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+
+            {waterGlasses > 0 && (
+              <button
+                type="button"
+                onClick={resetWaterGlasses}
+                aria-label="Reset water intake counter"
+                title="Reset today's water count"
+                className="h-10 px-2.5 inline-flex items-center justify-center gap-1 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-neutral-400 hover:text-white cursor-pointer transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Reset</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Telegram Water Intake Alert Controls (only shown when member has a Telegram username) */}
+        {hasTelegramUsername && (
+          <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => saveWaterReminderPrefs(!waterReminderEnabled, waterReminderIntervalMinutes)}
+                className={`h-8 px-3 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  waterReminderEnabled
+                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                    : 'bg-white/5 hover:bg-white/10 border-white/10 text-neutral-300'
+                }`}
+              >
+                <Bell className={`w-3.5 h-3.5 ${waterReminderEnabled ? 'text-emerald-400' : 'text-sky-400'}`} />
+                <span>Bot Reminder: {waterReminderEnabled ? 'ON' : 'OFF'}</span>
+              </button>
+
+              <div className="flex flex-wrap items-center gap-1">
+                {WATER_REMINDER_PRESETS.map((mins) => {
+                  const isSelected = waterReminderIntervalMinutes === mins;
+                  return (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => saveWaterReminderPrefs(waterReminderEnabled, mins)}
+                      className={`h-7 px-2 rounded-lg text-[11px] font-mono tabular-nums font-bold border cursor-pointer transition-colors ${
+                        isSelected
+                          ? 'bg-sky-500/25 border-sky-400/60 text-sky-200'
+                          : 'bg-neutral-950 border-white/10 text-neutral-400 hover:text-white'
+                      }`}
+                    >
+                      {mins}m
+                    </button>
+                  );
+                })}
+
+                <div className="flex items-center gap-1 ml-1">
+                  <input
+                    type="number"
+                    min={1}
+                    max={1440}
+                    value={customWaterIntervalInput}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setCustomWaterIntervalInput(raw);
+                      const n = parseInt(raw, 10);
+                      if (Number.isFinite(n) && n >= 1 && n <= 1440) {
+                        saveWaterReminderPrefs(waterReminderEnabled, n);
+                      }
+                    }}
+                    onBlur={() => {
+                      const n = parseInt(customWaterIntervalInput, 10);
+                      if (!Number.isFinite(n) || n < 1) {
+                        setCustomWaterIntervalInput(String(waterReminderIntervalMinutes));
+                      } else {
+                        saveWaterReminderPrefs(waterReminderEnabled, n);
+                      }
+                    }}
+                    aria-label="Custom water reminder interval in minutes"
+                    className="w-14 h-7 bg-neutral-950 border border-white/15 focus:border-sky-500/70 rounded-lg px-1.5 text-[11px] font-mono tabular-nums text-sky-200 text-center outline-none"
+                  />
+                  <span className="text-[10px] font-mono text-neutral-500">min</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {waterReminderEnabled && (
+                <span className="text-[10px] font-mono text-emerald-300/90">
+                  Active every {waterReminderIntervalMinutes}m (even when closed)
+                </span>
+              )}
+              {waterAlertNotice && (
+                <span className={`text-[11px] font-mono ${waterAlertNotice.type === 'success' ? 'text-emerald-300' : 'text-rose-300'}`}>
+                  {waterAlertNotice.text}
+                </span>
+              )}
+              <button
+                type="button"
+                disabled={isSendingWaterAlert}
+                onClick={() => dispatchWaterTelegramAlert(true)}
+                className="h-8 px-3 rounded-lg bg-sky-600/20 hover:bg-sky-600/35 disabled:opacity-50 border border-sky-500/35 text-sky-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                title="Send your water intake progress & hydration reminder to your Telegram bot chat"
+              >
+                {isSendingWaterAlert ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                <span>Send Alert to Bot</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+        );
+      })()}
+
       {/* ACTIVE WORKOUT DIRECTLY IN DASHBOARD FOR EASY TRAINING (MODIFICATIONS HIDDEN — USE MY WORKOUTS TO EDIT) */}
       {myPlans.length === 0 ? (
         <EmptyPlans onUpload={() => setActiveTab('upload')} />
@@ -6918,219 +7131,6 @@ export const GymApp: React.FC<GymAppProps> = ({
           })}
         </div>
       )}
-
-      {/* WORKOUT HYDRATION / WATER INTAKE TRACKER + BODY-WEIGHT LITERS CALCULATION */}
-      {(() => {
-        const targetGlasses = waterGoalSummary.targetGlasses;
-        const targetLiters = waterGoalSummary.targetLiters;
-        const consumedLiters = Number((waterGlasses * 0.25).toFixed(2));
-        const remainingLiters = Math.max(0, Number((targetLiters - consumedLiters).toFixed(2)));
-        const pct = Math.min(100, Math.round((waterGlasses / Math.max(1, targetGlasses)) * 100));
-        return (
-      <div className="rounded-2xl border border-white/10 bg-neutral-900/75 backdrop-blur-sm p-4 sm:p-5 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="p-2.5 rounded-xl bg-sky-500/15 border border-sky-500/25 text-sky-400 shrink-0">
-              <Droplets className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm font-bold text-white">Water Intake</h2>
-                <span className="text-xs font-mono font-bold text-sky-300 bg-sky-500/15 border border-sky-500/25 px-2 py-0.5 rounded-md tabular-nums">
-                  {consumedLiters} / {targetLiters} L
-                </span>
-                <span className="text-xs text-neutral-400">
-                  {waterGlasses >= targetGlasses ? 'Daily target reached!' : `${remainingLiters} L left`}
-                </span>
-              </div>
-              <div className="mt-2 flex items-center gap-3 flex-wrap">
-                <div className="h-2 w-40 sm:w-56 rounded-full bg-neutral-800 overflow-hidden">
-                  <div
-                    className={`h-full transition-all duration-200 ${
-                      waterGlasses >= targetGlasses ? 'bg-emerald-500' : 'bg-sky-500'
-                    }`}
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-                <span className="text-xs font-mono tabular-nums text-sky-300 font-semibold">
-                  {waterGlasses} / {targetGlasses} glasses <span className="text-neutral-500">(250ml)</span>
-                </span>
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-neutral-400">
-                {waterGoalSummary.hasWeight ? (
-                  <span className="inline-flex items-center gap-1.5 text-sky-200/90 bg-sky-950/40 border border-sky-500/25 rounded-lg px-2 py-0.5">
-                    <Scale className="w-3 h-3 text-sky-400" />
-                    Calculated from body weight ({waterGoalSummary.weightDisplay} × 35 ml/kg = <strong className="text-white">{targetLiters} L/day</strong>)
-                  </span>
-                ) : (
-                  <form onSubmit={handleQuickWaterWeightSave} className="inline-flex flex-wrap items-center gap-1.5">
-                    <span className="text-neutral-400">Enter weight to auto-calculate L/day:</span>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min="20"
-                      max="400"
-                      value={quickWaterWeightInput}
-                      onChange={(e) => setQuickWaterWeightInput(e.target.value)}
-                      placeholder="e.g. 75"
-                      className="w-20 h-7 bg-neutral-950 border border-white/15 focus:border-sky-500/60 rounded-lg px-2 text-xs text-white font-mono outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setQuickWaterWeightUnit(u => (u === 'kg' ? 'lbs' : 'kg'))}
-                      className="h-7 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold uppercase text-neutral-200 cursor-pointer"
-                    >
-                      {quickWaterWeightUnit}
-                    </button>
-                    <button
-                      type="submit"
-                      className="h-7 px-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold cursor-pointer"
-                    >
-                      Calculate
-                    </button>
-                  </form>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 self-start sm:self-center shrink-0">
-            <button
-              type="button"
-              onClick={() => adjustWaterGlasses(-1)}
-              disabled={waterGlasses <= 0}
-              aria-label="Decrease water glasses"
-              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:opacity-35 border border-white/20 text-neutral-100 cursor-pointer transition-colors"
-            >
-              <Minus className="w-4 h-4" />
-            </button>
-
-            <div
-              className="min-w-[74px] h-10 px-3 rounded-xl bg-neutral-950 border border-sky-500/30 flex items-center justify-center gap-1.5 font-mono tabular-nums"
-              aria-live="polite"
-            >
-              <span className="text-lg font-black text-white">{waterGlasses}</span>
-              <span className="text-[11px] text-neutral-400">{waterGlasses === 1 ? 'glass' : 'glasses'}</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => adjustWaterGlasses(1)}
-              disabled={waterGlasses >= 40}
-              aria-label="Increase water glasses"
-              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-35 border border-sky-400/50 text-white cursor-pointer transition-colors shadow"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-
-            {waterGlasses > 0 && (
-              <button
-                type="button"
-                onClick={resetWaterGlasses}
-                aria-label="Reset water intake counter"
-                title="Reset today's water count"
-                className="h-10 px-2.5 inline-flex items-center justify-center gap-1 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-neutral-400 hover:text-white cursor-pointer transition-colors"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Reset</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Telegram Water Intake Alert Controls (only shown when member has a Telegram username) */}
-        {hasTelegramUsername && (
-          <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => saveWaterReminderPrefs(!waterReminderEnabled, waterReminderIntervalMinutes)}
-                className={`h-8 px-3 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                  waterReminderEnabled
-                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
-                    : 'bg-white/5 hover:bg-white/10 border-white/10 text-neutral-300'
-                }`}
-              >
-                <Bell className={`w-3.5 h-3.5 ${waterReminderEnabled ? 'text-emerald-400' : 'text-sky-400'}`} />
-                <span>Bot Reminder: {waterReminderEnabled ? 'ON' : 'OFF'}</span>
-              </button>
-
-              <div className="flex flex-wrap items-center gap-1">
-                {WATER_REMINDER_PRESETS.map((mins) => {
-                  const isSelected = waterReminderIntervalMinutes === mins;
-                  return (
-                    <button
-                      key={mins}
-                      type="button"
-                      onClick={() => saveWaterReminderPrefs(waterReminderEnabled, mins)}
-                      className={`h-7 px-2 rounded-lg text-[11px] font-mono tabular-nums font-bold border cursor-pointer transition-colors ${
-                        isSelected
-                          ? 'bg-sky-500/25 border-sky-400/60 text-sky-200'
-                          : 'bg-neutral-950 border-white/10 text-neutral-400 hover:text-white'
-                      }`}
-                    >
-                      {mins}m
-                    </button>
-                  );
-                })}
-
-                <div className="flex items-center gap-1 ml-1">
-                  <input
-                    type="number"
-                    min={1}
-                    max={1440}
-                    value={customWaterIntervalInput}
-                    onChange={(e) => {
-                      const raw = e.target.value;
-                      setCustomWaterIntervalInput(raw);
-                      const n = parseInt(raw, 10);
-                      if (Number.isFinite(n) && n >= 1 && n <= 1440) {
-                        saveWaterReminderPrefs(waterReminderEnabled, n);
-                      }
-                    }}
-                    onBlur={() => {
-                      const n = parseInt(customWaterIntervalInput, 10);
-                      if (!Number.isFinite(n) || n < 1) {
-                        setCustomWaterIntervalInput(String(waterReminderIntervalMinutes));
-                      } else {
-                        saveWaterReminderPrefs(waterReminderEnabled, n);
-                      }
-                    }}
-                    aria-label="Custom water reminder interval in minutes"
-                    className="w-14 h-7 bg-neutral-950 border border-white/15 focus:border-sky-500/70 rounded-lg px-1.5 text-[11px] font-mono tabular-nums text-sky-200 text-center outline-none"
-                  />
-                  <span className="text-[10px] font-mono text-neutral-500">min</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {waterReminderEnabled && (
-                <span className="text-[10px] font-mono text-emerald-300/90">
-                  Active every {waterReminderIntervalMinutes}m (even when closed)
-                </span>
-              )}
-              {waterAlertNotice && (
-                <span className={`text-[11px] font-mono ${waterAlertNotice.type === 'success' ? 'text-emerald-300' : 'text-rose-300'}`}>
-                  {waterAlertNotice.text}
-                </span>
-              )}
-              <button
-                type="button"
-                disabled={isSendingWaterAlert}
-                onClick={() => dispatchWaterTelegramAlert(true)}
-                className="h-8 px-3 rounded-lg bg-sky-600/20 hover:bg-sky-600/35 disabled:opacity-50 border border-sky-500/35 text-sky-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                title="Send your water intake progress & hydration reminder to your Telegram bot chat"
-              >
-                {isSendingWaterAlert ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                <span>Send Alert to Bot</span>
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-        );
-      })()}
     </div>
   );
 
