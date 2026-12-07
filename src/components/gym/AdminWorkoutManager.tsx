@@ -78,6 +78,10 @@ export const AdminWorkoutManager: React.FC<AdminWorkoutManagerProps> = ({ userAc
 
   // Custom Delete Confirmation Dialog state (replaces window.confirm)
   const [planToDelete, setPlanToDelete] = useState<WorkoutPlan | null>(null);
+  // The plan exactly as this tab loaded it when the editor opened. The diff runs
+  // against this, not against the live document, so a change another tab made while
+  // this editor was open is not mistaken for one of ours and written back.
+  const [worksheetBaseline, setWorksheetBaseline] = useState<WorkoutPlan | null>(null);
   const [isDeletingPlan, setIsDeletingPlan] = useState(false);
 
   // Inline Worksheet Editor state per user plan (updates sheet while preserving saved logs & progress)
@@ -167,6 +171,7 @@ export const AdminWorkoutManager: React.FC<AdminWorkoutManagerProps> = ({ userAc
     setIsUploadOpen(false);
     setUploaderTarget(null);
     setWorksheetNotice(null);
+    setWorksheetBaseline(plan);
     setEditingPlanId(plan.id);
     setExpandedId(plan.id);
     setWorksheetDraft({
@@ -358,7 +363,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
           };
         }),
       });
-      const { scalars, exerciseChanges, structural } = buildChangeSet(plan, merged);
+      const { scalars, exerciseChanges, structural } = buildChangeSet(worksheetBaseline || plan, merged);
       if (structural) {
         // Rows were added or removed, so the list is written whole.
         await saveWorkoutPlanDoc(merged);
@@ -372,6 +377,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
       }
       setEditingPlanId(null);
       setWorksheetDraft(null);
+      setWorksheetBaseline(null);
       setWorksheetNotice(null);
       setSavedPlanNoticeId(plan.id);
       setTimeout(() => setSavedPlanNoticeId(prev => (prev === plan.id ? null : prev)), 3000);
