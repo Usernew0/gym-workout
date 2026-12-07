@@ -239,6 +239,61 @@ export default async function handler(req: any, res: any) {
     // reports the current shape (array vs object, length, first keys) so it can be
     // used to diagnose before repairing. Reached through the admin dispatcher, which
     // rejects any caller whose session claim is not role=admin.
+    // plan-scratch-create / plan-scratch-delete: admin-only test fixtures for the
+    // worksheet editor. Created documents carry qaScratch:true, and the delete action
+    // refuses any plan without that marker, so it can never remove a real plan.
+    if (action === 'plan-scratch-create') {
+      const db = await getAdminDb();
+      if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
+      const owner = String(req.body?.ownerUsername || '').trim();
+      if (!owner) return res.status(400).json({ success: false, error: 'ownerUsername required' });
+      const stamp = Date.now();
+      const planId = `plan_qa_${stamp}`;
+      const exercises = [1, 2, 3, 4].map((n) => ({
+        id: `ex_qa_${stamp}_${n}`,
+        day: 'DAY 1 — QA',
+        name: `${n}. QA Exercise ${n}`,
+        sets: '3',
+        reps: '5–12',
+        notes: '',
+        videoUrl: ''
+      }));
+      await db.collection('workoutPlans').doc(planId).set({
+        id: planId,
+        ownerUsername: owner,
+        title: 'QA Scratch Sheet',
+        description: 'Temporary plan used to test the worksheet editor.',
+        instructions: '',
+        weeks: 4,
+        defaultWeightUnit: 'kg',
+        sourceFileName: 'qa-scratch.xlsx',
+        exercises,
+        progress: {},
+        exerciseLogs: {},
+        createdBy: claims.u,
+        assignedByAdmin: true,
+        qaScratch: true,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      });
+      return res.status(200).json({ success: true, planId, exercises: exercises.length });
+    }
+
+    if (action === 'plan-scratch-delete') {
+      const db = await getAdminDb();
+      if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
+      const planId = String(req.body?.planId || '').trim();
+      if (!planId) return res.status(400).json({ success: false, error: 'planId required' });
+      const ref = db.collection('workoutPlans').doc(planId);
+      const snap = await ref.get();
+      if (!snap.exists) return res.status(404).json({ success: false, error: 'Plan not found' });
+      if ((snap.data() as any)?.qaScratch !== true) {
+        return res.status(403).json({ success: false, error: 'Refusing to delete a plan that is not a QA scratch plan' });
+      }
+      await ref.delete();
+      return res.status(200).json({ success: true, deleted: planId });
+    }
+
     if (action === 'plan-repair') {
       const db = await getAdminDb();
       if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
