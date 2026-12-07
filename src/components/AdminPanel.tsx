@@ -1213,7 +1213,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     // answered by a synthetic click.
     if (!seoResetArmed) {
       setSeoResetArmed(true);
-      showToast('info', 'Click Confirm reset to put every SEO value back to the built-in default.');
+      showToast('success', 'Click Confirm reset to put every SEO value back to the built-in default.');
       return;
     }
     setSeoResetArmed(false);
