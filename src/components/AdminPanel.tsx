@@ -1149,6 +1149,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   // SEO settings: stored in Firestore (seo_settings/site), served into the HTML shell.
   const [seoLoading, setSeoLoading] = useState(false);
   const [seoSaving, setSeoSaving] = useState(false);
+  const [seoResetArmed, setSeoResetArmed] = useState(false);
   const [seoStored, setSeoStored] = useState(false);
   const [seoForm, setSeoForm] = useState({
     title: '',
@@ -1208,7 +1209,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   const resetSeo = async () => {
-    if (!window.confirm('Reset every SEO value back to the built-in default?')) return;
+    // Two-step in-panel confirmation: a native dialog blocks the page and cannot be
+    // answered by a synthetic click.
+    if (!seoResetArmed) {
+      setSeoResetArmed(true);
+      showToast('info', 'Click Confirm reset to put every SEO value back to the built-in default.');
+      return;
+    }
+    setSeoResetArmed(false);
     setSeoSaving(true);
     try {
       const res = await authFetch('/api/seo/reset', { method: 'POST' });
@@ -2697,7 +2705,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 className="px-4 py-2 rounded-xl bg-neutral-950/60 border border-white/10 hover:border-white/20 disabled:opacity-50 text-neutral-300 text-sm font-medium inline-flex items-center gap-2"
               >
                 <RefreshCw className="w-4 h-4" />
-                Reset to defaults
+                {seoResetArmed ? 'Confirm reset' : 'Reset to defaults'}
               </button>
               <a
                 href="/?cb=preview"
