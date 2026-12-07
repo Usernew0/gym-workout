@@ -175,19 +175,19 @@ export default function CoachAdherence({
           <Users className="w-4 h-4 text-red-500" /> Coach adherence
         </h3>
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] font-bold rounded-lg px-2 py-1 border border-emerald-500/40 bg-emerald-500/10 text-emerald-300">
+          <span className="text-xs font-bold rounded-lg px-2 py-1 border border-emerald-500/40 bg-emerald-500/10 text-emerald-300">
             {counts.on_track} on track
           </span>
-          <span className="text-[10px] font-bold rounded-lg px-2 py-1 border border-amber-500/40 bg-amber-500/10 text-amber-300">
+          <span className="text-xs font-bold rounded-lg px-2 py-1 border border-amber-500/40 bg-amber-500/10 text-amber-300">
             {counts.slipping} slipping
           </span>
-          <span className="text-[10px] font-bold rounded-lg px-2 py-1 border border-red-500/40 bg-red-500/10 text-red-300">
+          <span className="text-xs font-bold rounded-lg px-2 py-1 border border-red-500/40 bg-red-500/10 text-red-300">
             {counts.behind + counts.inactive} behind
           </span>
         </div>
       </div>
 
-      <p className="text-[11px] text-neutral-500">
+      <p className="text-xs text-neutral-500">
         Sets logged in the last 7 days against the sets each member's own plan asks for in a week.
         {needsAttention > 0 ? ` ${needsAttention} member${needsAttention === 1 ? '' : 's'} need a nudge.` : ' Everyone is on their plan.'}
       </p>
@@ -201,7 +201,7 @@ export default function CoachAdherence({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="text-[10px] uppercase tracking-wider text-neutral-500">
+              <tr className="text-xs uppercase tracking-wider text-neutral-500">
                 <th className="py-1.5 pr-3 font-semibold">Member</th>
                 <th className="py-1.5 pr-3 font-semibold">Status</th>
                 <th className="py-1.5 pr-3 font-semibold text-right">7-day sets</th>
@@ -227,12 +227,12 @@ export default function CoachAdherence({
                       <div className="font-semibold text-white truncate max-w-[150px]">
                         {row.displayName}
                       </div>
-                      <div className="text-[10px] text-neutral-500 font-mono">
+                      <div className="text-xs text-neutral-500 font-mono">
                         {row.username} · {row.plans} plan{row.plans === 1 ? '' : 's'}
                       </div>
                     </td>
                     <td className="py-2 pr-3">
-                      <span className={`inline-flex items-center gap-1 text-[10px] font-bold rounded-lg px-2 py-1 border ${meta.chip}`}>
+                      <span className={`inline-flex items-center gap-1 text-xs font-bold rounded-lg px-2 py-1 border ${meta.chip}`}>
                         <Icon className="w-3 h-3" /> {meta.label}
                       </span>
                     </td>

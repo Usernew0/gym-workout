@@ -29,7 +29,7 @@ const emptyBox = (text: string, hint: string) => (
   <div className="h-48 rounded-xl border border-dashed border-white/10 bg-neutral-950/50 flex flex-col items-center justify-center text-center p-4">
     <BarChart3 className="w-7 h-7 text-neutral-600 mb-2" />
     <p className="text-xs font-semibold text-neutral-300">{text}</p>
-    <p className="text-[11px] text-neutral-500 mt-1">{hint}</p>
+    <p className="text-xs text-neutral-500 mt-1">{hint}</p>
   </div>
 );
 
@@ -139,14 +139,14 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
           { label: t('trends.bestWeek'), value: totalSets > 0 ? `${bestWeek.week} · ${bestWeek.volume.toLocaleString()}` : '—' },
         ].map((stat) => (
           <div key={stat.label} className="rounded-xl border border-white/10 bg-neutral-950/70 px-3 py-2">
-            <div className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">{stat.label}</div>
+            <div className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">{stat.label}</div>
             <div className="text-sm font-black text-white font-mono tabular-nums mt-0.5 truncate">{stat.value}</div>
           </div>
         ))}
       </div>
 
       <div className="rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
-        <h4 className="text-[11px] font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
+        <h4 className="text-xs font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
           <BarChart3 className="w-3.5 h-3.5 text-red-500" /> {t('trends.weeklyVolume')} ({displayUnit})
         </h4>
         {loggedWeeks.length === 0 ? (
@@ -172,7 +172,7 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
 
       <div className="rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-[11px] font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
+          <h4 className="text-xs font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
             <TrendingUp className="w-3.5 h-3.5 text-red-500" /> {t('trends.topSetPerWeek')}
           </h4>
           {exerciseOptions.length > 0 && (
@@ -181,7 +181,7 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
               <select
                 value={activeExercise?.id || ''}
                 onChange={(e) => setSelectedExerciseId(e.target.value)}
-                className="h-8 max-w-[190px] bg-neutral-950 border border-white/15 focus:border-red-500/60 rounded-lg px-2 text-[11px] text-white outline-none cursor-pointer"
+                className="min-h-11 max-w-[190px] bg-neutral-950 border border-white/15 focus:border-red-500/60 rounded-lg px-2 text-xs text-white outline-none cursor-pointer"
               >
                 {exerciseOptions.map((ex) => (
                   <option key={ex.id} value={ex.id}>
@@ -223,7 +223,7 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
                 </LineChart>
               </ResponsiveContainer>
             </div>
-            <p className="text-[11px] text-neutral-400 font-mono">
+            <p className="text-xs text-neutral-400 font-mono">
               {activeExercise?.name}: {firstPoint.topSet} → {lastPoint.topSet} {displayUnit}
               {trendPoints.length > 1 && (
                 <span className={gain > 0 ? 'text-emerald-300' : gain < 0 ? 'text-red-300' : 'text-neutral-400'}>

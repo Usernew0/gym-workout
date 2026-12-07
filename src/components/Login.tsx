@@ -301,7 +301,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
             <button
               type="button"
               onClick={toggleLang}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 text-[11px] font-semibold text-neutral-300 hover:border-red-500/40 hover:text-red-200 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-11 px-3.5 rounded-xl border border-white/10 bg-white/5 text-xs font-semibold text-neutral-300 hover:border-red-500/40 hover:text-red-200 transition-colors cursor-pointer"
               aria-label={lang === 'ar' ? 'Switch to English' : 'التبديل إلى العربية'}
             >
               <Globe className="w-3.5 h-3.5" />
