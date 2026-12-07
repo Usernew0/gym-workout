@@ -145,6 +145,12 @@ export const strings: Record<string, Entry> = {
   'sheet.overallProgress': { en: 'Overall progress', ar: 'التقدم الكلي' },
   'sheet.instructions': { en: 'Information & Instructions', ar: 'معلومات وتعليمات' },
 
+  'sheet.set': { en: 'Set', ar: 'المجموعة' },
+  'sheet.weight': { en: 'Weight', ar: 'الوزن' },
+  'sheet.reps': { en: 'Reps', ar: 'التكرارات' },
+  'sheet.rest': { en: 'Rest', ar: 'الراحة' },
+  'sheet.wt': { en: 'Wt', ar: 'وزن' },
+
 };
 
 export function readStoredLang(): Lang {

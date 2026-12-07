@@ -5397,7 +5397,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                     >
                                       <span className="h-10 sm:h-auto flex items-center justify-center text-xs font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg sm:py-1">
                                         <span className="sm:hidden">W{sIdx + 1}</span>
-                                        <span className="hidden sm:inline">Set {sIdx + 1}</span>
+                                        <span className="hidden sm:inline">{t('sheet.set')} <bdi dir="ltr">{sIdx + 1}</bdi></span>
                                       </span>
                                       <div className="relative flex items-center min-w-0">
                                         <span className="hidden sm:block absolute left-2 text-xs uppercase font-mono text-neutral-500 pointer-events-none">Wt</span>
@@ -5946,14 +5946,14 @@ export const GymApp: React.FC<GymAppProps> = ({
                                     : showRpe || hasSheetRirDisplay
                                     ? 'grid-cols-[26px_minmax(0,1.35fr)_minmax(0,0.8fr)_minmax(0,0.65fr)_auto]'
                                     : 'grid-cols-[28px_minmax(0,1.4fr)_minmax(0,0.9fr)_auto]'
-                                } gap-1 sm:hidden text-xs uppercase tracking-wider text-neutral-500 font-mono px-0.5`}
+                                } gap-1 sm:hidden text-xs text-neutral-500 font-mono px-0.5 ${rtl ? '' : 'uppercase tracking-wider'}`}
                               >
-                                <span className="text-center">Set</span>
-                                <span>Weight</span>
-                                <span>Reps</span>
+                                <span className="text-center">{t('sheet.set')}</span>
+                                <span>{t('sheet.weight')}</span>
+                                <span>{t('sheet.reps')}</span>
                                 {showRpe && <span>RPE</span>}
                                 {hasSheetRirDisplay && <span>RIR</span>}
-                                <span className="text-center">Rest</span>
+                                <span className="text-center">{t('sheet.rest')}</span>
                               </div>
 
                               <div className="space-y-1.5">
@@ -5986,12 +5986,12 @@ export const GymApp: React.FC<GymAppProps> = ({
                                         }`}
                                       >
                                         <span className="sm:hidden">{sIdx + 1}</span>
-                                        <span className="hidden sm:inline">Set {sIdx + 1}</span>
+                                        <span className="hidden sm:inline">{t('sheet.set')} <bdi dir="ltr">{sIdx + 1}</bdi></span>
                                       </span>
 
                                       {/* Weight */}
                                       <div className="relative flex items-center min-w-0">
-                                        <span className="hidden sm:block absolute left-2.5 text-xs uppercase font-mono text-neutral-500 pointer-events-none">Wt</span>
+                                        <span className={`hidden sm:block absolute left-2.5 text-xs font-mono text-neutral-500 pointer-events-none ${rtl ? '' : 'uppercase'}`}>{t('sheet.wt')}</span>
                                         <input
                                           type="text"
                                           inputMode="decimal"
