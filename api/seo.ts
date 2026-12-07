@@ -233,6 +233,28 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ success: true, accounts });
     }
 
+    if (action === 'plan-repair') {
+      const db = await getAdminDb();
+      if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
+      const planId = String(req.body?.planId || '').trim();
+      if (!planId) return res.status(400).json({ success: false, error: 'planId required' });
+      const ref = db.collection('workoutPlans').doc(planId);
+      const snap = await ref.get();
+      if (!snap.exists) return res.status(404).json({ success: false, error: 'Plan not found' });
+      const data: any = snap.data() || {};
+      const current = data.exercises;
+      if (!Array.isArray(req.body?.exercises)) {
+        return res.status(200).json({
+          success: true,
+          shape: Array.isArray(current) ? 'array' : typeof current,
+          keys: current && !Array.isArray(current) ? Object.keys(current).slice(0, 10) : null,
+          n: Array.isArray(current) ? current.length : null
+        });
+      }
+      await ref.set({ exercises: req.body.exercises, updatedAt: new Date().toISOString() }, { merge: true });
+      return res.status(200).json({ success: true, restored: req.body.exercises.length });
+    }
+
     if (action === 'account-save') {
       const db = await getAdminDb();
       if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
