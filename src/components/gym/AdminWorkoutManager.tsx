@@ -10,6 +10,7 @@ import {
   deleteWorkoutPlanDoc,
   saveWorkoutPlanDoc,
   mergeUpdatedWorksheetIntoPlan,
+  patchWorkoutPlanFields,
 } from '../../lib/gymService';
 import {
   parseSheetFileAllSheets,
@@ -283,6 +284,52 @@ export const AdminWorkoutManager: React.FC<AdminWorkoutManagerProps> = ({ userAc
     }
   };
 
+
+/**
+ * Diff the edited worksheet against the plan as this tab loaded it.
+ *
+ * Only what actually changed is written, so a second tab (or a second admin)
+ * editing a different exercise or field keeps its change instead of being
+ * overwritten by a whole-document save. Member data (progress, logs) is never
+ * part of the patch.
+ */
+const EXERCISE_FIELDS = [
+  'day', 'name', 'sets', 'reps', 'notes', 'videoUrl', 'isSuperset', 'supersetGroup',
+  'loggedWeight', 'loggedUnit', 'loggedReps', 'weeklyLogs', 'completed',
+] as const;
+
+function buildPlanPatch(original: WorkoutPlan, merged: WorkoutPlan): Record<string, unknown> {
+  const patch: Record<string, unknown> = {};
+  const scalars = ['title', 'description', 'instructions', 'weeks', 'defaultWeightUnit', 'sourceFileName'] as const;
+  for (const key of scalars) {
+    if ((original as any)[key] !== (merged as any)[key]) {
+      patch[key] = (merged as any)[key];
+    }
+  }
+
+  const before = original.exercises || [];
+  const after = merged.exercises || [];
+  if (before.length !== after.length) {
+    // Rows were added or removed, so positions no longer line up: write the list.
+    patch.exercises = after;
+    return patch;
+  }
+
+  after.forEach((row: any, index: number) => {
+    const prev: any = before[index] || {};
+    for (const field of EXERCISE_FIELDS) {
+      const next = row[field];
+      const old = prev[field];
+      const same = next !== null && typeof next === 'object'
+        ? JSON.stringify(next) === JSON.stringify(old)
+        : next === old;
+      if (!same) patch[`exercises.${index}.${field}`] = next;
+    }
+  });
+
+  return patch;
+}
+
   const handleSavePlanUpdate = async (plan: WorkoutPlan) => {
     if (!worksheetDraft) return;
     setIsSavingWorksheet(true);
@@ -314,7 +361,14 @@ export const AdminWorkoutManager: React.FC<AdminWorkoutManagerProps> = ({ userAc
           };
         }),
       });
-      await saveWorkoutPlanDoc(merged);
+      const patch = buildPlanPatch(plan, merged);
+      if (Object.keys(patch).length === 0) {
+        setWorksheetNotice('Nothing changed, so nothing was written.');
+        setEditingPlanId(null);
+        setWorksheetDraft(null);
+        return;
+      }
+      await patchWorkoutPlanFields(plan.id, patch);
       setEditingPlanId(null);
       setWorksheetDraft(null);
       setWorksheetNotice(null);
