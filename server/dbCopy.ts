@@ -477,3 +477,274 @@ export async function runDryRun(body: any): Promise<Result> {
     },
   };
 }
+
+// ---------- chunked copy ----------
+
+const RUN_COLLECTION = 'dbCopyRuns';
+const SNAPSHOT_COLLECTION = 'dbCopySnapshots';
+const DEFAULT_BATCH = 20;
+const MAX_BATCH = 100;
+const SNAPSHOT_TTL_DAYS = 30;
+
+/** Mirrors the client's mapToDb: camelCase keys become snake_case, transient keys are dropped. */
+function toSnakeRow(obj: any): any {
+  const out: any = {};
+  const transient = new Set(['isFromDatabase', 'is_from_database', 'isLocal', 'is_local']);
+  Object.keys(obj || {}).forEach((key) => {
+    if (transient.has(key)) return;
+    const snake = key.replace(/([A-Z])/g, '_$1').toLowerCase();
+    const value = obj[key];
+    if ((snake.endsWith('_at') || snake === 'subscription_end_date') && typeof value === 'string' && value.trim() === '') {
+      if (snake === 'created_at' || snake === 'updated_at') return;
+      out[snake] = null;
+      return;
+    }
+    out[snake] = value;
+  });
+  return out;
+}
+
+/** snake_case back to camelCase, for writes into Firestore. */
+function toCamelRow(obj: any): any {
+  const out: any = {};
+  Object.keys(obj || {}).forEach((key) => {
+    out[key.replace(/_([a-z0-9])/g, (_m, c) => c.toUpperCase())] = obj[key];
+  });
+  return out;
+}
+
+interface RunTableState {
+  table: CopyTable;
+  cursor: string | null;
+  written: number;
+  skipped: number;
+  failed: number;
+  done: boolean;
+}
+
+/**
+ * Copies one bounded batch and saves the cursor.
+ *
+ * Idempotence: every write is an upsert keyed by the document id, which is the primary key of
+ * every one of the five tables, so a row written twice is the same row and never a second one.
+ * The cursor advances only after a document's write came back successful, and the run document
+ * is saved at the end of each call. A run that dies mid-batch therefore resumes from the last
+ * confirmed document and re-sends at most one batch of rows that are already there: a no-op in
+ * skip mode, an identical overwrite in overwrite mode. No resume can duplicate a half-written row.
+ */
+export async function runCopyStep(body: any): Promise<Result> {
+  const db = await getAdminDb();
+  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
+  const targetId = cleanId(body?.targetId);
+  if (!targetId) return { status: 400, json: { success: false, error: 'targetId is required' } };
+  const direction: CopyDirection = body?.direction === 'from_target' ? 'from_target' : 'to_target';
+  const mode: 'skip' | 'overwrite' = body?.mode === 'overwrite' ? 'overwrite' : 'skip';
+  const batchSize = Math.min(MAX_BATCH, Math.max(1, Number(body?.batchSize) || DEFAULT_BATCH));
+  const runId = cleanId(body?.runId);
+
+  if (direction === 'from_target' && !runId && String(body?.confirm || '') !== 'copy-into-current') {
+    return {
+      status: 400,
+      json: {
+        success: false,
+        error: 'Copying from the target into this database needs explicit confirmation for this run: send confirm="copy-into-current". A snapshot of the five tables is written first.',
+      },
+    };
+  }
+
+  const loaded = await loadTarget(targetId);
+  if ('error' in loaded) return { status: loaded.status, json: { success: false, error: loaded.error } };
+  const targetKind = loaded.doc.kind as TargetKind;
+  const creds = loaded.credentials;
+  const admin = await import('firebase-admin');
+  const fieldPath = admin.firestore.FieldPath;
+
+  let run: any = null;
+  if (runId) {
+    const snap = await db.collection(RUN_COLLECTION).doc(runId).get();
+    if (!snap.exists) return { status: 404, json: { success: false, error: 'Run not found' } };
+    run = { id: runId, ...(snap.data() as any) };
+    if (run.targetId !== targetId) return { status: 400, json: { success: false, error: 'Run belongs to a different target' } };
+    if (run.direction !== direction) return { status: 400, json: { success: false, error: 'Run belongs to a different direction' } };
+    if (run.status === 'done') return { status: 200, json: { success: true, finished: true, run } };
+  } else {
+    const now = new Date().toISOString();
+    run = {
+      id: `run_${Date.now()}`,
+      targetId,
+      direction,
+      mode,
+      status: 'running',
+      tableIndex: 0,
+      tables: COPY_TABLES.map((table) => ({ table, cursor: null, written: 0, skipped: 0, failed: 0, done: false })),
+      createdAt: now,
+      updatedAt: now,
+      errors: [],
+      snapshot: null,
+    };
+    if (direction === 'from_target') {
+      const snapshotId = `snap_${Date.now()}`;
+      const expiresAt = new Date(Date.now() + SNAPSHOT_TTL_DAYS * 24 * 60 * 60 * 1000).toISOString();
+      let documents = 0;
+      for (const table of COPY_TABLES) {
+        const map = TABLE_MAP[table];
+        const all = await db.collection(map.firestore).get();
+        for (const doc of all.docs) {
+          await db
+            .collection(SNAPSHOT_COLLECTION)
+            .doc(`${snapshotId}__${map.firestore}__${doc.id}`)
+            .set({ snapshotId, collection: map.firestore, docId: doc.id, data: doc.data() || {}, createdAt: now, expiresAt });
+          documents++;
+        }
+      }
+      run.snapshot = { id: snapshotId, collection: SNAPSHOT_COLLECTION, documents, createdAt: now, expiresAt, ttlDays: SNAPSHOT_TTL_DAYS };
+    }
+  }
+
+  const runAppName = `dbcopy-run-${run.id}`;
+  let runApp: any = null;
+  const getRunApp = async () => {
+    if (runApp) return runApp;
+    try {
+      runApp = admin.app(runAppName);
+    } catch {
+      const fc = creds as FirebaseCredentials;
+      runApp = admin.initializeApp(
+        { credential: admin.credential.cert({ projectId: fc.projectId, clientEmail: fc.clientEmail, privateKey: fc.privateKey }) },
+        runAppName
+      );
+    }
+    return runApp;
+  };
+
+  let processed = 0;
+  const errors: string[] = Array.isArray(run.errors) ? run.errors : [];
+  const tables: RunTableState[] = run.tables;
+
+  const writeOne = async (table: CopyTable, docId: string, payload: any): Promise<'written' | 'skipped' | 'failed'> => {
+    const map = TABLE_MAP[table];
+    try {
+      if (direction === 'to_target') {
+        if (targetKind === 'supabase') {
+          const c = creds as SupabaseCredentials;
+          const row = { ...toSnakeRow(payload), id: docId };
+          const res = await fetch(`${c.projectUrl}/rest/v1/${map.supabase}?on_conflict=id`, {
+            method: 'POST',
+            headers: {
+              apikey: c.serviceRoleKey,
+              Authorization: `Bearer ${c.serviceRoleKey}`,
+              'Content-Type': 'application/json',
+              Prefer: `resolution=${mode === 'overwrite' ? 'merge-duplicates' : 'ignore-duplicates'},return=minimal`,
+            },
+            body: JSON.stringify([row]),
+          });
+          if (!res.ok) {
+            errors.push(`${table}/${docId}: ${res.status} ${(await res.text().catch(() => '')).slice(0, 140)}`);
+            return 'failed';
+          }
+          return 'written';
+        }
+        const app = await getRunApp();
+        const ref = app.firestore().collection(map.firestore).doc(docId);
+        if (mode === 'skip') {
+          const existing = await ref.get();
+          if (existing.exists) return 'skipped';
+        }
+        await ref.set(payload, { merge: false });
+        return 'written';
+      }
+
+      // from_target: the source row becomes a Firestore document in this project
+      const ref = db.collection(map.firestore).doc(docId);
+      if (mode === 'skip') {
+        const existing = await ref.get();
+        if (existing.exists) return 'skipped';
+      }
+      await ref.set(toCamelRow(payload), { merge: false });
+      return 'written';
+    } catch (err: any) {
+      errors.push(`${table}/${docId}: ${String(err?.message || err).slice(0, 140)}`);
+      return 'failed';
+    }
+  };
+
+  const readBatch = async (table: CopyTable, cursor: string | null, take: number): Promise<Array<{ id: string; payload: any }>> => {
+    const map = TABLE_MAP[table];
+    if (direction === 'to_target') {
+      const base = db.collection(map.firestore).orderBy(fieldPath.documentId());
+      const query = cursor ? base.startAfter(cursor).limit(take) : base.limit(take);
+      const snap = await query.get();
+      return snap.docs.map((d: any) => ({ id: d.id, payload: d.data() || {} }));
+    }
+    if (targetKind === 'supabase') {
+      const c = creds as SupabaseCredentials;
+      const suffix = cursor ? `&id=gt.${encodeURIComponent(cursor)}` : '';
+      const res = await fetch(`${c.projectUrl}/rest/v1/${map.supabase}?select=*&order=id.asc&limit=${take}${suffix}`, {
+        headers: { apikey: c.serviceRoleKey, Authorization: `Bearer ${c.serviceRoleKey}` },
+      });
+      if (!res.ok) throw new Error(`Supabase answered ${res.status}`);
+      const rows = await res.json();
+      return (Array.isArray(rows) ? rows : [])
+        .map((r: any) => ({ id: String(r.id ?? ''), payload: r }))
+        .filter((r: { id: string }) => Boolean(r.id));
+    }
+    const app = await getRunApp();
+    const base = app.firestore().collection(map.firestore).orderBy(fieldPath.documentId());
+    const query = cursor ? base.startAfter(cursor).limit(take) : base.limit(take);
+    const snap = await query.get();
+    return snap.docs.map((d: any) => ({ id: d.id, payload: d.data() || {} }));
+  };
+
+  try {
+    while (processed < batchSize && run.tableIndex < tables.length) {
+      const state = tables[run.tableIndex];
+      if (state.done) {
+        run.tableIndex++;
+        continue;
+      }
+      const take = Math.max(1, batchSize - processed);
+      const batch = await readBatch(state.table, state.cursor, take);
+      if (batch.length === 0) {
+        state.done = true;
+        run.tableIndex++;
+        continue;
+      }
+      for (const item of batch) {
+        const outcome = await writeOne(state.table, item.id, item.payload);
+        processed++;
+        if (outcome === 'written') state.written++;
+        else if (outcome === 'skipped') state.skipped++;
+        else state.failed++;
+        if (outcome !== 'failed') state.cursor = item.id;
+        if (processed >= batchSize) break;
+      }
+    }
+  } catch (err: any) {
+    errors.push(`batch: ${String(err?.message || err).slice(0, 160)}`);
+  }
+
+  const finished = run.tableIndex >= tables.length;
+  run.status = finished ? 'done' : 'running';
+  run.errors = errors.slice(-40);
+  run.updatedAt = new Date().toISOString();
+  await db.collection(RUN_COLLECTION).doc(run.id).set(run, { merge: true });
+  if (finished && runApp) {
+    try {
+      await runApp.delete();
+    } catch {
+      // nothing to clean up
+    }
+  }
+
+  const totals = tables.reduce(
+    (acc, t) => {
+      acc.written += t.written;
+      acc.skipped += t.skipped;
+      acc.failed += t.failed;
+      return acc;
+    },
+    { written: 0, skipped: 0, failed: 0 }
+  );
+
+  return { status: 200, json: { success: true, finished, run, totals, batchSize } };
+}

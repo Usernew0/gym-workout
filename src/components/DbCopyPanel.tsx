@@ -43,6 +43,9 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
   const [error, setError] = useState<string | null>(null);
   const [dryRunning, setDryRunning] = useState<string | null>(null);
   const [dryRun, setDryRun] = useState<any>(null);
+  const [mode, setMode] = useState<'skip' | 'overwrite'>('skip');
+  const [copying, setCopying] = useState<string | null>(null);
+  const [runState, setRunState] = useState<any>(null);
 
   const call = useCallback(async (action: string, body: any) => {
     const res = await authFetch(`/api/seo?action=${action}`, {
@@ -127,6 +130,44 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       setError(String(err?.message || err));
     } finally {
       setDryRunning(null);
+    }
+  };
+
+  const handleCopy = async (target: TargetView, direction: 'to_target' | 'from_target') => {
+    if (direction === 'from_target') {
+      const ok = window.confirm(
+        'Copy from the target INTO this database? A snapshot of the five tables is written first so the run can be undone.'
+      );
+      if (!ok) return;
+    }
+    setCopying(target.id);
+    setError(null);
+    setRunState(null);
+    try {
+      let runId: string | null = null;
+      let finished = false;
+      let guard = 0;
+      while (!finished && guard < 500) {
+        guard++;
+        const json = await call('dbcopy-run', {
+          targetId: target.id,
+          direction,
+          mode,
+          batchSize: 20,
+          ...(runId ? { runId } : {}),
+          ...(direction === 'from_target' ? { confirm: 'copy-into-current' } : {}),
+        });
+        runId = json.run?.id || runId;
+        finished = Boolean(json.finished);
+        setRunState({ ...json, finished });
+        if (!finished && !runId) throw new Error('The run did not return a run id');
+      }
+      showToast('success', direction === 'to_target' ? 'Copy into the target finished.' : 'Copy into this database finished.');
+      await refresh();
+    } catch (err: any) {
+      setError(String(err?.message || err));
+    } finally {
+      setCopying(null);
     }
   };
 
@@ -256,6 +297,14 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
           >
             {dryRunning === 'source' ? 'Reading…' : 'Dry run (this database only)'}
           </button>
+          <select
+            value={mode}
+            onChange={(e) => setMode(e.target.value === 'overwrite' ? 'overwrite' : 'skip')}
+            className="ml-3 bg-neutral-900/70 border border-white/10 rounded-lg px-2 py-1 text-[11px] text-neutral-300"
+          >
+            <option value="skip">Existing documents: skip</option>
+            <option value="overwrite">Existing documents: overwrite</option>
+          </select>
         </div>
 
         {targets.length === 0 && !loading && <div className="text-[11px] text-neutral-500">No targets yet.</div>}
@@ -292,6 +341,22 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
               </button>
               <button
                 type="button"
+                onClick={() => handleCopy(target, 'to_target')}
+                disabled={copying !== null}
+                className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 disabled:opacity-40 cursor-pointer"
+              >
+                {copying === target.id ? 'Copying…' : 'Copy to target'}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleCopy(target, 'from_target')}
+                disabled={copying !== null}
+                className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-amber-500/30 text-amber-300 hover:bg-amber-500/10 disabled:opacity-40 cursor-pointer"
+              >
+                Copy into this database
+              </button>
+              <button
+                type="button"
                 onClick={() => handleDelete(target)}
                 className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-rose-900/30 text-rose-300 hover:bg-rose-950/30 cursor-pointer"
               >
@@ -301,6 +366,53 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
           </div>
         ))}
       </div>
+
+      {runState && (
+        <div className="rounded-2xl border border-white/10 bg-neutral-950/40 p-4 flex flex-col gap-2">
+          <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">
+            Copy run {runState.finished ? '· finished' : '· in progress'} · run {runState.run?.id}
+          </div>
+          <div className="text-[11px] text-neutral-500">
+            direction {runState.run?.direction} · mode {runState.run?.mode} · cursor saved per table
+            {runState.run?.snapshot ? ` · snapshot ${runState.run.snapshot.id} (${runState.run.snapshot.documents} documents, kept ${runState.run.snapshot.ttlDays} days)` : ''}
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-[11px] text-left">
+              <thead className="text-neutral-500 uppercase tracking-wider">
+                <tr>
+                  <th className="py-1 pr-3">Table</th>
+                  <th className="py-1 pr-3">Written</th>
+                  <th className="py-1 pr-3">Skipped</th>
+                  <th className="py-1 pr-3">Failed</th>
+                  <th className="py-1 pr-3">Cursor</th>
+                  <th className="py-1 pr-3">Done</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(runState.run?.tables || []).map((t: any) => (
+                  <tr key={t.table} className="border-t border-white/5 text-neutral-300">
+                    <td className="py-1 pr-3 font-mono">{t.table}</td>
+                    <td className="py-1 pr-3">{t.written}</td>
+                    <td className="py-1 pr-3">{t.skipped}</td>
+                    <td className="py-1 pr-3">{t.failed}</td>
+                    <td className="py-1 pr-3 font-mono truncate max-w-[180px]">{t.cursor || '—'}</td>
+                    <td className="py-1 pr-3">{t.done ? 'yes' : 'no'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="text-[11px] text-neutral-400 font-mono">
+            totals · written {runState.totals?.written ?? 0} · skipped {runState.totals?.skipped ?? 0} · failed{' '}
+            {runState.totals?.failed ?? 0}
+          </div>
+          {(runState.run?.errors || []).slice(-5).map((e: string, i: number) => (
+            <div key={`runerr-${i}`} className="text-[11px] text-rose-300 font-mono">
+              {e}
+            </div>
+          ))}
+        </div>
+      )}
 
       {dryRun && (
         <div className="rounded-2xl border border-white/10 bg-neutral-950/40 p-4 flex flex-col gap-2">
