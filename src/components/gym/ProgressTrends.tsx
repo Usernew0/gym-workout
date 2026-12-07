@@ -1,0 +1,238 @@
+import { useMemo, useState } from 'react';
+import {
+  ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
+} from 'recharts';
+import { TrendingUp, BarChart3, Dumbbell } from 'lucide-react';
+import { WorkoutPlan, WeightUnit } from '../../types';
+
+const weekKey = (weekIdx: number) => `w${weekIdx + 1}`;
+const LBS_PER_KG = 2.2046226218;
+
+const num = (v?: string) => {
+  const n = parseFloat(String(v ?? '').replace(',', '.'));
+  return Number.isFinite(n) ? n : 0;
+};
+
+/** Everything is summed in kg so a plan that mixes kg and lbs still adds up. */
+const toKg = (value: number, unit?: WeightUnit) => (unit === 'lbs' ? value / LBS_PER_KG : value);
+
+const tooltipStyle = {
+  backgroundColor: '#0a0a0a',
+  borderColor: 'rgba(255,255,255,0.15)',
+  borderRadius: '12px',
+  fontSize: '12px',
+  color: '#fff',
+};
+
+const emptyBox = (text: string, hint: string) => (
+  <div className="h-48 rounded-xl border border-dashed border-white/10 bg-neutral-950/50 flex flex-col items-center justify-center text-center p-4">
+    <BarChart3 className="w-7 h-7 text-neutral-600 mb-2" />
+    <p className="text-xs font-semibold text-neutral-300">{text}</p>
+    <p className="text-[11px] text-neutral-500 mt-1">{hint}</p>
+  </div>
+);
+
+/**
+ * Training progress over the weeks of one plan: volume, sets, completion and the
+ * top-set weight trend of a single exercise. Reads only what is already logged
+ * (plan.exerciseLogs / plan.progress), so it works offline and adds no reads.
+ */
+export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
+  const weeks = Math.max(1, plan.weeks || 1);
+  const displayUnit: WeightUnit = plan.defaultWeightUnit || 'kg';
+  const fromKg = (kg: number) => (displayUnit === 'lbs' ? kg * LBS_PER_KG : kg);
+
+  const weekly = useMemo(() => {
+    return Array.from({ length: weeks }, (_, i) => {
+      const key = weekKey(i);
+      const logs = plan.exerciseLogs?.[key] || {};
+      let volumeKg = 0;
+      let sets = 0;
+      let topKg = 0;
+
+      Object.values(logs).forEach((entry) => {
+        (entry?.setEntries || []).forEach((s) => {
+          const weight = num(s.weight);
+          const reps = num(s.reps);
+          if (weight <= 0 || reps <= 0) return;
+          const kg = toKg(weight, s.unit || displayUnit);
+          volumeKg += kg * reps;
+          sets += 1;
+          if (kg > topKg) topKg = kg;
+        });
+      });
+
+      const done = (plan.progress?.[key] || []).length;
+      return {
+        week: `W${i + 1}`,
+        volume: Math.round(fromKg(volumeKg)),
+        sets,
+        topSet: Math.round(fromKg(topKg) * 10) / 10,
+        completion: plan.exercises.length ? Math.round((done / plan.exercises.length) * 100) : 0,
+      };
+    });
+  }, [plan, weeks, displayUnit]);
+
+  const loggedWeeks = weekly.filter((w) => w.sets > 0);
+  const totalVolume = weekly.reduce((sum, w) => sum + w.volume, 0);
+  const totalSets = weekly.reduce((sum, w) => sum + w.sets, 0);
+  const bestWeek = weekly.reduce((best, w) => (w.volume > best.volume ? w : best), weekly[0]);
+  const avgCompletion = Math.round(weekly.reduce((sum, w) => sum + w.completion, 0) / weeks);
+
+  const exerciseOptions = useMemo(() => {
+    const logged = new Set<string>();
+    Object.values(plan.exerciseLogs || {}).forEach((byExercise) => {
+      Object.entries(byExercise || {}).forEach(([exerciseId, entry]) => {
+        if ((entry?.setEntries || []).some((s) => num(s.weight) > 0 && num(s.reps) > 0)) {
+          logged.add(exerciseId);
+        }
+      });
+    });
+    return plan.exercises.filter((ex) => logged.has(ex.id));
+  }, [plan]);
+
+  const [selectedExerciseId, setSelectedExerciseId] = useState<string>('');
+  const activeExercise =
+    exerciseOptions.find((ex) => ex.id === selectedExerciseId) || exerciseOptions[0] || null;
+
+  const exerciseTrend = useMemo(() => {
+    if (!activeExercise) return [];
+    return Array.from({ length: weeks }, (_, i) => {
+      const entry = plan.exerciseLogs?.[weekKey(i)]?.[activeExercise.id];
+      let topKg = 0;
+      let reps = 0;
+      (entry?.setEntries || []).forEach((s) => {
+        const weight = num(s.weight);
+        if (weight <= 0) return;
+        const kg = toKg(weight, s.unit || displayUnit);
+        if (kg > topKg) {
+          topKg = kg;
+          reps = num(s.reps);
+        }
+      });
+      return {
+        week: `W${i + 1}`,
+        topSet: Math.round(fromKg(topKg) * 10) / 10,
+        reps,
+      };
+    });
+  }, [activeExercise, plan, weeks, displayUnit]);
+
+  const trendPoints = exerciseTrend.filter((p) => p.topSet > 0);
+  const firstPoint = trendPoints[0];
+  const lastPoint = trendPoints[trendPoints.length - 1];
+  const gain =
+    firstPoint && lastPoint && trendPoints.length > 1
+      ? Math.round((lastPoint.topSet - firstPoint.topSet) * 10) / 10
+      : 0;
+
+  return (
+    <div className="mt-3 space-y-3 border-t border-white/10 pt-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {[
+          { label: `Volume (${displayUnit})`, value: totalVolume.toLocaleString() },
+          { label: 'Sets logged', value: String(totalSets) },
+          { label: 'Avg completion', value: `${avgCompletion}%` },
+          { label: 'Best week', value: totalSets > 0 ? `${bestWeek.week} · ${bestWeek.volume.toLocaleString()}` : '—' },
+        ].map((stat) => (
+          <div key={stat.label} className="rounded-xl border border-white/10 bg-neutral-950/70 px-3 py-2">
+            <div className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">{stat.label}</div>
+            <div className="text-sm font-black text-white font-mono tabular-nums mt-0.5 truncate">{stat.value}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
+        <h4 className="text-[11px] font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
+          <BarChart3 className="w-3.5 h-3.5 text-red-500" /> Weekly volume ({displayUnit})
+        </h4>
+        {loggedWeeks.length === 0 ? (
+          emptyBox('No sets logged yet', 'Log your sets during a workout and the weekly trend builds itself.')
+        ) : (
+          <div className="w-full h-48">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={weekly} margin={{ top: 8, right: 12, left: -14, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#262626" />
+                <XAxis dataKey="week" stroke="#737373" tick={{ fill: '#a3a3a3', fontSize: 11 }} />
+                <YAxis stroke="#737373" tick={{ fill: '#a3a3a3', fontSize: 11 }} />
+                <Tooltip
+                  contentStyle={tooltipStyle}
+                  formatter={(val: unknown) => [`${val} ${displayUnit}`, 'Volume']}
+                  labelFormatter={(label) => `Week ${String(label).replace('W', '')}`}
+                />
+                <Bar dataKey="volume" fill="#ef4444" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="text-[11px] font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
+            <TrendingUp className="w-3.5 h-3.5 text-red-500" /> Top set per week
+          </h4>
+          {exerciseOptions.length > 0 && (
+            <label className="flex items-center gap-1.5">
+              <Dumbbell className="w-3.5 h-3.5 text-neutral-500" />
+              <select
+                value={activeExercise?.id || ''}
+                onChange={(e) => setSelectedExerciseId(e.target.value)}
+                className="h-8 max-w-[190px] bg-neutral-950 border border-white/15 focus:border-red-500/60 rounded-lg px-2 text-[11px] text-white outline-none cursor-pointer"
+              >
+                {exerciseOptions.map((ex) => (
+                  <option key={ex.id} value={ex.id}>
+                    {ex.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+
+        {trendPoints.length === 0 ? (
+          emptyBox('No weight logged for this exercise', 'Log a weight and reps on any set to see it here.')
+        ) : (
+          <>
+            <div className="w-full h-48">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={exerciseTrend} margin={{ top: 8, right: 12, left: -14, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#262626" />
+                  <XAxis dataKey="week" stroke="#737373" tick={{ fill: '#a3a3a3', fontSize: 11 }} />
+                  <YAxis stroke="#737373" domain={['auto', 'auto']} tick={{ fill: '#a3a3a3', fontSize: 11 }} />
+                  <Tooltip
+                    contentStyle={tooltipStyle}
+                    formatter={(val: unknown, _name, item: any) => [
+                      `${val} ${displayUnit}${item?.payload?.reps ? ` × ${item.payload.reps}` : ''}`,
+                      'Top set',
+                    ]}
+                    labelFormatter={(label) => `Week ${String(label).replace('W', '')}`}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="topSet"
+                    stroke="#ef4444"
+                    strokeWidth={2.5}
+                    connectNulls
+                    dot={{ r: 4, fill: '#ef4444', strokeWidth: 2, stroke: '#171717' }}
+                    activeDot={{ r: 6, fill: '#f87171', stroke: '#fff', strokeWidth: 2 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+            <p className="text-[11px] text-neutral-400 font-mono">
+              {activeExercise?.name}: {firstPoint.topSet} → {lastPoint.topSet} {displayUnit}
+              {trendPoints.length > 1 && (
+                <span className={gain > 0 ? 'text-emerald-300' : gain < 0 ? 'text-red-300' : 'text-neutral-400'}>
+                  {' '}
+                  ({gain > 0 ? '+' : ''}
+                  {gain} {displayUnit})
+                </span>
+              )}
+            </p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

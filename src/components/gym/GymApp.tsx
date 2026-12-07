@@ -1,4 +1,5 @@
 import { apiChangePassword, authFetch } from '../../lib/authClient';
+import ProgressTrends from './ProgressTrends';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import confetti from 'canvas-confetti';
@@ -7123,6 +7124,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     );
                   })}
                 </div>
+                <ProgressTrends plan={plan} />
               </div>
             );
           })}
