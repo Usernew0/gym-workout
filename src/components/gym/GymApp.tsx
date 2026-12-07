@@ -856,6 +856,7 @@ export const GymApp: React.FC<GymAppProps> = ({
   const [plans, setPlans] = useState<WorkoutPlan[]>([]);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const { t, lang, toggleLang } = useLang();
+  const rtl = lang === 'ar';
   const [selectedWeek, setSelectedWeek] = useState(1);
   const [selectedDayFilter, setSelectedDayFilter] = useState<string>('ALL');
   const [exerciseSearchQuery, setExerciseSearchQuery] = useState('');
@@ -6537,22 +6538,22 @@ export const GymApp: React.FC<GymAppProps> = ({
         </div>
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span className="text-[11px] uppercase tracking-[0.2em] text-red-400 font-bold">Training Dashboard</span>
+            <span className={`text-[11px] text-red-400 font-bold ${rtl ? '' : 'uppercase tracking-[0.2em]'}`}>{t('dash.eyebrow')}</span>
             <h1 className="text-2xl sm:text-3xl font-black text-white mt-1 flex items-center gap-2">
               <Flame className="w-7 h-7 text-red-500" /> {resolvedDisplayName}
             </h1>
-            <p className="text-sm text-neutral-400 mt-1">Select your workout title below and log weight (kg/lbs) &amp; reps right here while training.</p>
+            <p className="text-sm text-neutral-400 mt-1">{t('dash.hint')}</p>
           </div>
           <div className="flex flex-col items-end gap-2.5">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {[
-                { label: 'Plans', value: stats.plans, icon: Dumbbell },
-                { label: 'Exercises', value: stats.totalExercises, icon: ListChecks },
-                { label: 'Weeks', value: stats.totalWeeks, icon: CalendarDays },
-                { label: 'Done', value: `${stats.pct}%`, icon: Trophy },
+                { label: t('dash.plans'), value: stats.plans, icon: Dumbbell },
+                { label: t('dash.exercises'), value: stats.totalExercises, icon: ListChecks },
+                { label: t('dash.weeks'), value: stats.totalWeeks, icon: CalendarDays },
+                { label: t('dash.done'), value: `${stats.pct}%`, icon: Trophy },
               ].map((s) => (
                 <div key={s.label} className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 min-w-[78px]">
-                  <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">
+                  <div className={`flex items-center gap-1.5 text-[10px] text-neutral-400 font-semibold ${rtl ? '' : 'uppercase tracking-wider'}`}>
                     <s.icon className="w-3.5 h-3.5 text-red-500" /> {s.label}
                   </div>
                   <div className="text-lg font-black text-white mt-0.5">{s.value}</div>
@@ -6591,12 +6592,12 @@ export const GymApp: React.FC<GymAppProps> = ({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm font-bold text-white">Water Intake</h2>
+                <h2 className="text-sm font-bold text-white">{t('water.title')}</h2>
                 <span className="text-xs font-mono font-bold text-sky-300 bg-sky-500/15 border border-sky-500/25 px-2 py-0.5 rounded-md tabular-nums">
-                  {consumedLiters} / {targetLiters} L
+                  <bdi dir="ltr">{consumedLiters} / {targetLiters} L</bdi>
                 </span>
                 <span className="text-xs text-neutral-400">
-                  {waterGlasses >= targetGlasses ? 'Daily target reached!' : `${remainingLiters} L left`}
+                  {waterGlasses >= targetGlasses ? t('water.reached') : <><bdi dir="ltr">{remainingLiters}</bdi> {t('water.left')}</>}
                 </span>
               </div>
               <div className="mt-2 flex items-center gap-3 flex-wrap">
@@ -6609,18 +6610,19 @@ export const GymApp: React.FC<GymAppProps> = ({
                   />
                 </div>
                 <span className="text-xs font-mono tabular-nums text-sky-300 font-semibold">
-                  {waterGlasses} / {targetGlasses} glasses <span className="text-neutral-500">(250ml)</span>
+                  <bdi dir="ltr">{waterGlasses} / {targetGlasses}</bdi> {t('water.glasses')}{' '}
+                  <span className="text-neutral-500">(<bdi dir="ltr">250</bdi> {t('water.ml')})</span>
                 </span>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-neutral-400">
                 {waterGoalSummary.hasWeight ? (
                   <span className="inline-flex items-center gap-1.5 text-sky-200/90 bg-sky-950/40 border border-sky-500/25 rounded-lg px-2 py-0.5">
                     <Scale className="w-3 h-3 text-sky-400" />
-                    Calculated from body weight ({waterGoalSummary.weightDisplay} × 35 ml/kg = <strong className="text-white">{targetLiters} L/day</strong>)
+                    {t('water.calc')} (<bdi dir="ltr">{waterGoalSummary.weightDisplay} × 35 {rtl ? 'مل/كجم' : 'ml/kg'}</bdi> = <strong className="text-white"><bdi dir="ltr">{targetLiters} L</bdi>{t('water.perDay')}</strong>)
                   </span>
                 ) : (
                   <form onSubmit={handleQuickWaterWeightSave} className="inline-flex flex-wrap items-center gap-1.5">
-                    <span className="text-neutral-400">Enter weight to auto-calculate L/day:</span>
+                    <span className="text-neutral-400">{t('water.enterWeight')}</span>
                     <input
                       type="number"
                       step="0.1"
@@ -6642,7 +6644,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                       type="submit"
                       className="h-7 px-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold cursor-pointer"
                     >
-                      Calculate
+                      {t('water.calculate')}
                     </button>
                   </form>
                 )}
@@ -6655,7 +6657,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               type="button"
               onClick={() => adjustWaterGlasses(-1)}
               disabled={waterGlasses <= 0}
-              aria-label="Decrease water glasses"
+              aria-label={t('water.decreaseAria')}
               className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:opacity-35 border border-white/20 text-neutral-100 cursor-pointer transition-colors"
             >
               <Minus className="w-4 h-4" />
@@ -6673,7 +6675,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               type="button"
               onClick={() => adjustWaterGlasses(1)}
               disabled={waterGlasses >= 40}
-              aria-label="Increase water glasses"
+              aria-label={t('water.increaseAria')}
               className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-35 border border-sky-400/50 text-white cursor-pointer transition-colors shadow"
             >
               <Plus className="w-4 h-4" />
@@ -6683,12 +6685,12 @@ export const GymApp: React.FC<GymAppProps> = ({
               <button
                 type="button"
                 onClick={resetWaterGlasses}
-                aria-label="Reset water intake counter"
-                title="Reset today's water count"
+                aria-label={t('water.resetTitle')}
+                title={t('water.resetTitle')}
                 className="h-10 px-2.5 inline-flex items-center justify-center gap-1 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-neutral-400 hover:text-white cursor-pointer transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Reset</span>
+                <span className="hidden sm:inline">{t('water.reset')}</span>
               </button>
             )}
           </div>
@@ -6708,7 +6710,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 }`}
               >
                 <Bell className={`w-3.5 h-3.5 ${waterReminderEnabled ? 'text-emerald-400' : 'text-sky-400'}`} />
-                <span>Bot Reminder: {waterReminderEnabled ? 'ON' : 'OFF'}</span>
+                <span>{t('water.botReminder')}: {waterReminderEnabled ? t('water.on') : t('water.off')}</span>
               </button>
 
               <div className="flex flex-wrap items-center gap-1">

@@ -103,6 +103,33 @@ export const strings: Record<string, Entry> = {
   'coach.today': { en: 'today', ar: 'النهاردة' },
   'coach.yesterday': { en: 'yesterday', ar: 'امبارح' },
   'coach.daysAgo': { en: 'd ago', ar: ' يوم' },
+  // Dashboard hero, KPI tiles and the water card
+  'dash.eyebrow': { en: 'Training Dashboard', ar: 'لوحة التدريب' },
+  'dash.hint': {
+    en: 'Select your workout title below and log weight (kg/lbs) & reps right here while training.',
+    ar: 'اختر جدول التمرين أدناه وسجّل الوزن (كجم/رطل) والتكرارات هنا أثناء التمرين.',
+  },
+  'dash.plans': { en: 'Plans', ar: 'الخطط' },
+  'dash.exercises': { en: 'Exercises', ar: 'التمارين' },
+  'dash.weeks': { en: 'Weeks', ar: 'الأسابيع' },
+  'dash.done': { en: 'Done', ar: 'المُنجز' },
+  'water.title': { en: 'Water Intake', ar: 'شرب الماء' },
+  'water.reached': { en: 'Daily target reached!', ar: 'تم الوصول إلى هدف اليوم!' },
+  'water.left': { en: 'L left', ar: 'لتر متبقٍ' },
+  'water.glasses': { en: 'glasses', ar: 'كوب' },
+  'water.ml': { en: 'ml', ar: 'مل' },
+  'water.calc': { en: 'Calculated from body weight', ar: 'محسوب من وزن الجسم' },
+  'water.perDay': { en: '/day', ar: '/ اليوم' },
+  'water.enterWeight': { en: 'Enter weight to auto-calculate L/day:', ar: 'أدخل الوزن لحساب اللترات اليومية تلقائيًا:' },
+  'water.calculate': { en: 'Calculate', ar: 'احسب' },
+  'water.reset': { en: 'Reset', ar: 'تصفير' },
+  'water.resetTitle': { en: "Reset today's water count", ar: 'تصفير عدّاد الماء لليوم' },
+  'water.decreaseAria': { en: 'Decrease water glasses', ar: 'تقليل أكواب الماء' },
+  'water.increaseAria': { en: 'Increase water glasses', ar: 'زيادة أكواب الماء' },
+  'water.botReminder': { en: 'Bot Reminder', ar: 'تذكير البوت' },
+  'water.on': { en: 'ON', ar: 'مفعّل' },
+  'water.off': { en: 'OFF', ar: 'متوقف' },
+
 };
 
 export function readStoredLang(): Lang {
