@@ -162,3 +162,12 @@ button, a, select { -webkit-tap-highlight-color: transparent; touch-action: mani
   }
 }
 
+
+/*
+ * Arabic mode: untranslated English copy inside the mirrored layout keeps its own
+ * direction, so punctuation stays at the end of the sentence instead of jumping to
+ * the other side. `plaintext` resolves each text run by its first strong character.
+ */
+[dir='rtl'] :where(p, span, label, h1, h2, h3, h4, h5, h6, td, th, li, option, small, strong, em) {
+  unicode-bidi: plaintext;
+}
