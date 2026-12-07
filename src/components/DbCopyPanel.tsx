@@ -1,0 +1,277 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { authFetch } from '../lib/authClient';
+
+/**
+ * Cross-database copy: target credentials, connection test and (later) the copy itself.
+ *
+ * Credentials are typed here and sent once to the server, which encrypts and stores them.
+ * Nothing secret ever comes back: the list shows the label, the project/host identifier, the
+ * last four characters of the key, and the last test result.
+ */
+
+type TargetKind = 'supabase' | 'firebase';
+
+interface TargetView {
+  id: string;
+  label: string;
+  kind: TargetKind;
+  identifier: string;
+  keyHint: string;
+  createdAt: string;
+  updatedAt: string;
+  lastTestedAt?: string;
+  lastTestOk?: boolean;
+  lastTestMessage?: string;
+}
+
+interface Props {
+  showToast: (type: 'success' | 'error' | 'info', message: string) => void;
+}
+
+const emptySupabase = { projectUrl: '', serviceRoleKey: '' };
+const emptyFirebase = { projectId: '', clientEmail: '', privateKey: '' };
+
+export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
+  const [targets, setTargets] = useState<TargetView[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [testingId, setTestingId] = useState<string | null>(null);
+  const [kind, setKind] = useState<TargetKind>('supabase');
+  const [label, setLabel] = useState('');
+  const [supabase, setSupabase] = useState({ ...emptySupabase });
+  const [firebase, setFirebase] = useState({ ...emptyFirebase });
+  const [error, setError] = useState<string | null>(null);
+
+  const call = useCallback(async (action: string, body: any) => {
+    const res = await authFetch(`/api/seo?action=${action}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.success) {
+      throw new Error(json?.error || `Request failed (${res.status})`);
+    }
+    return json;
+  }, []);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      const json = await call('dbcopy-target-list', {});
+      setTargets(Array.isArray(json.targets) ? json.targets : []);
+      setError(null);
+    } catch (err: any) {
+      setError(String(err?.message || err));
+    } finally {
+      setLoading(false);
+    }
+  }, [call]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const credentials = kind === 'supabase' ? { ...supabase } : { ...firebase };
+      await call('dbcopy-target-save', { label: label.trim(), kind, credentials });
+      setLabel('');
+      setSupabase({ ...emptySupabase });
+      setFirebase({ ...emptyFirebase });
+      showToast('success', 'Target saved. Credentials are stored encrypted on the server.');
+      await refresh();
+    } catch (err: any) {
+      setError(String(err?.message || err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTest = async (target: TargetView) => {
+    setTestingId(target.id);
+    try {
+      const json = await call('dbcopy-target-test', { id: target.id });
+      showToast('success', `Connected to ${target.identifier}`);
+      setTargets((prev) =>
+        prev.map((t) =>
+          t.id === target.id
+            ? { ...t, lastTestedAt: new Date().toISOString(), lastTestOk: true, lastTestMessage: json.message || 'Connected' }
+            : t
+        )
+      );
+    } catch (err: any) {
+      const message = String(err?.message || err);
+      showToast('error', message);
+      setTargets((prev) =>
+        prev.map((t) =>
+          t.id === target.id ? { ...t, lastTestedAt: new Date().toISOString(), lastTestOk: false, lastTestMessage: message } : t
+        )
+      );
+    } finally {
+      setTestingId(null);
+    }
+  };
+
+  const handleDelete = async (target: TargetView) => {
+    if (!window.confirm(`Delete the target "${target.label}"? The stored credentials are removed with it.`)) return;
+    try {
+      await call('dbcopy-target-delete', { id: target.id });
+      showToast('success', 'Target deleted.');
+      await refresh();
+    } catch (err: any) {
+      showToast('error', String(err?.message || err));
+    }
+  };
+
+  const field =
+    'w-full bg-neutral-900/70 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder:text-neutral-600 focus:outline-none focus:border-indigo-500/50';
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="rounded-2xl border border-white/10 bg-neutral-950/40 p-4 flex flex-col gap-3">
+        <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">Add a copy target</div>
+        <p className="text-[11px] text-neutral-500">
+          Credentials are encrypted on the server and never returned to this page. The panel only ever shows the project
+          identifier, the last four characters of the key, and when it was last tested.
+        </p>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {(['supabase', 'firebase'] as TargetKind[]).map((option) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => setKind(option)}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${
+                kind === option
+                  ? 'border-indigo-500/50 bg-indigo-500/20 text-indigo-200'
+                  : 'border-white/10 text-neutral-400 hover:text-white'
+              }`}
+            >
+              {option === 'supabase' ? 'Supabase' : 'Firebase'}
+            </button>
+          ))}
+        </div>
+
+        <input className={field} placeholder="Label (e.g. scratch supabase)" value={label} onChange={(e) => setLabel(e.target.value)} />
+
+        {kind === 'supabase' ? (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <input
+              className={field}
+              placeholder="Project URL (https://xxxx.supabase.co)"
+              value={supabase.projectUrl}
+              onChange={(e) => setSupabase((prev) => ({ ...prev, projectUrl: e.target.value }))}
+            />
+            <input
+              className={field}
+              type="password"
+              placeholder="service_role key"
+              value={supabase.serviceRoleKey}
+              onChange={(e) => setSupabase((prev) => ({ ...prev, serviceRoleKey: e.target.value }))}
+            />
+          </div>
+        ) : (
+          <div className="grid gap-2">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input
+                className={field}
+                placeholder="Project id"
+                value={firebase.projectId}
+                onChange={(e) => setFirebase((prev) => ({ ...prev, projectId: e.target.value }))}
+              />
+              <input
+                className={field}
+                placeholder="Service account client email"
+                value={firebase.clientEmail}
+                onChange={(e) => setFirebase((prev) => ({ ...prev, clientEmail: e.target.value }))}
+              />
+            </div>
+            <textarea
+              className={`${field} min-h-[90px] font-mono`}
+              placeholder="Paste the service account JSON (project_id, client_email, private_key)"
+              onChange={(e) => {
+                // Accept the whole JSON file and pull the three fields out of it.
+                const raw = e.target.value;
+                try {
+                  const parsed = JSON.parse(raw);
+                  if (parsed && typeof parsed === 'object') {
+                    setFirebase({
+                      projectId: String(parsed.project_id || ''),
+                      clientEmail: String(parsed.client_email || ''),
+                      privateKey: String(parsed.private_key || ''),
+                    });
+                    return;
+                  }
+                } catch {
+                  // Not JSON yet: ignore until it parses.
+                }
+              }}
+            />
+          </div>
+        )}
+
+        {error && <div className="text-[11px] text-rose-300">{error}</div>}
+
+        <div>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving || !label.trim()}
+            className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-500/20 border border-indigo-500/40 text-indigo-200 hover:bg-indigo-500/30 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          >
+            {saving ? 'Saving…' : 'Save target'}
+          </button>
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-white/10 bg-neutral-950/40 p-4 flex flex-col gap-2">
+        <div className="flex items-center justify-between">
+          <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">Saved targets</div>
+          <button type="button" onClick={refresh} className="text-[11px] text-neutral-400 hover:text-white cursor-pointer">
+            {loading ? 'Refreshing…' : 'Refresh'}
+          </button>
+        </div>
+
+        {targets.length === 0 && !loading && <div className="text-[11px] text-neutral-500">No targets yet.</div>}
+
+        {targets.map((target) => (
+          <div key={target.id} className="rounded-xl border border-white/10 bg-black/30 p-3 flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold text-white truncate">{target.label}</div>
+              <div className="text-[11px] text-neutral-500 font-mono truncate">
+                {target.kind} · {target.identifier} · key {target.keyHint || '—'}
+              </div>
+              <div className="text-[11px] text-neutral-500">
+                {target.lastTestedAt
+                  ? `${target.lastTestOk ? 'Connected' : 'Failed'} · tested ${new Date(target.lastTestedAt).toLocaleString()}${target.lastTestMessage ? ` · ${target.lastTestMessage}` : ''}`
+                  : 'Never tested'}
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleTest(target)}
+                disabled={testingId === target.id}
+                className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-sky-500/30 text-sky-300 hover:bg-sky-500/10 disabled:opacity-40 cursor-pointer"
+              >
+                {testingId === target.id ? 'Testing…' : 'Test connection'}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDelete(target)}
+                className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-rose-900/30 text-rose-300 hover:bg-rose-950/30 cursor-pointer"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export default DbCopyPanel;
