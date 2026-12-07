@@ -458,6 +458,20 @@ A full server-side proxy and client notification engine that dispatches automate
    - Granular event category checkboxes to toggle Milestones, Date Plans, Letters, Chat, and Security notifications independently.
    - **"Send Test Alert to Telegram"** button with real-time ping verification and error feedback.
 
+4. **Webhook Verification, Dedupe & Rate Limiting** (`server/telegramWebhookGuard.ts`, `server/telegramWebhookState.ts`):
+   - **Secret verification**: Telegram sends the `secret_token` registered at `setWebhook` time in the `X-Telegram-Bot-Api-Secret-Token` header. The expected value is derived from the bot token itself (`src/lib/telegramWebhookSecret.ts`: `base64url(sha256("gym-workout:telegram-webhook:v1:" + botToken))`), so no extra environment variable is needed. `TELEGRAM_WEBHOOK_SECRET` is still accepted when present. The old `?token=` query-string path is gone.
+   - **Rollout safety**: until one delivery arrives with a valid secret header, a request without the header is accepted with a loud `[telegram-webhook] ROLLOUT` log, so a deploy can never take the bot offline. That first signed delivery sets `telegramWebhookState/state { secretConfirmed: true }` and the endpoint becomes strict (401 on a missing or wrong header).
+   - **Changing the bot token changes the secret**, so the webhook must be re-registered after a token change: Admin Panel → Set Webhook (both the server route and the browser fallback now send the derived `secret_token`).
+   - **update_id dedupe**: `telegramUpdates/{update_id}` is claimed with an atomic create before any work, so a Telegram retry cannot produce a second reply.
+   - **Per-chat rate limit**: `TELEGRAM_RATE_LIMIT_PER_MINUTE` (20) messages per minute in `telegramRateLimits/{chat_id}`; the first blocked message in a window gets one short notice, the rest are dropped silently, and no Firestore reads are spent on them.
+   - Both collections carry an `expireAt` field, so a Firestore TTL policy on `expireAt` keeps them small. Without `FIREBASE_SERVICE_ACCOUNT_JSON` the two helpers fall back to in-process memory and log once.
+
+5. **Server-Side Admin Enforcement** (`api/telegram/*`, `server/supabaseProxy.ts`):
+   - `api/telegram/send` stays available to any signed-in member (water and workout alerts) but always uses the server's own bot token, so it cannot be used as a relay for a token of the caller's choosing.
+   - `api/telegram/test`, `send-document`, `updates` and the webhook management routes require `role: admin` in the session claims.
+   - The Supabase proxy hides `admin_settings` and `activity_logs` from non-admins, and scopes member writes and deletes on `profiles`, `workout_plans` and `activity_logs` to the caller's own username.
+   - The Admin Panel keeps showing the admin everything, including the bot token.
+
 ---
 
 ## 🎵 10. Couple Music Lounge & MP3 Upload Center

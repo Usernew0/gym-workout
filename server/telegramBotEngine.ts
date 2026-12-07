@@ -734,6 +734,36 @@ export async function sendTelegramDocument(
   }
 }
 
+/** Plain HTML message send, used for short notices (rate limit, guards). */
+export async function sendTelegramText(
+  botToken: string,
+  chatId: string,
+  html: string
+): Promise<{ ok: boolean; messageId?: number; error?: string }> {
+  const token = (botToken || '').trim();
+  const chat = (chatId || '').trim();
+  if (!token || !chat) return { ok: false, error: 'Missing bot token or chat ID' };
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chat,
+        text: html,
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
+      }),
+    });
+    const data: any = await res.json();
+    if (!res.ok || !data?.ok) {
+      return { ok: false, error: data?.description || `HTTP ${res.status}` };
+    }
+    return { ok: true, messageId: data.result?.message_id };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Failed to send Telegram message' };
+  }
+}
+
 export async function registerTelegramCommandsMenu(botToken: string): Promise<{ ok: boolean; error?: string }> {
   const token = (botToken || '').trim();
   if (!token) return { ok: false, error: 'Missing bot token' };

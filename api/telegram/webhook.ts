@@ -1,16 +1,19 @@
-import { verifyTelegramWebhook } from '../../server/security.js';
-import {
-  fetchFirestoreTelegramConfig,
-  replyToTelegramMessage,
-} from '../../server/telegramBotEngine.js';
+import { replyToTelegramMessage, sendTelegramText } from '../../server/telegramBotEngine.js';
+import { guardTelegramWebhook } from '../../server/telegramWebhookGuard.js';
+import { claimTelegramUpdate, checkTelegramChatRate } from '../../server/telegramWebhookState.js';
+
+const RATE_LIMIT_NOTICE =
+  '⏳ <b>Slow down</b>\n\nToo many commands in one minute. Please wait a moment and try again.';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
   }
 
-  if (!verifyTelegramWebhook(req)) {
-    return res.status(401).json({ ok: false, error: 'Unauthorized' });
+  // Secret verification: the header must match a secret derived from the bot token.
+  const guard = await guardTelegramWebhook(req);
+  if (!guard.ok) {
+    return res.status(guard.status || 401).json({ ok: false, error: 'Unauthorized' });
   }
 
   try {
@@ -27,19 +30,36 @@ export default async function handler(req: any, res: any) {
     const tgUsername = rawUser ? `@${rawUser}` : '';
     const text = (message.text || '').trim();
 
-    let token = (req.query?.token as string) || process.env.TELEGRAM_BOT_TOKEN || '';
-    if (!token) {
-      const fsConfig = await fetchFirestoreTelegramConfig().catch(() => null);
-      token = (fsConfig?.botToken || '').trim();
+    // Telegram re-sends an update when the reply is slow. Claiming the update_id
+    // before doing any work is what stops the bot from answering twice.
+    const updateId = typeof update?.update_id === 'number' ? update.update_id : null;
+    let dedupe = 'skipped';
+    if (updateId !== null) {
+      const claim = await claimTelegramUpdate(updateId, chatId);
+      dedupe = claim.backend;
+      if (!claim.first) {
+        return res.status(200).json({ ok: true, duplicate: true, chatId, state: dedupe });
+      }
     }
 
-    if (token) {
-      await replyToTelegramMessage(token, message).catch((err) =>
+    // Per-chat cap, checked before any Firestore reads the reply would cost.
+    const rate = await checkTelegramChatRate(chatId);
+    if (!rate.allowed) {
+      if (rate.notify && guard.botToken) {
+        await sendTelegramText(guard.botToken, chatId, RATE_LIMIT_NOTICE).catch(() => null);
+      }
+      return res.status(200).json({ ok: true, rateLimited: true, chatId, state: rate.backend });
+    }
+
+    if (guard.botToken) {
+      await replyToTelegramMessage(guard.botToken, message).catch((err) =>
         console.warn('Failed to reply to Vercel webhook update:', err)
       );
     }
 
-    return res.status(200).json({ ok: true, received: true, chatId, username: tgUsername, text });
+    return res
+      .status(200)
+      .json({ ok: true, received: true, chatId, username: tgUsername, text, state: dedupe });
   } catch (err: any) {
     console.error('Vercel Telegram webhook handler error:', err);
     return res.status(200).json({ ok: true });

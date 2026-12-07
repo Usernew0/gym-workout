@@ -1,4 +1,5 @@
 import { authFetch } from './authClient';
+import { deriveTelegramWebhookSecret } from './telegramWebhookSecret';
 import { 
   TelegramConfig, 
   DEFAULT_TELEGRAM_CONFIG, 
@@ -913,14 +914,17 @@ export async function setTelegramWebhook(
     console.warn("Server webhook set failed, using direct API:", e);
   }
 
-  // 2. Direct fallback
+  // 2. Direct fallback. The secret is derived from the bot token so this path
+  // registers exactly the same secret the webhook handler expects.
   try {
+    const secretToken = await deriveTelegramWebhookSecret(cleanToken);
     const directRes = await fetch(`https://api.telegram.org/bot${cleanToken}/setWebhook`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         url: cleanUrl,
-        drop_pending_updates: true
+        drop_pending_updates: true,
+        ...(secretToken ? { secret_token: secretToken } : {})
       })
     });
 

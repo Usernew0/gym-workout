@@ -208,13 +208,33 @@ export function publicError(err: unknown, fallback = 'Request failed'): string {
   return fallback;
 }
 
+export type TelegramWebhookVerdictReason =
+  | 'verified'
+  | 'no-secret-configured'
+  | 'missing-header'
+  | 'bad-header';
+
+export interface TelegramWebhookVerdict {
+  ok: boolean;
+  reason: TelegramWebhookVerdictReason;
+}
+
 /**
- * Telegram signs webhook calls with the secret_token given at setWebhook time.
- * Enforced only when TELEGRAM_WEBHOOK_SECRET is set (then the webhook must be re-registered).
+ * Telegram signs webhook calls with the secret_token given at setWebhook time and
+ * echoes it in X-Telegram-Bot-Api-Secret-Token.
+ *
+ * `expectedSecrets` are the values this deployment accepts (see
+ * server/telegramWebhookGuard.ts). With none available there is nothing to check,
+ * so the request passes and the caller decides how loud to be about it.
  */
-export function verifyTelegramWebhook(req: any): boolean {
-  const secret = (process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
-  if (!secret) return true;
-  const given = req?.headers?.['x-telegram-bot-api-secret-token'];
-  return typeof given === 'string' && safeEqualStr(given, secret);
+export function verifyTelegramWebhook(req: any, expectedSecrets: string[]): TelegramWebhookVerdict {
+  const candidates = (expectedSecrets || []).map((s) => String(s || '').trim()).filter(Boolean);
+  if (candidates.length === 0) return { ok: true, reason: 'no-secret-configured' };
+
+  const header = req?.headers?.['x-telegram-bot-api-secret-token'];
+  const given = typeof header === 'string' ? header.trim() : '';
+  if (!given) return { ok: false, reason: 'missing-header' };
+
+  const matched = candidates.some((secret) => safeEqualStr(given, secret));
+  return matched ? { ok: true, reason: 'verified' } : { ok: false, reason: 'bad-header' };
 }

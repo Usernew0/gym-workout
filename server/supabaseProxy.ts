@@ -201,6 +201,17 @@ const SAFE_IDENT = /^[A-Za-z0-9_]+$/;
 const SAFE_SELECT = /^[A-Za-z0-9_,\s*]+$/;
 const MAX_ROWS = 5000;
 
+/**
+ * Column that says who a row belongs to. A signed-in member may only write and
+ * delete rows that carry their own username here; admins are exempt.
+ * `user_accounts` is handled separately because it also carries `role`.
+ */
+const OWNER_COLUMN: Record<string, string> = {
+  profiles: 'username',
+  workout_plans: 'owner_username',
+  activity_logs: 'username',
+};
+
 function stripSecrets(rows: any[]): any[] {
   return rows.map((r) => {
     const copy = { ...r };
@@ -392,6 +403,10 @@ export async function handleSupabaseProxyAction(
       if (!isAdmin && table === 'admin_settings') {
         return { status: 200, json: { success: true, configured: true, data: [] } };
       }
+      // The audit trail is admin-only: it holds every member's activity.
+      if (!isAdmin && table === 'activity_logs') {
+        return { status: 200, json: { success: true, configured: true, data: [] } };
+      }
       const requested = typeof body?.select === 'string' && SAFE_SELECT.test(body.select) ? body.select : '*';
       let query: any = client.from(table).select(requested);
       if (!isAdmin && table === 'user_accounts') {
@@ -419,6 +434,17 @@ export async function handleSupabaseProxyAction(
             return { status: 403, json: { success: false, error: 'Forbidden' } };
           }
           delete payload.role; // users cannot promote themselves
+        } else {
+          // Members may only write rows they own. Without this a signed-in user
+          // could overwrite another member's plan or profile by id.
+          const ownerColumn = OWNER_COLUMN[table];
+          if (ownerColumn) {
+            const declared = String(payload[ownerColumn] ?? '').trim();
+            if (declared && declared.toLowerCase() !== ownName) {
+              return { status: 403, json: { success: false, error: 'Forbidden' } };
+            }
+            payload[ownerColumn] = declared || String(claims?.u || '');
+          }
         }
       }
       if (action === 'upsert') {
@@ -452,7 +478,13 @@ export async function handleSupabaseProxyAction(
       if (val === undefined || val === null || val === '') {
         return { status: 400, json: { success: false, configured: true, error: 'Delete value is required' } };
       }
-      const { error } = await (client.from(table) as any).delete().eq(col, String(val));
+      let deleteQuery: any = (client.from(table) as any).delete().eq(col, String(val));
+      const ownerColumn = OWNER_COLUMN[table];
+      if (!isAdmin && ownerColumn) {
+        // A member can only delete their own rows, never another member's.
+        deleteQuery = deleteQuery.eq(ownerColumn, String(claims?.u || ''));
+      }
+      const { error } = await deleteQuery;
       if (error) {
         return { status: 200, json: { success: false, configured: true, error: errText(error.message) } };
       }

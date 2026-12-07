@@ -31,9 +31,10 @@ import {
   getBearerToken,
   publicError,
   requireAuth,
-  verifyTelegramWebhook,
   verifyToken,
 } from './server/security';
+import { guardTelegramWebhook } from './server/telegramWebhookGuard';
+import { deriveTelegramWebhookSecret } from './src/lib/telegramWebhookSecret';
 
 const app = express();
 const PORT = 3000;
@@ -285,6 +286,14 @@ Return a structured JSON object containing:
       lastKnownBotToken = clean;
       saveBotState();
     }
+  }
+
+  /** secret_token for setWebhook: the env override when present, otherwise derived from the bot token. */
+  async function resolveWebhookSecretForRegistration(token: string): Promise<Record<string, string>> {
+    const envSecret = (process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
+    if (envSecret) return { secret_token: envSecret };
+    const derived = await deriveTelegramWebhookSecret(token);
+    return derived ? { secret_token: derived } : {};
   }
 
   async function resolveEffectiveBotToken(explicitToken?: string): Promise<string> {
@@ -1073,8 +1082,10 @@ Return a structured JSON object containing:
 
   // Telegram Incoming Webhook Handler (Receives updates when users message the bot)
   app.post('/api/telegram/webhook', async (req, res) => {
-    if (!verifyTelegramWebhook(req)) {
-      return res.status(401).json({ ok: false, error: 'Unauthorized' });
+    // Secret verification shared with the Vercel function.
+    const guard = await guardTelegramWebhook(req);
+    if (!guard.ok) {
+      return res.status(guard.status || 401).json({ ok: false, error: 'Unauthorized' });
     }
     try {
       const update = req.body;
@@ -1112,7 +1123,7 @@ Return a structured JSON object containing:
       }
 
       // Respond automatically via unified Gym Workout command engine
-      const token = await resolveEffectiveBotToken(req.query.token as string);
+      const token = guard.botToken || (await resolveEffectiveBotToken());
       if (token) {
         await replyToTelegramMessage(token, message).catch(err =>
           console.warn('Failed to reply to webhook update:', err)
@@ -1143,9 +1154,7 @@ Return a structured JSON object containing:
         body: JSON.stringify({
           url,
           drop_pending_updates: false,
-          ...(process.env.TELEGRAM_WEBHOOK_SECRET?.trim()
-            ? { secret_token: process.env.TELEGRAM_WEBHOOK_SECRET.trim() }
-            : {})
+          ...(await resolveWebhookSecretForRegistration(token))
         })
       });
 

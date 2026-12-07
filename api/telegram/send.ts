@@ -1,4 +1,6 @@
 import { publicError, requireAuth } from '../../server/security.js';
+import { fetchFirestoreTelegramConfig } from '../../server/telegramBotEngine.js';
+
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
@@ -9,7 +11,15 @@ export default async function handler(req: any, res: any) {
 
   try {
     const { botToken, chatId, text, parseMode = 'HTML' } = req.body || {};
-    const token = (botToken || process.env.TELEGRAM_BOT_TOKEN || '').trim();
+    // The server's own bot token always wins, so a signed-in user can never turn
+    // this endpoint into a relay for a token of their choosing. The client value
+    // is only used on a deployment that has no token configured yet.
+    let serverToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+    if (!serverToken) {
+      const cfg = await fetchFirestoreTelegramConfig().catch(() => null);
+      serverToken = (cfg?.botToken || '').trim();
+    }
+    const token = serverToken || (botToken || '').trim();
     const chat = (chatId || process.env.TELEGRAM_CHAT_ID || '').trim();
 
     if (!token || !chat) {
