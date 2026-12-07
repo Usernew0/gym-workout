@@ -4869,7 +4869,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             <button
               type="button"
               onClick={() => setShowInstructions(v => !v)}
-              className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-sky-500/5 transition-colors cursor-pointer"
+              className="w-full min-h-11 px-4 py-3 flex items-center justify-between text-left hover:bg-sky-500/5 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2 text-xs font-bold text-sky-300 uppercase tracking-wider">
                 <FileText className="w-4 h-4 text-sky-400" />
