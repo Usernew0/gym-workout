@@ -604,6 +604,8 @@ export async function runCopyStep(body: any): Promise<Result> {
     }
   }
 
+  const fsMod: any = await import('firebase-admin/firestore');
+  const fieldPath = fsMod.FieldPath;
   let runProject: any = null;
   const getRunProject = async () => {
     if (!runProject) runProject = await firebaseTargetProject(creds as FirebaseCredentials, `dbcopy-run-${run.id}`);
@@ -664,8 +666,8 @@ export async function runCopyStep(body: any): Promise<Result> {
   const readBatch = async (table: CopyTable, cursor: string | null, take: number): Promise<Array<{ id: string; payload: any }>> => {
     const map = TABLE_MAP[table];
     if (direction === 'to_target') {
-      const project = await getRunProject();
-      const base = db.collection(map.firestore).orderBy(project.FieldPath.documentId());
+      // Reading from THIS project: its FieldPath, never the target's.
+      const base = db.collection(map.firestore).orderBy(fieldPath.documentId());
       const query = cursor ? base.startAfter(cursor).limit(take) : base.limit(take);
       const snap = await query.get();
       return snap.docs.map((d: any) => ({ id: d.id, payload: d.data() || {} }));
