@@ -233,6 +233,12 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ success: true, accounts });
     }
 
+    // plan-repair: admin-only, rewrites a single workoutPlans document's `exercises`
+    // array. It exists because a bad write turned one plan's exercises into a map and
+    // the member's sheet could not render. Without `exercises` in the body it only
+    // reports the current shape (array vs object, length, first keys) so it can be
+    // used to diagnose before repairing. Reached through the admin dispatcher, which
+    // rejects any caller whose session claim is not role=admin.
     if (action === 'plan-repair') {
       const db = await getAdminDb();
       if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
