@@ -1,0 +1,187 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { publicError, requireAuth } from '../server/security.js';
+import { getAdminDb } from '../server/firestoreAdmin.js';
+
+/**
+ * SEO settings and the HTML shell.
+ *
+ * `seo_settings/site` in Firestore holds the title, description, keywords, share
+ * image, canonical URL and the robots toggle. The admin panel reads and writes it
+ * through this endpoint (server-side, admin token only), and the same endpoint
+ * serves `/` with those values written into the built index.html, so crawlers and
+ * chat previews see the admin's values without running JavaScript.
+ *
+ * Actions: html (public), get / save / reset (admin).
+ */
+
+const COLLECTION = 'seo_settings';
+const DOC_ID = 'site';
+
+const DEFAULTS = {
+  title: 'Gym Workout — train hard, track everything',
+  description:
+    'Upload your workout sheet, log every set and rep while you train, and watch your progress week by week.',
+  ogImageUrl: 'https://e-gymworkout.vercel.app/og-image.png',
+  keywords: 'gym workout, training plan, workout tracker, sets and reps, progress tracking',
+  canonicalUrl: 'https://e-gymworkout.vercel.app/',
+  robotsIndex: true,
+};
+
+type Seo = typeof DEFAULTS;
+
+function clean(value: unknown, max: number): string {
+  return String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+function normalize(raw: any): Seo {
+  const source = raw || {};
+  const image = clean(source.ogImageUrl, 500) || DEFAULTS.ogImageUrl;
+  const canonical = clean(source.canonicalUrl, 300) || DEFAULTS.canonicalUrl;
+  return {
+    title: clean(source.title, 120) || DEFAULTS.title,
+    description: clean(source.description, 320) || DEFAULTS.description,
+    ogImageUrl: image,
+    keywords: clean(source.keywords, 300) || DEFAULTS.keywords,
+    canonicalUrl: canonical,
+    robotsIndex: source.robotsIndex === undefined ? DEFAULTS.robotsIndex : Boolean(source.robotsIndex),
+  };
+}
+
+async function readSeo(): Promise<{ seo: Seo; stored: boolean }> {
+  try {
+    const db = await getAdminDb();
+    if (!db) return { seo: normalize(null), stored: false };
+    const doc = await db.collection(COLLECTION).doc(DOC_ID).get();
+    if (!doc.exists) return { seo: normalize(null), stored: false };
+    return { seo: normalize(doc.data()), stored: true };
+  } catch {
+    return { seo: normalize(null), stored: false };
+  }
+}
+
+function escapeAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/** Remove every managed tag, then drop one freshly built block into <head>. */
+function injectSeo(html: string, seo: Seo): string {
+  const managed = [
+    /<title>[\s\S]*?<\/title>/gi,
+    /<meta[^>]+name=["']description["'][^>]*>/gi,
+    /<meta[^>]+name=["']keywords["'][^>]*>/gi,
+    /<meta[^>]+name=["']robots["'][^>]*>/gi,
+    /<meta[^>]+property=["']og:[^"']+["'][^>]*>/gi,
+    /<meta[^>]+name=["']twitter:[^"']+["'][^>]*>/gi,
+    /<link[^>]+rel=["']canonical["'][^>]*>/gi,
+  ];
+  let out = html;
+  for (const re of managed) out = out.replace(re, '');
+
+  const title = escapeAttr(seo.title);
+  const description = escapeAttr(seo.description);
+  const image = escapeAttr(seo.ogImageUrl);
+  const url = escapeAttr(seo.canonicalUrl);
+  const keywords = escapeAttr(seo.keywords);
+  const robots = seo.robotsIndex ? 'index, follow' : 'noindex, nofollow';
+
+  const block = [
+    `    <title>${title}</title>`,
+    `    <meta name="description" content="${description}" />`,
+    `    <meta name="keywords" content="${keywords}" />`,
+    `    <meta name="robots" content="${robots}" />`,
+    `    <link rel="canonical" href="${url}" />`,
+    `    <meta property="og:type" content="website" />`,
+    `    <meta property="og:site_name" content="Gym Workout" />`,
+    `    <meta property="og:title" content="${title}" />`,
+    `    <meta property="og:description" content="${description}" />`,
+    `    <meta property="og:url" content="${url}" />`,
+    `    <meta property="og:image" content="${image}" />`,
+    `    <meta property="og:image:type" content="image/png" />`,
+    `    <meta property="og:image:width" content="1200" />`,
+    `    <meta property="og:image:height" content="630" />`,
+    `    <meta name="twitter:card" content="summary_large_image" />`,
+    `    <meta name="twitter:title" content="${title}" />`,
+    `    <meta name="twitter:description" content="${description}" />`,
+    `    <meta name="twitter:image" content="${image}" />`,
+  ].join('\n');
+
+  if (!/<\/head>/i.test(out)) return out;
+  return out.replace(/<\/head>/i, `${block}\n  </head>`);
+}
+
+function readShell(): string | null {
+  const candidates = [
+    path.join(process.cwd(), 'dist', 'app-shell.html'),
+    path.join(process.cwd(), 'app-shell.html'),
+    path.join(process.cwd(), 'dist', 'index.html'),
+    path.join(process.cwd(), 'index.html'),
+  ];
+  for (const file of candidates) {
+    try {
+      if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8');
+    } catch {
+      // try the next location
+    }
+  }
+  return null;
+}
+
+export default async function handler(req: any, res: any) {
+  const action = String(req.query?.action || req.body?.action || '').trim();
+
+  if (action === 'html') {
+    try {
+      const { seo } = await readSeo();
+      const shell = readShell();
+      if (!shell) return res.status(500).send('<!doctype html><title>Gym Workout</title><p>App shell unavailable.</p>');
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
+      return res.status(200).send(injectSeo(shell, seo));
+    } catch (err: any) {
+      const shell = readShell();
+      if (shell) {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        return res.status(200).send(shell);
+      }
+      return res.status(500).send('<!doctype html><title>Gym Workout</title><p>App shell unavailable.</p>');
+    }
+  }
+
+  try {
+    const claims = requireAuth(req, res, { admin: true });
+    if (!claims) return;
+
+    if (action === 'get') {
+      const { seo, stored } = await readSeo();
+      return res.status(200).json({ success: true, settings: seo, defaults: DEFAULTS, stored });
+    }
+
+    if (action === 'save') {
+      const db = await getAdminDb();
+      if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
+      const body = req.body || {};
+      const seo = normalize(body);
+      await db
+        .collection(COLLECTION)
+        .doc(DOC_ID)
+        .set({ ...seo, updatedAt: new Date().toISOString(), updatedBy: claims.u }, { merge: true });
+      return res.status(200).json({ success: true, settings: seo });
+    }
+
+    if (action === 'reset') {
+      const db = await getAdminDb();
+      if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
+      await db.collection(COLLECTION).doc(DOC_ID).delete();
+      return res.status(200).json({ success: true, settings: normalize(null) });
+    }
+
+    return res.status(400).json({ success: false, error: 'Unknown action' });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: publicError(err, 'SEO settings error') });
+  }
+}

@@ -9,8 +9,9 @@ import {
   CheckCircle2, XCircle, AlertTriangle, Bug, Terminal, Copy, FileCheck, ChevronDown, ChevronUp,
   Crown, Plus, Shield, DollarSign, Layers, Ticket, Tag, Percent,
   Compass, Navigation, ChevronRight, Wrench, Code, Cake, Timer, SlidersHorizontal, Send,
-  Music, Headphones, Volume2, VolumeX, Pause, ExternalLink, Dumbbell
+  Music, Headphones, Volume2, VolumeX, Pause, ExternalLink, Dumbbell, Globe
 } from 'lucide-react';
+import { authFetch } from '../lib/authClient';
 
 import imageCompression from 'browser-image-compression';
 import { 
@@ -1143,6 +1144,84 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   // Floating Section Index Navigation & Real-time Scroll Tracking State
   const [activeSectionId, setActiveSectionId] = useState<string>('users_section');
+
+  // SEO settings: stored in Firestore (seo_settings/site), served into the HTML shell.
+  const [seoLoading, setSeoLoading] = useState(false);
+  const [seoSaving, setSeoSaving] = useState(false);
+  const [seoStored, setSeoStored] = useState(false);
+  const [seoForm, setSeoForm] = useState({
+    title: '',
+    description: '',
+    ogImageUrl: '',
+    keywords: '',
+    canonicalUrl: '',
+    robotsIndex: true,
+  });
+  const [seoDefaults, setSeoDefaults] = useState<typeof seoForm | null>(null);
+
+  const loadSeo = useCallback(async () => {
+    setSeoLoading(true);
+    try {
+      const res = await authFetch('/api/seo/get');
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) throw new Error(data?.error || 'Could not load the SEO settings');
+      setSeoForm({
+        title: data.settings.title,
+        description: data.settings.description,
+        ogImageUrl: data.settings.ogImageUrl,
+        keywords: data.settings.keywords,
+        canonicalUrl: data.settings.canonicalUrl,
+        robotsIndex: Boolean(data.settings.robotsIndex),
+      });
+      setSeoDefaults(data.defaults);
+      setSeoStored(Boolean(data.stored));
+    } catch (err: any) {
+      showToast('error', err?.message || 'Could not load the SEO settings');
+    } finally {
+      setSeoLoading(false);
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    void loadSeo();
+  }, [loadSeo]);
+
+  const saveSeo = async (event?: React.FormEvent) => {
+    event?.preventDefault();
+    setSeoSaving(true);
+    try {
+      const res = await authFetch('/api/seo/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(seoForm),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) throw new Error(data?.error || 'Could not save the SEO settings');
+      setSeoStored(true);
+      showToast('success', 'SEO settings saved. Reload the site to see them in the HTML.');
+    } catch (err: any) {
+      showToast('error', err?.message || 'Could not save the SEO settings');
+    } finally {
+      setSeoSaving(false);
+    }
+  };
+
+  const resetSeo = async () => {
+    if (!window.confirm('Reset every SEO value back to the built-in default?')) return;
+    setSeoSaving(true);
+    try {
+      const res = await authFetch('/api/seo/reset', { method: 'POST' });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) throw new Error(data?.error || 'Could not reset the SEO settings');
+      setSeoStored(false);
+      if (seoDefaults) setSeoForm(seoDefaults);
+      showToast('success', 'SEO settings reset to the defaults.');
+    } catch (err: any) {
+      showToast('error', err?.message || 'Could not reset the SEO settings');
+    } finally {
+      setSeoSaving(false);
+    }
+  };
   const [isSectionMenuOpen, setIsSectionMenuOpen] = useState<boolean>(false);
   const [isFloatingNavMinimized, setIsFloatingNavMinimized] = useState<boolean>(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState<boolean>(false);
@@ -1159,6 +1238,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       'credentials_section',
       'db_diagnostics_section',
       'test_report_section',
+      'seo_section',
     ];
 
     const observerOptions: IntersectionObserverInit = {
@@ -1201,6 +1281,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     { id: 'credentials_section', label: 'Admin Portal Credentials', icon: KeyRound, badge: 'Auth' },
     { id: 'db_diagnostics_section', label: 'Database Diagnostics & Sync', icon: Database, badge: 'Sync' },
     { id: 'test_report_section', label: 'Automated Test Report', icon: CheckCircle2, badge: 'Tests' },
+    { id: 'seo_section', label: 'SEO', icon: Globe, badge: 'Meta' },
   ], [userAccounts.length]);
 
   // Admin credentials state (Multi-admin portal support)
@@ -2491,6 +2572,128 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </AnimatePresence>
 
         {/* WORKOUT PLANS & SHEET ASSIGNMENT (GYM) */}
+        {/* SEO: the values the HTML shell is served with */}
+        <div id="seo_section" className="w-full bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="p-2.5 bg-emerald-500/15 border border-emerald-500/25 rounded-2xl text-emerald-400 shadow-inner">
+              <Globe className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-lg font-serif font-bold text-white tracking-wide">SEO</h2>
+              <p className="text-[11px] text-neutral-400 font-mono mt-0.5">Title, description and share image served with the site</p>
+            </div>
+            <span className={`ms-auto text-[10px] font-mono px-2 py-1 rounded-lg border ${seoStored ? 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10' : 'text-neutral-400 border-white/10 bg-neutral-950/60'}`}>
+              {seoLoading ? 'loading' : seoStored ? 'saved values' : 'defaults'}
+            </span>
+          </div>
+
+          <p className="text-xs text-neutral-400 leading-relaxed mb-5">
+            These values are written into the page HTML on the server, so search engines and chat previews read them without running the app. A saved change shows up on the next page load.
+          </p>
+
+          <form onSubmit={saveSeo} className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-mono text-neutral-400">Page title</span>
+              <input
+                type="text"
+                value={seoForm.title}
+                maxLength={120}
+                onChange={(e) => setSeoForm(f => ({ ...f, title: e.target.value }))}
+                className="bg-neutral-950/60 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500/40"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-mono text-neutral-400">Canonical / og:url</span>
+              <input
+                type="url"
+                value={seoForm.canonicalUrl}
+                maxLength={300}
+                onChange={(e) => setSeoForm(f => ({ ...f, canonicalUrl: e.target.value }))}
+                className="bg-neutral-950/60 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500/40"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5 lg:col-span-2">
+              <span className="text-[11px] font-mono text-neutral-400">Description</span>
+              <textarea
+                value={seoForm.description}
+                maxLength={320}
+                rows={3}
+                onChange={(e) => setSeoForm(f => ({ ...f, description: e.target.value }))}
+                className="bg-neutral-950/60 border border-white/10 rounded-xl px-3 py-2 text-sm text-white resize-y focus:outline-none focus:border-emerald-500/40"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-mono text-neutral-400">Share image URL (1200×630)</span>
+              <input
+                type="url"
+                value={seoForm.ogImageUrl}
+                maxLength={500}
+                onChange={(e) => setSeoForm(f => ({ ...f, ogImageUrl: e.target.value }))}
+                className="bg-neutral-950/60 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500/40"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-mono text-neutral-400">Keywords</span>
+              <input
+                type="text"
+                value={seoForm.keywords}
+                maxLength={300}
+                onChange={(e) => setSeoForm(f => ({ ...f, keywords: e.target.value }))}
+                className="bg-neutral-950/60 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500/40"
+              />
+            </label>
+
+            <div className="flex items-center justify-between p-4 bg-neutral-950/60 rounded-2xl border border-white/10 lg:col-span-2">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-xs font-semibold text-white">Let search engines index the site</span>
+                <span className="text-[10px] text-neutral-500 font-mono">Off writes noindex, nofollow</span>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={seoForm.robotsIndex}
+                  onChange={(e) => setSeoForm(f => ({ ...f, robotsIndex: e.target.checked }))}
+                  className="sr-only peer"
+                />
+                <div className="w-9 h-5 bg-neutral-800 rounded-full peer peer-focus:ring-2 peer-focus:ring-emerald-500/20 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-neutral-400 peer-checked:after:bg-emerald-400 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-950/60 border border-white/10 peer-checked:border-emerald-500/30"></div>
+              </label>
+            </div>
+
+            <div className="lg:col-span-2 flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                disabled={seoSaving}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-semibold inline-flex items-center gap-2"
+              >
+                <Check className="w-4 h-4" />
+                {seoSaving ? 'Saving…' : 'Save SEO settings'}
+              </button>
+              <button
+                type="button"
+                onClick={resetSeo}
+                disabled={seoSaving}
+                className="px-4 py-2 rounded-xl bg-neutral-950/60 border border-white/10 hover:border-white/20 disabled:opacity-50 text-neutral-300 text-sm font-medium inline-flex items-center gap-2"
+              >
+                <RefreshCw className="w-4 h-4" />
+                Reset to defaults
+              </button>
+              <a
+                href="/?cb=preview"
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs text-emerald-300 hover:text-emerald-200 inline-flex items-center gap-1.5"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                Open the site
+              </a>
+            </div>
+          </form>
+        </div>
+
         <div id="workout_plans_section" className="w-full bg-neutral-900/60 border border-red-500/20 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-red-500/35 scroll-mt-24">
           <div className="flex items-center gap-3 mb-5">
             <div className="p-2.5 bg-red-500/15 border border-red-500/25 rounded-2xl text-red-400 shadow-inner">

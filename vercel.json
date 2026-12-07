@@ -26,12 +26,16 @@
       "destination": "/api/rest-timer?action=:action"
     },
     {
+      "source": "/api/seo/:action",
+      "destination": "/api/seo?action=:action"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },
     {
       "source": "/((?!api/).*)",
-      "destination": "/index.html"
+      "destination": "/api/seo?action=html"
     }
   ],
   "headers": [
@@ -60,5 +64,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/seo.ts": {
+      "includeFiles": "dist/app-shell.html"
+    }
+  }
 }
