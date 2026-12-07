@@ -6582,8 +6582,6 @@ export const GymApp: React.FC<GymAppProps> = ({
         </div>
       </div>
 
-      {renderDashboardWorkouts()}
-
       {/* WORKOUT HYDRATION / WATER INTAKE TRACKER + BODY-WEIGHT LITERS CALCULATION */}
       {(() => {
         const targetGlasses = waterGoalSummary.targetGlasses;
@@ -6798,6 +6796,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         );
       })()}
 
+      {renderDashboardWorkouts()}
     </div>
   );
 
