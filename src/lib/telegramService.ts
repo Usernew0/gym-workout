@@ -234,10 +234,9 @@ export async function clearCapturedTelegramSenders(): Promise<boolean> {
 }
 
 /**
- * Detailed updates fetcher with:
- * 1. Automatic 409 Webhook Conflict recovery (releases webhook if active so getUpdates succeeds)
- * 2. Merging webhook-captured senders
- * 3. Extracting rich sender metadata (username, first name, message text, date)
+ * Detailed chat-id discovery. The webhook is always registered, so this only reads the
+ * senders the webhook has already stored (server-side) plus the local cache. It never
+ * polls Telegram and it never touches the webhook registration.
  */
 export async function fetchTelegramChatIdsDetailed(
   botToken: string
@@ -263,13 +262,12 @@ export async function fetchTelegramChatIdsDetailed(
     const parsed = await safeParseResponse(res);
     if (parsed.isJson && res.ok && parsed.data?.users) {
       Object.assign(mapped, parsed.data.users);
-      if (parsed.data.webhookReleased) webhookReleased = true;
       if (Array.isArray(parsed.data.senders)) {
         parsed.data.senders.forEach((s: TelegramCapturedSender) => sendersMap.set(s.chatId, s));
       }
     }
   } catch (e) {
-    console.warn("Proxy updates fetch failed, trying direct Telegram getUpdates:", e);
+    console.warn("Proxy updates fetch failed; chat-id discovery needs the server route:", e);
   }
 
   // 2. Fetch server-captured senders
@@ -289,71 +287,10 @@ export async function fetchTelegramChatIdsDetailed(
     });
   } catch (e) {}
 
-  // 3. Direct fallback to Telegram Bot API getUpdates (with client-side 409 conflict handling)
-  try {
-    let directRes = await fetch(`https://api.telegram.org/bot${cleanToken}/getUpdates?allowed_updates=["message"]`);
-    let directParsed = await safeParseResponse(directRes);
-
-    // If 409 Conflict: Telegram blocks getUpdates while webhook is active. Auto-release it!
-    if (!directRes.ok && (directRes.status === 409 || directParsed.data?.error_code === 409)) {
-      console.log("[Telegram Direct] 409 Webhook Conflict detected. Releasing webhook with drop_pending_updates: false...");
-      try {
-        await deleteTelegramWebhook(cleanToken);
-        webhookReleased = true;
-        await new Promise(r => setTimeout(r, 400));
-        directRes = await fetch(`https://api.telegram.org/bot${cleanToken}/getUpdates?allowed_updates=["message"]`);
-        directParsed = await safeParseResponse(directRes);
-      } catch (delErr) {
-        console.warn("Failed direct deleteWebhook on 409:", delErr);
-      }
-    }
-
-    if (directRes.ok && directParsed.isJson && Array.isArray(directParsed.data?.result)) {
-      for (const u of directParsed.data.result) {
-        const msg = u.message || u.edited_message;
-        if (msg && msg.from && msg.chat) {
-          const rawUser = msg.from.username || msg.chat.username || '';
-          const chatIdStr = String(msg.chat.id);
-          const fName = msg.from.first_name || msg.chat.first_name || '';
-          const lName = msg.from.last_name || msg.chat.last_name || '';
-          const msgText = (msg.text || '').trim();
-          const lower = msgText.toLowerCase();
-          const isCmd = (
-            lower === 'start' || lower === '/start' ||
-            lower === 'confirm' || lower === '/confirm' ||
-            lower === 'access' || lower === '/access' ||
-            lower === 'verify' || lower === '/verify' ||
-            lower.startsWith('/start') || lower.startsWith('start') ||
-            lower.startsWith('/confirm') || lower.startsWith('confirm') ||
-            lower === 'id' || lower === '/id' || lower === '/chatid'
-          );
-
-          sendersMap.set(chatIdStr, {
-            chatId: chatIdStr,
-            username: rawUser ? `@${rawUser.toLowerCase().trim()}` : '',
-            firstName: fName,
-            lastName: lName,
-            text: msgText,
-            date: msg.date || Math.floor(Date.now() / 1000),
-            timestamp: new Date().toISOString(),
-            isConfirmedCommand: isCmd
-          });
-
-          if (rawUser) {
-            const normalized = `@${rawUser.toLowerCase().trim()}`;
-            const bare = rawUser.toLowerCase().trim();
-            mapped[normalized] = { chatId: chatIdStr, firstName: fName, text: msgText, date: msg.date };
-            mapped[bare] = { chatId: chatIdStr, firstName: fName, text: msgText, date: msg.date };
-          }
-          if (fName) {
-            mapped[fName.toLowerCase().trim()] = { chatId: chatIdStr, firstName: fName, text: msgText, date: msg.date };
-          }
-        }
-      }
-    }
-  } catch (e) {
-    console.warn("Direct getUpdates fetch failed:", e);
-  }
+  // 3. No browser-side getUpdates, ever.
+  // Telegram answers getUpdates with a 409 while a webhook is registered, and the old
+  // "recovery" here deleted the webhook to make the poll work. Chat ids now come from
+  // the updates the webhook itself stores, served by /api/telegram/updates.
 
   const senders = Array.from(sendersMap.values()).sort((a, b) => (b.date || 0) - (a.date || 0));
 
@@ -994,21 +931,10 @@ export async function deleteTelegramWebhook(
     console.warn("Server webhook delete failed, using direct API:", e);
   }
 
-  // 2. Direct fallback
-  try {
-    const directRes = await fetch(`https://api.telegram.org/bot${cleanToken}/deleteWebhook`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ drop_pending_updates: true })
-    });
-    const parsed = await safeParseResponse(directRes);
-    if (directRes.ok && parsed.isJson && parsed.data?.ok) {
-      return { success: true, message: parsed.data.description || 'Webhook removed on Telegram!' };
-    }
-    return { success: false, error: parsed.data?.description || `HTTP ${directRes.status}` };
-  } catch (err: any) {
-    return { success: false, error: err.message || 'Failed to remove webhook' };
-  }
+  // 2. No direct fallback. Deleting a webhook from the browser is what let any member
+  // (and any stray click in the admin panel) take the bot offline. The server route
+  // /api/telegram/webhook/delete is the only way to remove it now.
+  return { success: false, error: 'Webhook removal is only available through the server. Refresh and try again.' };
 }
 
 export const TELEGRAM_COMMAND_DEFINITIONS = [

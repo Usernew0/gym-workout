@@ -14,6 +14,19 @@ import { getAdminDb } from './firestoreAdmin.js';
 const UPDATE_COLLECTION = 'telegramUpdates';
 const RATE_COLLECTION = 'telegramRateLimits';
 const STATE_COLLECTION = 'telegramWebhookState';
+
+/** Commands that mean "this person is asking to be linked". */
+const CONFIRM_COMMANDS = new Set(['start', 'confirm', 'access', 'verify', 'id', 'chatid']);
+
+export interface CapturedTelegramSender {
+  chatId: string;
+  username: string;
+  firstName: string;
+  text: string;
+  date: number;
+  timestamp: string;
+  isConfirmedCommand: boolean;
+}
 const STATE_DOC = 'state';
 
 /** Telegram retries for about a day; anything older is not worth remembering. */
@@ -58,12 +71,26 @@ function pruneMemoryUpdates(now: number) {
 }
 
 /**
+ * Sender details captured from the update itself, so the admin panel can show a
+ * chat id for a member who has messaged the bot without ever polling Telegram.
+ */
+export interface TelegramUpdateSender {
+  username?: string;
+  firstName?: string;
+  text?: string;
+  messageAt?: number;
+}
+
+/**
  * Atomically claims an update. `first` is false when this update_id was already
  * handled, which is what stops a Telegram retry from producing a second reply.
+ * The sender details ride along on the same write so chat-id discovery never has
+ * to call getUpdates (which Telegram refuses while a webhook is registered).
  */
 export async function claimTelegramUpdate(
   updateId: number,
-  chatId: string
+  chatId: string,
+  sender?: TelegramUpdateSender
 ): Promise<{ first: boolean; backend: TelegramWebhookBackend }> {
   const docId = String(updateId);
   const db = await adminDb();
@@ -73,6 +100,10 @@ export async function claimTelegramUpdate(
       await db.collection(UPDATE_COLLECTION).doc(docId).create({
         updateId,
         chatId,
+        username: sender?.username ? String(sender.username).replace(/^@/, '').toLowerCase() : '',
+        firstName: sender?.firstName ? String(sender.firstName).slice(0, 128) : '',
+        text: sender?.text ? String(sender.text).slice(0, 512) : '',
+        messageAt: Number(sender?.messageAt || 0) || Math.floor(now / 1000),
         receivedAt: new Date(now),
         expireAt: new Date(now + UPDATE_RETENTION_MS),
       });
@@ -98,6 +129,54 @@ export async function claimTelegramUpdate(
   }
   memoryUpdates.set(docId, now);
   return { first: true, backend: 'memory' };
+}
+
+/**
+ * Distinct senders seen in the last day, newest message per chat. This replaces
+ * the old getUpdates polling path: with a webhook registered Telegram answers
+ * getUpdates with a 409, and the old workaround deleted the webhook.
+ */
+export async function listRecentTelegramSenders(limit = 200): Promise<CapturedTelegramSender[]> {
+  const db = await adminDb();
+  if (!db) return [];
+  try {
+    const snap = await db
+      .collection(UPDATE_COLLECTION)
+      .orderBy('receivedAt', 'desc')
+      .limit(Math.min(Math.max(1, limit), 500))
+      .get();
+    const byChat = new Map<string, CapturedTelegramSender>();
+    snap.forEach((doc: any) => {
+      const data = doc.data() || {};
+      const chatId = String(data.chatId || '');
+      if (!chatId || byChat.has(chatId)) return;
+      const rawUser = String(data.username || '').replace(/^@/, '');
+      const text = String(data.text || '');
+      const firstWord =
+        text.toLowerCase().split(/\s+/)[0]?.replace(/^\/+/, '').split('@')[0] || '';
+      const receivedAt = data.receivedAt;
+      const receivedMs =
+        typeof receivedAt?.toMillis === 'function'
+          ? receivedAt.toMillis()
+          : typeof receivedAt === 'number'
+            ? receivedAt
+            : Date.now();
+      byChat.set(chatId, {
+        chatId,
+        username: rawUser ? `@${rawUser.toLowerCase()}` : '',
+        firstName: String(data.firstName || ''),
+        text,
+        date: Number(data.messageAt || 0) || Math.floor(receivedMs / 1000),
+        timestamp: new Date(receivedMs).toISOString(),
+        isConfirmedCommand: CONFIRM_COMMANDS.has(firstWord),
+      });
+    });
+    return Array.from(byChat.values());
+  } catch (err: any) {
+    // eslint-disable-next-line no-console
+    console.warn('[telegram-webhook] sender list read failed:', err?.message || err);
+    return [];
+  }
 }
 
 // ---------- per-chat rate limit ----------

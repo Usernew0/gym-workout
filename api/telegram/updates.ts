@@ -1,6 +1,19 @@
 import { publicError, requireAuth } from '../../server/security.js';
+import { listRecentTelegramSenders } from '../../server/telegramWebhookState.js';
+
+/**
+ * Chat-id discovery for the admin panel.
+ *
+ * This used to call Telegram's getUpdates, and because Telegram answers 409 while
+ * a webhook is registered it also called deleteWebhook to "fix" that. One click
+ * from the admin panel therefore un-armed the live webhook and took the bot dark.
+ *
+ * A webhook is always registered now, so the senders are read from the updates the
+ * webhook itself has already stored. No polling, and nothing that can delete the
+ * webhook, in either the browser or here.
+ */
 export default async function handler(req: any, res: any) {
-  if (req.method !== 'POST') {
+  if (req.method !== 'POST' && req.method !== 'GET') {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
 
@@ -8,97 +21,35 @@ export default async function handler(req: any, res: any) {
   if (!claims) return;
 
   try {
-    const { botToken } = req.body || {};
-    const token = (botToken || process.env.TELEGRAM_BOT_TOKEN || '').trim();
-    if (!token) {
-      return res.status(400).json({ success: false, error: 'Bot Token is required.' });
-    }
+    const senders = await listRecentTelegramSenders(200);
+    const users: { [username: string]: { chatId: string; firstName?: string; text?: string; date?: number } } = {};
 
-    let response = await fetch(`https://api.telegram.org/bot${token}/getUpdates?allowed_updates=["message"]`);
-    let result = await response.json() as any;
-    let webhookReleased = false;
-
-    // Handle 409 Conflict: when a webhook was active on this bot, getUpdates fails with 409
-    if (!response.ok && (response.status === 409 || result?.error_code === 409)) {
-      try {
-        await fetch(`https://api.telegram.org/bot${token}/deleteWebhook`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ drop_pending_updates: false })
-        });
-        webhookReleased = true;
-        await new Promise(r => setTimeout(r, 400));
-        response = await fetch(`https://api.telegram.org/bot${token}/getUpdates?allowed_updates=["message"]`);
-        result = await response.json() as any;
-      } catch (delErr) {
-        console.error('Vercel updates auto-release webhook error:', delErr);
+    for (const sender of senders) {
+      const handle = (sender.username || '').replace(/^@/, '').toLowerCase().trim();
+      if (handle) {
+        users[`@${handle}`] = { chatId: sender.chatId, firstName: sender.firstName, text: sender.text, date: sender.date };
+        users[handle] = { chatId: sender.chatId, firstName: sender.firstName, text: sender.text, date: sender.date };
       }
-    }
-
-    if (!response.ok || !result.ok) {
-      return res.status(response.status || 400).json({
-        success: false,
-        error: result?.description || 'Failed to fetch updates from Telegram'
-      });
-    }
-
-    const mappedUsers: { [username: string]: { chatId: string; firstName: string; date: number; text?: string } } = {};
-    const sendersList: any[] = [];
-    const updates = Array.isArray(result.result) ? result.result : [];
-
-    for (const u of updates) {
-      const msg = u.message || u.edited_message;
-      if (msg && msg.from && msg.chat) {
-        const rawUser = msg.from.username || msg.chat.username || '';
-        const chatIdStr = String(msg.chat.id);
-        const fName = msg.from.first_name || msg.chat.first_name || '';
-        const lName = msg.from.last_name || msg.chat.last_name || '';
-        const msgText = (msg.text || '').trim();
-        const lower = msgText.toLowerCase();
-        const firstWord = lower.split(/\s+/)[0]?.replace(/^\/+/, '').split('@')[0] || '';
-        const isCmd = (
-          firstWord === 'start' ||
-          firstWord === 'confirm' ||
-          firstWord === 'access' ||
-          firstWord === 'verify' ||
-          firstWord === 'id' ||
-          firstWord === 'chatid'
-        );
-
-        const senderObj = {
-          chatId: chatIdStr,
-          username: rawUser ? `@${rawUser.toLowerCase()}` : '',
-          firstName: fName,
-          lastName: lName,
-          text: msgText,
-          date: msg.date || Math.floor(Date.now() / 1000),
-          timestamp: new Date().toISOString(),
-          isConfirmedCommand: isCmd
-        };
-        sendersList.push(senderObj);
-
-        if (rawUser) {
-          const withAt = `@${rawUser.toLowerCase().trim()}`;
-          const bare = rawUser.toLowerCase().trim();
-          mappedUsers[withAt] = { chatId: chatIdStr, firstName: fName, date: msg.date, text: msgText };
-          mappedUsers[bare] = { chatId: chatIdStr, firstName: fName, date: msg.date, text: msgText };
-        }
-        if (fName) {
-          mappedUsers[fName.toLowerCase().trim()] = { chatId: chatIdStr, firstName: fName, date: msg.date, text: msgText };
+      if (sender.firstName) {
+        const key = sender.firstName.toLowerCase().trim();
+        if (!users[key]) {
+          users[key] = { chatId: sender.chatId, firstName: sender.firstName, text: sender.text, date: sender.date };
         }
       }
     }
 
-    return res.status(200).json({ 
-      success: true, 
-      count: Object.keys(mappedUsers).length, 
-      users: mappedUsers, 
-      senders: sendersList,
-      rawUpdatesCount: updates.length,
-      webhookReleased 
+    return res.status(200).json({
+      success: true,
+      count: Object.keys(users).length,
+      users,
+      senders,
+      webhookReleased: false,
+      note: senders.length
+        ? 'Chat ids captured by the webhook.'
+        : 'No messages captured yet. Ask the member to send /start to the bot, then try again.',
     });
   } catch (err: any) {
-    console.error('Vercel Get updates error:', err);
-    return res.status(500).json({ success: false, error: publicError(err, 'Error fetching updates') });
+    console.error('Get updates error:', err);
+    return res.status(500).json({ success: false, error: publicError(err, 'Error reading captured senders') });
   }
 }

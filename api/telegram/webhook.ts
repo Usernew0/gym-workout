@@ -35,7 +35,12 @@ export default async function handler(req: any, res: any) {
     const updateId = typeof update?.update_id === 'number' ? update.update_id : null;
     let dedupe = 'skipped';
     if (updateId !== null) {
-      const claim = await claimTelegramUpdate(updateId, chatId);
+      const claim = await claimTelegramUpdate(updateId, chatId, {
+        username: rawUser,
+        firstName: fromUser.first_name || message.chat.first_name || '',
+        text,
+        messageAt: typeof message.date === 'number' ? message.date : undefined,
+      });
       dedupe = claim.backend;
       if (!claim.first) {
         return res.status(200).json({ ok: true, duplicate: true, chatId, state: dedupe });
