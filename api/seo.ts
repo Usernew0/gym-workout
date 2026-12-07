@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { publicError, requireAuth } from '../server/security.js';
 import { getAdminDb } from '../server/firestoreAdmin.js';
-import { listTargets, saveTarget, deleteTarget, testTarget } from '../server/dbCopy.js';
+import { listTargets, saveTarget, deleteTarget, testTarget, runDryRun } from '../server/dbCopy.js';
 
 /**
  * SEO settings and the HTML shell.
@@ -254,6 +254,12 @@ export default async function handler(req: any, res: any) {
 
     if (action === 'dbcopy-target-test') {
       const result = await testTarget(req.body || {});
+      return res.status(result.status).json(result.json);
+    }
+
+    // Dry run: reports what a copy would write and writes nothing.
+    if (action === 'dbcopy-dry-run') {
+      const result = await runDryRun(req.body || {});
       return res.status(result.status).json(result.json);
     }
 

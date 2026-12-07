@@ -258,5 +258,173 @@ export async function testTarget(body: any): Promise<Result> {
   if (db) {
     await db.collection(TARGET_COLLECTION).doc(id).set({ lastTestedAt: now, lastTestOk: ok, lastTestMessage: message }, { merge: true });
   }
-  return { status: ok ? 200 : 502, json: { success: ok, connected: ok, identifier: loaded.doc.identifier, message } };
+  return { status: 200, json: { success: ok, connected: ok, identifier: loaded.doc.identifier, message, error: ok ? undefined : message } };
+}
+
+// ---------- dry run ----------
+
+const TABLE_MAP: Record<CopyTable, { firestore: string; supabase: string }> = {
+  user_accounts: { firestore: 'userAccounts', supabase: 'user_accounts' },
+  profiles: { firestore: 'profiles', supabase: 'profiles' },
+  admin_settings: { firestore: 'adminSettings', supabase: 'admin_settings' },
+  workout_plans: { firestore: 'workoutPlans', supabase: 'workout_plans' },
+  activity_logs: { firestore: 'activityLogs', supabase: 'activity_logs' },
+};
+
+export type CopyDirection = 'to_target' | 'from_target';
+
+interface TablePlan {
+  table: CopyTable;
+  source: string;
+  sourceCount: number;
+  targetCount: number | null;
+  wouldCreate: number;
+  wouldOverwrite: number;
+  wouldSkip: number;
+  sourceIds: string[];
+  sampleIds: string[];
+  note?: string;
+}
+
+async function readFirestoreIds(db: any, collectionName: string): Promise<{ ids: string[]; error?: string }> {
+  try {
+    const snap = await db.collection(collectionName).get();
+    return { ids: snap.docs.map((d: any) => d.id) };
+  } catch (err: any) {
+    return { ids: [], error: String(err?.message || err).slice(0, 160) };
+  }
+}
+
+async function readSupabaseIds(creds: SupabaseCredentials, table: string): Promise<{ ids: string[]; error?: string }> {
+  try {
+    const res = await fetch(`${creds.projectUrl}/rest/v1/${table}?select=id`, {
+      headers: { apikey: creds.serviceRoleKey, Authorization: `Bearer ${creds.serviceRoleKey}` },
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      return { ids: [], error: `Supabase answered ${res.status}${body ? `: ${body.slice(0, 120)}` : ''}` };
+    }
+    const rows = await res.json().catch(() => []);
+    return { ids: Array.isArray(rows) ? rows.map((r: any) => String(r.id ?? '')).filter(Boolean) : [] };
+  } catch (err: any) {
+    return { ids: [], error: String(err?.message || err).slice(0, 160) };
+  }
+}
+
+/**
+ * Lists what a copy would write, and writes nothing. Without a target it reports the source
+ * inventory only, which is the honest answer while no throwaway target exists.
+ */
+export async function runDryRun(body: any): Promise<Result> {
+  const db = await getAdminDb();
+  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
+  const direction: CopyDirection = body?.direction === 'from_target' ? 'from_target' : 'to_target';
+  const mode: 'skip' | 'overwrite' = body?.mode === 'overwrite' ? 'overwrite' : 'skip';
+  const id = cleanId(body?.targetId);
+
+  let target: { doc: any; credentials: any } | null = null;
+  if (id) {
+    const loaded = await loadTarget(id);
+    if ('error' in loaded) return { status: loaded.status, json: { success: false, error: loaded.error } };
+    target = loaded;
+  }
+
+  const targetKind: TargetKind | null = target ? (target.doc.kind as TargetKind) : null;
+  const firebaseApp =
+    target && targetKind === 'firebase'
+      ? await (async () => {
+          const admin = await import('firebase-admin');
+          const creds = target.credentials as FirebaseCredentials;
+          return admin.initializeApp(
+            { credential: admin.credential.cert({ projectId: creds.projectId, clientEmail: creds.clientEmail, privateKey: creds.privateKey }) },
+            `dbcopy-dry-${id}-${Date.now()}`
+          );
+        })()
+      : null;
+
+  const plans: TablePlan[] = [];
+  try {
+    for (const table of COPY_TABLES) {
+      const map = TABLE_MAP[table];
+      const firestoreRead = await readFirestoreIds(db, map.firestore);
+      let supabaseRead: { ids: string[]; error?: string } | null = null;
+      if (target && targetKind === 'supabase') supabaseRead = await readSupabaseIds(target.credentials as SupabaseCredentials, map.supabase);
+
+      let sourceIds: string[] = [];
+      let targetIds: string[] | null = null;
+      let note: string | undefined;
+
+      if (!target) {
+        sourceIds = firestoreRead.ids;
+        note = firestoreRead.error ? `Firestore read failed: ${firestoreRead.error}` : 'No target selected: source inventory only';
+      } else if (direction === 'to_target') {
+        sourceIds = firestoreRead.ids;
+        if (targetKind === 'supabase') {
+          targetIds = supabaseRead?.ids || [];
+          if (supabaseRead?.error) note = supabaseRead.error;
+        } else {
+          const t = await readFirestoreIds(firebaseApp!.firestore(), map.firestore);
+          targetIds = t.ids;
+          if (t.error) note = t.error;
+        }
+        if (firestoreRead.error) note = `Firestore read failed: ${firestoreRead.error}`;
+      } else {
+        // from_target: the target is the source
+        if (targetKind === 'supabase') {
+          sourceIds = supabaseRead?.ids || [];
+          if (supabaseRead?.error) note = supabaseRead.error;
+        } else {
+          const t = await readFirestoreIds(firebaseApp!.firestore(), map.firestore);
+          sourceIds = t.ids;
+          if (t.error) note = t.error;
+        }
+        targetIds = firestoreRead.ids;
+        if (firestoreRead.error) note = `Firestore read failed: ${firestoreRead.error}`;
+      }
+
+      const targetSet = new Set(targetIds || []);
+      const existing = sourceIds.filter((docId) => targetSet.has(docId));
+      const missing = sourceIds.filter((docId) => !targetSet.has(docId));
+      plans.push({
+        table,
+        source: direction === 'to_target' ? 'firestore' : String(targetKind || 'none'),
+        sourceCount: sourceIds.length,
+        targetCount: targetIds ? targetIds.length : null,
+        wouldCreate: missing.length,
+        wouldOverwrite: mode === 'overwrite' ? existing.length : 0,
+        wouldSkip: mode === 'skip' ? existing.length : 0,
+        sourceIds,
+        sampleIds: sourceIds.slice(0, 5),
+        note,
+      });
+    }
+  } finally {
+    if (firebaseApp) await firebaseApp.delete().catch(() => {});
+  }
+
+  const totals = plans.reduce(
+    (acc, p) => {
+      acc.sourceCount += p.sourceCount;
+      acc.wouldCreate += p.wouldCreate;
+      acc.wouldOverwrite += p.wouldOverwrite;
+      acc.wouldSkip += p.wouldSkip;
+      return acc;
+    },
+    { sourceCount: 0, wouldCreate: 0, wouldOverwrite: 0, wouldSkip: 0 }
+  );
+
+  return {
+    status: 200,
+    json: {
+      success: true,
+      dryRun: true,
+      wrote: 0,
+      direction,
+      mode,
+      targetId: id || null,
+      targetIdentifier: target ? String(target.doc.identifier || '') : null,
+      tables: plans,
+      totals,
+    },
+  };
 }

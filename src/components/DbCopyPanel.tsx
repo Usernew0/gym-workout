@@ -41,6 +41,8 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
   const [supabase, setSupabase] = useState({ ...emptySupabase });
   const [firebase, setFirebase] = useState({ ...emptyFirebase });
   const [error, setError] = useState<string | null>(null);
+  const [dryRunning, setDryRunning] = useState<string | null>(null);
+  const [dryRun, setDryRun] = useState<any>(null);
 
   const call = useCallback(async (action: string, body: any) => {
     const res = await authFetch(`/api/seo?action=${action}`, {
@@ -112,6 +114,19 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       );
     } finally {
       setTestingId(null);
+    }
+  };
+
+  const handleDryRun = async (target?: TargetView) => {
+    setDryRunning(target ? target.id : 'source');
+    setError(null);
+    try {
+      const json = await call('dbcopy-dry-run', target ? { targetId: target.id } : {});
+      setDryRun(json);
+    } catch (err: any) {
+      setError(String(err?.message || err));
+    } finally {
+      setDryRunning(null);
     }
   };
 
@@ -233,6 +248,14 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
           <button type="button" onClick={refresh} className="text-[11px] text-neutral-400 hover:text-white cursor-pointer">
             {loading ? 'Refreshing…' : 'Refresh'}
           </button>
+          <button
+            type="button"
+            onClick={() => handleDryRun()}
+            disabled={dryRunning !== null}
+            className="ml-3 text-[11px] text-cyan-300 hover:text-cyan-200 disabled:opacity-40 cursor-pointer"
+          >
+            {dryRunning === 'source' ? 'Reading…' : 'Dry run (this database only)'}
+          </button>
         </div>
 
         {targets.length === 0 && !loading && <div className="text-[11px] text-neutral-500">No targets yet.</div>}
@@ -261,6 +284,14 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
               </button>
               <button
                 type="button"
+                onClick={() => handleDryRun(target)}
+                disabled={dryRunning !== null}
+                className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/10 disabled:opacity-40 cursor-pointer"
+              >
+                {dryRunning === target.id ? 'Reading…' : 'Dry run'}
+              </button>
+              <button
+                type="button"
                 onClick={() => handleDelete(target)}
                 className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-rose-900/30 text-rose-300 hover:bg-rose-950/30 cursor-pointer"
               >
@@ -270,6 +301,61 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
           </div>
         ))}
       </div>
+
+      {dryRun && (
+        <div className="rounded-2xl border border-white/10 bg-neutral-950/40 p-4 flex flex-col gap-2">
+          <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">Dry run · nothing written</div>
+          <div className="text-[11px] text-neutral-500">
+            Direction {dryRun.direction} · mode {dryRun.mode}
+            {dryRun.targetIdentifier ? ` · target ${dryRun.targetIdentifier}` : ' · no target selected, source inventory only'}
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-[11px] text-left">
+              <thead className="text-neutral-500 uppercase tracking-wider">
+                <tr>
+                  <th className="py-1 pr-3">Table</th>
+                  <th className="py-1 pr-3">Source</th>
+                  <th className="py-1 pr-3">Target</th>
+                  <th className="py-1 pr-3">Would create</th>
+                  <th className="py-1 pr-3">Would overwrite</th>
+                  <th className="py-1 pr-3">Would skip</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(dryRun.tables || []).map((row: any) => (
+                  <tr key={row.table} className="border-t border-white/5 text-neutral-300">
+                    <td className="py-1 pr-3 font-mono">{row.table}</td>
+                    <td className="py-1 pr-3">{row.sourceCount}</td>
+                    <td className="py-1 pr-3">{row.targetCount === null ? '—' : row.targetCount}</td>
+                    <td className="py-1 pr-3">{row.wouldCreate}</td>
+                    <td className="py-1 pr-3">{row.wouldOverwrite}</td>
+                    <td className="py-1 pr-3">{row.wouldSkip}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="text-[11px] text-neutral-400 font-mono">
+            totals · source {dryRun.totals?.sourceCount} · create {dryRun.totals?.wouldCreate} · overwrite{' '}
+            {dryRun.totals?.wouldOverwrite} · skip {dryRun.totals?.wouldSkip} · wrote {dryRun.wrote}
+          </div>
+          {(dryRun.tables || []).map((row: any) =>
+            row.note ? (
+              <div key={`${row.table}-note`} className="text-[11px] text-neutral-500">
+                {row.table}: {row.note}
+              </div>
+            ) : null
+          )}
+          <details className="text-[11px] text-neutral-500">
+            <summary className="cursor-pointer">Document ids (first 5 per table)</summary>
+            {(dryRun.tables || []).map((row: any) => (
+              <div key={`${row.table}-ids`} className="font-mono">
+                {row.table}: {(row.sampleIds || []).join(', ') || '—'}
+              </div>
+            ))}
+          </details>
+        </div>
+      )}
     </div>
   );
 };
