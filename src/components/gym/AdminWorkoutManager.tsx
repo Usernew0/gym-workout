@@ -10,6 +10,7 @@ import {
   deleteWorkoutPlanDoc,
   saveWorkoutPlanDoc,
   mergeUpdatedWorksheetIntoPlan,
+  applyWorksheetChanges,
 } from '../../lib/gymService';
 import {
   parseSheetFileAllSheets,
@@ -283,6 +284,49 @@ export const AdminWorkoutManager: React.FC<AdminWorkoutManagerProps> = ({ userAc
     }
   };
 
+const EXERCISE_FIELDS = [
+  'day', 'name', 'sets', 'reps', 'notes', 'videoUrl', 'isSuperset', 'supersetGroup',
+  'loggedWeight', 'loggedUnit', 'loggedReps', 'weeklyLogs', 'completed',
+] as const;
+
+/**
+ * Work out what this tab actually changed, keyed so the write merges into the latest
+ * document instead of replacing it. Exercises are matched by id, never by position
+ * and never by dot path into an array.
+ */
+function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
+  const scalars: Record<string, unknown> = {};
+  const scalarKeys = ['title', 'description', 'instructions', 'weeks', 'defaultWeightUnit', 'sourceFileName'] as const;
+  for (const key of scalarKeys) {
+    if ((original as any)[key] !== (merged as any)[key]) scalars[key] = (merged as any)[key];
+  }
+
+  const before = original.exercises || [];
+  const after = merged.exercises || [];
+  const structural = before.length !== after.length;
+  const exerciseChanges: Record<string, Record<string, unknown>> = {};
+
+  if (!structural) {
+    after.forEach((row: any, index: number) => {
+      const prev: any = before[index] || {};
+      const id = String(row?.id || '');
+      if (!id || id !== String(prev?.id || '')) return;
+      const changed: Record<string, unknown> = {};
+      for (const field of EXERCISE_FIELDS) {
+        const next = row[field];
+        const old = prev[field];
+        const same = next !== null && typeof next === 'object'
+          ? JSON.stringify(next) === JSON.stringify(old)
+          : next === old;
+        if (!same) changed[field] = next;
+      }
+      if (Object.keys(changed).length > 0) exerciseChanges[id] = changed;
+    });
+  }
+
+  return { scalars, exerciseChanges, structural };
+}
+
   const handleSavePlanUpdate = async (plan: WorkoutPlan) => {
     if (!worksheetDraft) return;
     setIsSavingWorksheet(true);
@@ -314,7 +358,18 @@ export const AdminWorkoutManager: React.FC<AdminWorkoutManagerProps> = ({ userAc
           };
         }),
       });
-      await saveWorkoutPlanDoc(merged);
+      const { scalars, exerciseChanges, structural } = buildChangeSet(plan, merged);
+      if (structural) {
+        // Rows were added or removed, so the list is written whole.
+        await saveWorkoutPlanDoc(merged);
+      } else if (Object.keys(scalars).length === 0 && Object.keys(exerciseChanges).length === 0) {
+        setWorksheetNotice('Nothing changed, so nothing was written.');
+        setEditingPlanId(null);
+        setWorksheetDraft(null);
+        return;
+      } else {
+        await applyWorksheetChanges(plan.id, scalars, exerciseChanges);
+      }
       setEditingPlanId(null);
       setWorksheetDraft(null);
       setWorksheetNotice(null);

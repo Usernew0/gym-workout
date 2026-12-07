@@ -159,6 +159,46 @@ export async function patchWorkoutPlanFields(
 }
 
 /**
+ * Apply an admin's worksheet edits without clobbering anyone else's.
+ *
+ * The caller sends only what it changed: top-level fields, and per-exercise fields
+ * keyed by exercise id. This reads the plan inside a transaction, applies those
+ * changes onto whatever the document holds now, and writes the exercises list back
+ * as a whole array. Array elements are never addressed by dot path, which is what
+ * once turned a plan's exercises into a map.
+ */
+export async function applyWorksheetChanges(
+  planId: string,
+  scalarChanges: Record<string, unknown>,
+  exerciseChanges: Record<string, Record<string, unknown>>,
+): Promise<void> {
+  const ref = doc(db, 'workoutPlans', planId);
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) throw new Error('This plan no longer exists.');
+      const data: any = snap.data() || {};
+      const current: any[] = Array.isArray(data.exercises) ? data.exercises : [];
+      const nextExercises = current.map((ex) => {
+        const id = String(ex?.id || '');
+        const changes = id ? exerciseChanges[id] : undefined;
+        return changes ? { ...ex, ...sanitizeForFirestore(changes) } : ex;
+      });
+      const patch: Record<string, unknown> = {};
+      Object.entries(scalarChanges).forEach(([key, value]) => {
+        patch[key] = sanitizeForFirestore(value);
+      });
+      if (Object.keys(exerciseChanges).length > 0) patch.exercises = nextExercises;
+      patch.updatedAt = new Date().toISOString();
+      tx.update(ref, patch);
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `workoutPlans/${planId}`);
+    throw err;
+  }
+}
+
+/**
  * Write only the named sub-fields of one exercise's log entry. Two tabs editing
  * the same exercise (sets here, the note there) no longer erase each other.
  */
