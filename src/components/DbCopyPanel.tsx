@@ -52,6 +52,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
   const [restoring, setRestoring] = useState<string | null>(null);
   const [takingSnapshot, setTakingSnapshot] = useState(false);
   const [confirmSnapshot, setConfirmSnapshot] = useState(false);
+  const [armed, setArmed] = useState<string | null>(null);
 
   const call = useCallback(async (action: string, body: any) => {
     const res = await authFetch(`/api/seo?action=${action}`, {
@@ -139,10 +140,23 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
     }
   };
 
+  // Native confirm/alert dialogs block the page and cannot be answered by a synthetic
+  // click, so every destructive control arms itself in-panel and needs a second click.
+  const requireArm = (key: string, message: string) => {
+    if (armed === key) {
+      setArmed(null);
+      return true;
+    }
+    setArmed(key);
+    showToast('info', message);
+    return false;
+  };
+
   const handleCopy = async (target: TargetView, direction: 'to_target' | 'from_target') => {
     if (direction === 'from_target') {
-      const ok = window.confirm(
-        'Copy from the target INTO this database? A snapshot of the five tables is written first so the run can be undone.'
+      const ok = requireArm(
+        `copy:${target.id}`,
+        'Click again to confirm copying from the target into this database. A snapshot of the five tables is written first.'
       );
       if (!ok) return;
     }
@@ -235,8 +249,9 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
   };
 
   const handleRestore = async (snapshotId: string) => {
-    const ok = window.confirm(
-      `Restore snapshot ${snapshotId} into this database? This overwrites the five tables with the snapshot contents.`
+    const ok = requireArm(
+      `restore:${snapshotId}`,
+      `Click again to confirm restoring ${snapshotId}. This writes the snapshot documents back over the five tables.`
     );
     if (!ok) return;
     setRestoring(snapshotId);
@@ -262,7 +277,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
   };
 
   const handleDelete = async (target: TargetView) => {
-    if (!window.confirm(`Delete the target "${target.label}"? The stored credentials are removed with it.`)) return;
+    if (!requireArm(`delete:${target.id}`, `Click again to delete the target "${target.label}". Its stored credentials are removed with it.`)) return;
     try {
       await call('dbcopy-target-delete', { id: target.id });
       showToast('success', 'Target deleted.');
@@ -450,7 +465,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
                 onClick={() => handleDelete(target)}
                 className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-rose-900/30 text-rose-300 hover:bg-rose-950/30 cursor-pointer"
               >
-                Delete
+                {armed === `delete:${target.id}` ? 'Confirm delete' : 'Delete'}
               </button>
             </div>
           </div>
@@ -545,7 +560,11 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
               disabled={restoring !== null}
               className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-amber-500/30 text-amber-300 hover:bg-amber-500/10 disabled:opacity-40 cursor-pointer"
             >
-              {restoring === s.snapshotId ? 'Restoring…' : 'Restore this snapshot'}
+              {restoring === s.snapshotId
+                ? 'Restoring…'
+                : armed === `restore:${s.snapshotId}`
+                  ? 'Confirm restore'
+                  : 'Restore this snapshot'}
             </button>
           </div>
         ))}
