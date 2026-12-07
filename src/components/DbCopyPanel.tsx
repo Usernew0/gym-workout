@@ -51,6 +51,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
   const [cleaning, setCleaning] = useState(false);
   const [restoring, setRestoring] = useState<string | null>(null);
   const [takingSnapshot, setTakingSnapshot] = useState(false);
+  const [confirmSnapshot, setConfirmSnapshot] = useState(false);
 
   const call = useCallback(async (action: string, body: any) => {
     const res = await authFetch(`/api/seo?action=${action}`, {
@@ -191,8 +192,14 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
   }, [refreshOps]);
 
   const handleTakeSnapshot = async () => {
-    const ok = window.confirm('Snapshot the five tables now? Nothing is copied; this only writes a restorable copy.');
-    if (!ok) return;
+    // Two-step in-panel confirmation. A window.confirm() blocks the page and cannot be
+    // answered by a synthetic click, which made the button look dead.
+    if (!confirmSnapshot) {
+      setConfirmSnapshot(true);
+      showToast('info', 'Click Confirm snapshot to write the restorable copy. Nothing is copied.');
+      return;
+    }
+    setConfirmSnapshot(false);
     setTakingSnapshot(true);
     try {
       const json = await call('dbcopy-snapshot-create', { confirm: 'take-snapshot' });
@@ -508,9 +515,9 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
               type="button"
               onClick={handleTakeSnapshot}
               disabled={takingSnapshot}
-              className="text-[11px] text-emerald-300 hover:text-emerald-200 disabled:opacity-40 cursor-pointer"
+              className={`text-[11px] disabled:opacity-40 cursor-pointer ${confirmSnapshot ? 'text-amber-300 hover:text-amber-200 font-semibold' : 'text-emerald-300 hover:text-emerald-200'}`}
             >
-              {takingSnapshot ? 'Snapshotting…' : 'Take snapshot now'}
+              {takingSnapshot ? 'Snapshotting…' : confirmSnapshot ? 'Confirm snapshot' : 'Take snapshot now'}
             </button>
             <button
               type="button"
