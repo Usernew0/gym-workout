@@ -71,6 +71,6 @@ export default async function handler(req: any, res: any) {
     });
   } catch (err: any) {
     console.error('plans-audit error:', err);
-    return res.status(500).json({ success: false, error: publicError(err, 'Audit failed') });
+    return res.status(500).json({ success: false, error: publicError(err, 'Audit failed'), debug: String((err && (err.message || err.code)) || err) });
   }
 }
