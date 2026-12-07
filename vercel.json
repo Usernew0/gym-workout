@@ -22,6 +22,10 @@
       "destination": "/api/auth-actions?action=:action"
     },
     {
+      "source": "/api/rest-timer/:action",
+      "destination": "/api/rest-timer?action=:action"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },
