@@ -112,13 +112,14 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
       });
       return {
         week: `W${i + 1}`,
-        topSet: Math.round(fromKg(topKg) * 10) / 10,
+        // A week with nothing logged is a gap in the line, not a drop to zero.
+        topSet: topKg > 0 ? Math.round(fromKg(topKg) * 10) / 10 : null,
         reps,
       };
     });
   }, [activeExercise, plan, weeks, displayUnit]);
 
-  const trendPoints = exerciseTrend.filter((p) => p.topSet > 0);
+  const trendPoints = exerciseTrend.filter((p) => p.topSet !== null);
   const firstPoint = trendPoints[0];
   const lastPoint = trendPoints[trendPoints.length - 1];
   const gain =
