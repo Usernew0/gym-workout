@@ -4427,7 +4427,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                         </div>
                         {(target.setsDisplay || target.repsDisplay) && (
                           <div className="text-xs text-neutral-400 mt-0.5">
-                            Target: {[target.setsDisplay && `${target.setsDisplay} sets`, target.repsDisplay && `${target.repsDisplay} reps`].filter(Boolean).join(' × ')}
+                            {t('sheet.target')}: {[target.setsDisplay && <span key="s"><bdi dir="ltr">{target.setsDisplay}</bdi> {t('sheet.setsWord')}</span>, target.repsDisplay && <span key="r"><bdi dir="ltr">{target.repsDisplay}</bdi> {t('sheet.repsWord')}</span>].filter(Boolean).map((node, i) => <span key={i}>{i > 0 ? ' × ' : ''}{node}</span>)}
                           </div>
                         )}
                       </div>
@@ -4890,7 +4890,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         <div className="space-y-2.5">
           {weeks > 1 && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs uppercase tracking-wider text-neutral-500 font-bold mr-1">Week:</span>
+              <span className={`text-xs font-bold mr-1 ${rtl ? '' : 'uppercase tracking-wider'} text-neutral-500`}>{t('sheet.weekLabel')}</span>
               {Array.from({ length: weeks }, (_, i) => i + 1).map((w) => {
                 const wkDone = (plan.progress?.[weekKey(w - 1)] || []).length;
                 const complete = plan.exercises.length > 0 && wkDone === plan.exercises.length;
@@ -4904,7 +4904,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                         : 'bg-neutral-900 text-neutral-300 border-white/10 hover:border-red-500/40'
                     }`}
                   >
-                    Week {w}
+                    {t('sheet.weekN')} <bdi dir="ltr">{w}</bdi>
                     {complete && <CheckCircle2 className="w-3.5 h-3.5" />}
                   </button>
                 );
@@ -4914,7 +4914,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
           {activePlanDays.length > 1 && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs uppercase tracking-wider text-amber-400 font-bold mr-1">Day:</span>
+              <span className={`text-xs font-bold mr-1 ${rtl ? '' : 'uppercase tracking-wider'} text-amber-400`}>{t('sheet.dayLabel')}</span>
               <button
                 type="button"
                 onClick={() => setSelectedDayFilter('ALL')}
@@ -4924,7 +4924,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     : 'bg-neutral-900 text-neutral-400 border-white/10 hover:text-white'
                 }`}
               >
-                All Days ({plan.exercises.length})
+                {t('sheet.allDays')} (<bdi dir="ltr">{plan.exercises.length}</bdi>)
               </button>
               {activePlanDays.map(dayName => {
                 const count = plan.exercises.filter(e => e.day?.trim() === dayName).length;
@@ -5697,7 +5697,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                         {isSuperset && (
                           <span className="text-xs font-bold uppercase tracking-wider text-fuchsia-200 bg-fuchsia-500/25 border border-fuchsia-400/50 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
                             <Zap className="w-3 h-3 text-fuchsia-300" />
-                            Superset{ex.supersetGroup && ex.supersetGroup.toUpperCase() !== 'SUPERSET' ? ` · ${ex.supersetGroup}` : ''}
+                            {t('sheet.superset')}{ex.supersetGroup && ex.supersetGroup.toUpperCase() !== 'SUPERSET' ? ` · ${ex.supersetGroup}` : ''}
                           </span>
                         )}
                         {ex.day && (
@@ -5707,17 +5707,17 @@ export const GymApp: React.FC<GymAppProps> = ({
                         )}
                         {(setsDisplay || repsDisplay) && (
                           <span className="text-xs text-neutral-200 font-mono bg-white/5 border border-white/10 px-2 py-0.5 rounded-md">
-                            Target: {[setsDisplay && `${setsDisplay} sets`, repsDisplay && `${repsDisplay} reps`].filter(Boolean).join(' × ')}
+                            {t('sheet.target')}: {[setsDisplay && <span key="s"><bdi dir="ltr">{setsDisplay}</bdi> {t('sheet.setsWord')}</span>, repsDisplay && <span key="r"><bdi dir="ltr">{repsDisplay}</bdi> {t('sheet.repsWord')}</span>].filter(Boolean).map((node, i) => <span key={i}>{i > 0 ? ' × ' : ''}{node}</span>)}
                           </span>
                         )}
                         {showRpe && ex.targetRpe && (
                           <span className="text-xs text-amber-200 font-mono font-semibold bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-md">
-                            Target RPE: {ex.targetRpe}
+                            {t('sheet.targetRpe')}: <bdi dir="ltr">{ex.targetRpe}</bdi>
                           </span>
                         )}
                         {ex.targetRir?.trim() && (
                           <span className="text-xs text-sky-200 font-mono font-semibold bg-sky-500/15 border border-sky-500/30 px-2 py-0.5 rounded-md">
-                            Target RIR: {ex.targetRir}
+                            {t('sheet.targetRir')}: <bdi dir="ltr">{ex.targetRir}</bdi>
                           </span>
                         )}
                         {videoInfo && (
@@ -6168,7 +6168,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                   className="w-5 h-5 rounded accent-red-500 cursor-pointer"
                                 />
                                 <span className="text-xs font-semibold text-neutral-300">
-                                  Note (Week {selectedWeek})
+                                  {t('sheet.note')} ({t('sheet.weekN')} <bdi dir="ltr">{selectedWeek}</bdi>)
                                 </span>
                               </label>
 
@@ -6219,7 +6219,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-300">
                                 <History className="w-3.5 h-3.5 text-indigo-400" />
-                                <span>History by Weeks</span>
+                                <span>{t('sheet.history')}</span>
                               </div>
                               {hasAnyHistoryRpe && (
                                 <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-neutral-400">

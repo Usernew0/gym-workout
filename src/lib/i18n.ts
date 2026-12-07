@@ -151,6 +151,19 @@ export const strings: Record<string, Entry> = {
   'sheet.rest': { en: 'Rest', ar: 'الراحة' },
   'sheet.wt': { en: 'Wt', ar: 'وزن' },
 
+  'sheet.weekLabel': { en: 'Week:', ar: 'الأسبوع:' },
+  'sheet.dayLabel': { en: 'Day:', ar: 'اليوم:' },
+  'sheet.allDays': { en: 'All Days', ar: 'كل الأيام' },
+  'sheet.weekN': { en: 'Week', ar: 'الأسبوع' },
+  'sheet.target': { en: 'Target', ar: 'الهدف' },
+  'sheet.setsWord': { en: 'sets', ar: 'مجموعات' },
+  'sheet.repsWord': { en: 'reps', ar: 'تكرارات' },
+  'sheet.targetRpe': { en: 'Target RPE', ar: 'هدف RPE' },
+  'sheet.targetRir': { en: 'Target RIR', ar: 'هدف RIR' },
+  'sheet.superset': { en: 'Superset', ar: 'مجموعة مركبة' },
+  'sheet.note': { en: 'Note', ar: 'ملاحظة' },
+  'sheet.history': { en: 'History by Weeks', ar: 'السجل حسب الأسابيع' },
+
 };
 
 export function readStoredLang(): Lang {
