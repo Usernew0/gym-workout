@@ -1,4 +1,4 @@
-import { authFetch } from '../../lib/authClient';
+import { apiChangePassword, authFetch } from '../../lib/authClient';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import confetti from 'canvas-confetti';
@@ -29,7 +29,6 @@ import {
 } from '../../lib/gymService';
 import { saveUserAccountDoc, saveAdminSettingDoc, logActivity, getFirestoreUserAccounts, cascadeUsernameRename } from '../../lib/syncService';
 import { getUserBgSettingIdForUsername, validateUsernameAvailability } from '../../lib/usernameUtils';
-import { hashPassword, verifyPassword } from '../../utils/crypto';
 import {
   getTelegramConfig,
   saveTelegramConfig as persistTelegramConfig,
@@ -3618,8 +3617,8 @@ export const GymApp: React.FC<GymAppProps> = ({
       setPasswordFeedback({ type: 'error', text: 'Please enter a new password.' });
       return;
     }
-    if (newPasswordInput.length < 6) {
-      setPasswordFeedback({ type: 'error', text: 'New password must be at least 6 characters long.' });
+    if (newPasswordInput.length < 8) {
+      setPasswordFeedback({ type: 'error', text: 'New password must be at least 8 characters long.' });
       return;
     }
     if (newPasswordInput !== confirmPasswordInput) {
@@ -3631,28 +3630,16 @@ export const GymApp: React.FC<GymAppProps> = ({
       return;
     }
 
-    const baseAccount = await resolveWritableAccount();
-    if (!baseAccount) {
-      setPasswordFeedback({ type: 'error', text: 'Account profile is still syncing. Please wait a moment and try again.' });
-      return;
-    }
-    if (baseAccount.password) {
-      const oldMatches = await verifyPassword(oldPasswordInput, baseAccount.password);
-      if (!oldMatches) {
-        setPasswordFeedback({ type: 'error', text: 'Current (old) password is incorrect.' });
-        return;
-      }
-    }
-
     setIsChangingPassword(true);
     try {
-      const hashedNew = await hashPassword(newPasswordInput);
-      const updatedAccount: UserAccount = {
-        ...baseAccount,
-        password: hashedNew,
-      };
-      await saveUserAccountDoc(updatedAccount);
-      setLocalAccountOverride(updatedAccount);
+      // The browser must not hash or store the password. The server verifies the current
+      // one and writes the new hash with admin credentials, so no password hash has to
+      // live in a document the client can read.
+      const res = await apiChangePassword(oldPasswordInput, newPasswordInput);
+      if (!res.success) {
+        setPasswordFeedback({ type: 'error', text: res.error || 'Could not change the password.' });
+        return;
+      }
       setOldPasswordInput('');
       setNewPasswordInput('');
       setConfirmPasswordInput('');
@@ -3661,7 +3648,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         sendTelegramAlert(
           formatSecurityAlertTelegramMessage(currentUser, 'password_changed', `Password updated for member "${resolvedDisplayName}" (@${currentUser}).`),
           'security',
-          { targetUsername: currentUser, adminSettings, userAccounts: [...userAccounts.filter(u => u.id !== updatedAccount.id), updatedAccount] }
+          { targetUsername: currentUser, adminSettings, userAccounts }
         ).catch(() => {});
       }
       setPasswordFeedback({ type: 'success', text: 'Password updated securely!' });
@@ -7302,6 +7289,8 @@ export const GymApp: React.FC<GymAppProps> = ({
                 <div className="relative">
                   <input
                     type={showOldPass ? 'text' : 'password'}
+                    id="change-current-password"
+                    name="current-password"
                     value={oldPasswordInput}
                     onChange={(e) => setOldPasswordInput(e.target.value)}
                     placeholder="Enter current password"
@@ -7325,9 +7314,11 @@ export const GymApp: React.FC<GymAppProps> = ({
                 <div className="relative">
                   <input
                     type={showNewPass ? 'text' : 'password'}
+                    id="change-new-password"
+                    name="new-password"
                     value={newPasswordInput}
                     onChange={(e) => setNewPasswordInput(e.target.value)}
-                    placeholder="Minimum 6 characters"
+                    placeholder="Minimum 8 characters"
                     autoComplete="new-password"
                     className="w-full bg-neutral-950 border border-white/15 focus:border-amber-500/60 rounded-xl px-3.5 py-2.5 pr-10 text-sm text-white outline-none"
                     required
@@ -7348,6 +7339,8 @@ export const GymApp: React.FC<GymAppProps> = ({
                 <div className="relative">
                   <input
                     type={showConfirmPass ? 'text' : 'password'}
+                    id="change-confirm-password"
+                    name="confirm-password"
                     value={confirmPasswordInput}
                     onChange={(e) => setConfirmPasswordInput(e.target.value)}
                     placeholder="Re-enter new password"
@@ -7370,7 +7363,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             <button
               type="submit"
               disabled={isChangingPassword}
-              className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full min-h-11 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
             >
               {isChangingPassword ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
               Update Password
