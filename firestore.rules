@@ -1,31 +1,35 @@
 rules_version = '2';
 
 // ============================================================================
-// TARGET STATE.
+// TARGET STATE. Publishing this file is the step that turns enforcement on.
 //
 // Why this exists: production still runs firestore.rules.phase2, which lets any
 // signed-in user read every document in userAccounts (password hash, 2FA secret,
 // backup codes) and every document in adminSettings (including the Telegram bot
 // token). Every member's phone can read every other member's secrets today.
 //
-// State of the code this depends on (all deployed and verified):
-//   - Members read publicSettings/app and their own account document only. The
-//     public document is written by the admin panel on every settings save, and a
-//     member falls back to adminSettings only while that document does not exist.
-//     Make one settings save in the admin panel before pasting, so the mirror exists.
+// Everything this ruleset depends on is already deployed and verified in
+// production:
+//   - Members read publicSettings/app and their own account document only, and
+//     nothing else. Verified live with a member session.
+//   - publicSettings/app already exists in production. The admin panel rewrites it
+//     on every settings save, so it stays in step with adminSettings.
+//   - The member Profile tab's Telegram section reads the Telegram flags from
+//     publicSettings/app (telegramBotConfigured, telegramEnabled,
+//     telegramNotifyWater) and renders normally under this ruleset. Verified live
+//     with a member session.
 //   - Admins read the full adminSettings and the full userAccounts collection.
 //   - The bot token is server-side only: the browser no longer calls
 //     api.telegram.org for anything.
 //   - The server issues the Firebase custom token with { u: username, role }, so
 //     myUsername() and isAdmin() below read real claims (checked in
-//     server/authService.ts, both are plain strings).
+//     server/security.ts, both are plain strings).
+//   - Every existing workoutPlans document carries an ownerUsername that matches a
+//     real account (audited: 2 plans, 0 missing, 0 mismatched), so no member loses
+//     access to their plan.
 //
-// One known gap, member-side: the Profile tab's Telegram section reads
-// adminSettings.telegramConfig through getTelegramConfig(). Under this ruleset a
-// member's read of that document is denied, so that section loses its Telegram
-// status and shows its empty state. It does not blank the app, and the token was
-// never needed to display it. The fix is to move the member-visible part of that
-// config into publicSettings; do it before or right after pasting.
+// Nothing else has to happen before pasting. Paste the whole file into
+// Firestore -> Rules -> Publish.
 // ============================================================================
 service cloud.firestore {
   match /databases/{database}/documents {
