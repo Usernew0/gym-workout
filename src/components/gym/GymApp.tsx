@@ -7466,7 +7466,8 @@ export const GymApp: React.FC<GymAppProps> = ({
                   value={tgChatIdInput}
                   onChange={(e) => setTgChatIdInput(e.target.value)}
                   placeholder="Send /start in bot, then click Auto-Detect"
-                  className="w-full bg-neutral-950 border border-white/15 focus:border-sky-500/60 rounded-xl px-3.5 py-2.5 text-sm text-white font-mono outline-none"
+                  dir="auto"
+                  className="w-full bg-neutral-950 border border-white/15 focus:border-sky-500/60 rounded-xl px-3.5 py-2.5 text-sm text-white font-mono outline-none text-start"
                 />
               </div>
 
