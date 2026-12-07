@@ -1856,6 +1856,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         password: uPass,
         gender: editingUserGender,
         ...(cleanTg ? { telegramUsername: cleanTg } : { telegramUsername: '' }),
+        // Setting a password resolves any open request from the login screen.
+        ...(rawPass ? { passwordResetRequestedAt: null, passwordChangedAt: new Date().toISOString() } : {}),
       };
       await saveUserAccountDoc(updated);
 
@@ -2827,6 +2829,51 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 {isPasswordVisible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                               </button>
                             </div>
+
+                            {/* Forgotten-password request filed from the login screen */}
+                            {user.passwordResetRequestedAt && (
+                              <div className="mt-2 flex flex-wrap items-center gap-2">
+                                <span className="inline-flex items-center gap-1 text-[10px] font-mono bg-amber-500/15 border border-amber-500/35 text-amber-200 px-2 py-0.5 rounded-full">
+                                  <KeyRound className="w-3 h-3 text-amber-300" />
+                                  <span>
+                                    Password reset requested
+                                    {(() => {
+                                      const d = new Date(user.passwordResetRequestedAt as string);
+                                      return Number.isNaN(d.getTime()) ? '' : ` · ${d.toLocaleDateString()}`;
+                                    })()}
+                                  </span>
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingUser(user);
+                                    setEditingUsername(user.username || '');
+                                    setEditingDisplayName(user.displayName || user.username || '');
+                                    setEditingPassword('');
+                                    setEditingUserGender(user.gender || 'male');
+                                    setEditingUserTelegram(user.telegramUsername || '');
+                                    setUserErrorMsg(null);
+                                  }}
+                                  className="inline-flex items-center gap-1 text-[10px] font-bold bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-100 px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                                >
+                                  <KeyRound className="w-3 h-3" /> Set new password
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    try {
+                                      await saveUserAccountDoc({ ...user, passwordResetRequestedAt: null });
+                                      showToast('success', 'Reset request dismissed.');
+                                    } catch (err: any) {
+                                      showToast('error', err?.message || 'Could not dismiss the request.');
+                                    }
+                                  }}
+                                  className="text-[10px] font-mono text-neutral-400 hover:text-white px-2 py-1 rounded-lg hover:bg-white/5 transition-colors cursor-pointer"
+                                >
+                                  Dismiss
+                                </button>
+                              </div>
+                            )}
 
                             {/* Security & 2FA Badge */}
                             <div className="mt-2 flex items-center gap-2 flex-wrap">

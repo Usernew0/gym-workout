@@ -12,6 +12,10 @@ export interface UserAccount {
   username: string;
   displayName?: string;
   password?: string;
+  /** Set when a member files a forgotten-password request from the login screen. */
+  passwordResetRequestedAt?: string | null;
+  /** Set when the password last changed, so the admin can see how old it is. */
+  passwordChangedAt?: string | null;
   role?: string;
   gender?: 'male' | 'female' | 'other' | string;
   twoFactorEnabled?: boolean;
