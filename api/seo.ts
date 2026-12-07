@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { publicError, requireAuth } from '../server/security.js';
 import { getAdminDb } from '../server/firestoreAdmin.js';
-import { listTargets, saveTarget, deleteTarget, testTarget, runDryRun, runCopyStep } from '../server/dbCopy.js';
+import { listTargets, saveTarget, deleteTarget, testTarget, runDryRun, runCopyStep, listSnapshots, restoreSnapshotStep, cleanupCopyData, deleteRun, listRuns } from '../server/dbCopy.js';
 
 /**
  * SEO settings and the HTML shell.
@@ -266,6 +266,33 @@ export default async function handler(req: any, res: any) {
     // Chunked copy: one bounded batch per request, cursor saved between calls.
     if (action === 'dbcopy-run') {
       const result = await runCopyStep(req.body || {});
+      return res.status(result.status).json(result.json);
+    }
+
+    if (action === 'dbcopy-run-list') {
+      const result = await listRuns();
+      return res.status(result.status).json(result.json);
+    }
+
+    if (action === 'dbcopy-run-delete') {
+      const result = await deleteRun(req.body || {});
+      return res.status(result.status).json(result.json);
+    }
+
+    if (action === 'dbcopy-snapshot-list') {
+      const result = await listSnapshots();
+      return res.status(result.status).json(result.json);
+    }
+
+    // Restore a snapshot back into this database, one bounded batch per call.
+    if (action === 'dbcopy-restore') {
+      const result = await restoreSnapshotStep(req.body || {});
+      return res.status(result.status).json(result.json);
+    }
+
+    // Deletes finished runs past retention and snapshot documents past their expiry.
+    if (action === 'dbcopy-cleanup') {
+      const result = await cleanupCopyData(req.body || {});
       return res.status(result.status).json(result.json);
     }
 

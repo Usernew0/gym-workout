@@ -46,6 +46,10 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
   const [mode, setMode] = useState<'skip' | 'overwrite'>('skip');
   const [copying, setCopying] = useState<string | null>(null);
   const [runState, setRunState] = useState<any>(null);
+  const [snapshots, setSnapshots] = useState<any[]>([]);
+  const [runs, setRuns] = useState<any[]>([]);
+  const [cleaning, setCleaning] = useState(false);
+  const [restoring, setRestoring] = useState<string | null>(null);
 
   const call = useCallback(async (action: string, body: any) => {
     const res = await authFetch(`/api/seo?action=${action}`, {
@@ -168,6 +172,69 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       setError(String(err?.message || err));
     } finally {
       setCopying(null);
+    }
+  };
+
+  const refreshOps = useCallback(async () => {
+    try {
+      const [snapJson, runJson] = await Promise.all([call('dbcopy-snapshot-list', {}), call('dbcopy-run-list', {})]);
+      setSnapshots(Array.isArray(snapJson.snapshots) ? snapJson.snapshots : []);
+      setRuns(Array.isArray(runJson.runs) ? runJson.runs : []);
+    } catch {
+      // informational lists: a failure here must not block the rest of the panel
+    }
+  }, [call]);
+
+  useEffect(() => {
+    void refreshOps();
+  }, [refreshOps]);
+
+  const handleCleanup = async () => {
+    setCleaning(true);
+    try {
+      const json = await call('dbcopy-cleanup', {});
+      showToast('success', `Deleted ${json.runsDeleted} run(s) and ${json.snapshotsDeleted} expired snapshot document(s).`);
+      await refreshOps();
+    } catch (err: any) {
+      showToast('error', String(err?.message || err));
+    } finally {
+      setCleaning(false);
+    }
+  };
+
+  const handleDeleteRun = async (runId: string) => {
+    try {
+      await call('dbcopy-run-delete', { runId });
+      await refreshOps();
+    } catch (err: any) {
+      showToast('error', String(err?.message || err));
+    }
+  };
+
+  const handleRestore = async (snapshotId: string) => {
+    const ok = window.confirm(
+      `Restore snapshot ${snapshotId} into this database? This overwrites the five tables with the snapshot contents.`
+    );
+    if (!ok) return;
+    setRestoring(snapshotId);
+    try {
+      let cursor = '';
+      let finished = false;
+      let total = 0;
+      let guard = 0;
+      while (!finished && guard < 500) {
+        guard++;
+        const json = await call('dbcopy-restore', { snapshotId, confirm: 'restore-snapshot', cursor, batchSize: 20 });
+        total += json.written || 0;
+        cursor = json.cursor || cursor;
+        finished = Boolean(json.finished);
+      }
+      showToast('success', `Restored ${total} document(s) from ${snapshotId}.`);
+      await refreshOps();
+    } catch (err: any) {
+      showToast('error', String(err?.message || err));
+    } finally {
+      setRestoring(null);
     }
   };
 
@@ -349,11 +416,11 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
               </button>
               <button
                 type="button"
-                onClick={() => handleCopy(target, 'from_target')}
-                disabled={copying !== null}
-                className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-amber-500/30 text-amber-300 hover:bg-amber-500/10 disabled:opacity-40 cursor-pointer"
+                disabled
+                title="Blocked until restore-from-snapshot has been proven. Copying from the target into this database can overwrite live member data, so it stays off until the restore path is tested."
+                className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-white/10 text-neutral-500 opacity-50 cursor-not-allowed"
               >
-                Copy into this database
+                Copy into this database (blocked)
               </button>
               <button
                 type="button"
@@ -413,6 +480,67 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
           ))}
         </div>
       )}
+
+      <div className="rounded-2xl border border-white/10 bg-neutral-950/40 p-4 flex flex-col gap-2">
+        <div className="flex items-center justify-between">
+          <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">Snapshots and runs</div>
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={refreshOps} className="text-[11px] text-neutral-400 hover:text-white cursor-pointer">
+              Refresh
+            </button>
+            <button
+              type="button"
+              onClick={handleCleanup}
+              disabled={cleaning}
+              className="text-[11px] text-rose-300 hover:text-rose-200 disabled:opacity-40 cursor-pointer"
+            >
+              {cleaning ? 'Cleaning…' : 'Delete expired snapshots and old runs'}
+            </button>
+          </div>
+        </div>
+
+        {(snapshots || []).length === 0 && <div className="text-[11px] text-neutral-500">No snapshots.</div>}
+        {(snapshots || []).map((s: any) => (
+          <div key={s.snapshotId} className="rounded-xl border border-white/10 bg-black/30 p-3 flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-mono text-white">{s.snapshotId}</div>
+              <div className="text-[11px] text-neutral-500">
+                {s.documents} documents · expires {s.expiresAt ? new Date(s.expiresAt).toLocaleDateString() : '—'}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleRestore(s.snapshotId)}
+              disabled={restoring !== null}
+              className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-amber-500/30 text-amber-300 hover:bg-amber-500/10 disabled:opacity-40 cursor-pointer"
+            >
+              {restoring === s.snapshotId ? 'Restoring…' : 'Restore this snapshot'}
+            </button>
+          </div>
+        ))}
+
+        {(runs || []).length === 0 && <div className="text-[11px] text-neutral-500">No runs.</div>}
+        {(runs || []).map((r: any) => (
+          <div key={r.id} className="rounded-xl border border-white/10 bg-black/30 p-3 flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-mono text-white">
+                {r.id} · {r.direction} · {r.mode} · {r.status}
+              </div>
+              <div className="text-[11px] text-neutral-500">
+                written {r.written} · failed {r.failed} · updated {r.updatedAt ? new Date(r.updatedAt).toLocaleString() : '—'}
+                {r.snapshotId ? ` · snapshot ${r.snapshotId}` : ''}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleDeleteRun(r.id)}
+              className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-rose-900/30 text-rose-300 hover:bg-rose-950/30 cursor-pointer"
+            >
+              Delete run
+            </button>
+          </div>
+        ))}
+      </div>
 
       {dryRun && (
         <div className="rounded-2xl border border-white/10 bg-neutral-950/40 p-4 flex flex-col gap-2">

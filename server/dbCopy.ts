@@ -754,3 +754,155 @@ export async function runCopyStep(body: any): Promise<Result> {
 
   return { status: 200, json: { success: run.status !== 'failed', finished, failed: run.status === 'failed', run, totals, batchSize } };
 }
+
+// ---------- snapshot restore, cleanup ----------
+
+const RUN_RETENTION_DAYS = 7;
+
+export async function listSnapshots(): Promise<Result> {
+  const db = await getAdminDb();
+  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
+  const snap = await db.collection(SNAPSHOT_COLLECTION).get();
+  const byId = new Map<string, { snapshotId: string; documents: number; expiresAt: string; collections: Record<string, number> }>();
+  snap.docs.forEach((doc: any) => {
+    const data = doc.data() || {};
+    const id = String(data.snapshotId || '');
+    if (!id) return;
+    const entry = byId.get(id) || { snapshotId: id, documents: 0, expiresAt: String(data.expiresAt || ''), collections: {} };
+    entry.documents++;
+    const collection = String(data.collection || '');
+    entry.collections[collection] = (entry.collections[collection] || 0) + 1;
+    byId.set(id, entry);
+  });
+  const snapshots = Array.from(byId.values()).sort((a, b) => (a.snapshotId < b.snapshotId ? 1 : -1));
+  return { status: 200, json: { success: true, snapshots } };
+}
+
+/**
+ * Writes a snapshot back into this database, one bounded batch per call.
+ *
+ * Same idempotence rule as a copy: every write is a set on the document id, so restoring the
+ * same batch twice leaves the same documents. The cursor is the last document id written, and it
+ * is returned to the caller rather than stored, so a restore that dies simply resumes from the
+ * caller's last confirmed cursor.
+ */
+export async function restoreSnapshotStep(body: any): Promise<Result> {
+  const db = await getAdminDb();
+  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
+  const snapshotId = String(body?.snapshotId || '').trim();
+  if (!/^snap_[0-9]+$/.test(snapshotId)) return { status: 400, json: { success: false, error: 'A valid snapshotId is required' } };
+  if (String(body?.confirm || '') !== 'restore-snapshot') {
+    return { status: 400, json: { success: false, error: 'Restoring needs explicit confirmation: send confirm="restore-snapshot".' } };
+  }
+  const batchSize = Math.min(MAX_BATCH, Math.max(1, Number(body?.batchSize) || DEFAULT_BATCH));
+  const cursor = String(body?.cursor || '');
+
+  const snap = await db.collection(SNAPSHOT_COLLECTION).where('snapshotId', '==', snapshotId).get();
+  const docs = snap.docs
+    .map((d: any) => ({ id: d.id, data: d.data() || {} }))
+    .filter((d: any) => d.data && d.data.docId && d.data.collection)
+    .sort((a: any, b: any) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+
+  if (docs.length === 0) return { status: 404, json: { success: false, error: 'Snapshot not found or empty' } };
+
+  const expired = docs.find((d: any) => d.data.expiresAt && new Date(String(d.data.expiresAt)).getTime() < Date.now());
+  if (expired) return { status: 410, json: { success: false, error: `Snapshot expired on ${expired.data.expiresAt}` } };
+
+  const remaining = cursor ? docs.filter((d: any) => d.id > cursor) : docs;
+  const batch = remaining.slice(0, batchSize);
+  const errors: string[] = [];
+  let written = 0;
+  let lastCursor = cursor;
+
+  for (const doc of batch) {
+    try {
+      await db.collection(String(doc.data.collection)).doc(String(doc.data.docId)).set(doc.data.data || {}, { merge: false });
+      written++;
+      lastCursor = doc.id;
+    } catch (err: any) {
+      errors.push(`${doc.data.collection}/${doc.data.docId}: ${String(err?.message || err).slice(0, 140)}`);
+    }
+  }
+
+  return {
+    status: 200,
+    json: {
+      success: errors.length === 0,
+      snapshotId,
+      written,
+      failed: errors.length,
+      errors: errors.slice(0, 20),
+      cursor: lastCursor,
+      finished: remaining.length <= batch.length,
+      remaining: Math.max(0, remaining.length - batch.length),
+    },
+  };
+}
+
+/** Deletes finished runs past the retention window, expired snapshot documents, and runs on request. */
+export async function cleanupCopyData(body: any): Promise<Result> {
+  const db = await getAdminDb();
+  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
+  const now = Date.now();
+  const runCutoff = new Date(now - RUN_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+
+  const runs = await db.collection(RUN_COLLECTION).get();
+  let runsDeleted = 0;
+  for (const doc of runs.docs) {
+    const data = doc.data() || {};
+    const status = String(data.status || '');
+    const updated = String(data.updatedAt || data.createdAt || '');
+    const stale = !updated || updated < runCutoff;
+    if ((status === 'done' || status === 'failed') && stale) {
+      await doc.ref.delete();
+      runsDeleted++;
+    }
+  }
+
+  const snaps = await db.collection(SNAPSHOT_COLLECTION).get();
+  let snapshotsDeleted = 0;
+  for (const doc of snaps.docs) {
+    const data = doc.data() || {};
+    const expiresAt = String(data.expiresAt || '');
+    if (expiresAt && new Date(expiresAt).getTime() < now) {
+      await doc.ref.delete();
+      snapshotsDeleted++;
+    }
+  }
+
+  return { status: 200, json: { success: true, runsDeleted, snapshotsDeleted, runRetentionDays: RUN_RETENTION_DAYS } };
+}
+
+/** Explicitly deletes one run document. */
+export async function deleteRun(body: any): Promise<Result> {
+  const db = await getAdminDb();
+  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
+  const runId = String(body?.runId || '').trim();
+  if (!/^run_[0-9]+$/.test(runId)) return { status: 400, json: { success: false, error: 'A valid runId is required' } };
+  await db.collection(RUN_COLLECTION).doc(runId).delete();
+  return { status: 200, json: { success: true, deleted: runId } };
+}
+
+export async function listRuns(): Promise<Result> {
+  const db = await getAdminDb();
+  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
+  const snap = await db.collection(RUN_COLLECTION).get();
+  const runs = snap.docs
+    .map((d: any) => {
+      const data = d.data() || {};
+      return {
+        id: d.id,
+        direction: String(data.direction || ''),
+        mode: String(data.mode || ''),
+        status: String(data.status || ''),
+        createdAt: String(data.createdAt || ''),
+        updatedAt: String(data.updatedAt || ''),
+        targetId: String(data.targetId || ''),
+        written: (data.tables || []).reduce((a: number, t: any) => a + (t.written || 0), 0),
+        failed: (data.tables || []).reduce((a: number, t: any) => a + (t.failed || 0), 0),
+        snapshotId: data.snapshot?.id || null,
+      };
+    })
+    .sort((a: any, b: any) => (a.createdAt < b.createdAt ? 1 : -1));
+  return { status: 200, json: { success: true, runs } };
+}
