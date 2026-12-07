@@ -6643,7 +6643,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               onClick={() => adjustWaterGlasses(-1)}
               disabled={waterGlasses <= 0}
               aria-label="Decrease water glasses"
-              className="h-10 w-10 inline-flex items-center justify-center rounded-xl bg-neutral-950 hover:bg-neutral-800 disabled:opacity-35 border border-white/15 text-neutral-200 cursor-pointer transition-colors"
+              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:opacity-35 border border-white/20 text-neutral-100 cursor-pointer transition-colors"
             >
               <Minus className="w-4 h-4" />
             </button>
@@ -6661,7 +6661,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               onClick={() => adjustWaterGlasses(1)}
               disabled={waterGlasses >= 40}
               aria-label="Increase water glasses"
-              className="h-10 w-10 inline-flex items-center justify-center rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-35 border border-sky-400/50 text-white cursor-pointer transition-colors shadow"
+              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-35 border border-sky-400/50 text-white cursor-pointer transition-colors shadow"
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -7099,7 +7099,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               <div key={plan.id} className="rounded-2xl border border-white/10 bg-neutral-900/70 p-4">
                 <div className="flex items-center justify-between mb-2">
                   <span className="font-bold text-white text-[14px]">{plan.title}</span>
-                  <span className="text-red-300 font-black text-sm">{c.pct}%</span>
+                  <span className="text-red-300 font-black text-sm"><bdi dir="ltr">{c.pct}%</bdi></span>
                 </div>
                 <div className="h-2 rounded-full bg-neutral-800 overflow-hidden mb-3">
                   <div className="h-full bg-gradient-to-r from-red-600 to-red-400" style={{ width: `${c.pct}%` }} />
@@ -7119,7 +7119,8 @@ export const GymApp: React.FC<GymAppProps> = ({
                               : 'border-white/10 text-neutral-500'
                         }`}
                       >
-                        W{w} {complete ? '✓' : `${wkDone}/${plan.exercises.length}`}
+                        {t('progress.week')} <bdi dir="ltr">{w}</bdi>
+                        {complete ? ' ✓' : <> · <bdi dir="ltr">{wkDone}/{plan.exercises.length}</bdi></>}
                       </span>
                     );
                   })}
@@ -7421,7 +7422,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 <span>
                   {memberWhitelistStatus === 'paused'
                     ? 'Your Telegram bot access is currently paused by the Admin. Contact your Coach/Admin to re-enable bot access.'
-                    : 'Only users added to the Admin Panel Telegram Whitelist can query workout data from the Telegram bot. Save your @username here and ask your Admin to approve it.'}
+                    : 'Save your @username here and ask your Admin to approve it.'}
                 </span>
               </div>
             )}
@@ -7508,7 +7509,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           </form>
 
           {/* 4. Two-Factor Authentication & Security */}
-          <div className="rounded-2xl border border-white/10 bg-neutral-900/70 p-5 flex flex-col justify-between space-y-4">
+          <div className="rounded-2xl border border-white/10 bg-neutral-900/70 p-5 flex flex-col space-y-4">
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
                 <div className="flex items-center gap-2.5">
@@ -8076,20 +8077,23 @@ export const GymApp: React.FC<GymAppProps> = ({
   );
 };
 
-const EmptyPlans: React.FC<{ onUpload: () => void }> = ({ onUpload }) => (
-  <div className="rounded-2xl border border-dashed border-white/15 bg-neutral-900/40 p-8 text-center">
-    <div className="mx-auto w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-400 mb-3">
-      <Play className="w-6 h-6" />
+const EmptyPlans: React.FC<{ onUpload: () => void }> = ({ onUpload }) => {
+  const { t } = useLang();
+  return (
+    <div className="rounded-2xl border border-dashed border-white/15 bg-neutral-900/40 p-8 text-center">
+      <div className="mx-auto w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-400 mb-3">
+        <Play className="w-6 h-6" />
+      </div>
+      <p className="text-sm font-bold text-white">{t('empty.noPlans')}</p>
+      <p className="text-[12px] text-neutral-500 mt-1 mb-4">{t('empty.noPlansHint')}</p>
+      <button
+        onClick={onUpload}
+        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-red-600 to-red-500 text-white text-sm font-bold shadow-lg shadow-red-950/40 cursor-pointer"
+      >
+        <Upload className="w-4 h-4" /> {t('empty.upload')}
+      </button>
     </div>
-    <p className="text-sm font-bold text-white">No workout plans yet</p>
-    <p className="text-[12px] text-neutral-500 mt-1 mb-4">Upload a sheet to get started, or wait for your coach to assign one.</p>
-    <button
-      onClick={onUpload}
-      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-red-600 to-red-500 text-white text-sm font-bold shadow-lg shadow-red-950/40 cursor-pointer"
-    >
-      <Upload className="w-4 h-4" /> Upload a sheet
-    </button>
-  </div>
-);
+  );
+};
 
 export default GymApp;

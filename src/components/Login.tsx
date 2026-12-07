@@ -499,7 +499,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.5 }}
-            className="text-xs text-neutral-400 italic font-serif leading-relaxed max-w-sm"
+            className={`text-xs text-neutral-400 leading-relaxed max-w-sm ${lang === 'ar' ? 'not-italic font-sans leading-loose' : 'italic font-serif'}`}
           >
             {(lang === 'ar' ? loveQuotesAr : loveQuotes)[quoteIndex % loveQuotes.length]}
           </motion.p>

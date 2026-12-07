@@ -40,6 +40,15 @@ export const strings: Record<string, Entry> = {
   },
   'login.language': { en: 'Language', ar: 'اللغة' },
 
+  // Progress page and the empty state
+  'progress.week': { en: 'Week', ar: 'الأسبوع' },
+  'empty.noPlans': { en: 'No workout plans yet', ar: 'لا توجد خطط تمرين بعد' },
+  'empty.noPlansHint': {
+    en: 'Upload a sheet to get started, or wait for your coach to assign one.',
+    ar: 'ارفع جدولاً للبدء، أو انتظر أن يعيّن لك المدرب خطة.',
+  },
+  'empty.upload': { en: 'Upload a sheet', ar: 'رفع جدول' },
+
   // App shell
   'nav.dashboard': { en: 'Dashboard', ar: 'الرئيسية' },
   'nav.workouts': { en: 'My Workouts', ar: 'تماريني' },
@@ -58,15 +67,15 @@ export const strings: Record<string, Entry> = {
   'trends.weeklyVolume': { en: 'Weekly volume', ar: 'الحجم الأسبوعي' },
   'trends.topSetPerWeek': { en: 'Top set per week', ar: 'أعلى مجموعة كل أسبوع' },
   'trends.topSet': { en: 'Top set', ar: 'أعلى مجموعة' },
-  'trends.noSets': { en: 'No sets logged yet', ar: 'لسه مفيش مجموعات مسجلة' },
+  'trends.noSets': { en: 'No sets logged yet', ar: 'لا توجد مجموعات مسجلة بعد' },
   'trends.noSetsHint': {
     en: 'Log your sets during a workout and the weekly trend builds itself.',
-    ar: 'سجّل مجموعاتك أثناء التمرين والرسم الأسبوعي هيتبني لوحده.',
+    ar: 'سجّل مجموعاتك أثناء التمرين ليُبنى الرسم الأسبوعي تلقائياً.',
   },
-  'trends.noWeight': { en: 'No weight logged for this exercise', ar: 'مفيش أوزان مسجلة للتمرين ده' },
+  'trends.noWeight': { en: 'No weight logged for this exercise', ar: 'لا توجد أوزان مسجلة لهذا التمرين' },
   'trends.noWeightHint': {
     en: 'Log a weight and reps on any set to see it here.',
-    ar: 'سجّل وزن وعدّات في أي مجموعة وهتشوفها هنا.',
+    ar: 'سجّل وزناً وعدّات في أي مجموعة ليظهر هنا.',
   },
 
   // Coach adherence
