@@ -10,7 +10,7 @@ import {
   subscribeToAdminSettings,
   logActivity
 } from './lib/syncService';
-import { apiSession, clearAuthToken, LoginResponse, setAuthToken } from './lib/authClient';
+import { apiSession, authFetch, clearAuthToken, LoginResponse, setAuthToken } from './lib/authClient';
 import { signInFirebase, signOutFirebase } from './lib/firebase';
 import { subscribeToFirestoreOwnUserAccount, subscribeToFirestorePublicSettings } from './lib/firebaseService';
 
@@ -211,8 +211,21 @@ export default function App() {
 
     const timer = setTimeout(() => {
       if (userRole === 'admin') {
-        unsubUserAccounts = subscribeToUserAccounts((data) => setUserAccounts(data));
+        // The published rules let a session read only its own account document, so the
+        // panel cannot build the member list from a collection subscription. The server
+        // returns the full list after checking the admin claim.
         unsubAdminSettings = subscribeToAdminSettings((data) => setAdminSettings(data));
+        void (async () => {
+          try {
+            const res = await authFetch('/api/admin/account-list');
+            const data = await res.json().catch(() => null);
+            if (res.ok && data?.success && Array.isArray(data.accounts)) {
+              setUserAccounts(data.accounts as UserAccount[]);
+            }
+          } catch {
+            // keep whatever is already loaded
+          }
+        })();
         return;
       }
       // Members: their own account document, and the public settings mirror. Neither

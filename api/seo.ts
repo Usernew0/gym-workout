@@ -225,6 +225,14 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ success: true, settings: normalize(null) });
     }
 
+    if (action === 'account-list') {
+      const db = await getAdminDb();
+      if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
+      const snap = await db.collection('userAccounts').get();
+      const accounts = snap.docs.map((d: any) => ({ ...(d.data() || {}), id: d.data()?.id || d.id }));
+      return res.status(200).json({ success: true, accounts });
+    }
+
     if (action === 'account-save') {
       const db = await getAdminDb();
       if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
