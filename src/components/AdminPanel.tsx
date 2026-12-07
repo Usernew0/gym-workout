@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { DbCopyPanel } from './DbCopyPanel';
 import { 
   Users, KeyRound, UserPlus, Lock, LogOut, CheckCircle, AlertCircle, 
   Trash2, Edit3, ShieldAlert, ShieldCheck, Database, RefreshCw, Home,
@@ -1282,6 +1283,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     { id: 'db_diagnostics_section', label: 'Database Diagnostics & Sync', icon: Database, badge: 'Sync' },
     { id: 'test_report_section', label: 'Automated Test Report', icon: CheckCircle2, badge: 'Tests' },
     { id: 'seo_section', label: 'SEO', icon: Globe, badge: 'Meta' },
+    { id: 'db_copy_section', label: 'Cross-Database Copy', icon: Database, badge: 'Copy' },
   ], [userAccounts.length]);
 
   // Admin credentials state (Multi-admin portal support)
@@ -2576,6 +2578,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
         {/* WORKOUT PLANS & SHEET ASSIGNMENT (GYM) */}
         {/* SEO: the values the HTML shell is served with */}
+        <div id="db_copy_section" className="w-full bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="p-2.5 bg-cyan-500/15 border border-cyan-500/25 rounded-2xl text-cyan-400 shadow-inner">
+              <Database className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-lg font-serif font-bold text-white tracking-wide">Cross-Database Copy</h2>
+              <p className="text-[11px] text-neutral-500">Store a second database's credentials, test the connection, and copy between it and this one.</p>
+            </div>
+          </div>
+          <DbCopyPanel showToast={showToast} />
+        </div>
+
         <div id="seo_section" className="w-full bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24">
           <div className="flex items-center gap-3 mb-2">
             <div className="p-2.5 bg-emerald-500/15 border border-emerald-500/25 rounded-2xl text-emerald-400 shadow-inner">
