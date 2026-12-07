@@ -1354,7 +1354,7 @@ export const GymApp: React.FC<GymAppProps> = ({
   } | null>(null);
 
   useEffect(() => {
-    const unsub = subscribeToWorkoutPlans(setPlans);
+    const unsub = subscribeToWorkoutPlans(setPlans, { ownerUsername: currentUser });
     return () => unsub();
   }, []);
 

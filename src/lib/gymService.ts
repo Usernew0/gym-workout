@@ -4,7 +4,7 @@
  * to Firestore with no local cache.
  */
 
-import { collection, doc, onSnapshot, setDoc, deleteDoc, runTransaction, updateDoc } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, setDoc, deleteDoc, runTransaction, updateDoc, where } from 'firebase/firestore';
 import { db } from './firebase.js';
 import { sanitizeForFirestore, handleFirestoreError, OperationType } from './firebaseService.js';
 import {
@@ -42,11 +42,23 @@ export function onWorkoutPlansSyncState(
   };
 }
 
-export function subscribeToWorkoutPlans(callback: (plans: WorkoutPlan[]) => void): () => void {
+/**
+ * @param ownerUsername when set, the listener is limited to that member's plans.
+ *   The published rules only let a member list plans they own, and Firestore
+ *   rejects an unfiltered collection listen outright, so a member listener must
+ *   carry this filter or it comes back empty with "Missing or insufficient permissions".
+ */
+export function subscribeToWorkoutPlans(
+  callback: (plans: WorkoutPlan[]) => void,
+  options?: { ownerUsername?: string }
+): () => void {
+  const owner = String(options?.ownerUsername || '').trim();
   let unsubscribe = () => {};
   try {
     unsubscribe = onSnapshot(
-      collection(db, 'workoutPlans'),
+      owner
+        ? query(collection(db, 'workoutPlans'), where('ownerUsername', '==', owner))
+        : collection(db, 'workoutPlans'),
       { includeMetadataChanges: true },
       (snapshot) => {
         const list: WorkoutPlan[] = [];

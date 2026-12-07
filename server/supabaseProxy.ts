@@ -412,6 +412,12 @@ export async function handleSupabaseProxyAction(
       if (!isAdmin && table === 'user_accounts') {
         query = query.ilike('username', String(claims?.u || ''));
       }
+      // Every other member-readable table is scoped to the caller's own rows.
+      // Without this a signed-in member could read the whole table with one call.
+      const ownerColumnForRead = OWNER_COLUMN[table];
+      if (!isAdmin && ownerColumnForRead) {
+        query = query.ilike(ownerColumnForRead, String(claims?.u || ''));
+      }
       if (body?.orderBy && SAFE_IDENT.test(String(body.orderBy))) {
         query = query.order(String(body.orderBy), { ascending: Boolean(body?.ascending) });
       }
@@ -444,6 +450,9 @@ export async function handleSupabaseProxyAction(
               return { status: 403, json: { success: false, error: 'Forbidden' } };
             }
             payload[ownerColumn] = declared || String(claims?.u || '');
+          } else {
+            // No ownership column means the server cannot tell whose row this is.
+            return { status: 403, json: { success: false, error: 'Forbidden' } };
           }
         }
       }

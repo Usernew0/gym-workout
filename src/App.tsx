@@ -205,25 +205,14 @@ export default function App() {
       unsubUserAccounts = subscribeToFirestoreOwnUserAccount(userDocId, (account) => {
         setUserAccounts(account ? [account] : []);
       });
-      // Until the mirror document exists, fall back to the full settings document so a
-      // member never ends up reading nothing. The fallback is removed once the mirror is
-      // written and the rules are published.
-      let usedFallback = false;
-      let unsubAdminFallback: (() => void) | null = null;
-      const unsubPublic = subscribeToFirestorePublicSettings((publicSettings) => {
-        if (publicSettings) {
-          setAdminSettings([{ id: 'app', ...(publicSettings as any) } as AdminSetting]);
-          return;
-        }
-        if (!usedFallback) {
-          usedFallback = true;
-          unsubAdminFallback = subscribeToAdminSettings((data) => setAdminSettings(data));
-        }
+      // The public mirror is the only settings document a member may read. The old
+      // fallback to the full adminSettings document is gone: under the published rules
+      // that read is denied, so it only produced a permission error on every load.
+      unsubAdminSettings = subscribeToFirestorePublicSettings((publicSettings) => {
+        setAdminSettings(
+          publicSettings ? [{ id: 'app', ...(publicSettings as any) } as AdminSetting] : []
+        );
       });
-      unsubAdminSettings = () => {
-        unsubPublic();
-        unsubAdminFallback?.();
-      };
     }, 50);
 
     return () => {
