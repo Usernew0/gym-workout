@@ -36,6 +36,21 @@ export interface TelegramWebhookGuardResult {
   botToken: string;
 }
 
+/**
+ * Bot token for server-side Telegram calls: the env var wins, then the Firestore
+ * config. Never taken from a request body.
+ */
+export async function resolveServerBotToken(): Promise<string> {
+  const envToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  if (envToken) return envToken;
+  try {
+    const cfg = await fetchFirestoreTelegramConfig();
+    return (cfg?.botToken || '').trim();
+  } catch {
+    return '';
+  }
+}
+
 export async function guardTelegramWebhook(
   req: any,
   overrideBotToken?: string
