@@ -389,3 +389,110 @@ export async function handleCheckPassword(token: string | null, body: any): Prom
     return { status: 500, json: { success: false, error: 'Check failed.' } };
   }
 }
+
+
+/**
+ * Signed-in password change. The browser cannot hash or verify scrypt, so the
+ * current password is checked here and the new one is hashed here.
+ */
+export async function handleChangePassword(token: string | null, body: any): Promise<Result> {
+  if (!isAuthConfigured()) return NOT_CONFIGURED;
+  const claims = verifyToken(token, 'session');
+  if (!claims) return { status: 401, json: { success: false, error: 'Unauthorized' } };
+
+  const currentPassword = typeof body?.currentPassword === 'string' ? body.currentPassword : '';
+  const newPassword = typeof body?.newPassword === 'string' ? body.newPassword : '';
+  if (!currentPassword || !newPassword) {
+    return { status: 400, json: { success: false, error: 'Current and new password are required.' } };
+  }
+  if (newPassword.length < 8 || newPassword.length > 256) {
+    return { status: 400, json: { success: false, error: 'New password must be at least 8 characters.' } };
+  }
+  if (newPassword === currentPassword) {
+    return { status: 400, json: { success: false, error: 'Choose a password different from the current one.' } };
+  }
+
+  try {
+    const data = await readAuthData();
+    const found = findBySub(data, claims.src, claims.sub);
+    if (!found) return { status: 401, json: { success: false, error: 'Unauthorized' } };
+
+    const check = await verifyStoredPassword(currentPassword, found.password);
+    if (!check.ok) {
+      return { status: 400, json: { success: false, error: 'Current password is incorrect.' } };
+    }
+
+    const hash = await hashPasswordScrypt(newPassword);
+    const changedAt = new Date().toISOString();
+    if (found.src === 'userAccount') {
+      await writeUserAccountFields(found.docId, {
+        password: hash,
+        passwordChangedAt: changedAt,
+        // A member who just set their own password has no open reset request.
+        passwordResetRequestedAt: null,
+      });
+    } else if (found.src === 'legacyAdmin') {
+      await writeLegacyAdminFields({ password: hash });
+    } else {
+      await writeAdminAccountFields(found.id, { password: hash });
+    }
+
+    await securityAlert(data, found.username, 'security_password_changed', 'Password changed by the account holder.');
+    return { status: 200, json: { success: true, message: 'Password changed.' } };
+  } catch (err) {
+    publicError(err);
+    return { status: 500, json: { success: false, error: 'Could not change the password. Try again.' } };
+  }
+}
+
+// Member accounts are created by the gym owner with no email on file, so a forgotten
+// password cannot be mailed back. The member files a request and the owner sets a new
+// password from the admin panel. One request per IP per 10 minutes is enough.
+const resetRequestTimes = new Map<string, number[]>();
+const RESET_REQUEST_WINDOW_MS = 10 * 60 * 1000;
+const RESET_REQUEST_MAX = 3;
+
+function resetRequestThrottled(ip: string, now: number): boolean {
+  const times = (resetRequestTimes.get(ip) || []).filter((t) => now - t < RESET_REQUEST_WINDOW_MS);
+  resetRequestTimes.set(ip, times);
+  return times.length >= RESET_REQUEST_MAX;
+}
+
+/**
+ * Public. Always answers the same way, so it cannot be used to discover which
+ * usernames exist. Writes only a timestamp on the member's own account document.
+ */
+export async function handlePasswordResetRequest(body: any, context: { ip?: string } = {}): Promise<Result> {
+  if (!isAuthConfigured()) return NOT_CONFIGURED;
+  const username = String(body?.username || '').trim();
+  const accepted: Result = {
+    status: 200,
+    json: { success: true, message: 'Request received. The gym will set a new password for you.' },
+  };
+  if (!username || username.length > 128) {
+    return { status: 400, json: { success: false, error: 'Enter your username.' } };
+  }
+
+  const now = Date.now();
+  const ip = String(context.ip || 'unknown').slice(0, 64);
+  if (resetRequestThrottled(ip, now)) return accepted; // silent: do not help a spammer time the limit
+  resetRequestTimes.get(ip)!.push(now);
+
+  try {
+    const data = await readAuthData();
+    const found = findByLogin(data, norm(username));
+    if (found && found.src === 'userAccount') {
+      await writeUserAccountFields(found.docId, { passwordResetRequestedAt: new Date().toISOString() });
+      await securityAlert(
+        data,
+        found.username,
+        'security_password_reset_request',
+        'Member asked for a password reset from the login screen.'
+      );
+    }
+    return accepted;
+  } catch (err) {
+    publicError(err); // never leak whether the account exists
+    return accepted;
+  }
+}

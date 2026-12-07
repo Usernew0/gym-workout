@@ -24,7 +24,7 @@ import {
   upsertServerWaterIntakeOverride,
 } from './server/telegramBotEngine';
 import { handleSupabaseProxyAction } from './server/supabaseProxy';
-import { handleCheckPassword, handleLogin, handleSession, handleVerify2FA } from './server/authService';
+import { handleChangePassword, handleCheckPassword, handleLogin, handlePasswordResetRequest, handleSession, handleVerify2FA } from './server/authService';
 import {
   AuthClaims,
   canActAs,
@@ -84,6 +84,14 @@ async function startServer() {
   });
   app.post('/api/auth/check-password', async (req, res) => {
     const r = await handleCheckPassword(getBearerToken(req), req.body || {});
+    return res.status(r.status).json(r.json);
+  });
+  app.post('/api/auth/change-password', async (req, res) => {
+    const r = await handleChangePassword(getBearerToken(req), req.body || {});
+    return res.status(r.status).json(r.json);
+  });
+  app.post('/api/auth/password-reset-request', async (req, res) => {
+    const r = await handlePasswordResetRequest(req.body || {}, { ip: getClientIp(req) });
     return res.status(r.status).json(r.json);
   });
   app.get('/api/auth/session', async (req, res) => {
