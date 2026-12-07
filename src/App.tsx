@@ -113,7 +113,10 @@ export default function App() {
   }, [adminSettings]);
 
   useEffect(() => {
-    document.title = 'Gym Workout';
+    // The server writes the admin's SEO title into the page head, so the tab keeps
+    // the same title search engines and chat previews see.
+    const seoTitle = document.querySelector('meta[property="og:title"]')?.getAttribute('content');
+    document.title = seoTitle || 'Gym Workout';
   }, []);
 
   const [authEpoch, setAuthEpoch] = useState(0);
