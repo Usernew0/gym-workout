@@ -2,6 +2,10 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/favicon.ico",
+      "destination": "/icons/apple-touch-icon.png"
+    },
+    {
       "source": "/api/telegram/webhook/set",
       "destination": "/api/telegram-admin?action=webhook-set"
     },
