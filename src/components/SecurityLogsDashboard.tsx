@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   ShieldAlert, ShieldCheck, AlertTriangle, Lock, Unlock, 
@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { UserActivityLog } from '../types';
 import { formatMilestoneDateInEgypt } from '../utils';
+import { getClientIp } from '../utils/crypto';
 
 interface SecurityLogsDashboardProps {
   activityLogs: UserActivityLog[];
@@ -179,8 +180,44 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
     };
   }, [parsedEvents]);
 
+  // The admin's own address: a mistyped password from the machine he is signed in on
+  // is not a brute-force attack. Every event stays in the log; this only keeps a
+  // recognised admin IP from driving the threat verdict.
+  const [ownIp, setOwnIp] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    getClientIp()
+      .then(ip => { if (alive) setOwnIp(ip); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  const TRUSTED_IP_WINDOW_MS = 24 * 60 * 60 * 1000;
+
   // Aggregate Metrics
   const stats = useMemo(() => {
+    const now = Date.now();
+    const trustedIps = new Set<string>();
+    if (ownIp && ownIp !== 'Local / Browser') trustedIps.add(ownIp);
+
+    // An address that completed a sign-in for an account in the last 24 hours counts
+    // as recognised. A failed attempt from any other address still counts in full.
+    parsedEvents.forEach(e => {
+      const at = new Date(e.log.timestamp).getTime();
+      if (isNaN(at) || now - at > TRUSTED_IP_WINDOW_MS) return;
+      if (e.extractedIp === 'Local / Browser') return;
+      const actionLower = (e.log.action || '').toLowerCase();
+      const detailsLower = (e.log.details || '').toLowerCase();
+      const failedish = actionLower.includes('failed') || detailsLower.includes('failed') || detailsLower.includes('locked out');
+      const successSignIn =
+        !failedish &&
+        (actionLower.includes('login') || actionLower.includes('2fa') || actionLower.includes('unusual_time')) &&
+        (detailsLower.includes('verified') || detailsLower.includes('success') || detailsLower.includes('prompted'));
+      if (successSignIn) trustedIps.add(e.extractedIp);
+    });
+
+    const fromTrustedIp = (e: { extractedIp: string }) => trustedIps.has(e.extractedIp);
+
     const total = parsedEvents.length;
     const lockouts = parsedEvents.filter(e => e.category === 'lockout').length;
     const failedLogins = parsedEvents.filter(e => e.category === 'failed_login').length;
@@ -188,15 +225,20 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
     const tampers = parsedEvents.filter(e => e.category === 'tamper').length;
     const twoFactorEvents = parsedEvents.filter(e => e.category === 'two_factor').length;
 
+    const foreignLockouts = parsedEvents.filter(e => e.category === 'lockout' && !fromTrustedIp(e)).length;
+    const foreignFailed = parsedEvents.filter(e => e.category === 'failed_login' && !fromTrustedIp(e)).length;
+    const foreignUnusual = parsedEvents.filter(e => e.isUnusualTime && !fromTrustedIp(e)).length;
+    const trustedFailedLogins = failedLogins - foreignFailed;
+
     let threatLevel: 'LOW' | 'ELEVATED' | 'HIGH' = 'LOW';
-    if (lockouts > 0 || tampers > 0 || failedLogins >= 5) {
+    if (foreignLockouts > 0 || tampers > 0 || foreignFailed >= 5) {
       threatLevel = 'HIGH';
-    } else if (failedLogins > 1 || unusualTimes > 0) {
+    } else if (foreignFailed > 1 || foreignUnusual > 0) {
       threatLevel = 'ELEVATED';
     }
 
-    return { total, lockouts, failedLogins, unusualTimes, tampers, twoFactorEvents, threatLevel };
-  }, [parsedEvents]);
+    return { total, lockouts, failedLogins, unusualTimes, tampers, twoFactorEvents, threatLevel, trustedFailedLogins, trustedIps: Array.from(trustedIps) };
+  }, [parsedEvents, ownIp]);
 
   // Filtered Events
   const filteredEvents = useMemo(() => {
@@ -278,6 +320,12 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
             <p className="text-xs text-neutral-400 font-mono mt-0.5">
               Automated pattern detection for brute-force logins, off-hour access, and storage tamper attempts
             </p>
+            {stats.trustedFailedLogins > 0 && (
+              <p className="text-[10px] text-neutral-500 font-mono mt-1">
+                {stats.trustedFailedLogins} failed attempt{stats.trustedFailedLogins === 1 ? '' : 's'} from a recognised admin IP
+                {stats.trustedIps.length ? ` (${stats.trustedIps.join(', ')})` : ''} kept in the log but left out of the threat level
+              </p>
+            )}
           </div>
         </div>
 
