@@ -1,3 +1,14 @@
+// ============================================================================
+// DO NOT DEPLOY THIS FILE.
+//
+// This is the ruleset production is believed to be running today. It allows any
+// signed-in user to read every userAccounts document (password hash, 2FA secret,
+// backup codes) and every adminSettings document (Telegram bot token), so every
+// member's browser can read every other member's secrets.
+//
+// The target state lives in firestore.rules. Publish that one once the batch-2
+// code (public settings doc, own-account reads only, token server-side) is live.
+// ============================================================================
 rules_version = '2';
 // ============================================================================
 // Gym Workout - Firestore rules, PHASE 2 (not deployed by this change set)
