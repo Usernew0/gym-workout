@@ -1208,7 +1208,7 @@ Return a structured JSON object containing:
   });
 
   // Telegram Webhook Delete Route
-  app.post('/api/telegram/webhook/delete', guardAdmin, async (req, res) => {
+  app.post(['/api/telegram/webhook/delete', '/api/telegram/webhook-delete'], guardAdmin, async (req, res) => {
     try {
       const { botToken } = req.body;
       const token = await resolveEffectiveBotToken(botToken);

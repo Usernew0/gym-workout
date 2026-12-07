@@ -918,7 +918,7 @@ export async function deleteTelegramWebhook(
 
   // 1. Try server endpoint
   try {
-    const res = await authFetch('/api/telegram/webhook/delete', {
+    const res = await authFetch('/api/telegram/webhook-delete', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ botToken: cleanToken })
@@ -933,7 +933,7 @@ export async function deleteTelegramWebhook(
 
   // 2. No direct fallback. Deleting a webhook from the browser is what let any member
   // (and any stray click in the admin panel) take the bot offline. The server route
-  // /api/telegram/webhook/delete is the only way to remove it now.
+  // /api/telegram/webhook-delete is the only way to remove it now.
   return { success: false, error: 'Webhook removal is only available through the server. Refresh and try again.' };
 }
 

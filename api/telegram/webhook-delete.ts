@@ -1,5 +1,5 @@
-import { publicError, requireAuth } from '../../../server/security.js';
-import { resolveServerBotToken } from '../../../server/telegramWebhookGuard.js';
+import { publicError, requireAuth } from '../../server/security.js';
+import { resolveServerBotToken } from '../../server/telegramWebhookGuard.js';
 
 /**
  * The only way to remove the webhook now. The browser used to call Telegram
