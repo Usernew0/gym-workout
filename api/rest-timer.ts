@@ -1,4 +1,4 @@
-import { publicError, requireAuth } from '../server/security.js';
+import { canActAs, publicError, requireAuth } from '../server/security.js';
 import { getAdminDb } from '../server/firestoreAdmin.js';
 import { fetchFirestoreTelegramConfig, fetchFirestoreUserAccounts } from '../server/telegramBotEngine.js';
 
@@ -63,6 +63,7 @@ export default async function handler(req: any, res: any) {
       const username = String(body.username || '').trim();
       const timerKey = String(body.timerKey || '').trim();
       const endAtMs = Number(body.endAtMs);
+      if (!canActAs(claims, username)) return res.status(403).json({ success: false, error: 'Forbidden' });
       if (!username || !timerKey || !Number.isFinite(endAtMs)) {
         return res.status(400).json({ success: false, error: 'username, timerKey and endAtMs are required' });
       }
@@ -95,6 +96,7 @@ export default async function handler(req: any, res: any) {
       const username = String(body.username || '').trim();
       const timerKey = String(body.timerKey || '').trim();
       if (!username) return res.status(400).json({ success: false, error: 'username is required' });
+      if (!canActAs(claims, username)) return res.status(403).json({ success: false, error: 'Forbidden' });
       if (timerKey) {
         await db.collection(COLLECTION).doc(alertId(username, timerKey)).delete();
         return res.status(200).json({ success: true, cancelled: 1 });
