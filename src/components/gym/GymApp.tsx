@@ -3443,7 +3443,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           ) : (
             <Download className={`w-3.5 h-3.5 ${variant === 'hero' ? 'text-white' : 'text-red-400'}`} />
           )}
-          <span className={variant === 'toolbar' ? 'hidden sm:inline' : ''}>Export</span>
+          <span className={variant === 'toolbar' ? 'hidden sm:inline' : ''}>{t('sheet.export')}</span>
           <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
         </button>
 
@@ -4306,7 +4306,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         <div className="rounded-2xl border border-white/10 bg-neutral-900/70 p-3 sm:p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-bold text-neutral-300 uppercase tracking-wider flex items-center gap-2">
-              <Dumbbell className="w-4 h-4 text-red-500" /> Workouts ({myPlans.length})
+              <Dumbbell className="w-4 h-4 text-red-500" /> {t('sheet.workouts')} (<bdi dir="ltr">{myPlans.length}</bdi>)
             </h2>
             <div className="flex items-center gap-2">
               <select
@@ -4359,7 +4359,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 type="text"
                 value={exerciseSearchQuery}
                 onChange={(e) => setExerciseSearchQuery(e.target.value)}
-                placeholder="Search exercises across all workouts (e.g. Bench Press, Squat, Lat Pulldown)..."
+                placeholder={t('sheet.searchPlaceholder')}
                 className="w-full h-10 pl-10 pr-9 rounded-xl bg-neutral-950 border border-white/15 focus:border-red-500/60 focus:outline-none text-xs sm:text-sm text-white placeholder:text-neutral-500"
               />
               {exerciseSearchQuery && (
@@ -4449,20 +4449,20 @@ export const GymApp: React.FC<GymAppProps> = ({
               <h2 className="text-lg font-black text-white">{plan.title}</h2>
               {plan.description && <p className="text-[13px] text-neutral-400 mt-1">{plan.description}</p>}
               <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-neutral-500">
-                <span className="inline-flex items-center gap-1"><Dumbbell className="w-3.5 h-3.5 text-red-500" /> {plan.exercises.length} exercises</span>
-                <span className="inline-flex items-center gap-1"><CalendarDays className="w-3.5 h-3.5 text-red-500" /> {weeks} week{weeks === 1 ? '' : 's'}</span>
+                <span className="inline-flex items-center gap-1"><Dumbbell className="w-3.5 h-3.5 text-red-500" /> <bdi dir="ltr">{plan.exercises.length}</bdi> {t('sheet.exercises')}</span>
+                <span className="inline-flex items-center gap-1"><CalendarDays className="w-3.5 h-3.5 text-red-500" /> {rtl ? <><bdi dir="ltr">{weeks}</bdi> {t('sheet.weeks')}</> : <>{weeks} week{weeks === 1 ? '' : 's'}</>}</span>
                 {plan.exercises.some(e => e.isSuperset) && (
                   <span className="inline-flex items-center gap-1 text-fuchsia-300 bg-fuchsia-500/15 border border-fuchsia-400/30 rounded-full px-2 py-0.5 font-semibold text-xs">
-                    <Zap className="w-3 h-3" /> Includes Supersets
+                    <Zap className="w-3 h-3" /> {t('sheet.supersets')}
                   </span>
                 )}
                 {plan.sheetName && (
                   <span className="text-neutral-400 bg-white/5 border border-white/10 rounded-full px-2 py-0.5 font-mono text-xs">
-                    Tab: {plan.sheetName}
+                    {t('sheet.tab')} <bdi dir="ltr">{plan.sheetName}</bdi>
                   </span>
                 )}
                 {plan.assignedByAdmin && (
-                  <span className="text-red-300 bg-red-500/10 border border-red-500/20 rounded-full px-2 py-0.5">Assigned by coach</span>
+                  <span className="text-red-300 bg-red-500/10 border border-red-500/20 rounded-full px-2 py-0.5">{t('sheet.assignedByCoach')}</span>
                 )}
               </div>
             </div>
@@ -4530,7 +4530,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
           <div className="mt-4">
             <div className="flex items-center justify-between text-xs text-neutral-400 mb-1">
-              <span>Overall progress</span>
+              <span>{t('sheet.overallProgress')}</span>
               <span className="text-red-300 font-bold">{completion.pct}%</span>
             </div>
             <div className="h-2 rounded-full bg-neutral-800 overflow-hidden">
@@ -4872,9 +4872,9 @@ export const GymApp: React.FC<GymAppProps> = ({
               onClick={() => setShowInstructions(v => !v)}
               className="w-full min-h-11 px-4 py-3 flex items-center justify-between text-left hover:bg-sky-500/5 transition-colors cursor-pointer"
             >
-              <div className="flex items-center gap-2 text-xs font-bold text-sky-300 uppercase tracking-wider">
+              <div className={`flex items-center gap-2 text-xs font-bold text-sky-300 ${rtl ? '' : 'uppercase tracking-wider'}`}>
                 <FileText className="w-4 h-4 text-sky-400" />
-                <span>Information & Instructions</span>
+                <span>{t('sheet.instructions')}</span>
               </div>
               {showInstructions ? <ChevronUp className="w-4 h-4 text-sky-400" /> : <ChevronDown className="w-4 h-4 text-sky-400" />}
             </button>

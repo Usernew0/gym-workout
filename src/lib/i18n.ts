@@ -130,6 +130,21 @@ export const strings: Record<string, Entry> = {
   'water.on': { en: 'ON', ar: 'مفعّل' },
   'water.off': { en: 'OFF', ar: 'متوقف' },
 
+  // Workout sheet chrome
+  'sheet.workouts': { en: 'Workouts', ar: 'الجداول' },
+  'sheet.searchPlaceholder': {
+    en: 'Search exercises across all workouts (e.g. Bench Press, Squat, Lat Pulldown)...',
+    ar: 'ابحث عن التمارين في كل الجداول (مثل تمرين الضغط، السكوات، سحب الظهر)...',
+  },
+  'sheet.export': { en: 'Export', ar: 'تصدير' },
+  'sheet.exercises': { en: 'exercises', ar: 'تمرين' },
+  'sheet.weeks': { en: 'weeks', ar: 'أسابيع' },
+  'sheet.supersets': { en: 'Includes Supersets', ar: 'يشمل مجموعات مركبة' },
+  'sheet.tab': { en: 'Tab:', ar: 'التبويب:' },
+  'sheet.assignedByCoach': { en: 'Assigned by coach', ar: 'معيّن من المدرب' },
+  'sheet.overallProgress': { en: 'Overall progress', ar: 'التقدم الكلي' },
+  'sheet.instructions': { en: 'Information & Instructions', ar: 'معلومات وتعليمات' },
+
 };
 
 export function readStoredLang(): Lang {
