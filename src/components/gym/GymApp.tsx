@@ -1093,6 +1093,31 @@ export const GymApp: React.FC<GymAppProps> = ({
   const bgFileInputRef = useRef<HTMLInputElement>(null);
   const bgDimSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Rest timer dock: a floating icon opens the timer instead of a bar taking room in the sheet
+  const [restTimerDockOpen, setRestTimerDockOpen] = useState(false);
+  const [restTimerMode, setRestTimerMode] = useState<'countdown' | 'stopwatch'>('countdown');
+  const [stopwatch, setStopwatch] = useState<{ running: boolean; startedAt: number | null; elapsedMs: number }>({
+    running: false,
+    startedAt: null,
+    elapsedMs: 0,
+  });
+  const [, setStopwatchTick] = useState(0);
+  useEffect(() => {
+    if (!stopwatch.running) return;
+    const id = window.setInterval(() => setStopwatchTick(t => t + 1), 500);
+    return () => window.clearInterval(id);
+  }, [stopwatch.running]);
+  const stopwatchElapsedMs =
+    stopwatch.running && stopwatch.startedAt !== null
+      ? Date.now() - stopwatch.startedAt + stopwatch.elapsedMs
+      : stopwatch.elapsedMs;
+  const formatStopwatch = (ms: number) => {
+    const total = Math.floor(ms / 1000);
+    const m = Math.floor(total / 60);
+    const sec = total % 60;
+    return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  };
+
   // Per-set Rest Timer state (user-controlled countdown + sound variety + background persistence)
   const [defaultRestSeconds, setDefaultRestSeconds] = useState<number>(() => readStoredRestSeconds(currentUser));
   const [customRestInput, setCustomRestInput] = useState<string>(() => String(readStoredRestSeconds(currentUser)));
@@ -5550,7 +5575,101 @@ export const GymApp: React.FC<GymAppProps> = ({
           );
         })()}
 
-        {/* REST TIMER CONFIG BAR + ACTIVE COUNTDOWN STATUS */}
+        {/* REST TIMER: FLOATING ICON + DOCK (countdown and stopwatch) */}
+        <button
+          type="button"
+          onClick={() => setRestTimerDockOpen(v => !v)}
+          aria-expanded={restTimerDockOpen}
+          aria-label={restTimerDockOpen ? 'Close the rest timer' : 'Open the rest timer'}
+          className={`fixed bottom-20 end-4 z-40 h-12 w-12 rounded-full border shadow-xl inline-flex items-center justify-center cursor-pointer transition-colors ${
+            setRestTimer?.running || stopwatch.running
+              ? 'bg-amber-500 text-black border-amber-300'
+              : 'bg-neutral-900 text-amber-300 border-amber-500/40 hover:bg-neutral-800'
+          }`}
+        >
+          {setRestTimer && !setRestTimer.finished && restTimerMode === 'countdown' ? (
+            <span className="text-xs font-mono font-black tabular-nums">{setRestTimer.remainingSec}</span>
+          ) : stopwatch.running && restTimerMode === 'stopwatch' ? (
+            <span className="text-[10px] font-mono font-black tabular-nums">{formatStopwatch(stopwatchElapsedMs)}</span>
+          ) : (
+            <Timer className="w-5 h-5" />
+          )}
+        </button>
+
+        {restTimerDockOpen && (
+        <div className="fixed inset-x-3 bottom-36 z-40 max-h-[70vh] overflow-y-auto rounded-2xl border border-amber-500/30 bg-neutral-950/97 backdrop-blur p-3 space-y-2.5 shadow-2xl">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setRestTimerMode('countdown')}
+                className={`h-8 px-3 rounded-lg text-xs font-bold border cursor-pointer ${
+                  restTimerMode === 'countdown'
+                    ? 'bg-amber-500/25 border-amber-400/60 text-amber-200'
+                    : 'bg-neutral-900 border-white/10 text-neutral-400'
+                }`}
+              >
+                Countdown
+              </button>
+              <button
+                type="button"
+                onClick={() => setRestTimerMode('stopwatch')}
+                className={`h-8 px-3 rounded-lg text-xs font-bold border cursor-pointer ${
+                  restTimerMode === 'stopwatch'
+                    ? 'bg-amber-500/25 border-amber-400/60 text-amber-200'
+                    : 'bg-neutral-900 border-white/10 text-neutral-400'
+                }`}
+              >
+                Stopwatch
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setRestTimerDockOpen(false)}
+              aria-label="Close the rest timer"
+              className="h-8 w-8 inline-flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {restTimerMode === 'stopwatch' && (
+            <div className="rounded-xl border border-white/10 bg-neutral-900/75 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-2xl font-black font-mono tabular-nums text-amber-200">
+                {formatStopwatch(stopwatchElapsedMs)}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (stopwatch.running) {
+                      setStopwatch(prev => ({
+                        running: false,
+                        startedAt: null,
+                        elapsedMs: prev.startedAt ? Date.now() - prev.startedAt + prev.elapsedMs : prev.elapsedMs,
+                      }));
+                    } else {
+                      setStopwatch(prev => ({ running: true, startedAt: Date.now(), elapsedMs: prev.elapsedMs }));
+                    }
+                  }}
+                  className="h-9 px-3 rounded-lg bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/50 text-amber-100 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {stopwatch.running ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                  {stopwatch.running ? 'Pause' : stopwatchElapsedMs > 0 ? 'Resume' : 'Start'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStopwatch({ running: false, startedAt: null, elapsedMs: 0 })}
+                  aria-label="Reset the stopwatch"
+                  className="h-9 w-9 inline-flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300 cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className={restTimerMode === 'countdown' ? '' : 'hidden'}>
         <div className="rounded-xl border border-white/10 bg-neutral-900/75 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider font-bold text-neutral-300">
@@ -5686,6 +5805,9 @@ export const GymApp: React.FC<GymAppProps> = ({
             </div>
           )}
         </div>
+          </div>
+        </div>
+        )}
 
         {/* EXERCISES LIST */}
         <div className="space-y-3">
