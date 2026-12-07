@@ -1112,10 +1112,11 @@ export const GymApp: React.FC<GymAppProps> = ({
       ? Date.now() - stopwatch.startedAt + stopwatch.elapsedMs
       : stopwatch.elapsedMs;
   const formatStopwatch = (ms: number) => {
-    const total = Math.floor(ms / 1000);
-    const m = Math.floor(total / 60);
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
     const sec = total % 60;
-    return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
   };
 
   // Per-set Rest Timer state (user-controlled countdown + sound variety + background persistence)
@@ -5581,7 +5582,9 @@ export const GymApp: React.FC<GymAppProps> = ({
           onClick={() => setRestTimerDockOpen(v => !v)}
           aria-expanded={restTimerDockOpen}
           aria-label={restTimerDockOpen ? 'Close the rest timer' : 'Open the rest timer'}
-          className={`fixed bottom-20 end-4 z-40 h-12 w-12 rounded-full border shadow-xl inline-flex items-center justify-center cursor-pointer transition-colors ${
+          className={`fixed bottom-20 end-4 z-40 h-12 rounded-full border shadow-xl inline-flex items-center justify-center cursor-pointer transition-colors ${
+            stopwatch.running && restTimerMode === 'stopwatch' ? 'w-auto min-w-12 px-2.5' : 'w-12'
+          } ${
             setRestTimer?.running || stopwatch.running
               ? 'bg-amber-500 text-black border-amber-300'
               : 'bg-neutral-900 text-amber-300 border-amber-500/40 hover:bg-neutral-800'
