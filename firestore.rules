@@ -10,9 +10,10 @@ rules_version = '2';
 // the member UI still reads adminSettings for the favicon, tab visibility and the
 // Telegram config, so this ruleset would blank parts of it.
 //
-// Once the batch-2 code is deployed (public settings doc without the token, member
-// reads only their own account doc, token server-side only), publish this file as
-// the single source of truth.
+// Once the batch-2 code is deployed (members read publicSettings instead of
+// adminSettings, members read only their own account doc, token server-side only),
+// publish this file as the single source of truth. The publicSettings mirror is
+// already being written; the member-side switch is the remaining code change.
 // ============================================================================
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -38,17 +39,31 @@ service cloud.firestore {
     }
 
     // Member accounts hold a password hash, the 2FA secret and backup codes.
-    // A member may read only their own document, and nobody writes these from a
-    // client: the server (admin SDK) is the only writer.
+    // A member may read only their own document. They can still update it, because
+    // the app saves their display name, Telegram chat id, water intake and rest
+    // preferences there, but the secret fields are off limits: password and reset
+    // state are written only by the server, 2FA material only through the 2FA flow.
     match /userAccounts/{userId} {
       allow read: if signedIn() && resource.data.username.lower() == myUsername().lower();
-      allow write: if false;
+      allow update: if signedIn()
+        && resource.data.username.lower() == myUsername().lower()
+        && !request.resource.data.diff(resource.data).affectedKeys()
+             .hasAny(['password', 'passwordResetRequestedAt', 'passwordChangedAt',
+                      'twoFactorSecret', 'twoFactorBackupCodes', 'role']);
+      allow create, delete: if false;
     }
 
-    // Platform settings: admin-only. Members get a separate public document.
+    // Platform settings: admin-only. Members get the mirror document below.
     match /adminSettings/{settingId} {
       allow read: if isAdmin();
       allow write: if false;
+    }
+
+    // Member-readable subset of the settings (favicon, image, dim, auto-logout,
+    // login lockout). No secrets live here. The admin panel writes it on every save.
+    match /publicSettings/{docId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
     }
 
     // Training plans: a member reads and writes only their own.
