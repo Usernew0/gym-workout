@@ -24,6 +24,7 @@ import {
   saveFirestoreActivityLogDocStrict,
   getFirestoreWorkoutPlans,
   saveFirestoreWorkoutPlanDoc,
+  updateFirestoreWorkoutPlanFields,
   sanitizeForFirestore
 } from './firebaseService';
 import {
@@ -511,21 +512,21 @@ export async function cascadeUsernameRename(params: {
 
   const nowIso = new Date().toISOString();
 
-  // 1. Update owned workoutPlans (and createdBy when it matched the old username)
+  // 1. Update owned workoutPlans (and createdBy when it matched the old username).
+  //    Only the renamed fields are written. Rewriting the whole document here would also
+  //    write back the exercises as they were when the plan was read, which can overwrite a
+  //    member's saved edits.
   try {
     const allPlans = await getFirestoreWorkoutPlans();
     for (const plan of allPlans) {
       const ownerMatches = (plan.ownerUsername || '').trim().toLowerCase() === oldLower;
       const creatorMatches = (plan.createdBy || '').trim().toLowerCase() === oldLower;
-      if (ownerMatches || creatorMatches) {
-        await saveWorkoutPlanDoc({
-          ...plan,
-          ...(ownerMatches ? { ownerUsername: cleanNew } : {}),
-          ...(creatorMatches ? { createdBy: cleanNew } : {}),
-          updatedAt: nowIso,
-        });
-        summary.plansUpdated++;
-      }
+      if (!ownerMatches && !creatorMatches) continue;
+      const fields: { ownerUsername?: string; createdBy?: string; updatedAt: string } = { updatedAt: nowIso };
+      if (ownerMatches) fields.ownerUsername = cleanNew;
+      if (creatorMatches) fields.createdBy = cleanNew;
+      await updateFirestoreWorkoutPlanFields(plan.id, fields);
+      summary.plansUpdated++;
     }
   } catch (err) {
     console.warn('cascadeUsernameRename workoutPlans error:', err);
@@ -548,13 +549,15 @@ export async function cascadeUsernameRename(params: {
         return entry;
       });
       if (touched) {
+        // Only the Telegram config is written, and the authorized list is replaced as a whole
+        // array. Sending the rest of the settings document would rewrite fields read earlier.
         await saveAdminSettingDoc({
-          ...tgDoc,
+          id: tgDoc.id,
           telegramConfig: {
             ...tgDoc.telegramConfig,
             authorizedUsers: nextAuthorized,
           },
-        });
+        } as AdminSetting);
         summary.telegramUpdated = true;
       }
     }
@@ -565,10 +568,11 @@ export async function cascadeUsernameRename(params: {
       const oldBgDoc = settingsSource.find(s => s.id === oldBgId);
       if (oldBgDoc && (oldBgDoc.imageUrl || oldBgDoc.dimPercent !== undefined)) {
         await saveAdminSettingDoc({
-          ...oldBgDoc,
           id: newBgId,
+          imageUrl: oldBgDoc.imageUrl,
+          dimPercent: oldBgDoc.dimPercent,
           updatedAt: nowIso,
-        });
+        } as AdminSetting);
         summary.backgroundMigrated = true;
       }
     }

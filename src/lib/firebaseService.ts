@@ -2,6 +2,7 @@ import {
   collection, 
   doc, 
   setDoc, 
+  updateDoc,
   deleteDoc, 
   onSnapshot, 
   query,
@@ -611,6 +612,27 @@ export async function saveFirestoreWorkoutPlanDoc(plan: WorkoutPlan) {
     await setDoc(doc(db, 'workoutPlans', plan.id), sanitizeForFirestore(plan));
   } catch (err) {
     console.warn("Firestore saveWorkoutPlanDoc error:", err);
+    throw err;
+  }
+}
+
+/**
+ * Writes only the named fields on a workout plan.
+ *
+ * Metadata changes such as a username rename must use this, never saveFirestoreWorkoutPlanDoc:
+ * setDoc rewrites the whole document from a snapshot, so a rename would also write back the
+ * exercises as they were when the plan was read and could overwrite a member's edits.
+ */
+export async function updateFirestoreWorkoutPlanFields(
+  planId: string,
+  fields: Partial<Pick<WorkoutPlan, 'ownerUsername' | 'createdBy' | 'updatedAt'>>
+) {
+  const payload = sanitizeForFirestore({ ...fields } as any);
+  if (!Object.keys(payload).length) return;
+  try {
+    await updateDoc(doc(db, 'workoutPlans', planId), payload);
+  } catch (err) {
+    console.warn("Firestore updateWorkoutPlanFields error:", err);
     throw err;
   }
 }
