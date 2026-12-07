@@ -2150,6 +2150,12 @@ export const GymApp: React.FC<GymAppProps> = ({
         totalSec: setRestTimer.totalSec,
         endAtMs,
       });
+      scheduleServiceWorkerRestAlert(
+        endAtMs,
+        `Rest complete (${setRestTimer.totalSec}s)`,
+        `${ex.name} — set ${setNumber} ready`,
+        timerKey
+      );
       return;
     }
 
@@ -2167,12 +2173,19 @@ export const GymApp: React.FC<GymAppProps> = ({
     };
     setSetRestTimer(next);
     scheduleBackendRestTimer({ timerKey, exerciseName: ex.name, setNumber, totalSec, endAtMs });
+    scheduleServiceWorkerRestAlert(
+      endAtMs,
+      `Rest complete (${totalSec}s)`,
+      `${ex.name} — set ${setNumber} ready`,
+      timerKey
+    );
   };
 
   const stopSetRestTimer = () => {
     if (setRestTimer?.timerKey) {
       cancelBackendRestTimer(setRestTimer.timerKey);
     }
+    cancelServiceWorkerRestAlert();
     setSetRestTimer(null);
   };
 
