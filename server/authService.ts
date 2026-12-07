@@ -102,7 +102,7 @@ async function persistRehash(f: Found, plain: string): Promise<void> {
 
 async function issue(f: Found): Promise<Record<string, any>> {
   const token = signToken({ typ: 'session', sub: f.id, u: f.username, role: f.role, src: f.src });
-  const out: Record<string, any> = { success: true, token, username: f.username, role: f.role, id: f.id };
+  const out: Record<string, any> = { success: true, token, username: f.username, role: f.role, id: f.id, accountDocId: f.docId };
   try {
     const admin = await getFirebaseAdmin();
     if (admin) {

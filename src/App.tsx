@@ -12,6 +12,7 @@ import {
 } from './lib/syncService';
 import { apiSession, clearAuthToken, LoginResponse, setAuthToken } from './lib/authClient';
 import { signInFirebase, signOutFirebase } from './lib/firebase';
+import { subscribeToFirestoreOwnUserAccount, subscribeToFirestorePublicSettings } from './lib/firebaseService';
 
 // Resilient dynamic import helper with automatic retry and stale-chunk recovery
 function lazyWithRetry<T extends React.ComponentType<any>>(
@@ -118,6 +119,9 @@ export default function App() {
     const saved = localStorage.getItem('love_app_role');
     return saved === 'admin' ? 'admin' : saved === 'user' ? 'user' : '';
   });
+  // Members read only their own account document, and it cannot be derived from the
+  // username, so the server tells us its id.
+  const [userDocId, setUserDocId] = useState<string>(() => localStorage.getItem('love_app_account_doc_id') || '');
 
   // Session restore: the server validates the signed token (nothing is trusted from localStorage alone).
   useEffect(() => {
@@ -132,6 +136,10 @@ export default function App() {
         const restoredRole = res.role === 'admin' ? 'admin' : 'user';
         localStorage.setItem('love_app_role', restoredRole);
         setUserRole(restoredRole);
+        if (res.accountDocId) {
+          localStorage.setItem('love_app_account_doc_id', res.accountDocId);
+          setUserDocId(res.accountDocId);
+        }
         await signInFirebase(res.firebaseToken);
         setIsLoggedIn(true);
         setCurrentUser(res.username);
@@ -187,8 +195,35 @@ export default function App() {
     }
 
     const timer = setTimeout(() => {
-      unsubUserAccounts = subscribeToUserAccounts((data) => setUserAccounts(data));
-      unsubAdminSettings = subscribeToAdminSettings((data) => setAdminSettings(data));
+      if (userRole === 'admin') {
+        unsubUserAccounts = subscribeToUserAccounts((data) => setUserAccounts(data));
+        unsubAdminSettings = subscribeToAdminSettings((data) => setAdminSettings(data));
+        return;
+      }
+      // Members: their own account document, and the public settings mirror. Neither
+      // carries a password hash, a 2FA secret or the bot token.
+      unsubUserAccounts = subscribeToFirestoreOwnUserAccount(userDocId, (account) => {
+        setUserAccounts(account ? [account] : []);
+      });
+      // Until the mirror document exists, fall back to the full settings document so a
+      // member never ends up reading nothing. The fallback is removed once the mirror is
+      // written and the rules are published.
+      let usedFallback = false;
+      let unsubAdminFallback: (() => void) | null = null;
+      const unsubPublic = subscribeToFirestorePublicSettings((publicSettings) => {
+        if (publicSettings) {
+          setAdminSettings([{ id: 'app', ...(publicSettings as any) } as AdminSetting]);
+          return;
+        }
+        if (!usedFallback) {
+          usedFallback = true;
+          unsubAdminFallback = subscribeToAdminSettings((data) => setAdminSettings(data));
+        }
+      });
+      unsubAdminSettings = () => {
+        unsubPublic();
+        unsubAdminFallback?.();
+      };
     }, 50);
 
     return () => {
@@ -196,7 +231,7 @@ export default function App() {
       unsubUserAccounts();
       unsubAdminSettings();
     };
-  }, [authEpoch, isLoggedIn]);
+  }, [authEpoch, isLoggedIn, userRole, userDocId]);
 
   const handleLoginSuccess = async (username: string, session?: LoginResponse) => {
     setLogoutMessage(null);
@@ -206,6 +241,10 @@ export default function App() {
     const signedInRole = session?.role === 'admin' ? 'admin' : 'user';
     localStorage.setItem('love_app_role', signedInRole);
     setUserRole(signedInRole);
+    if (session?.accountDocId) {
+      localStorage.setItem('love_app_account_doc_id', session.accountDocId);
+      setUserDocId(session.accountDocId);
+    }
     await signInFirebase(session?.firebaseToken);
     setIsLoggedIn(true);
     setCurrentUser(username);

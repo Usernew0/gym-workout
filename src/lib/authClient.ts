@@ -39,6 +39,8 @@ export interface LoginResponse {
   username?: string;
   role?: 'admin' | 'user';
   id?: string;
+  /** Firestore document id of this account, for reading only your own document. */
+  accountDocId?: string;
   firebaseToken?: string;
   requires2FA?: boolean;
   challenge?: string;
