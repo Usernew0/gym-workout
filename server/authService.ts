@@ -148,13 +148,61 @@ async function securityAlert(data: AuthData | null, username: string, action: st
   }
 }
 
+// ---------- login throttle ----------
+// The client already counts failed attempts in localStorage, which anyone can clear.
+// This is the server-side floor: a sliding 15-minute window per account and per IP.
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_FAILURES_PER_ACCOUNT = 10;
+const LOGIN_MAX_FAILURES_PER_IP = 30;
+const THROTTLE_MAX_KEYS = 5000;
+
+/** key -> timestamps of failures inside the current window */
+const loginFailures = new Map<string, number[]>();
+
+function pruneFailures(key: string, now: number): number[] {
+  const kept = (loginFailures.get(key) || []).filter((at) => now - at < LOGIN_WINDOW_MS);
+  if (kept.length) loginFailures.set(key, kept);
+  else loginFailures.delete(key);
+  return kept;
+}
+
+function recordLoginFailure(key: string, now: number) {
+  const kept = pruneFailures(key, now);
+  kept.push(now);
+  loginFailures.set(key, kept);
+  if (loginFailures.size > THROTTLE_MAX_KEYS) {
+    for (const [k, v] of loginFailures) {
+      if (!v.length || now - v[v.length - 1] >= LOGIN_WINDOW_MS) loginFailures.delete(k);
+      if (loginFailures.size <= THROTTLE_MAX_KEYS) break;
+    }
+  }
+}
+
+function clearLoginFailures(...keys: string[]) {
+  keys.forEach((key) => loginFailures.delete(key));
+}
+
+function loginThrottleState(accountKey: string, ipKey: string, now: number) {
+  const account = pruneFailures(accountKey, now);
+  const ip = pruneFailures(ipKey, now);
+  const accountBlocked = account.length >= LOGIN_MAX_FAILURES_PER_ACCOUNT;
+  const ipBlocked = ip.length >= LOGIN_MAX_FAILURES_PER_IP;
+  if (!accountBlocked && !ipBlocked) return null;
+  const relevant = accountBlocked ? account : ip;
+  const oldest = relevant[0] || now;
+  return {
+    scope: accountBlocked ? ('account' as const) : ('ip' as const),
+    retryAfterSeconds: Math.max(1, Math.ceil((LOGIN_WINDOW_MS - (now - oldest)) / 1000)),
+  };
+}
+
 const NOT_CONFIGURED: Result = {
   status: 503,
   json: { success: false, error: 'Server auth is not configured (SESSION_SECRET missing).' },
 };
 const BAD_CREDS: Result = { status: 401, json: { success: false, error: 'Incorrect username or password.' } };
 
-export async function handleLogin(body: any): Promise<Result> {
+export async function handleLogin(body: any, context: { ip?: string } = {}): Promise<Result> {
   if (!isAuthConfigured()) return NOT_CONFIGURED;
   const username = String(body?.username || '').trim();
   const password = typeof body?.password === 'string' ? body.password : '';
@@ -162,6 +210,23 @@ export async function handleLogin(body: any): Promise<Result> {
     return { status: 400, json: { success: false, error: 'Username and password are required.' } };
   }
   const input = norm(username);
+
+  const now = Date.now();
+  const ip = String(context.ip || 'unknown').slice(0, 64);
+  const accountKey = `acct:${input}`;
+  const ipKey = `ip:${ip}`;
+  const throttled = loginThrottleState(accountKey, ipKey, now);
+  if (throttled) {
+    return {
+      status: 429,
+      json: {
+        success: false,
+        error: `Too many failed sign-in attempts. Try again in ${throttled.retryAfterSeconds} seconds.`,
+        retryAfterSeconds: throttled.retryAfterSeconds,
+        throttledBy: throttled.scope,
+      },
+    };
+  }
 
   try {
     const data = await readAuthData();
@@ -182,6 +247,7 @@ export async function handleLogin(body: any): Promise<Result> {
         };
         await createBootstrapAdmin(account);
         found = fromAdminAccount(account);
+        clearLoginFailures(accountKey, ipKey);
         return { status: 200, json: await issue(found) };
       }
     }
@@ -191,6 +257,8 @@ export async function handleLogin(body: any): Promise<Result> {
       : (await verifyStoredPassword(password, 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'), { ok: false, needsRehash: false });
 
     if (!found || !check.ok) {
+      recordLoginFailure(accountKey, now);
+      recordLoginFailure(ipKey, now);
       await securityAlert(data, username, 'security_failed_login', 'Failed login password attempt.');
       return BAD_CREDS;
     }
@@ -202,9 +270,11 @@ export async function handleLogin(body: any): Promise<Result> {
         { typ: '2fa', sub: found.id, u: found.username, role: found.role, src: found.src },
         CHALLENGE_TTL_SECONDS
       );
+      clearLoginFailures(accountKey, ipKey);
       return { status: 200, json: { success: true, requires2FA: true, challenge, username: found.username } };
     }
 
+    clearLoginFailures(accountKey, ipKey);
     await securityAlert(data, found.username, 'security_login_success', 'Login succeeded.');
     const out = await issue(found);
     if (found.role === 'admin' && password === KNOWN_DEFAULT_ADMIN_PASSWORD) out.defaultPassword = true;

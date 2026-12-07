@@ -29,6 +29,7 @@ import {
   AuthClaims,
   canActAs,
   getBearerToken,
+  getClientIp,
   publicError,
   requireAuth,
   verifyToken,
@@ -74,7 +75,7 @@ async function startServer() {
 
   // Auth endpoints (stateless HMAC tokens, scrypt password hashing)
   app.post('/api/auth/login', async (req, res) => {
-    const r = await handleLogin(req.body || {});
+    const r = await handleLogin(req.body || {}, { ip: getClientIp(req) });
     return res.status(r.status).json(r.json);
   });
   app.post('/api/auth/verify-2fa', async (req, res) => {

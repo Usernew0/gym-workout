@@ -85,6 +85,24 @@ export function verifyToken(
   }
 }
 
+/**
+ * Best-effort client IP for throttling only, never for authorization.
+ * Vercel and most proxies put the caller first in x-forwarded-for.
+ */
+export function getClientIp(req: any): string {
+  const headers = req?.headers;
+  let header: any = null;
+  if (headers && typeof headers.get === 'function') {
+    header = headers.get('x-forwarded-for');
+  } else if (headers) {
+    header = headers['x-forwarded-for'] ?? headers['X-Forwarded-For'];
+  }
+  const raw = Array.isArray(header) ? header[0] : header;
+  const forwarded = String(raw || '').split(',')[0].trim();
+  const direct = String(req?.ip || req?.socket?.remoteAddress || '').trim();
+  return (forwarded || direct || 'unknown').slice(0, 64);
+}
+
 export function getBearerToken(req: any): string | null {
   const h = req?.headers?.authorization || req?.headers?.Authorization;
   if (typeof h !== 'string') return null;
