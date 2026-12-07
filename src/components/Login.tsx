@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { Heart, Lock, User, Sparkles, KeyRound, ShieldAlert, ShieldCheck, Dumbbell, Eye, EyeOff } from 'lucide-react';
 import { UserAccount, AdminSetting } from '../types';
 import { getClientIp, isUnusualAccessHour } from '../utils/crypto';
-import { apiLogin, apiVerify2FA, LoginResponse } from '../lib/authClient';
+import { apiLogin, apiRequestPasswordReset, apiVerify2FA, LoginResponse } from '../lib/authClient';
 import { logActivity } from '../lib/syncService';
 import { TwoFactorAuthStep } from './TwoFactorAuthStep';
 
@@ -27,6 +27,13 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [quoteIndex, setQuoteIndex] = useState(0);
+  // Forgotten-password requests. Member accounts have no email on file, so this files a
+  // request the gym owner resolves; it never says whether the username exists.
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotUsername, setForgotUsername] = useState('');
+  const [forgotSending, setForgotSending] = useState(false);
+  const [forgotSent, setForgotSent] = useState(false);
+  const [forgotError, setForgotError] = useState<string | null>(null);
 
   // 2FA pending state
   const [pending2FA, setPending2FA] = useState<TwoFactorPendingAccount | null>(null);
@@ -101,6 +108,20 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
     }
     logActivity(who || 'Unknown User', action, `${detail} (${nextFailed}/${configuredMaxAttempts}). IP: ${ip} | ${timeLabel}`).catch(() => {});
     return false;
+  };
+
+  const handleForgotRequest = async () => {
+    const target = (forgotUsername.trim() || username.trim()).trim();
+    if (!target) {
+      setForgotError('Enter your username.');
+      return;
+    }
+    setForgotSending(true);
+    setForgotError(null);
+    const res = await apiRequestPasswordReset(target);
+    setForgotSending(false);
+    if (res.success) setForgotSent(true);
+    else setForgotError(res.error || 'Could not send the request. Try again.');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -386,6 +407,59 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
                   </>
                 )}
               </button>
+
+              {/* Forgotten password */}
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={() => { setForgotOpen(v => !v); setForgotError(null); }}
+                  aria-expanded={forgotOpen}
+                  className="min-h-11 px-3 text-xs text-neutral-400 hover:text-red-300 underline underline-offset-4 transition-colors"
+                >
+                  Forgot your password?
+                </button>
+              </div>
+
+              {forgotOpen && (
+                <div className="rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2.5">
+                  {forgotSent ? (
+                    <p className="text-xs text-emerald-300 leading-relaxed">
+                      Request sent. The gym will set a new password for you, then you can sign in with it.
+                    </p>
+                  ) : (
+                    <>
+                      <p className="text-xs text-neutral-400 leading-relaxed">
+                        Enter your username. The gym gets a request and sets a new password for you.
+                      </p>
+                      <input
+                        type="text"
+                        id="forgot-username"
+                        name="forgot-username"
+                        autoComplete="username"
+                        autoCapitalize="off"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        enterKeyHint="send"
+                        value={forgotUsername}
+                        onChange={(e) => setForgotUsername(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleForgotRequest(); } }}
+                        placeholder="Your username"
+                        aria-label="Username for the password request"
+                        className="w-full min-h-11 px-3.5 rounded-xl bg-neutral-900 border border-white/15 focus:border-red-500/60 text-white text-sm outline-none placeholder:text-neutral-500"
+                      />
+                      {forgotError && <p className="text-xs text-red-300">{forgotError}</p>}
+                      <button
+                        type="button"
+                        onClick={handleForgotRequest}
+                        disabled={forgotSending}
+                        className="w-full min-h-11 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-neutral-200 transition-colors disabled:opacity-50"
+                      >
+                        {forgotSending ? 'Sending…' : 'Send request'}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
 
             </form>
           )}

@@ -88,3 +88,28 @@ export async function apiSession(newUsername?: string): Promise<LoginResponse> {
     return { success: false, error: 'Could not reach the server.' };
   }
 }
+
+/** Public. Files a "I forgot my password" request the gym owner resolves from the panel. */
+export const apiRequestPasswordReset = (username: string) =>
+  postJson('/api/auth/password-reset-request', { username });
+
+/** Signed-in password change. The server verifies the current password and hashes the new one. */
+export async function apiChangePassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<{ success: boolean; error?: string; message?: string }> {
+  try {
+    const res = await authFetch('/api/auth/change-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    const json = await res.json().catch(() => null);
+    if (json && typeof json === 'object') {
+      return res.ok ? (json as any) : { success: false, error: (json as any).error || 'Could not change the password.' };
+    }
+    return { success: false, error: `Server error (${res.status})` };
+  } catch {
+    return { success: false, error: 'Could not reach the server.' };
+  }
+}
