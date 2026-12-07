@@ -7428,8 +7428,8 @@ export const GymApp: React.FC<GymAppProps> = ({
                 <User className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">Profile Information</h3>
-                <p className="text-[11px] text-neutral-400">Your name &amp; training defaults</p>
+                <h3 className="text-sm font-bold text-white">{t('profile.infoTitle')}</h3>
+                <p className="text-[11px] text-neutral-400">{t('profile.infoSub')}</p>
               </div>
             </div>
 
@@ -7446,24 +7446,24 @@ export const GymApp: React.FC<GymAppProps> = ({
 
             <div className="space-y-3">
               <label className="block space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">Full / Display Name</span>
+                <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">{t('profile.fullName')}</span>
                 <input
                   type="text"
                   value={profileDisplayName}
                   onChange={(e) => setProfileDisplayName(e.target.value)}
-                  placeholder="Enter your name"
+                  placeholder={t('profile.phName')}
                   className="w-full bg-neutral-950 border border-white/15 focus:border-red-500/60 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
                   required
                 />
               </label>
 
               <label className="block space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">Login Username</span>
+                <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">{t('profile.loginUsername')}</span>
                 <input
                   type="text"
                   value={profileUsername}
                   onChange={(e) => setProfileUsername(e.target.value)}
-                  placeholder="Enter login username"
+                  placeholder={t('profile.phUsername')}
                   minLength={2}
                   maxLength={128}
                   className="w-full bg-neutral-950 border border-white/15 focus:border-red-500/60 rounded-xl px-3.5 py-2.5 text-sm text-white font-mono outline-none"
@@ -7476,20 +7476,20 @@ export const GymApp: React.FC<GymAppProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <label className="block space-y-1">
-                  <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">Gender</span>
+                  <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">{t('profile.gender')}</span>
                   <select
                     value={profileGender}
                     onChange={(e) => setProfileGender(e.target.value)}
                     className="w-full bg-neutral-950 border border-white/15 focus:border-red-500/60 rounded-xl px-3 py-2.5 text-xs text-white outline-none"
                   >
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                    <option value="other">Other</option>
+                    <option value="male">{t('profile.male')}</option>
+                    <option value="female">{t('profile.female')}</option>
+                    <option value="other">{t('profile.other')}</option>
                   </select>
                 </label>
 
                 <div className="space-y-1">
-                  <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold block">Default Unit</span>
+                  <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold block">{t('profile.defaultUnit')}</span>
                   <div className="inline-flex rounded-xl bg-neutral-950 border border-white/15 p-1 w-full">
                     {(['kg', 'lbs'] as WeightUnit[]).map((u) => (
                       <button
@@ -7525,8 +7525,8 @@ export const GymApp: React.FC<GymAppProps> = ({
                 <KeyRound className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">Change Password</h3>
-                <p className="text-[11px] text-neutral-400">Verify your old password before setting a new one</p>
+                <h3 className="text-sm font-bold text-white">{t('profile.changePassword')}</h3>
+                <p className="text-[11px] text-neutral-400">{t('profile.changePasswordSub')}</p>
               </div>
             </div>
 
@@ -7543,7 +7543,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
             <div className="space-y-3">
               <label className="block space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">Current (Old) Password</span>
+                <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">{t('profile.oldPassword')}</span>
                 <div className="relative">
                   <input
                     type={showOldPass ? 'text' : 'password'}
@@ -7551,7 +7551,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     name="current-password"
                     value={oldPasswordInput}
                     onChange={(e) => setOldPasswordInput(e.target.value)}
-                    placeholder="Enter current password"
+                    placeholder={t('profile.phCurrent')}
                     autoComplete="current-password"
                     className="w-full bg-neutral-950 border border-white/15 focus:border-amber-500/60 rounded-xl px-3.5 py-2.5 pr-10 text-sm text-white outline-none"
                     required
@@ -7560,7 +7560,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     type="button"
                     onClick={() => setShowOldPass(v => !v)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white cursor-pointer"
-                    aria-label="Toggle old password visibility"
+                    aria-label={t('profile.ariaOld')}
                   >
                     {showOldPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -7568,7 +7568,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               </label>
 
               <label className="block space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">New Password</span>
+                <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">{t('profile.newPassword')}</span>
                 <div className="relative">
                   <input
                     type={showNewPass ? 'text' : 'password'}
@@ -7576,7 +7576,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     name="new-password"
                     value={newPasswordInput}
                     onChange={(e) => setNewPasswordInput(e.target.value)}
-                    placeholder="Minimum 8 characters"
+                    placeholder={t('profile.phNew')}
                     autoComplete="new-password"
                     className="w-full bg-neutral-950 border border-white/15 focus:border-amber-500/60 rounded-xl px-3.5 py-2.5 pr-10 text-sm text-white outline-none"
                     required
@@ -7585,7 +7585,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     type="button"
                     onClick={() => setShowNewPass(v => !v)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white cursor-pointer"
-                    aria-label="Toggle new password visibility"
+                    aria-label={t('profile.ariaNew')}
                   >
                     {showNewPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -7593,7 +7593,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               </label>
 
               <label className="block space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">Confirm New Password</span>
+                <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">{t('profile.confirmPassword')}</span>
                 <div className="relative">
                   <input
                     type={showConfirmPass ? 'text' : 'password'}
@@ -7601,7 +7601,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     name="confirm-password"
                     value={confirmPasswordInput}
                     onChange={(e) => setConfirmPasswordInput(e.target.value)}
-                    placeholder="Re-enter new password"
+                    placeholder={t('profile.phConfirm')}
                     autoComplete="new-password"
                     className="w-full bg-neutral-950 border border-white/15 focus:border-amber-500/60 rounded-xl px-3.5 py-2.5 pr-10 text-sm text-white outline-none"
                     required
@@ -7610,7 +7610,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     type="button"
                     onClick={() => setShowConfirmPass(v => !v)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white cursor-pointer"
-                    aria-label="Toggle confirm password visibility"
+                    aria-label={t('profile.ariaConfirm')}
                   >
                     {showConfirmPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -7636,8 +7636,8 @@ export const GymApp: React.FC<GymAppProps> = ({
                   <Send className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">Telegram Bot &amp; Alerts</h3>
-                  <p className="text-[11px] text-neutral-400">Connect your Telegram account for instant notifications</p>
+                  <h3 className="text-sm font-bold text-white">{t('profile.telegramTitle')}</h3>
+                  <p className="text-[11px] text-neutral-400">{t('profile.telegramSub')}</p>
                 </div>
               </div>
               <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
@@ -7683,12 +7683,12 @@ export const GymApp: React.FC<GymAppProps> = ({
 
             <div className="space-y-3">
               <label className="block space-y-1">
-                <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Telegram Username</span>
+                <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">{t('profile.telegramUsername')}</span>
                 <input
                   type="text"
                   value={tgUsernameInput}
                   onChange={(e) => setTgUsernameInput(e.target.value)}
-                  placeholder="@yourusername"
+                  placeholder={t('profile.phTelegram')}
                   dir="ltr"
                   className="w-full bg-neutral-950 border border-white/15 focus:border-sky-500/60 rounded-xl px-3.5 py-2.5 text-sm text-white font-mono outline-none text-start"
                 />
@@ -7696,7 +7696,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
               <div className="space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Telegram Chat ID</span>
+                  <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">{t('profile.telegramChatId')}</span>
                   <button
                     type="button"
                     disabled={isDetectingTelegram || !isBotTokenReady}
@@ -7719,7 +7719,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               <label className="flex items-center justify-between p-3 rounded-xl bg-neutral-950/70 border border-white/10 cursor-pointer">
                 <div className="flex items-center gap-2 text-xs text-neutral-200">
                   <Bell className="w-4 h-4 text-sky-400" />
-                  <span>Receive Telegram workout &amp; security alerts</span>
+                  <span>{t('profile.telegramAlerts')}</span>
                 </div>
                 <input
                   type="checkbox"
@@ -7760,8 +7760,8 @@ export const GymApp: React.FC<GymAppProps> = ({
                     <ShieldCheck className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-white">Two-Factor Authentication (2FA)</h3>
-                    <p className="text-[11px] text-neutral-400">Protect your login with Google Authenticator or Authy</p>
+                    <h3 className="text-sm font-bold text-white">{t('profile.twoFaTitle')}</h3>
+                    <p className="text-[11px] text-neutral-400">{t('profile.twoFaSub')}</p>
                   </div>
                 </div>
                 <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
@@ -7817,7 +7817,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   <ImageIcon className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">Website Background Image</h3>
+                  <h3 className="text-sm font-bold text-white">{t('profile.bgTitle')}</h3>
                   <p className="text-[11px] text-neutral-400">
                     Customize the website background exclusively for <span className="text-neutral-200 font-mono">@{currentUser}</span>
                   </p>
@@ -7869,7 +7869,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   ) : (
                     <div className="text-center px-4 space-y-1">
                       <ImageIcon className="w-6 h-6 text-neutral-600 mx-auto" />
-                      <p className="text-xs font-semibold text-neutral-400">Default Dark Theme</p>
+                      <p className="text-xs font-semibold text-neutral-400">{t('profile.bgDefault')}</p>
                       <p className="text-[10px] text-neutral-500">Only visible to your account when uploaded</p>
                     </div>
                   )}
@@ -7951,7 +7951,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             type="button"
             onClick={() => setProfileToast(null)}
             className="p-1 rounded-lg hover:bg-white/10 text-neutral-300 hover:text-white cursor-pointer"
-            title="Dismiss notification"
+            title={t('profile.ariaDismiss')}
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -8295,7 +8295,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           <button
             type="button"
             onClick={() => setRestAlertBanner(null)}
-            aria-label="Close rest complete alert"
+            aria-label={t('profile.ariaCloseRest')}
             className="p-1 rounded-lg text-neutral-400 hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
