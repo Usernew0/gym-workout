@@ -482,6 +482,18 @@ function playRestFinishedChime(sound: RestSoundType = 'chime') {
       ctx.resume().catch(() => {});
     }
     const now = ctx.currentTime;
+    // Master chain: every tone runs through one compressor so the alert is loud
+    // on a phone speaker without clipping.
+    const master = ctx.createGain();
+    master.gain.value = 1;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.knee.value = 6;
+    comp.ratio.value = 14;
+    comp.attack.value = 0.003;
+    comp.release.value = 0.25;
+    master.connect(comp);
+    comp.connect(ctx.destination);
 
     const scheduleTone = (
       freq: number,
@@ -500,44 +512,45 @@ function playRestFinishedChime(sound: RestSoundType = 'chime') {
       gain.gain.exponentialRampToValueAtTime(peakGain, startAt + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, endAt);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(master);
       osc.start(startAt);
       osc.stop(endAt + 0.02);
     };
 
     if (sound === 'bell') {
-      // Twin metallic boxing bell strikes
-      [0, 0.24].forEach((offset) => {
-        scheduleTone(1046.5, offset, 0.45, 'triangle', 0.11);
-        scheduleTone(1568, offset, 0.35, 'sine', 0.07);
-        scheduleTone(2093, offset, 0.25, 'sine', 0.045);
+      // Boxing bell: two hard metallic strikes, bright partials, long ring
+      [0, 0.32].forEach((offset) => {
+        scheduleTone(1046.5, offset, 0.7, 'triangle', 0.5);
+        scheduleTone(1568, offset, 0.5, 'sine', 0.34);
+        scheduleTone(2637, offset, 0.3, 'sine', 0.2);
       });
     } else if (sound === 'beep') {
-      // Crisp digital timer beeps
-      scheduleTone(880, 0, 0.11, 'square', 0.045);
-      scheduleTone(880, 0.16, 0.11, 'square', 0.045);
-      scheduleTone(1174.66, 0.32, 0.24, 'triangle', 0.075);
+      // Digital timer: four flat high beeps, unmistakable against a gym track
+      scheduleTone(1000, 0, 0.1, 'square', 0.3);
+      scheduleTone(1000, 0.18, 0.1, 'square', 0.3);
+      scheduleTone(1000, 0.36, 0.1, 'square', 0.3);
+      scheduleTone(1400, 0.54, 0.26, 'square', 0.32);
     } else if (sound === 'gong') {
-      // Deep warm zen gong
-      scheduleTone(220, 0, 1.15, 'sine', 0.12);
-      scheduleTone(330, 0.02, 0.95, 'triangle', 0.055);
-      scheduleTone(440, 0.04, 0.75, 'sine', 0.035);
+      // Deep gong: low fundamental plus a slow fifth, very different from the rest
+      scheduleTone(146.83, 0, 1.6, 'sine', 0.62);
+      scheduleTone(220, 0.03, 1.3, 'triangle', 0.3);
+      scheduleTone(293.66, 0.06, 0.9, 'sine', 0.18);
     } else if (sound === 'fanfare') {
-      // Energetic 4-note triad
-      scheduleTone(523.25, 0, 0.18, 'triangle', 0.08);
-      scheduleTone(659.25, 0.1, 0.18, 'triangle', 0.08);
-      scheduleTone(783.99, 0.2, 0.18, 'triangle', 0.085);
-      scheduleTone(1046.5, 0.3, 0.48, 'triangle', 0.1);
+      // Rising four-note run, brass-like, ends on a held note
+      scheduleTone(523.25, 0, 0.16, 'sawtooth', 0.24);
+      scheduleTone(659.25, 0.14, 0.16, 'sawtooth', 0.26);
+      scheduleTone(783.99, 0.28, 0.16, 'sawtooth', 0.28);
+      scheduleTone(1046.5, 0.42, 0.6, 'sawtooth', 0.32);
     } else {
-      // Default harmonic chime
-      [523.25, 659.25, 783.99].forEach((freq, idx) => {
-        scheduleTone(freq, idx * 0.11, 0.34, 'sine', 0.08);
+      // Harmonic chime: four clean bell-like notes
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+        scheduleTone(freq, idx * 0.12, 0.45, 'sine', 0.42);
       });
     }
 
     setTimeout(() => {
       ctx.close().catch(() => {});
-    }, 1500);
+    }, 2400);
   } catch {
     // ignore Web Audio restriction errors
   }
