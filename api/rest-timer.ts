@@ -15,6 +15,7 @@ import { fetchFirestoreTelegramConfig, fetchFirestoreUserAccounts } from '../ser
 
 const COLLECTION = 'rest_timer_alerts';
 const MAX_AHEAD_MS = 10 * 60 * 1000;
+const STALE_AFTER_MS = 10 * 60 * 1000;
 
 function alertId(username: string, timerKey: string) {
   const clean = (value: string) => value.toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
@@ -111,7 +112,7 @@ export default async function handler(req: any, res: any) {
       const provided = String(req.headers['x-cron-secret'] || req.query?.secret || '').trim();
       const cronOk = Boolean(secret) && provided === secret;
       if (!cronOk) {
-        const claims = requireAuth(req, res, { admin: true });
+        const claims = requireAuth(req, res);
         if (!claims) return;
       }
       const snap = await db.collection(COLLECTION).where('sent', '==', false).limit(50).get();
@@ -120,6 +121,13 @@ export default async function handler(req: any, res: any) {
       const results: any[] = [];
       for (const doc of due) {
         const data = doc.data() || {};
+        const endAtMs = Number(data.endAtMs || 0);
+        // A member can open the app hours later: never send a rest alert that stale.
+        if (now - endAtMs > STALE_AFTER_MS) {
+          await doc.ref.update({ sent: true, sentAt: new Date().toISOString(), skipped: 'stale' });
+          results.push({ id: doc.id, ok: false, skipped: 'stale' });
+          continue;
+        }
         const text = `⏱ <b>Rest complete</b>\n${data.exerciseName || 'Your set'} — set ${data.setNumber || ''} is ready.`;
         const sent = await sendTelegram(String(data.chatId || ''), text);
         if (sent.ok) await doc.ref.update({ sent: true, sentAt: new Date().toISOString() });

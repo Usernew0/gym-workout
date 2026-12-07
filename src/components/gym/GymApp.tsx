@@ -2056,6 +2056,13 @@ export const GymApp: React.FC<GymAppProps> = ({
     }).catch(() => {});
   };
 
+  // Flush any rest alert that is due, so the Telegram message goes out at the
+  // same moment the on-screen alert does. Safe to call with nothing pending.
+  const tickBackendRestTimer = () => {
+    if (!hasTelegramUsernameRef.current) return;
+    authFetch('/api/rest-timer/tick', { method: 'POST' }).catch(() => {});
+  };
+
   const cancelBackendRestTimer = (timerKey?: string) => {
     authFetch('/api/rest-timer/cancel', {
       method: 'POST',
@@ -2068,7 +2075,7 @@ export const GymApp: React.FC<GymAppProps> = ({
   useEffect(() => {
     if (!setRestTimer?.finished) return;
     playRestFinishedChime(restSoundRef.current);
-    cancelBackendRestTimer(setRestTimer.timerKey);
+    tickBackendRestTimer();
     // The page is awake here, so it raises the notification itself; drop the
     // service-worker copy so the member does not get two alerts.
     cancelServiceWorkerRestAlert();
