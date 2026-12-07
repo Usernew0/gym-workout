@@ -1526,12 +1526,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       if (summary.errors.length > 0) {
         setMigrationError(`Database sync notices (${summary.errors.length}): ${summary.errors[0]}`);
       }
+      const prunedNote = summary.pruned.filter(p => p.includes('deleted')).length
+        ? ` Pruned ${summary.pruned.filter(p => p.includes('deleted')).length} Supabase row(s) with no Firestore counterpart.`
+        : '';
       await logActivity(
         'Admin',
         'Database Sync',
-        summary.mode === 'firestore_and_supabase'
+        (summary.mode === 'firestore_and_supabase'
           ? `Synchronized ${summary.userAccountsSynced} users, ${summary.adminSettingsSynced} settings, ${summary.workoutPlansSynced} workouts across Firestore & Supabase.`
-          : `Verified & synced ${summary.userAccountsSynced} users, ${summary.adminSettingsSynced} settings, ${summary.workoutPlansSynced} workouts in Firestore cloud.`
+          : `Verified & synced ${summary.userAccountsSynced} users, ${summary.adminSettingsSynced} settings, ${summary.workoutPlansSynced} workouts in Firestore cloud.`) + prunedNote
       );
       await refreshDbStatus();
       await refreshTableDiagnostics();

@@ -905,6 +905,7 @@ export interface SupabaseSyncSummary {
   firestoreOnline: boolean;
   supabaseConfigured: boolean;
   userAccountsSynced: number;
+  pruned: string[];
   adminSettingsSynced: number;
   workoutPlansSynced: number;
   activityLogsSynced: number;
@@ -925,6 +926,7 @@ export async function syncAllDataToSupabase(seedData?: {
     firestoreOnline: false,
     supabaseConfigured: hasSupabase,
     userAccountsSynced: 0,
+    pruned: [],
     adminSettingsSynced: 0,
     workoutPlansSynced: 0,
     activityLogsSynced: 0,
@@ -1032,6 +1034,43 @@ export async function syncAllDataToSupabase(seedData?: {
       if (res.success) summary.activityLogsSynced++;
       else summary.errors.push(`activity_logs (${log.id}): ${res.error}`);
     }
+
+    // Deleting a member, a plan or a setting removes it from Firestore only, so the
+    // Supabase mirror keeps the row forever. Prune those leftovers, but only for
+    // tables that mirror a Firestore collection, and only when the Firestore read
+    // for that table actually succeeded and returned rows. A denied or failed read
+    // leaves the list empty, and an empty list never prunes anything.
+    const pruneTable = async (table: string, keepIds: string[], label: string) => {
+      const keep = new Set(keepIds.filter(Boolean));
+      if (keep.size === 0) {
+        summary.pruned.push(`${label}: skipped, no Firestore rows read`);
+        return;
+      }
+      let remote: any[] | null = null;
+      if (isSupabaseConfigured && supabase) {
+        const { data } = await supabase.from(table).select('id');
+        remote = data || null;
+      } else {
+        const res = await supabaseSelect(table, { select: 'id' });
+        remote = res.data || null;
+      }
+      if (!remote) {
+        summary.pruned.push(`${label}: skipped, Supabase rows unreadable`);
+        return;
+      }
+      for (const row of remote) {
+        const id = String(row?.id || '');
+        if (!id || keep.has(id)) continue;
+        const del = await supabaseDelete(table, 'id', id);
+        if (del.success) summary.pruned.push(`${label}: deleted ${id}`);
+        else summary.errors.push(`${label} prune (${id}): ${del.error}`);
+      }
+    };
+
+    await pruneTable('user_accounts', users.map(u => String(u.id || '')), 'user_accounts');
+    await pruneTable('profiles', users.map(u => String(u.id || '')), 'profiles');
+    await pruneTable('admin_settings', fsSettings.map(x => String(x.id || '')), 'admin_settings');
+    await pruneTable('workout_plans', fsWorkouts.map(w => String(w.id || '')), 'workout_plans');
   } catch (err: any) {
     summary.errors.push(`Global sync error: ${err?.message || String(err)}`);
   }
