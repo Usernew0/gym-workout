@@ -84,6 +84,12 @@ const ViewLoadingFallback = () => (
 export default function App() {
   // Auth states
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  // A saved session is verified on the server, which takes a moment. Until it answers,
+  // a returning member must not be shown the login form (it used to flash for ~1.2s
+  // before the dashboard appeared). Signed-out visitors skip the wait entirely.
+  const [sessionChecked, setSessionChecked] = useState(
+    () => localStorage.getItem('love_app_is_logged_in') !== 'true'
+  );
   const [currentUser, setCurrentUser] = useState('');
   const [logoutMessage, setLogoutMessage] = useState<string | null>(null);
 
@@ -127,7 +133,10 @@ export default function App() {
   useEffect(() => {
     const checkSession = async () => {
       const savedLogin = localStorage.getItem('love_app_is_logged_in');
-      if (savedLogin !== 'true') return;
+      if (savedLogin !== 'true') {
+        setSessionChecked(true);
+        return;
+      }
 
       const res = await apiSession();
       if (res.success && res.username && res.token) {
@@ -144,6 +153,7 @@ export default function App() {
         setIsLoggedIn(true);
         setCurrentUser(res.username);
         setAuthEpoch((n) => n + 1);
+        setSessionChecked(true);
         return;
       }
 
@@ -154,6 +164,7 @@ export default function App() {
           setIsLoggedIn(true);
           setCurrentUser(saved);
         }
+        setSessionChecked(true);
         return;
       }
 
@@ -165,6 +176,7 @@ export default function App() {
       localStorage.removeItem('love_app_role');
       setUserRole('');
       setLogoutMessage('Session expired. Please sign in again.');
+      setSessionChecked(true);
     };
     checkSession();
 
@@ -277,6 +289,7 @@ export default function App() {
   };
 
   if (!isLoggedIn) {
+    if (!sessionChecked) return <ViewLoadingFallback />;
     return <Login onLoginSuccess={handleLoginSuccess} userAccounts={userAccounts} adminSettings={adminSettings} logoutMessage={logoutMessage} />;
   }
 
