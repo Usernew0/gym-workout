@@ -165,6 +165,14 @@ export default function App() {
     let unsubUserAccounts = () => {};
     let unsubAdminSettings = () => {};
 
+    // Nothing to subscribe to before sign-in: the rules answer a signed-out visitor with
+    // "Missing or insufficient permissions", so these two reads only produced console
+    // errors and two failed round trips on every visit to the login screen.
+    if (!isLoggedIn) {
+      setUserAccounts([]);
+      return;
+    }
+
     const timer = setTimeout(() => {
       unsubUserAccounts = subscribeToUserAccounts((data) => setUserAccounts(data));
       unsubAdminSettings = subscribeToAdminSettings((data) => setAdminSettings(data));
@@ -175,7 +183,7 @@ export default function App() {
       unsubUserAccounts();
       unsubAdminSettings();
     };
-  }, [authEpoch]);
+  }, [authEpoch, isLoggedIn]);
 
   const handleLoginSuccess = async (username: string, session?: LoginResponse) => {
     setLogoutMessage(null);
