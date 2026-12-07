@@ -5342,23 +5342,27 @@ export const GymApp: React.FC<GymAppProps> = ({
                                   Warm-up Sets ({wuSetEntries.length}{targetSetsNum ? ` / Target ${targetSetsNum}` : ''})
                                 </span>
                                 <div className="flex items-center gap-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => adjustWarmupSetCount(plan, selectedWeek, wu, -1)}
-                                    disabled={wuSetEntries.length <= 1}
-                                    aria-label="Remove warm-up set"
-                                    className="h-7 w-7 inline-flex items-center justify-center rounded-md bg-white/5 hover:bg-white/10 disabled:opacity-30 text-neutral-300 cursor-pointer"
-                                  >
-                                    <Minus className="w-3 h-3" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => adjustWarmupSetCount(plan, selectedWeek, wu, 1)}
-                                    aria-label="Add warm-up set"
-                                    className="h-7 w-7 inline-flex items-center justify-center rounded-md bg-white/5 hover:bg-white/10 text-neutral-300 cursor-pointer"
-                                  >
-                                    <Plus className="w-3 h-3" />
-                                  </button>
+                                  {allowModify && worksheetEditPlanId === plan.id && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => adjustWarmupSetCount(plan, selectedWeek, wu, -1)}
+                                        disabled={wuSetEntries.length <= 1}
+                                        aria-label="Remove warm-up set"
+                                        className="h-7 w-7 inline-flex items-center justify-center rounded-md bg-white/5 hover:bg-white/10 disabled:opacity-30 text-neutral-300 cursor-pointer"
+                                      >
+                                        <Minus className="w-3 h-3" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => adjustWarmupSetCount(plan, selectedWeek, wu, 1)}
+                                        aria-label="Add warm-up set"
+                                        className="h-7 w-7 inline-flex items-center justify-center rounded-md bg-white/5 hover:bg-white/10 text-neutral-300 cursor-pointer"
+                                      >
+                                        <Plus className="w-3 h-3" />
+                                      </button>
+                                    </>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={() => saveWarmupSets(plan, selectedWeek, wu)}
@@ -5893,23 +5897,27 @@ export const GymApp: React.FC<GymAppProps> = ({
                             Week {selectedWeek} Sets ({setEntries.length})
                           </span>
                           <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => adjustSetCount(plan, selectedWeek, ex, -1)}
-                              disabled={setEntries.length <= 1}
-                              aria-label="Remove last set"
-                              className="h-8 w-8 inline-flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 disabled:opacity-30 text-neutral-300 cursor-pointer"
-                            >
-                              <Minus className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => adjustSetCount(plan, selectedWeek, ex, 1)}
-                              aria-label="Add set"
-                              className="h-8 w-8 inline-flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300 cursor-pointer"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                            </button>
+                            {allowModify && worksheetEditPlanId === plan.id && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => adjustSetCount(plan, selectedWeek, ex, -1)}
+                                  disabled={setEntries.length <= 1}
+                                  aria-label="Remove last set"
+                                  className="h-8 w-8 inline-flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 disabled:opacity-30 text-neutral-300 cursor-pointer"
+                                >
+                                  <Minus className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => adjustSetCount(plan, selectedWeek, ex, 1)}
+                                  aria-label="Add set"
+                                  className="h-8 w-8 inline-flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300 cursor-pointer"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                </button>
+                              </>
+                            )}
                             <button
                               type="button"
                               onClick={() => saveExerciseSets(plan, selectedWeek, ex)}
