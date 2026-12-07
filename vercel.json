@@ -46,6 +46,10 @@
       "destination": "/api/seo?action=account-delete"
     },
     {
+      "source": "/api/admin/account-list",
+      "destination": "/api/seo?action=account-list"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },
