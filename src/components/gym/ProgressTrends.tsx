@@ -4,6 +4,7 @@ import {
 } from 'recharts';
 import { TrendingUp, BarChart3, Dumbbell } from 'lucide-react';
 import { WorkoutPlan, WeightUnit } from '../../types';
+import { useLang } from '../../lib/lang';
 
 const weekKey = (weekIdx: number) => `w${weekIdx + 1}`;
 const LBS_PER_KG = 2.2046226218;
@@ -38,6 +39,7 @@ const emptyBox = (text: string, hint: string) => (
  * (plan.exerciseLogs / plan.progress), so it works offline and adds no reads.
  */
 export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
+  const { t } = useLang();
   const weeks = Math.max(1, plan.weeks || 1);
   const displayUnit: WeightUnit = plan.defaultWeightUnit || 'kg';
   const fromKg = (kg: number) => (displayUnit === 'lbs' ? kg * LBS_PER_KG : kg);
@@ -131,10 +133,10 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
     <div className="mt-3 space-y-3 border-t border-white/10 pt-3">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {[
-          { label: `Volume (${displayUnit})`, value: totalVolume.toLocaleString() },
-          { label: 'Sets logged', value: String(totalSets) },
-          { label: 'Avg completion', value: `${avgCompletion}%` },
-          { label: 'Best week', value: totalSets > 0 ? `${bestWeek.week} · ${bestWeek.volume.toLocaleString()}` : '—' },
+          { label: `${t('trends.volume')} (${displayUnit})`, value: totalVolume.toLocaleString() },
+          { label: t('trends.setsLogged'), value: String(totalSets) },
+          { label: t('trends.avgCompletion'), value: `${avgCompletion}%` },
+          { label: t('trends.bestWeek'), value: totalSets > 0 ? `${bestWeek.week} · ${bestWeek.volume.toLocaleString()}` : '—' },
         ].map((stat) => (
           <div key={stat.label} className="rounded-xl border border-white/10 bg-neutral-950/70 px-3 py-2">
             <div className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">{stat.label}</div>
@@ -145,10 +147,10 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
 
       <div className="rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
         <h4 className="text-[11px] font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
-          <BarChart3 className="w-3.5 h-3.5 text-red-500" /> Weekly volume ({displayUnit})
+          <BarChart3 className="w-3.5 h-3.5 text-red-500" /> {t('trends.weeklyVolume')} ({displayUnit})
         </h4>
         {loggedWeeks.length === 0 ? (
-          emptyBox('No sets logged yet', 'Log your sets during a workout and the weekly trend builds itself.')
+          emptyBox(t('trends.noSets'), t('trends.noSetsHint'))
         ) : (
           <div className="w-full h-48">
             <ResponsiveContainer width="100%" height="100%">
@@ -158,7 +160,7 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
                 <YAxis stroke="#737373" tick={{ fill: '#a3a3a3', fontSize: 11 }} />
                 <Tooltip
                   contentStyle={tooltipStyle}
-                  formatter={(val: unknown) => [`${val} ${displayUnit}`, 'Volume']}
+                  formatter={(val: unknown) => [`${val} ${displayUnit}`, t('trends.volume')]}
                   labelFormatter={(label) => `Week ${String(label).replace('W', '')}`}
                 />
                 <Bar dataKey="volume" fill="#ef4444" radius={[6, 6, 0, 0]} />
@@ -171,7 +173,7 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
       <div className="rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-[11px] font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
-            <TrendingUp className="w-3.5 h-3.5 text-red-500" /> Top set per week
+            <TrendingUp className="w-3.5 h-3.5 text-red-500" /> {t('trends.topSetPerWeek')}
           </h4>
           {exerciseOptions.length > 0 && (
             <label className="flex items-center gap-1.5">
@@ -192,7 +194,7 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
         </div>
 
         {trendPoints.length === 0 ? (
-          emptyBox('No weight logged for this exercise', 'Log a weight and reps on any set to see it here.')
+          emptyBox(t('trends.noWeight'), t('trends.noWeightHint'))
         ) : (
           <>
             <div className="w-full h-48">
@@ -205,7 +207,7 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
                     contentStyle={tooltipStyle}
                     formatter={(val: unknown, _name, item: any) => [
                       `${val} ${displayUnit}${item?.payload?.reps ? ` × ${item.payload.reps}` : ''}`,
-                      'Top set',
+                      t('trends.topSet'),
                     ]}
                     labelFormatter={(label) => `Week ${String(label).replace('W', '')}`}
                   />
