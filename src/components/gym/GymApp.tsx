@@ -460,6 +460,30 @@ async function triggerBrowserRestNotification(title: string, body: string, tag: 
   }
 }
 
+function scheduleServiceWorkerRestAlert(endAtMs: number, title: string, body: string, tag: string) {
+  try {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.getRegistration().then((reg) => {
+      const target = reg?.active || reg?.waiting || reg?.installing;
+      target?.postMessage({ type: 'SCHEDULE_REST_ALERT', at: endAtMs, title, body, tag });
+    }).catch(() => {});
+  } catch {
+    // notifications are best effort
+  }
+}
+
+function cancelServiceWorkerRestAlert() {
+  try {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.getRegistration().then((reg) => {
+      const target = reg?.active || reg?.waiting || reg?.installing;
+      target?.postMessage({ type: 'CANCEL_REST_ALERT' });
+    }).catch(() => {});
+  } catch {
+    // notifications are best effort
+  }
+}
+
 function playRestFinishedChime(sound: RestSoundType = 'chime') {
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
@@ -2019,6 +2043,9 @@ export const GymApp: React.FC<GymAppProps> = ({
     if (!setRestTimer?.finished) return;
     playRestFinishedChime(restSoundRef.current);
     cancelBackendRestTimer(setRestTimer.timerKey);
+    // The page is awake here, so it raises the notification itself; drop the
+    // service-worker copy so the member does not get two alerts.
+    cancelServiceWorkerRestAlert();
     triggerBrowserRestNotification(
       `Rest Complete (${setRestTimer.totalSec}s)`,
       `${setRestTimer.exerciseName} — Set ${setRestTimer.setNumber} ready!`,
@@ -2097,6 +2124,12 @@ export const GymApp: React.FC<GymAppProps> = ({
         };
         setSetRestTimer(next);
         scheduleBackendRestTimer({ timerKey, exerciseName: ex.name, setNumber, totalSec, endAtMs });
+        scheduleServiceWorkerRestAlert(
+          endAtMs,
+          `Rest complete (${totalSec}s)`,
+          `${ex.name} — set ${setNumber} ready`,
+          timerKey
+        );
         return;
       }
       if (setRestTimer.running) {
@@ -2105,6 +2138,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           : setRestTimer.remainingSec;
         setSetRestTimer({ ...setRestTimer, remainingSec: rem, endAtMs: undefined, running: false, finished: false });
         cancelBackendRestTimer(timerKey);
+        cancelServiceWorkerRestAlert();
         return;
       }
       const endAtMs = now + setRestTimer.remainingSec * 1000;
