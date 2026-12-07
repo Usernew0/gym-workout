@@ -560,7 +560,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
           <div className="text-[11px] text-neutral-400">
             Last restore: {lastRestore.total} document(s) from {lastRestore.snapshotId}.{' '}
             {lastRestore.extraIds.length === 0
-              ? 'Every document in the five tables was in the snapshot; nothing was created after it.'
+              ? 'Every document the snapshot covers was in it; nothing was created after it.'
               : `Left in place because they were not in the snapshot: ${lastRestore.extraIds.join(', ')}.`}
           </div>
         )}
