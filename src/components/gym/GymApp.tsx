@@ -858,7 +858,9 @@ export const GymApp: React.FC<GymAppProps> = ({
   const [exerciseSearchQuery, setExerciseSearchQuery] = useState('');
   const [highlightedExerciseKey, setHighlightedExerciseKey] = useState<string | null>(null);
   const highlightClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [showInstructions, setShowInstructions] = useState(true);
+  // Collapsed by default: a long instruction block pushed the first exercise off the
+  // screen on a phone.
+  const [showInstructions, setShowInstructions] = useState(false);
 
   // Custom Delete Plan Confirmation Modal state
   const [planToDelete, setPlanToDelete] = useState<WorkoutPlan | null>(null);
@@ -5472,7 +5474,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     key={sec}
                     type="button"
                     onClick={() => updateDefaultRestSeconds(sec)}
-                    className={`h-7 px-2 rounded-lg text-xs font-mono tabular-nums font-bold border transition-all cursor-pointer ${
+                    className={`h-11 sm:h-7 px-2.5 sm:px-2 rounded-lg text-xs font-mono tabular-nums font-bold border transition-all cursor-pointer ${
                       activePreset
                         ? 'bg-amber-500/25 border-amber-400/60 text-amber-200'
                         : 'bg-neutral-950 border-white/10 text-neutral-400 hover:text-white'
@@ -5507,7 +5509,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     }
                   }}
                   aria-label="Custom rest seconds"
-                  className="w-14 h-7 bg-neutral-950 border border-white/15 focus:border-amber-500/70 rounded-lg px-1.5 text-xs font-mono tabular-nums text-amber-200 text-center outline-none"
+                  className="w-16 sm:w-14 h-11 sm:h-7 bg-neutral-950 border border-white/15 focus:border-amber-500/70 rounded-lg px-1.5 text-xs font-mono tabular-nums text-amber-200 text-center outline-none"
                 />
                 <span className="text-xs font-mono text-neutral-500">sec</span>
               </div>
@@ -5523,7 +5525,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     playRestFinishedChime(nextSound);
                   }}
                   aria-label="Rest timer notification sound"
-                  className="h-7 bg-neutral-950 border border-white/15 focus:border-amber-500/70 rounded-lg px-2 text-xs text-neutral-200 outline-none cursor-pointer"
+                  className="h-11 sm:h-7 bg-neutral-950 border border-white/15 focus:border-amber-500/70 rounded-lg px-2 text-xs text-neutral-200 outline-none cursor-pointer"
                 >
                   {REST_SOUND_OPTIONS.map(opt => (
                     <option key={opt.id} value={opt.id}>{opt.label}</option>
@@ -5532,7 +5534,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 <button
                   type="button"
                   onClick={() => playRestFinishedChime(restSound)}
-                  className="h-7 px-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-neutral-300 hover:text-white cursor-pointer"
+                  className="h-11 sm:h-7 px-3 sm:px-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-neutral-300 hover:text-white cursor-pointer"
                   title="Preview selected timer sound"
                 >
                   Test
@@ -6149,12 +6151,12 @@ export const GymApp: React.FC<GymAppProps> = ({
                         return (
                           <div className="-ml-9 sm:ml-0 rounded-xl border border-white/10 bg-neutral-950/50 px-3 py-2 space-y-2">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                              <label className="inline-flex min-h-11 -my-1 items-center gap-2 pr-2 cursor-pointer select-none">
                                 <input
                                   type="checkbox"
                                   checked={noteEnabled}
                                   onChange={(e) => toggleExerciseWeekNote(plan, selectedWeek, ex, e.target.checked)}
-                                  className="w-4 h-4 rounded accent-red-500 cursor-pointer"
+                                  className="w-5 h-5 rounded accent-red-500 cursor-pointer"
                                 />
                                 <span className="text-xs font-semibold text-neutral-300">
                                   Note (Week {selectedWeek})
@@ -7782,7 +7784,7 @@ export const GymApp: React.FC<GymAppProps> = ({
       </header>
 
       {/* Content */}
-        <main className="relative z-10 flex-1 overflow-y-auto overscroll-contain">
+        <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]">
           <div className="max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-8">
           {(saveFailure || !isOnline || planSyncState.pendingWrites) && (
             <div className="mb-3">
