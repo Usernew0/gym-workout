@@ -437,10 +437,81 @@ export function subscribeToFirestoreAdminSettings(callback: (data: AdminSetting[
 export async function saveFirestoreAdminSettingDoc(setting: AdminSetting) {
   try {
     await setDoc(doc(db, 'adminSettings', setting.id), sanitizeForFirestore(setting));
+    // Keep the member-readable mirror in step with the admin document.
+    await saveFirestorePublicSettings(setting);
   } catch (err) {
     console.warn("Firestore saveAdminSettingDoc error:", err);
     throw err;
   }
+}
+
+// ==========================================
+// PUBLIC SETTINGS (member-safe subset)
+// ==========================================
+
+/**
+ * The only adminSettings fields a member's screen needs, and none of them are secret.
+ * Everything else in that document (bot token, admin accounts, 2FA secrets, password)
+ * must stay admin-only once the rules are tightened.
+ */
+export const PUBLIC_SETTING_KEYS = [
+  'favicon',
+  'imageUrl',
+  'dimPercent',
+  'autoLogoutEnabled',
+  'autoLogoutMinutes',
+  'loginLockoutSeconds',
+  'loginMaxAttempts',
+] as const;
+
+export function buildPublicSettings(setting: AdminSetting): Record<string, any> {
+  const out: Record<string, any> = { updatedAt: new Date().toISOString() };
+  for (const key of PUBLIC_SETTING_KEYS) {
+    const value = (setting as any)[key];
+    if (value !== undefined) out[key] = value;
+  }
+  return out;
+}
+
+/** Mirrors the member-safe subset into publicSettings/app. Never throws: the admin save must succeed regardless. */
+export async function saveFirestorePublicSettings(setting: AdminSetting): Promise<void> {
+  try {
+    await setDoc(
+      doc(db, 'publicSettings', 'app'),
+      sanitizeForFirestore(buildPublicSettings(setting) as any),
+      { merge: true }
+    );
+  } catch (err) {
+    console.warn('Firestore savePublicSettings error:', err);
+  }
+}
+
+export function subscribeToFirestorePublicSettings(callback: (data: Record<string, any> | null) => void) {
+  return onSnapshot(
+    doc(db, 'publicSettings', 'app'),
+    (snapshot) => callback(snapshot.exists() ? (snapshot.data() as Record<string, any>) : null),
+    (error) => {
+      console.warn('Firestore publicSettings subscription info:', error.message);
+    }
+  );
+}
+
+/** One member's own account document, instead of the whole collection. */
+export function subscribeToFirestoreOwnUserAccount(
+  accountId: string,
+  callback: (data: UserAccount | null) => void
+) {
+  if (!accountId) {
+    callback(null);
+    return () => {};
+  }
+  return onSnapshot(
+    doc(db, 'userAccounts', accountId),
+    (snapshot) => callback(snapshot.exists() ? (snapshot.data() as UserAccount) : null),
+    (error) => {
+      console.warn('Firestore own account subscription info:', error.message);
+    }
+  );
 }
 
 export async function getFirestoreUserAccounts(): Promise<UserAccount[]> {
