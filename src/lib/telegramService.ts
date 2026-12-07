@@ -636,8 +636,9 @@ export async function sendDirectTelegramMessage(
   const cleanToken = botToken.trim();
   const cleanChat = chatId.trim();
 
-  if (!cleanToken || !cleanChat) {
-    return { success: false, error: 'Both Bot Token and Chat ID are required.' };
+  // The server owns the bot token, so only the chat id is required here.
+  if (!cleanChat) {
+    return { success: false, error: 'A Chat ID is required.' };
   }
 
   // 1. Try server proxy endpoint
@@ -689,8 +690,9 @@ export async function sendTelegramDocumentFile(params: {
   const cleanToken = (params.botToken || '').trim();
   const cleanChat = (params.chatId || '').trim();
 
-  if (!cleanToken || !cleanChat) {
-    return { success: false, error: 'Both Bot Token and your personal Telegram Chat ID are required.' };
+  // The server owns the bot token, so only the chat id is required here.
+  if (!cleanChat) {
+    return { success: false, error: 'Save your personal Telegram Chat ID in Profile first.' };
   }
 
   try {

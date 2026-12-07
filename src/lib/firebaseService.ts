@@ -470,6 +470,12 @@ export function buildPublicSettings(setting: AdminSetting): Record<string, any> 
     const value = (setting as any)[key];
     if (value !== undefined) out[key] = value;
   }
+  // Booleans the member screens need to know whether the bot is on. Never the token,
+  // never the chat ids or the whitelist: those identify other members.
+  const tg: any = (setting as any).telegramConfig || {};
+  out.telegramBotConfigured = Boolean(String(tg.botToken || '').trim());
+  out.telegramEnabled = Boolean(tg.enabled);
+  out.telegramNotifyWater = tg.notifyWater !== false;
   return out;
 }
 

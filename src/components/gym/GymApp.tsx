@@ -2920,21 +2920,21 @@ export const GymApp: React.FC<GymAppProps> = ({
     const liveGlasses = waterGlassesRef.current;
     const displayName = resolvedDisplayNameRef.current || currentUser;
 
-    if (!tgCfg.enabled || !tgCfg.botToken.trim()) {
+    if (!telegramEnabledForMembers || !telegramBotReady) {
       if (manual) {
         setWaterAlertNotice({ type: 'error', text: 'Telegram Bot is not enabled in Admin Panel.' });
         setTimeout(() => setWaterAlertNotice(null), 4000);
       }
       return;
     }
-    if (tgCfg.notifyWater === false) {
+    if (!telegramWaterAlertsOn) {
       if (manual) {
         setWaterAlertNotice({ type: 'error', text: 'Water intake alerts are turned off in Admin Panel.' });
         setTimeout(() => setWaterAlertNotice(null), 4000);
       }
       return;
     }
-    if (wlStatus !== 'active') {
+    if (isAdminViewer && wlStatus !== 'active') {
       if (manual) {
         setWaterAlertNotice({ type: 'error', text: 'Your Telegram account must be whitelisted by Admin first.' });
         setTimeout(() => setWaterAlertNotice(null), 4500);
@@ -3222,13 +3222,16 @@ export const GymApp: React.FC<GymAppProps> = ({
   const handleSendSheetToTelegram = async (plan: WorkoutPlan, format: 'pdf' | 'excel') => {
     if (!isOwnPlan(plan) || isSendingSheetToBot || !hasTelegramUsername) return;
     setOpenExportMenu(null);
-    const botToken = activeTelegramConfig.botToken?.trim();
-    if (!botToken) {
-      setExportNotice('Telegram Bot Token is not configured in Admin Panel yet.');
+    if (!telegramBotReady) {
+      setExportNotice('Telegram Bot is not configured in Admin Panel yet.');
       setTimeout(() => setExportNotice(null), 4000);
       return;
     }
-    if (memberWhitelistStatus !== 'active') {
+    // The server owns the token now; the client only names the chat.
+    const botToken = '';
+    // The whitelist lives in the admin document, which members cannot read any more.
+    // The server checks the allowlist on every send, so a member only needs their chat id.
+    if (isAdminViewer && memberWhitelistStatus !== 'active') {
       setExportNotice('Telegram account must be whitelisted by Admin to send sheets to Bot.');
       setTimeout(() => setExportNotice(null), 4500);
       return;
@@ -3661,6 +3664,15 @@ export const GymApp: React.FC<GymAppProps> = ({
   };
 
   const activeTelegramConfig = useMemo(() => getTelegramConfig(adminSettings), [adminSettings]);
+
+  // Members no longer read the settings document (it holds the bot token and the
+  // whitelist with other members' chat ids). publicSettings carries the booleans they
+  // need instead, and the server enforces the real allowlist on every send.
+  const publicTelegram = ((adminSettings && adminSettings[0]) || {}) as any;
+  const isAdminViewer = Boolean(activeTelegramConfig.botToken?.trim());
+  const telegramBotReady = isAdminViewer || Boolean(publicTelegram.telegramBotConfigured);
+  const telegramEnabledForMembers = isAdminViewer ? activeTelegramConfig.enabled : Boolean(publicTelegram.telegramEnabled);
+  const telegramWaterAlertsOn = isAdminViewer ? activeTelegramConfig.notifyWater !== false : publicTelegram.telegramNotifyWater !== false;
 
   const memberWhitelistStatus = useMemo<'active' | 'paused' | 'not_whitelisted'>(() => {
     const cleanBareHandle = tgUsernameInput.trim().replace(/^@/, '').toLowerCase();
