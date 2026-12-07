@@ -87,6 +87,23 @@ export function decryptCredentials<T>(blob: string): T {
   return JSON.parse(plain.toString('utf8')) as T;
 }
 
+/**
+ * A second Firebase project, reached through the modular admin SDK the same way
+ * server/firestoreAdmin.ts does it. The legacy namespaced import does not expose FieldPath here.
+ */
+async function firebaseTargetProject(credentials: FirebaseCredentials, appName: string) {
+  const appMod: any = await import('firebase-admin/app');
+  const fsMod: any = await import('firebase-admin/firestore');
+  const existing = appMod.getApps().find((a: any) => a.name === appName);
+  const app =
+    existing ||
+    appMod.initializeApp(
+      { credential: appMod.cert({ projectId: credentials.projectId, clientEmail: credentials.clientEmail, privateKey: credentials.privateKey }) },
+      appName
+    );
+  return { app, db: fsMod.getFirestore(app), FieldPath: fsMod.FieldPath, deleteApp: appMod.deleteApp };
+}
+
 function cleanId(value: unknown): string {
   const id = String(value || '').trim();
   return /^[A-Za-z0-9_-]{1,128}$/.test(id) ? id : '';
@@ -237,18 +254,13 @@ export async function testTarget(body: any): Promise<Result> {
   } else {
     const creds = loaded.credentials as FirebaseCredentials;
     try {
-      const admin = await import('firebase-admin');
-      const appName = `dbcopy-test-${id}-${Date.now()}`;
-      const app = admin.initializeApp(
-        { credential: admin.credential.cert({ projectId: creds.projectId, clientEmail: creds.clientEmail, privateKey: creds.privateKey }) },
-        appName
-      );
+      const project = await firebaseTargetProject(creds, `dbcopy-test-${id}-${Date.now()}`);
       try {
-        await app.firestore().collection('userAccounts').limit(1).get();
+        await project.db.collection('userAccounts').limit(1).get();
         ok = true;
         message = 'Connected';
       } finally {
-        await app.delete().catch(() => {});
+        await project.deleteApp(project.app).catch(() => {});
       }
     } catch (err: any) {
       message = `Could not reach the project: ${String(err?.message || err).slice(0, 120)}`;
@@ -358,14 +370,7 @@ export async function runDryRun(body: any): Promise<Result> {
   const targetKind: TargetKind | null = target ? (target.doc.kind as TargetKind) : null;
   const firebaseApp =
     target && targetKind === 'firebase'
-      ? await (async () => {
-          const admin = await import('firebase-admin');
-          const creds = target.credentials as FirebaseCredentials;
-          return admin.initializeApp(
-            { credential: admin.credential.cert({ projectId: creds.projectId, clientEmail: creds.clientEmail, privateKey: creds.privateKey }) },
-            `dbcopy-dry-${id}-${Date.now()}`
-          );
-        })()
+      ? await firebaseTargetProject(target.credentials as FirebaseCredentials, `dbcopy-dry-${id}-${Date.now()}`)
       : null;
 
   const plans: TablePlan[] = [];
@@ -402,7 +407,7 @@ export async function runDryRun(body: any): Promise<Result> {
           targetIds = supabaseRead?.ids || [];
           if (supabaseRead?.error) { targetReadFailed = true; note = supabaseRead.error; }
         } else {
-          const t = await readFirestoreIds(firebaseApp!.firestore(), map.firestore);
+          const t = await readFirestoreIds(firebaseApp!.db, map.firestore);
           targetIds = t.ids;
           if (t.error) { targetReadFailed = true; note = t.error; }
         }
@@ -413,7 +418,7 @@ export async function runDryRun(body: any): Promise<Result> {
           sourceIds = supabaseRead?.ids || [];
           if (supabaseRead?.error) { targetReadFailed = true; note = supabaseRead.error; }
         } else {
-          const t = await readFirestoreIds(firebaseApp!.firestore(), map.firestore);
+          const t = await readFirestoreIds(firebaseApp!.db, map.firestore);
           sourceIds = t.ids;
           if (t.error) { targetReadFailed = true; note = t.error; }
         }
@@ -442,7 +447,7 @@ export async function runDryRun(body: any): Promise<Result> {
       });
     }
   } finally {
-    if (firebaseApp) await firebaseApp.delete().catch(() => {});
+    if (firebaseApp) await firebaseApp.deleteApp(firebaseApp.app).catch(() => {});
   }
 
   const totals = plans.reduce(
@@ -556,8 +561,6 @@ export async function runCopyStep(body: any): Promise<Result> {
   if ('error' in loaded) return { status: loaded.status, json: { success: false, error: loaded.error } };
   const targetKind = loaded.doc.kind as TargetKind;
   const creds = loaded.credentials;
-  const admin = await import('firebase-admin');
-  const fieldPath = admin.firestore.FieldPath;
 
   let run: any = null;
   if (runId) {
@@ -601,20 +604,10 @@ export async function runCopyStep(body: any): Promise<Result> {
     }
   }
 
-  const runAppName = `dbcopy-run-${run.id}`;
-  let runApp: any = null;
-  const getRunApp = async () => {
-    if (runApp) return runApp;
-    try {
-      runApp = admin.app(runAppName);
-    } catch {
-      const fc = creds as FirebaseCredentials;
-      runApp = admin.initializeApp(
-        { credential: admin.credential.cert({ projectId: fc.projectId, clientEmail: fc.clientEmail, privateKey: fc.privateKey }) },
-        runAppName
-      );
-    }
-    return runApp;
+  let runProject: any = null;
+  const getRunProject = async () => {
+    if (!runProject) runProject = await firebaseTargetProject(creds as FirebaseCredentials, `dbcopy-run-${run.id}`);
+    return runProject;
   };
 
   let processed = 0;
@@ -644,8 +637,8 @@ export async function runCopyStep(body: any): Promise<Result> {
           }
           return 'written';
         }
-        const app = await getRunApp();
-        const ref = app.firestore().collection(map.firestore).doc(docId);
+        const project = await getRunProject();
+        const ref = project.db.collection(map.firestore).doc(docId);
         if (mode === 'skip') {
           const existing = await ref.get();
           if (existing.exists) return 'skipped';
@@ -671,7 +664,8 @@ export async function runCopyStep(body: any): Promise<Result> {
   const readBatch = async (table: CopyTable, cursor: string | null, take: number): Promise<Array<{ id: string; payload: any }>> => {
     const map = TABLE_MAP[table];
     if (direction === 'to_target') {
-      const base = db.collection(map.firestore).orderBy(fieldPath.documentId());
+      const project = await getRunProject();
+      const base = db.collection(map.firestore).orderBy(project.FieldPath.documentId());
       const query = cursor ? base.startAfter(cursor).limit(take) : base.limit(take);
       const snap = await query.get();
       return snap.docs.map((d: any) => ({ id: d.id, payload: d.data() || {} }));
@@ -688,8 +682,8 @@ export async function runCopyStep(body: any): Promise<Result> {
         .map((r: any) => ({ id: String(r.id ?? ''), payload: r }))
         .filter((r: { id: string }) => Boolean(r.id));
     }
-    const app = await getRunApp();
-    const base = app.firestore().collection(map.firestore).orderBy(fieldPath.documentId());
+    const project = await getRunProject();
+    const base = project.db.collection(map.firestore).orderBy(project.FieldPath.documentId());
     const query = cursor ? base.startAfter(cursor).limit(take) : base.limit(take);
     const snap = await query.get();
     return snap.docs.map((d: any) => ({ id: d.id, payload: d.data() || {} }));
@@ -738,9 +732,9 @@ export async function runCopyStep(body: any): Promise<Result> {
   run.errors = errors.slice(-40);
   run.updatedAt = new Date().toISOString();
   await db.collection(RUN_COLLECTION).doc(run.id).set(run, { merge: true });
-  if (finished && runApp) {
+  if (finished && runProject) {
     try {
-      await runApp.delete();
+      await runProject.deleteApp(runProject.app);
     } catch {
       // nothing to clean up
     }
