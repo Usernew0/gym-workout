@@ -24,6 +24,7 @@ import {
   subscribeToWorkoutPlans,
   onWorkoutPlansSyncState,
   saveWorkoutPlanDoc,
+  setExerciseCompletion,
   deleteWorkoutPlanDoc,
   mergeUpdatedWorksheetIntoPlan,
   planHasRpeColumn,
@@ -3119,18 +3120,15 @@ export const GymApp: React.FC<GymAppProps> = ({
       manuallyUncheckedRef.current.delete(dKey);
       manuallyCheckedRef.current.add(dKey);
     }
-    const updated = wasChecked
-      ? current.filter((id) => id !== exerciseId)
-      : [...current, exerciseId];
-    const next: WorkoutPlan = { ...plan, progress: { ...(plan.progress || {}), [key]: updated } };
-    saveWorkoutPlanDoc(next)
+    // Transaction on this week only, so a tick in another tab is merged, not erased.
+    setExerciseCompletion(plan.id, key, exerciseId, !wasChecked)
       .then(() => setSaveFailure(null))
       .catch((err) => {
         console.warn('Failed to save progress to Firestore:', err);
         setSaveFailure({
           message: 'That tick was not saved.',
           retry: () => {
-            saveWorkoutPlanDoc(next)
+            setExerciseCompletion(plan.id, key, exerciseId, !wasChecked)
               .then(() => setSaveFailure(null))
               .catch((retryErr) => console.warn('Retry failed for the progress save:', retryErr));
           },

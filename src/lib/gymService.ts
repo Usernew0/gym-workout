@@ -4,7 +4,7 @@
  * to Firestore with no local cache.
  */
 
-import { collection, doc, onSnapshot, setDoc, deleteDoc } from 'firebase/firestore';
+import { collection, doc, onSnapshot, setDoc, deleteDoc, runTransaction, updateDoc } from 'firebase/firestore';
 import { db } from './firebase.js';
 import { sanitizeForFirestore, handleFirestoreError, OperationType } from './firebaseService.js';
 import {
@@ -96,6 +96,67 @@ export async function saveWorkoutPlanDoc(plan: WorkoutPlan): Promise<void> {
     }
   } catch (err) {
     console.warn('Optional Supabase workout_plans mirror warning:', err);
+  }
+}
+
+/**
+ * Concurrency-safe writes for the two things members change while training.
+ *
+ * A full-document save (`saveWorkoutPlanDoc`) rewrites everything, so a second tab
+ * or phone that saves afterwards erases what the first one logged. These helpers
+ * touch only the field they own, so two devices logging different exercises or
+ * weeks merge instead of overwriting each other.
+ */
+export async function saveExerciseLogEntry(
+  planId: string,
+  weekKeyValue: string,
+  exerciseId: string,
+  entry: ExerciseLogEntry,
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'workoutPlans', planId), {
+      [`exerciseLogs.${weekKeyValue}.${exerciseId}`]: sanitizeForFirestore(entry),
+      updatedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `workoutPlans/${planId}`);
+    throw err;
+  }
+}
+
+/**
+ * Tick or untick one exercise inside a transaction, so a concurrent tick of a
+ * different exercise in another tab is merged rather than lost. Returns the
+ * week's completed exercise ids after the write.
+ */
+export async function setExerciseCompletion(
+  planId: string,
+  weekKeyValue: string,
+  exerciseId: string,
+  done: boolean,
+): Promise<string[]> {
+  const ref = doc(db, 'workoutPlans', planId);
+  try {
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      const data: any = snap.data() || {};
+      const current: string[] = Array.isArray(data?.progress?.[weekKeyValue])
+        ? data.progress[weekKeyValue]
+        : [];
+      const next = done
+        ? current.includes(exerciseId)
+          ? current
+          : [...current, exerciseId]
+        : current.filter((id) => id !== exerciseId);
+      tx.update(ref, {
+        [`progress.${weekKeyValue}`]: next,
+        updatedAt: new Date().toISOString(),
+      });
+      return next;
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `workoutPlans/${planId}`);
+    throw err;
   }
 }
 
