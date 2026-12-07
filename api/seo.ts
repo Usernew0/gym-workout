@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { publicError, requireAuth } from '../server/security.js';
 import { getAdminDb } from '../server/firestoreAdmin.js';
-import { listTargets, saveTarget, deleteTarget, testTarget, runDryRun, runCopyStep, listSnapshots, restoreSnapshotStep, cleanupCopyData, deleteRun, listRuns, createSnapshot } from '../server/dbCopy.js';
+import { listTargets, saveTarget, deleteTarget, testTarget, runDryRun, runCopyStep, listSnapshots, restoreSnapshotStep, cleanupCopyData, deleteRun, listRuns, createSnapshot, deleteSnapshot } from '../server/dbCopy.js';
 
 /**
  * SEO settings and the HTML shell.
@@ -286,6 +286,12 @@ export default async function handler(req: any, res: any) {
 
     if (action === 'dbcopy-snapshot-list') {
       const result = await listSnapshots();
+      return res.status(result.status).json(result.json);
+    }
+
+    // Delete one snapshot's stored documents. The five tables are not touched.
+    if (action === 'dbcopy-snapshot-delete') {
+      const result = await deleteSnapshot(req.body || {});
       return res.status(result.status).json(result.json);
     }
 

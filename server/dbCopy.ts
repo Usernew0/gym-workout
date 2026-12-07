@@ -764,6 +764,25 @@ export async function runCopyStep(body: any): Promise<Result> {
 
 const RUN_RETENTION_DAYS = 7;
 
+/** Deletes one snapshot's stored documents. Nothing in the five tables is touched. */
+export async function deleteSnapshot(body: any): Promise<Result> {
+  const db = await getAdminDb();
+  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
+  const snapshotId = String(body?.snapshotId || '').trim();
+  if (!/^snap_[0-9]+$/.test(snapshotId)) return { status: 400, json: { success: false, error: 'A valid snapshotId is required' } };
+  if (String(body?.confirm || '') !== 'delete-snapshot') {
+    return { status: 400, json: { success: false, error: 'Deleting a snapshot needs explicit confirmation: send confirm="delete-snapshot".' } };
+  }
+  const snap = await db.collection(SNAPSHOT_COLLECTION).where('snapshotId', '==', snapshotId).get();
+  if (snap.empty) return { status: 404, json: { success: false, error: 'Snapshot not found' } };
+  let deleted = 0;
+  for (const doc of snap.docs) {
+    await doc.ref.delete();
+    deleted++;
+  }
+  return { status: 200, json: { success: true, snapshotId, deleted } };
+}
+
 export async function listSnapshots(): Promise<Result> {
   const db = await getAdminDb();
   if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };

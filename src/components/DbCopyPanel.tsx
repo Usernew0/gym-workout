@@ -250,6 +250,17 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
     }
   };
 
+  const handleDeleteSnapshot = async (snapshotId: string) => {
+    if (!requireArm(`snapshot:${snapshotId}`, `Click again to delete the stored copy ${snapshotId}. No document in any table is touched.`)) return;
+    try {
+      const json = await call('dbcopy-snapshot-delete', { snapshotId, confirm: 'delete-snapshot' });
+      showToast('success', `Deleted snapshot ${snapshotId} (${json.deleted} stored document(s)).`);
+      await refreshOps();
+    } catch (err: any) {
+      showToast('error', String(err?.message || err));
+    }
+  };
+
   const handleRestore = async (snapshotId: string) => {
     const ok = requireArm(
       `restore:${snapshotId}`,
@@ -584,6 +595,13 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
                 : armed === `restore:${s.snapshotId}`
                   ? 'Confirm restore'
                   : 'Restore this snapshot'}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDeleteSnapshot(s.snapshotId)}
+              className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-rose-900/30 text-rose-300 hover:bg-rose-950/30 cursor-pointer"
+            >
+              {armed === `snapshot:${s.snapshotId}` ? 'Confirm delete snapshot' : 'Delete snapshot'}
             </button>
           </div>
         ))}
