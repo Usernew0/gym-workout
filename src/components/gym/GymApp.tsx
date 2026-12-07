@@ -4925,6 +4925,8 @@ export const GymApp: React.FC<GymAppProps> = ({
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all inline-flex items-center gap-1.5 cursor-pointer ${
                       selectedWeek === w
                         ? 'bg-red-600 text-white border-red-400'
+                        : complete
+                        ? 'bg-emerald-600/20 text-emerald-100 border-emerald-400/50 hover:border-emerald-300/70'
                         : 'bg-neutral-900 text-neutral-300 border-white/10 hover:border-red-500/40'
                     }`}
                   >
