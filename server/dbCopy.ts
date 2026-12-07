@@ -824,12 +824,32 @@ export async function restoreSnapshotStep(body: any): Promise<Result> {
     }
   }
 
+  // Nothing is deleted. When the restore finishes, report the documents that exist now but were
+  // never in the snapshot, listed by id, so the difference is visible instead of hidden.
+  let notInSnapshot: Record<string, string[]> | null = null;
+  if (remaining.length <= batch.length) {
+    notInSnapshot = {};
+    const byCollection = new Map<string, Set<string>>();
+    docs.forEach((d: any) => {
+      const collection = String(d.data.collection);
+      if (!byCollection.has(collection)) byCollection.set(collection, new Set());
+      byCollection.get(collection)!.add(String(d.data.docId));
+    });
+    for (const [collection, ids] of byCollection) {
+      const live = await db.collection(collection).get();
+      const extras = live.docs.map((x: any) => x.id).filter((id: string) => !ids.has(id));
+      if (extras.length) notInSnapshot[collection] = extras;
+    }
+  }
+
   return {
     status: 200,
     json: {
       success: errors.length === 0,
       snapshotId,
       written,
+      notInSnapshot,
+      note: 'Restore never deletes. Documents created after the snapshot are left in place and listed in notInSnapshot.',
       failed: errors.length,
       errors: errors.slice(0, 20),
       cursor: lastCursor,
