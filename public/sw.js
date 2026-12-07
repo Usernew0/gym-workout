@@ -13,8 +13,8 @@ self.addEventListener('message', (event) => {
     const title = String(data.title || 'Gym Workout Alert');
     const options = {
       body: String(data.body || ''),
-      icon: '/favicon.ico',
-      badge: '/favicon.ico',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
       tag: String(data.tag || 'gym-workout-alert'),
       renotify: true,
       requireInteraction: Boolean(data.requireInteraction),
