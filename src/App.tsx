@@ -111,6 +111,14 @@ export default function App() {
 
   const [authEpoch, setAuthEpoch] = useState(0);
 
+  // The role decides which settings document the app may read: admins get
+  // adminSettings, members get publicSettings. Kept here so the subscription effect
+  // can branch on it. Nothing reads it yet.
+  const [userRole, setUserRole] = useState<'admin' | 'user' | ''>(() => {
+    const saved = localStorage.getItem('love_app_role');
+    return saved === 'admin' ? 'admin' : saved === 'user' ? 'user' : '';
+  });
+
   // Session restore: the server validates the signed token (nothing is trusted from localStorage alone).
   useEffect(() => {
     const checkSession = async () => {
@@ -121,6 +129,9 @@ export default function App() {
       if (res.success && res.username && res.token) {
         setAuthToken(res.token);
         localStorage.setItem('love_app_username', res.username);
+        const restoredRole = res.role === 'admin' ? 'admin' : 'user';
+        localStorage.setItem('love_app_role', restoredRole);
+        setUserRole(restoredRole);
         await signInFirebase(res.firebaseToken);
         setIsLoggedIn(true);
         setCurrentUser(res.username);
@@ -143,6 +154,8 @@ export default function App() {
       clearAuthToken();
       localStorage.removeItem('love_app_is_logged_in');
       localStorage.removeItem('love_app_username');
+      localStorage.removeItem('love_app_role');
+      setUserRole('');
       setLogoutMessage('Session expired. Please sign in again.');
     };
     checkSession();
@@ -190,6 +203,9 @@ export default function App() {
     if (session?.token) setAuthToken(session.token);
     localStorage.setItem('love_app_is_logged_in', 'true');
     localStorage.setItem('love_app_username', username);
+    const signedInRole = session?.role === 'admin' ? 'admin' : 'user';
+    localStorage.setItem('love_app_role', signedInRole);
+    setUserRole(signedInRole);
     await signInFirebase(session?.firebaseToken);
     setIsLoggedIn(true);
     setCurrentUser(username);
