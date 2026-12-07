@@ -50,6 +50,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
   const [runs, setRuns] = useState<any[]>([]);
   const [cleaning, setCleaning] = useState(false);
   const [restoring, setRestoring] = useState<string | null>(null);
+  const [takingSnapshot, setTakingSnapshot] = useState(false);
 
   const call = useCallback(async (action: string, body: any) => {
     const res = await authFetch(`/api/seo?action=${action}`, {
@@ -188,6 +189,21 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
   useEffect(() => {
     void refreshOps();
   }, [refreshOps]);
+
+  const handleTakeSnapshot = async () => {
+    const ok = window.confirm('Snapshot the five tables now? Nothing is copied; this only writes a restorable copy.');
+    if (!ok) return;
+    setTakingSnapshot(true);
+    try {
+      const json = await call('dbcopy-snapshot-create', { confirm: 'take-snapshot' });
+      showToast('success', `Snapshot ${json.snapshotId} taken: ${json.documents} documents, kept ${json.ttlDays} days.`);
+      await refreshOps();
+    } catch (err: any) {
+      showToast('error', String(err?.message || err));
+    } finally {
+      setTakingSnapshot(false);
+    }
+  };
 
   const handleCleanup = async () => {
     setCleaning(true);
@@ -487,6 +503,14 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
           <div className="flex items-center gap-3">
             <button type="button" onClick={refreshOps} className="text-[11px] text-neutral-400 hover:text-white cursor-pointer">
               Refresh
+            </button>
+            <button
+              type="button"
+              onClick={handleTakeSnapshot}
+              disabled={takingSnapshot}
+              className="text-[11px] text-emerald-300 hover:text-emerald-200 disabled:opacity-40 cursor-pointer"
+            >
+              {takingSnapshot ? 'Snapshotting…' : 'Take snapshot now'}
             </button>
             <button
               type="button"
