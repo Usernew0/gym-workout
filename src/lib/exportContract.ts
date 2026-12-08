@@ -210,3 +210,32 @@ export function weekRowColumns(shape: ExportShape): ExportColumn[] {
   if (shape.hasRir) cols.push(base('rirAvg', 'RIR Avg', 'متوسط RIR', 16, 'center'));
   return cols;
 }
+
+/**
+ * The printable day table: one row per exercise, in the sheet's order, with the same column
+ * names as the plan sheet. Weeks are collapsed into a single cell per exercise so the table
+ * still fits a page.
+ */
+export function dayTableColumns(shape: ExportShape): ExportColumn[] {
+  const cols: ExportColumn[] = [
+    base('index', '#', '#', 8, 'center'),
+    base('exercise', 'Exercise', 'التمرين', 30),
+    base('sets', 'Sets', 'المجموعات', 10, 'center'),
+    base('reps', 'Reps', 'التكرارات', 12, 'center'),
+  ];
+  if (shape.hasRpe) cols.push(base('targetRpe', 'Target RPE', 'RPE المستهدف', 12, 'center'));
+  if (shape.hasRir) cols.push(base('targetRir', 'Target RIR', 'RIR المستهدف', 12, 'center'));
+  cols.push(
+    base('notes', 'Coach Notes', 'ملاحظات المدرب', 40),
+    base('weeks', 'Weekly Logs', 'سجل الأسابيع', 90),
+  );
+  return cols;
+}
+
+/** One-line legend printed under a day table, built from the same column list. */
+export function dayTableLegend(shape: ExportShape, lang: 'en' | 'ar' = 'en'): string {
+  const cols = dayTableColumns(shape).map((c) => (lang === 'ar' ? c.ar : c.en));
+  return lang === 'ar'
+    ? `الأعمدة: ${cols.join(' · ')} — كل سطر في سجل الأسابيع هو أسبوع: الوزن × التكرار (RPE/RIR).`
+    : `Columns: ${cols.join(' · ')} — each line in Weekly Logs is one week: weight x reps (RPE/RIR).`;
+}

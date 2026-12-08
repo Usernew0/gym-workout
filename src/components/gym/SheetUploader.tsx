@@ -174,7 +174,9 @@ const BASE_COLUMN_ROLE_OPTIONS: Array<{ value: ManualColumnMappingRole; label: s
 ];
 
 function buildColumnRoleOptions(maxWeeks: number): Array<{ value: ManualColumnMappingRole; label: string }> {
-  const limit = Math.min(52, Math.max(8, maxWeeks));
+  // Only offer weeks this sheet (or the plan being updated) actually has, so a long plan
+  // does not turn the mapping dropdown into hundreds of entries.
+  const limit = Math.min(52, Math.max(2, maxWeeks));
   const weekOpts: Array<{ value: ManualColumnMappingRole; label: string }> = [];
   for (let w = 2; w <= limit; w++) {
     weekOpts.push(
@@ -1943,7 +1945,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                   </thead>
                   <tbody className="divide-y divide-white/5">
                     {(() => {
-                      const roleOptions = buildColumnRoleOptions(Math.max(weeks, activeSheet.detectedDataWeeks || 0, 8));
+                      const roleOptions = buildColumnRoleOptions(Math.max(weeks, activeSheet.detectedDataWeeks || 0, 2));
                       return activeSheet.detectedColumns.map((col) => {
                         const assigned = activeSheet.columnAssignments[col.colIdx] ?? col.assignedRole;
                         const hasOption = roleOptions.some(o => o.value === assigned);
