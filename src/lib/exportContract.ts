@@ -1,0 +1,171 @@
+/**
+ * One column contract for every export the app produces.
+ *
+ * The XLSX writer and the PDF writer both read this module, so a column can never exist in
+ * one format and be missing from the other. The English headers are the same names the sheet
+ * parser recognizes on re-import, which keeps the export -> edit -> re-import loop working.
+ */
+
+export type ExportSectionId = 'plan' | 'setsLog' | 'warmups' | 'notes' | 'analytics';
+
+export interface ExportColumn {
+  /** Stable key the writers use to pull a cell value. */
+  key: string;
+  /** English header: identical in XLSX and PDF, and recognized by the importer. */
+  en: string;
+  /** Arabic header, used when the export language is Arabic. */
+  ar: string;
+  width?: number;
+  align?: 'left' | 'center' | 'right';
+}
+
+export interface ExportShape {
+  weeks: number;
+  unit: string;
+  hasRpe: boolean;
+  hasRir: boolean;
+  hasPrevious?: boolean;
+}
+
+const base = (key: string, en: string, ar: string, width = 14, align: ExportColumn['align'] = 'left'): ExportColumn =>
+  ({ key, en, ar, width, align });
+
+export function planFixedColumns(shape: ExportShape): ExportColumn[] {
+  const cols: ExportColumn[] = [
+    base('index', '#', '#', 5, 'center'),
+    base('day', 'Day', 'اليوم', 18),
+    base('type', 'Type', 'النوع', 12, 'center'),
+    base('exercise', 'Exercise', 'التمرين', 30),
+    base('sets', 'Sets', 'المجموعات', 8, 'center'),
+    base('reps', 'Reps', 'التكرارات', 10, 'center'),
+  ];
+  if (shape.hasRpe) cols.push(base('targetRpe', 'Target RPE', 'RPE المستهدف', 11, 'center'));
+  if (shape.hasRir) cols.push(base('targetRir', 'Target RIR', 'RIR المستهدف', 11, 'center'));
+  cols.push(base('notes', 'Coach Notes', 'ملاحظات المدرب', 28));
+  cols.push(base('video', 'Video', 'الفيديو', 22));
+  if (shape.hasPrevious) cols.push(base('previous', 'Previous', 'السابق', 16));
+  return cols;
+}
+
+export function planWeekColumns(week: number, shape: ExportShape): ExportColumn[] {
+  const cols: ExportColumn[] = [
+    base(`w${week}.done`, `Week ${week} Done`, `الأسبوع ${week} تم`, 11, 'center'),
+    base(`w${week}.weight`, `Week ${week} Weight (${shape.unit})`, `الأسبوع ${week} الوزن (${shape.unit})`, 13, 'center'),
+    base(`w${week}.reps`, `Week ${week} Reps`, `الأسبوع ${week} التكرارات`, 11, 'center'),
+  ];
+  if (shape.hasRpe) cols.push(base(`w${week}.rpe`, `Week ${week} RPE`, `الأسبوع ${week} RPE`, 10, 'center'));
+  if (shape.hasRir) cols.push(base(`w${week}.rir`, `Week ${week} RIR`, `الأسبوع ${week} RIR`, 10, 'center'));
+  cols.push(base(`w${week}.setBreakdown`, `Week ${week} Set Breakdown`, `الأسبوع ${week} تفصيل المجموعات`, 24));
+  cols.push(base(`w${week}.notes`, `Week ${week} Notes`, `الأسبوع ${week} ملاحظات`, 24));
+  return cols;
+}
+
+export function planColumns(shape: ExportShape): ExportColumn[] {
+  const cols = planFixedColumns(shape);
+  for (let w = 1; w <= Math.max(1, shape.weeks); w++) cols.push(...planWeekColumns(w, shape));
+  return cols;
+}
+
+export function setsLogColumns(shape: ExportShape): ExportColumn[] {
+  const cols: ExportColumn[] = [
+    base('week', 'Week', 'الأسبوع', 8, 'center'),
+    base('category', 'Category', 'الفئة', 12),
+    base('day', 'Day', 'اليوم', 18),
+    base('exercise', 'Exercise', 'التمرين', 28),
+    base('superset', 'Superset', 'سوبر سيت', 10, 'center'),
+    base('setNumber', 'Set #', 'رقم المجموعة', 8, 'center'),
+    base('target', 'Target', 'المستهدف', 14, 'center'),
+  ];
+  if (shape.hasRpe) cols.push(base('targetRpe', 'Target RPE', 'RPE المستهدف', 11, 'center'));
+  if (shape.hasRir) cols.push(base('targetRir', 'Target RIR', 'RIR المستهدف', 11, 'center'));
+  cols.push(
+    base('weight', 'Weight', 'الوزن', 10, 'center'),
+    base('unit', 'Unit', 'الوحدة', 8, 'center'),
+    base('reps', 'Reps', 'التكرارات', 10, 'center'),
+  );
+  if (shape.hasRpe) cols.push(base('actualRpe', 'Actual RPE', 'RPE الفعلي', 11, 'center'));
+  if (shape.hasRir) cols.push(base('actualRir', 'Actual RIR', 'RIR الفعلي', 11, 'center'));
+  cols.push(
+    base('done', 'Done', 'تم', 8, 'center'),
+    base('exerciseNote', 'Exercise Note', 'ملاحظة التمرين', 26),
+    base('updatedAt', 'Updated At', 'آخر تحديث', 18),
+  );
+  return cols;
+}
+
+export function warmupColumns(): ExportColumn[] {
+  return [
+    base('index', 'Warm-up #', 'رقم الإحماء', 9, 'center'),
+    base('name', 'Warm-up Exercise', 'تمرين الإحماء', 26),
+    base('minutes', 'Duration (Min)', 'المدة (دقيقة)', 12, 'center'),
+    base('targetSets', 'Target Sets', 'المجموعات المستهدفة', 12, 'center'),
+    base('target', 'Target Reps / Cue', 'التكرارات / التوجيه', 22),
+    base('week', 'Week', 'الأسبوع', 8, 'center'),
+    base('completed', 'Completed', 'مكتمل', 10, 'center'),
+    base('setSummary', 'Warm-up Sets Summary', 'ملخص مجموعات الإحماء', 26),
+    base('updatedAt', 'Updated At', 'آخر تحديث', 18),
+  ];
+}
+
+export function notesColumns(): ExportColumn[] {
+  return [
+    base('noteType', 'Note Type', 'نوع الملاحظة', 14),
+    base('week', 'Week', 'الأسبوع', 8, 'center'),
+    base('scope', 'Day / Scope', 'اليوم / النطاق', 18),
+    base('exercise', 'Exercise', 'التمرين', 26),
+    base('text', 'Notes / Feedback', 'الملاحظات / التقييم', 40),
+    base('updatedAt', 'Updated At', 'آخر تحديث', 18),
+  ];
+}
+
+export function analyticsColumns(shape: ExportShape): ExportColumn[] {
+  const cols: ExportColumn[] = [
+    base('day', 'Training Day', 'يوم التدريب', 20),
+    base('week', 'Week', 'الأسبوع', 8, 'center'),
+    base('done', 'Exercises Done', 'تمارين مكتملة', 14, 'center'),
+    base('dayExercises', 'Day Exercises', 'تمارين اليوم', 13, 'center'),
+    base('completion', 'Completion %', 'نسبة الإنجاز', 13, 'center'),
+    base('setsLogged', 'Sets Logged', 'مجموعات مسجلة', 13, 'center'),
+  ];
+  if (shape.hasRpe) cols.push(base('avgRpe', 'Avg RPE', 'متوسط RPE', 11, 'center'));
+  if (shape.hasRir) cols.push(base('avgRir', 'Avg RIR', 'متوسط RIR', 11, 'center'));
+  cols.push(base('feedback', 'Day Session Feedback', 'تقييم الجلسة', 30));
+  return cols;
+}
+
+export function sectionColumns(id: ExportSectionId, shape: ExportShape): ExportColumn[] {
+  switch (id) {
+    case 'plan': return planColumns(shape);
+    case 'setsLog': return setsLogColumns(shape);
+    case 'warmups': return warmupColumns();
+    case 'notes': return notesColumns();
+    case 'analytics': return analyticsColumns(shape);
+  }
+}
+
+export function sectionHeaders(id: ExportSectionId, shape: ExportShape, lang: 'en' | 'ar' = 'en'): string[] {
+  return sectionColumns(id, shape).map(c => (lang === 'ar' ? c.ar : c.en));
+}
+
+export const SECTION_TITLES: Record<ExportSectionId, { en: string; ar: string }> = {
+  plan: { en: 'Workout Plan', ar: 'خطة التمرين' },
+  setsLog: { en: 'Set-by-Set Log', ar: 'سجل المجموعات' },
+  warmups: { en: 'Warm-up & Hydration', ar: 'الإحماء والترطيب' },
+  notes: { en: 'Notes & Instructions', ar: 'الملاحظات والتعليمات' },
+  analytics: { en: 'Daily Analytics', ar: 'التحليلات اليومية' },
+};
+
+export function shapeFromPlan(plan: {
+  weeks?: number;
+  defaultWeightUnit?: string;
+  hasRpeColumn?: boolean;
+  hasRirColumn?: boolean;
+}, hasPrevious = false): ExportShape {
+  return {
+    weeks: Math.max(1, Number(plan.weeks) || 1),
+    unit: (plan.defaultWeightUnit || 'kg').toUpperCase(),
+    hasRpe: Boolean(plan.hasRpeColumn),
+    hasRir: Boolean(plan.hasRirColumn),
+    hasPrevious,
+  };
+}
