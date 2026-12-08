@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Activity, AlertTriangle, CheckCircle2, MinusCircle, UserX, Users, X } from 'lucide-react';
 
 import { UserAccount, WorkoutPlan } from '../../types';
+import { useLang } from '../../lib/lang';
 
 const weekKey = (weekIdx: number) => `w${weekIdx + 1}`;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -38,20 +39,20 @@ function statusOf(row: { plans: number; adherencePct: number | null; lastActivit
   return 'behind';
 }
 
-const STATUS_META: Record<AdherenceStatus, { label: string; chip: string; icon: typeof CheckCircle2; rank: number }> = {
-  behind: { label: 'Behind', chip: 'border-red-500/40 bg-red-500/10 text-red-300', icon: AlertTriangle, rank: 0 },
-  inactive: { label: 'Inactive', chip: 'border-orange-500/40 bg-orange-500/10 text-orange-300', icon: UserX, rank: 1 },
-  slipping: { label: 'Slipping', chip: 'border-amber-500/40 bg-amber-500/10 text-amber-300', icon: Activity, rank: 2 },
-  on_track: { label: 'On track', chip: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300', icon: CheckCircle2, rank: 3 },
-  no_plan: { label: 'No plan', chip: 'border-white/10 bg-white/5 text-neutral-400', icon: MinusCircle, rank: 4 },
+const STATUS_META: Record<AdherenceStatus, { labelKey: string; chip: string; icon: typeof CheckCircle2; rank: number }> = {
+  behind: { labelKey: 'admin.status.behind', chip: 'border-red-500/40 bg-red-500/10 text-red-300', icon: AlertTriangle, rank: 0 },
+  inactive: { labelKey: 'admin.status.inactive', chip: 'border-orange-500/40 bg-orange-500/10 text-orange-300', icon: UserX, rank: 1 },
+  slipping: { labelKey: 'admin.status.slipping', chip: 'border-amber-500/40 bg-amber-500/10 text-amber-300', icon: Activity, rank: 2 },
+  on_track: { labelKey: 'admin.status.onTrack', chip: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300', icon: CheckCircle2, rank: 3 },
+  no_plan: { labelKey: 'admin.status.noPlan', chip: 'border-white/10 bg-white/5 text-neutral-400', icon: MinusCircle, rank: 4 },
 };
 
-function relativeDay(ms: number | null, now: number): string {
-  if (ms === null) return 'never';
+function relativeDay(ms: number | null, now: number, t: (key: string) => string): string {
+  if (ms === null) return t('admin.day.never');
   const days = Math.floor((now - ms) / DAY_MS);
-  if (days <= 0) return 'today';
-  if (days === 1) return 'yesterday';
-  return `${days}d ago`;
+  if (days <= 0) return t('admin.day.today');
+  if (days === 1) return t('admin.day.yesterday');
+  return `${days}${t('admin.day.agoSuffix')}`;
 }
 
 /**
@@ -72,6 +73,7 @@ export default function CoachAdherence({
   activeMember?: string;
   onSelectMember?: (username: string) => void;
 }) {
+  const { t } = useLang();
   const rows = useMemo<MemberRow[]>(() => {
     const now = Date.now();
     const windowStart = now - ACTIVE_WINDOW_DAYS * DAY_MS;
@@ -172,44 +174,46 @@ export default function CoachAdherence({
     <div className="rounded-2xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xs font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
-          <Users className="w-4 h-4 text-red-500" /> Coach adherence
+          <Users className="w-4 h-4 text-red-500" /> {t('admin.adherence.title')}
         </h3>
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs font-bold rounded-lg px-2 py-1 border border-emerald-500/40 bg-emerald-500/10 text-emerald-300">
-            {counts.on_track} on track
+            {counts.on_track} {t('admin.adherence.onTrack')}
           </span>
           <span className="text-xs font-bold rounded-lg px-2 py-1 border border-amber-500/40 bg-amber-500/10 text-amber-300">
-            {counts.slipping} slipping
+            {counts.slipping} {t('admin.adherence.slipping')}
           </span>
           <span className="text-xs font-bold rounded-lg px-2 py-1 border border-red-500/40 bg-red-500/10 text-red-300">
-            {counts.behind + counts.inactive} behind
+            {counts.behind + counts.inactive} {t('admin.adherence.behind')}
           </span>
         </div>
       </div>
 
       <p className="text-xs text-neutral-500">
-        Sets logged in the last 7 days against the sets each member's own plan asks for in a week.
-        {needsAttention > 0 ? ` ${needsAttention} member${needsAttention === 1 ? '' : 's'} need a nudge.` : ' Everyone is on their plan.'}
+        {t('admin.adherence.help')}
+        {needsAttention > 0
+          ? ` ${needsAttention} ${needsAttention === 1 ? t('admin.adherence.nudgeOne') : t('admin.adherence.nudgeMany')}`
+          : ` ${t('admin.adherence.allGood')}`}
       </p>
 
       {onSelectMember && (
         <div className="flex flex-wrap items-center gap-2">
           {activeMember ? (
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg pl-2 pr-1 py-1 border border-red-500/40 bg-red-500/10 text-red-200">
-              Showing {sorted.find((r) => r.username === activeMember)?.displayName || activeMember} only
+              {t('admin.adherence.showing')} {sorted.find((r) => r.username === activeMember)?.displayName || activeMember} {t('admin.adherence.only')}
               <button
                 type="button"
                 onClick={() => onSelectMember('all')}
                 className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-bold text-red-100 hover:bg-red-500/20"
-                aria-label="Clear the member filter and show every member"
+                aria-label={t('admin.adherence.clearAria')}
               >
-                <X className="w-3 h-3" /> Clear
+                <X className="w-3 h-3" /> {t('admin.adherence.clear')}
               </button>
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 text-xs text-neutral-500">
               <Activity className="w-3.5 h-3.5 text-neutral-600" />
-              Tap a row to filter the rest of this page to that member.
+              {t('admin.adherence.tapRow')}
             </span>
           )}
         </div>
@@ -218,19 +222,19 @@ export default function CoachAdherence({
       {sorted.length === 0 ? (
         <div className="h-32 rounded-xl border border-dashed border-white/10 bg-neutral-950/50 flex flex-col items-center justify-center text-center p-4">
           <Users className="w-7 h-7 text-neutral-600 mb-2" />
-          <p className="text-xs font-semibold text-neutral-300">No members yet</p>
+          <p className="text-xs font-semibold text-neutral-300">{t('admin.adherence.noMembers')}</p>
         </div>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="text-xs uppercase tracking-wider text-neutral-500">
-                <th className="py-1.5 pr-3 font-semibold">Member</th>
-                <th className="py-1.5 pr-3 font-semibold">Status</th>
-                <th className="py-1.5 pr-3 font-semibold text-right">7-day sets</th>
-                <th className="py-1.5 pr-3 font-semibold text-right">Adherence</th>
-                <th className="py-1.5 pr-3 font-semibold text-right">Plan done</th>
-                <th className="py-1.5 pr-3 font-semibold text-right">Last logged</th>
+                <th className="py-1.5 pr-3 font-semibold">{t('admin.col.member')}</th>
+                <th className="py-1.5 pr-3 font-semibold">{t('admin.col.status')}</th>
+                <th className="py-1.5 pr-3 font-semibold text-right">{t('admin.col.sets7')}</th>
+                <th className="py-1.5 pr-3 font-semibold text-right">{t('admin.col.adherence')}</th>
+                <th className="py-1.5 pr-3 font-semibold text-right">{t('admin.col.planDone')}</th>
+                <th className="py-1.5 pr-3 font-semibold text-right">{t('admin.col.lastLogged')}</th>
               </tr>
             </thead>
             <tbody>
@@ -251,12 +255,12 @@ export default function CoachAdherence({
                         {row.displayName}
                       </div>
                       <div className="text-xs text-neutral-500 font-mono">
-                        {row.username} · {row.plans} plan{row.plans === 1 ? '' : 's'}
+                        {row.username} · {row.plans} {row.plans === 1 ? t('admin.plan.one') : t('admin.plan.many')}
                       </div>
                     </td>
                     <td className="py-2 pr-3">
                       <span className={`inline-flex items-center gap-1 text-xs font-bold rounded-lg px-2 py-1 border ${meta.chip}`}>
-                        <Icon className="w-3 h-3" /> {meta.label}
+                        <Icon className="w-3 h-3" /> {t(meta.labelKey)}
                       </span>
                     </td>
                     <td className="py-2 pr-3 text-right font-mono tabular-nums text-neutral-300">
@@ -284,7 +288,7 @@ export default function CoachAdherence({
                     </td>
                     <td className="py-2 pr-3 text-right font-mono tabular-nums text-neutral-300">{row.completionPct}%</td>
                     <td className="py-2 pr-3 text-right text-neutral-400 whitespace-nowrap">
-                      {relativeDay(row.lastActivityMs, now)}
+                      {relativeDay(row.lastActivityMs, now, t)}
                     </td>
                   </tr>
                 );

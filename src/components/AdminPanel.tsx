@@ -2739,7 +2739,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
             <div>
               <h2 className="text-lg font-serif font-bold text-white tracking-wide">{t('admin.h.plans')}</h2>
-              <p className="text-[11px] text-neutral-400 font-mono mt-0.5">Upload training sheets and assign them to specific gym members</p>
+              <p className="text-[11px] text-neutral-400 font-mono mt-0.5">{t('admin.sub.plans')}</p>
             </div>
           </div>
           <AdminWorkoutManager userAccounts={userAccounts} currentAdmin={adminUsername} />
