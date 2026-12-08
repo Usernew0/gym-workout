@@ -6888,7 +6888,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               aria-live="polite"
             >
               <span className="text-lg font-black text-white">{waterGlasses}</span>
-              <span className="text-[11px] text-neutral-400">{waterGlasses === 1 ? 'glass' : 'glasses'}</span>
+              <span className="text-[11px] text-neutral-400">{waterGlasses === 1 ? t('ui.glass') : t('ui.glasses')}</span>
             </div>
 
             <button

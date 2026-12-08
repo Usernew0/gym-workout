@@ -18,6 +18,14 @@ type Entry = { en: string; ar: string };
 
 export const strings: Record<string, Entry> = {
   // Login screen
+  'nav.dashboard': { en: 'Dashboard', ar: 'الرئيسية' },
+  'nav.workouts': { en: 'My Workouts', ar: 'تماريني' },
+  'nav.weight': { en: 'Body Weight', ar: 'وزن الجسم' },
+  'nav.upload': { en: 'Upload Sheet', ar: 'رفع شيت' },
+  'nav.progress': { en: 'Progress', ar: 'التقدم' },
+  'nav.profile': { en: 'Profile', ar: 'الملف الشخصي' },
+  'ui.glass': { en: 'glass', ar: 'كوب' },
+  'ui.glasses': { en: 'glasses', ar: 'كوب' },
   'login.tagline': { en: 'Train Hard · Track Everything', ar: 'تدرّب بجد · تابع كل شيء' },
   'login.username': { en: 'Username', ar: 'اسم المستخدم' },
   'login.password': { en: 'Password', ar: 'كلمة المرور' },
