@@ -406,6 +406,17 @@ export const strings: Record<string, Entry> = {
   'admin.tg.broadcastAll': { en: "📢 Broadcast Alert to All Users", ar: "📢 إرسال تنبيه لكل المستخدمين" },
   'admin.tg.autoDetect': { en: "⚡ Auto-Detect Chat IDs", ar: "⚡ كشف معرّفات المحادثة تلقائيًا" },
   'admin.tg.saveSettings': { en: "💾 Save Telegram Settings", ar: "💾 حفظ إعدادات تيليجرام" },
+  'admin.tg.filterAll': { en: "All", ar: "الكل" },
+  'admin.tg.filterVerified': { en: "Verified", ar: "موثّق" },
+  'admin.tg.filterPending': { en: "Pending", ar: "قيد الانتظار" },
+  'admin.tg.filterPaused': { en: "Paused", ar: "موقوف" },
+  'admin.tg.roleMember': { en: "Member 🏋️", ar: "عضو 🏋️" },
+  'admin.tg.roleAdmin': { en: "Admin 🛡️", ar: "مدير 🛡️" },
+  'admin.tg.roleGuest': { en: "Guest 👤", ar: "زائر 👤" },
+  'admin.tg.authorize': { en: "Authorize", ar: "تصريح" },
+  'admin.tg.profileLabel': { en: "Profile:", ar: "الملف:" },
+  'admin.tg.chatIdInline': { en: "Chat ID:", ar: "معرّف المحادثة:" },
+  'admin.tg.confirmedLabel': { en: "Confirmed:", ar: "تم التأكيد:" },
 };
 
 export function readStoredLang(): Lang {

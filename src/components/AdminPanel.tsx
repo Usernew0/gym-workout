@@ -3799,7 +3799,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           telegramUserFilter === 'all' ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30' : 'text-neutral-400 hover:text-white'
                         }`}
                       >
-                        All ({consolidatedTelegramUsers.length})
+                        {t('admin.tg.filterAll')} ({consolidatedTelegramUsers.length})
                       </button>
                       <button
                         type="button"
@@ -3808,7 +3808,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           telegramUserFilter === 'verified' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'text-neutral-400 hover:text-white'
                         }`}
                       >
-                        Verified ({consolidatedTelegramUsers.filter(u => u.confirmed && u.isActive).length})
+                        {t('admin.tg.filterVerified')} ({consolidatedTelegramUsers.filter(u => u.confirmed && u.isActive).length})
                       </button>
                       <button
                         type="button"
@@ -3817,7 +3817,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           telegramUserFilter === 'pending' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'text-neutral-400 hover:text-white'
                         }`}
                       >
-                        Pending ({consolidatedTelegramUsers.filter(u => !u.confirmed).length})
+                        {t('admin.tg.filterPending')} ({consolidatedTelegramUsers.filter(u => !u.confirmed).length})
                       </button>
                       <button
                         type="button"
@@ -3826,7 +3826,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           telegramUserFilter === 'paused' ? 'bg-neutral-800 text-neutral-300 border border-white/10' : 'text-neutral-400 hover:text-white'
                         }`}
                       >
-                        Paused ({consolidatedTelegramUsers.filter(u => !u.isActive).length})
+                        {t('admin.tg.filterPaused')} ({consolidatedTelegramUsers.filter(u => !u.isActive).length})
                       </button>
                     </div>
 
@@ -3956,9 +3956,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             onChange={(e) => setNewAuthRole(e.target.value as any)}
                             className="w-full bg-neutral-950 border border-white/10 rounded-xl px-2 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500/60 font-mono"
                           >
-                            <option value="partner">Member 🏋️</option>
-                            <option value="admin">Admin 🛡️</option>
-                            <option value="guest">Guest 👤</option>
+                            <option value="partner">{t('admin.tg.roleMember')}</option>
+                            <option value="admin">{t('admin.tg.roleAdmin')}</option>
+                            <option value="guest">{t('admin.tg.roleGuest')}</option>
                           </select>
                         </div>
 
@@ -3968,7 +3968,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           className="px-3.5 py-1.5 bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer disabled:opacity-50 shrink-0 h-[32px] shadow-sm"
                         >
                           <Plus className="w-3.5 h-3.5" />
-                          <span>Authorize</span>
+                          <span>{t('admin.tg.authorize')}</span>
                         </button>
                       </div>
                     </div>
@@ -4036,11 +4036,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                             <div className="flex items-center gap-2 text-[11px] text-neutral-400 font-mono flex-wrap">
                               {user.appUsername && (
-                                <span>Profile: <strong className="text-white">@{user.appUsername}</strong></span>
+                                <span>{t('admin.tg.profileLabel')} <strong className="text-white">@{user.appUsername}</strong></span>
                               )}
                               <span>•</span>
                               <span>
-                                Chat ID: {user.chatId ? (
+                                {t('admin.tg.chatIdInline')} {user.chatId ? (
                                   <code className="text-sky-300 font-bold bg-neutral-900 px-1.5 py-0.5 rounded border border-white/5">
                                     {user.chatId}
                                   </code>
@@ -4051,7 +4051,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               {user.confirmedAt && (
                                 <>
                                   <span>•</span>
-                                  <span>Confirmed: {formatDateTime(lang, user.confirmedAt as string, false)}</span>
+                                  <span>{t('admin.tg.confirmedLabel')} {formatDateTime(lang, user.confirmedAt as string, false)}</span>
                                 </>
                               )}
                             </div>
