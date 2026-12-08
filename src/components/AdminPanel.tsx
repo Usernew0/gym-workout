@@ -13,6 +13,7 @@ import {
   Music, Headphones, Volume2, VolumeX, Pause, ExternalLink, Dumbbell, Globe
 } from 'lucide-react';
 import { authFetch } from '../lib/authClient';
+import { useLang } from '../lib/lang';
 
 import imageCompression from 'browser-image-compression';
 import { 
@@ -290,6 +291,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onLogout,
   onUsernameChanged
 }) => {
+  const { lang, toggleLang } = useLang();
   const [newUsername, setNewUsername] = useState('');
   const [newDisplayName, setNewDisplayName] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -2511,6 +2513,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             >
               <Code className="w-3.5 h-3.5 text-indigo-300" />
               <span>Fix DB / SQL Script</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleLang}
+              aria-label={lang === 'ar' ? 'Switch to English' : 'التبديل إلى العربية'}
+              title={lang === 'ar' ? 'Switch to English' : 'التبديل إلى العربية'}
+              className="px-3 py-2 rounded-xl border border-white/10 bg-neutral-900 hover:border-red-500/40 text-xs font-semibold text-neutral-200 inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+            >
+              <Globe className="w-3.5 h-3.5 text-neutral-400" />
+              <span>{lang === 'ar' ? 'EN' : 'ع'}</span>
             </button>
             <button
               onClick={onLogout}
