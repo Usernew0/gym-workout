@@ -3,6 +3,8 @@ import React, { useState, useEffect, Suspense, lazy } from 'react';
 // Initial unauthenticated login shell (eager)
 import { Login } from './components/Login';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { IdleWarning } from './components/IdleWarning';
+import { useIdleLogout } from './hooks/useIdleLogout';
 
 import { UserAccount, AdminSetting } from './types';
 import {
@@ -304,6 +306,34 @@ export default function App() {
     }
   };
 
+  // Auto-logout reads the same security settings the panel writes: admins from adminSettings,
+  // members from the publicSettings mirror. Change the value in the panel and this follows it.
+  const securityDoc =
+    adminSettings.find((s) => s.id === 'securityConfig') || adminSettings.find((s) => s.id === 'app');
+  const autoLogoutEnabled = Boolean((securityDoc as any)?.autoLogoutEnabled);
+  const autoLogoutMinutes = Number((securityDoc as any)?.autoLogoutMinutes) || 0;
+
+  const handleIdleExpire = () => {
+    const userBeforeIdleLogout = currentUser;
+    const minutesLabel = `${autoLogoutMinutes} minute${autoLogoutMinutes === 1 ? '' : 's'}`;
+    // Same path LOCK PANEL uses: clear the token, the stored session and the Firebase session.
+    handleLogout();
+    setLogoutMessage(`You were signed out automatically after ${minutesLabel} with no activity.`);
+    if (userBeforeIdleLogout) {
+      logActivity(
+        userBeforeIdleLogout,
+        'auto_logout',
+        `Signed out automatically after ${minutesLabel} of inactivity.`
+      ).catch(() => {});
+    }
+  };
+
+  const { secondsLeft: idleSecondsLeft, staySignedIn } = useIdleLogout({
+    enabled: isLoggedIn && autoLogoutEnabled && autoLogoutMinutes > 0,
+    minutes: autoLogoutMinutes,
+    onExpire: handleIdleExpire,
+  });
+
   if (!isLoggedIn) {
     if (!sessionChecked) return <ViewLoadingFallback />;
     return <Login onLoginSuccess={handleLoginSuccess} userAccounts={userAccounts} adminSettings={adminSettings} logoutMessage={logoutMessage} />;
@@ -321,9 +351,30 @@ export default function App() {
 
   if (isAdmin) {
     return (
-      <ErrorBoundary fallbackTitle="Admin Panel Error">
+      <>
+        <ErrorBoundary fallbackTitle="Admin Panel Error">
+          <Suspense fallback={<ViewLoadingFallback />}>
+            <AdminPanel
+              userAccounts={userAccounts}
+              adminSettings={adminSettings}
+              onLogout={handleLogout}
+              onUsernameChanged={handleUsernameChanged}
+            />
+          </Suspense>
+        </ErrorBoundary>
+        {idleSecondsLeft !== null && (
+          <IdleWarning secondsLeft={idleSecondsLeft} minutes={autoLogoutMinutes} onStay={staySignedIn} />
+        )}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <ErrorBoundary fallbackTitle="Training App Error">
         <Suspense fallback={<ViewLoadingFallback />}>
-          <AdminPanel
+          <GymApp
+            currentUser={currentUser}
             userAccounts={userAccounts}
             adminSettings={adminSettings}
             onLogout={handleLogout}
@@ -331,20 +382,9 @@ export default function App() {
           />
         </Suspense>
       </ErrorBoundary>
-    );
-  }
-
-  return (
-    <ErrorBoundary fallbackTitle="Training App Error">
-      <Suspense fallback={<ViewLoadingFallback />}>
-        <GymApp
-          currentUser={currentUser}
-          userAccounts={userAccounts}
-          adminSettings={adminSettings}
-          onLogout={handleLogout}
-          onUsernameChanged={handleUsernameChanged}
-        />
-      </Suspense>
-    </ErrorBoundary>
+      {idleSecondsLeft !== null && (
+        <IdleWarning secondsLeft={idleSecondsLeft} minutes={autoLogoutMinutes} onStay={staySignedIn} />
+      )}
+    </>
   );
 }
