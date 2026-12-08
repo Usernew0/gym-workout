@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import type { ExerciseLogEntry, SetLogEntry, WeightUnit, WorkoutExercise, WorkoutPlan } from '../types.js';
+import { weekRowColumns } from './exportContract.js';
 import { planHasRirColumn, planHasRpeColumn } from './planColumns.js';
 import { parseSetsCount, splitSetsAndReps } from './sheetParser.js';
 
@@ -863,20 +864,13 @@ function renderPlanIntoPdfDoc(
         doc.setFontSize(7.2);
         doc.setTextColor(51, 65, 85);
 
-        const metricSuffix = [showRpe ? 'RPE' : '', showRir ? 'RIR' : ''].filter(Boolean).join('/');
-        const setsHeaderLabel = metricSuffix
-          ? `Logged Sets & Notes (Wt x Reps - ${metricSuffix})`
-          : 'Logged Sets & Notes (Weight x Reps)';
-        const tblHeaders: string[] = ['Week', 'Done', setsHeaderLabel];
+        // Labels come from the shared export contract so the printed table and the
+        // spreadsheet's per-week group always read the same way.
+        const weekRowShape = { weeks: 1, unit: '', hasRpe: showRpe, hasRir: showRir };
+        const tblHeaders: string[] = weekRowColumns(weekRowShape).map((c) => c.en);
         const innerCols: number[] = [13, 13, setsColW];
-        if (showRpe) {
-          tblHeaders.push('RPE Avg');
-          innerCols.push(16);
-        }
-        if (showRir) {
-          tblHeaders.push('RIR Avg');
-          innerCols.push(16);
-        }
+        if (showRpe) innerCols.push(16);
+        if (showRir) innerCols.push(16);
 
         let tx = margin + 3;
         tblHeaders.forEach((hdr, i) => {

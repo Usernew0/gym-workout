@@ -188,3 +188,25 @@ export function templateColumns(unit: string): ExportColumn[] {
     base('video', 'Video URL', 'رابط الفيديو', 24),
   ];
 }
+
+/**
+ * The per-week row the printable formats use: one row per week of one exercise.
+ * The PDF renders this today; keeping the labels here means the printed table and the
+ * spreadsheet's per-week column group always read the same way.
+ */
+export function weekRowColumns(shape: ExportShape): ExportColumn[] {
+  const metricSuffix = [shape.hasRpe ? 'RPE' : '', shape.hasRir ? 'RIR' : ''].filter(Boolean).join('/');
+  const cols: ExportColumn[] = [
+    base('week', 'Week', 'الأسبوع', 13, 'center'),
+    base('done', 'Done', 'تم', 13, 'center'),
+    base(
+      'sets',
+      metricSuffix ? `Logged Sets & Notes (Wt x Reps - ${metricSuffix})` : 'Logged Sets & Notes (Weight x Reps)',
+      metricSuffix ? `المجموعات والملاحظات (وزن × تكرار - ${metricSuffix})` : 'المجموعات والملاحظات (وزن × تكرار)',
+      60
+    ),
+  ];
+  if (shape.hasRpe) cols.push(base('rpeAvg', 'RPE Avg', 'متوسط RPE', 16, 'center'));
+  if (shape.hasRir) cols.push(base('rirAvg', 'RIR Avg', 'متوسط RIR', 16, 'center'));
+  return cols;
+}
