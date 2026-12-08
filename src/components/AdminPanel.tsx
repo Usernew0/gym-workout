@@ -2444,7 +2444,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       className="absolute right-0 top-full mt-2 w-72 bg-neutral-900/95 border border-white/15 rounded-2xl p-3 shadow-2xl backdrop-blur-2xl ring-1 ring-white/10 space-y-1 z-50 max-h-[75vh] overflow-y-auto scrollbar-thin scrollbar-thumb-white/10"
                     >
                       <div className="px-2 py-1.5 mb-1 border-b border-white/10 flex items-center justify-between">
-                        <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Jump to Section</span>
+                        <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{t('admin.nav.jumpToSection')}</span>
                         <span className="text-[9px] font-mono text-indigo-400 font-bold">{SECTION_LIST.length} {t('admin.sectionsCount')}</span>
                       </div>
                       
@@ -3134,7 +3134,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   type="button"
                                   onClick={() => handleOpen2FAModalForUser(user)}
                                   className="inline-flex items-center gap-1 text-[10px] font-mono bg-neutral-800/80 border border-neutral-700/50 text-neutral-400 hover:text-white px-2 py-0.5 rounded-full hover:bg-white/5 transition-colors cursor-pointer"
-                                  title="Setup 2FA for this user"
+                                  title={t('admin.creds.setup2faUser')}
                                 >
                                   <KeyRound className="w-2.5 h-2.5 text-neutral-500" />
                                   <span>2FA Off</span>
@@ -3153,7 +3153,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20' 
                                 : 'border-white/10 text-neutral-400 hover:text-white hover:bg-white/5'
                             }`}
-                            title={user.twoFactorEnabled ? "2FA Protected - Click to manage" : "Setup 2FA for this user"}
+                            title={user.twoFactorEnabled ? t('admin.creds.manage2fa') : t('admin.creds.setup2faUser')}
                           >
                             <ShieldCheck className="w-3.5 h-3.5" />
                           </button>
@@ -5175,14 +5175,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {/* Table Indicators Grid */}
             {tableDiagnostics && (
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 mb-4 w-full">
-                {tableDiagnostics.tables.map((t, idx) => {
-                  const isActive = t.status === 'active';
-                  const isMissing = t.status === 'missing';
-                  const isError = t.status === 'error';
+                {tableDiagnostics.tables.map((tbl, idx) => {
+                  const isActive = tbl.status === 'active';
+                  const isMissing = tbl.status === 'missing';
+                  const isError = tbl.status === 'error';
 
                   return (
                     <div
-                      key={`diag-table-${t.tableName}-${idx}`}
+                      key={`diag-table-${tbl.tableName}-${idx}`}
                       className={`p-2.5 rounded-2xl border flex items-center justify-between transition-all ${
                         isActive
                           ? 'bg-neutral-950/40 border-white/5 hover:border-emerald-500/30'
@@ -5196,24 +5196,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <div className="min-w-0 pr-2">
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs font-semibold text-white truncate block">
-                            {t.displayName}
+                            {tbl.displayName}
                           </span>
                         </div>
                         <span className="text-[10px] font-mono text-neutral-400 block truncate">
-                          public.{t.tableName}
+                          public.{tbl.tableName}
                         </span>
                       </div>
 
                       <div className="shrink-0 flex items-center gap-1.5">
                         {isActive && (
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Active
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> {t('admin.db.chipActive')}
                           </span>
                         )}
                         {isMissing && (
                           <div className="flex items-center gap-1">
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30 flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span> Missing
+                              <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span> {t('admin.db.chipMissing')}
                             </span>
                             <button
                               onClick={() => setShowSqlSetupModal(true)}
@@ -5227,7 +5227,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         {isError && (
                           <div className="flex items-center gap-1">
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Error
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span> {t('admin.db.chipError')}
                             </span>
                             <button
                               onClick={() => setShowSqlSetupModal(true)}
@@ -5238,7 +5238,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             </button>
                           </div>
                         )}
-                        {t.status === 'unconfigured' && (
+                        {tbl.status === 'unconfigured' && (
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-neutral-800 text-neutral-400 border border-neutral-700">
                             Offline
                           </span>
@@ -5255,7 +5255,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-indigo-200 font-bold text-sm">
                   <Wrench className="w-5 h-5 text-indigo-400 shrink-0" />
-                  <span>Supabase Schema Tools & SQL Migration Script</span>
+                  <span>{t('admin.db.schemaTools')}</span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
@@ -5265,19 +5265,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     title="Run automatic schema repair and sync routine"
                   >
                     <Wrench className={`w-3.5 h-3.5 ${isFixingDb ? 'animate-spin' : ''}`} />
-                    <span>{isFixingDb ? 'Repairing Schema...' : 'Fix DB / Auto-Repair'}</span>
+                    <span>{isFixingDb ? t('admin.db.repairing') : t('admin.db.fixDb')}</span>
                   </button>
                   <button
                     onClick={() => setShowSqlSetupModal(true)}
                     className="px-3.5 py-1.5 bg-indigo-500/30 hover:bg-indigo-500/40 border border-indigo-400/40 text-indigo-100 text-xs font-semibold rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
                   >
                     <Code className="w-3.5 h-3.5 text-indigo-300" />
-                    <span>View SQL Fix Code</span>
+                    <span>{t('admin.db.viewSql')}</span>
                   </button>
                 </div>
               </div>
               <p className="text-xs text-indigo-200/90 leading-relaxed">
-                If any Supabase PostgreSQL tables or columns (like <code className="text-white font-mono bg-black/50 px-1.5 py-0.5 rounded border border-indigo-500/30">public.user_accounts</code>, <code className="text-white font-mono bg-black/50 px-1.5 py-0.5 rounded border border-indigo-500/30">public.admin_settings</code>, or <code className="text-white font-mono bg-black/50 px-1.5 py-0.5 rounded border border-indigo-500/30">public.workout_plans</code>) are missing or need updating in remote Supabase, click <strong className="text-amber-200">Fix DB / Auto-Repair</strong> to synchronize, or click <strong className="text-sky-200">View SQL Fix Code</strong> to copy and run the SQL script in your Supabase SQL Editor.
+                {t('admin.db.schemaToolsDesc')}
               </p>
               {autoFixMessage && (
                 <div className={`p-2.5 rounded-xl text-xs font-mono flex items-center gap-2 ${

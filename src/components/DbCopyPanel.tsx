@@ -345,14 +345,14 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
           <div className="grid gap-2 sm:grid-cols-2">
             <input
               className={field}
-              placeholder="Project URL (https://xxxx.supabase.co)"
+              placeholder={t('dbcopy.phProjectUrl')}
               value={supabase.projectUrl}
               onChange={(e) => setSupabase((prev) => ({ ...prev, projectUrl: e.target.value }))}
             />
             <input
               className={field}
               type="password"
-              placeholder="service_role key"
+              placeholder={t('dbcopy.phServiceKey')}
               value={supabase.serviceRoleKey}
               onChange={(e) => setSupabase((prev) => ({ ...prev, serviceRoleKey: e.target.value }))}
             />
@@ -362,20 +362,20 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
             <div className="grid gap-2 sm:grid-cols-2">
               <input
                 className={field}
-                placeholder="Project id"
+                placeholder={t('dbcopy.phProjectId')}
                 value={firebase.projectId}
                 onChange={(e) => setFirebase((prev) => ({ ...prev, projectId: e.target.value }))}
               />
               <input
                 className={field}
-                placeholder="Service account client email"
+                placeholder={t('dbcopy.phClientEmail')}
                 value={firebase.clientEmail}
                 onChange={(e) => setFirebase((prev) => ({ ...prev, clientEmail: e.target.value }))}
               />
             </div>
             <textarea
               className={`${field} min-h-[90px] font-mono`}
-              placeholder="Paste the service account JSON (project_id, client_email, private_key)"
+              placeholder={t('dbcopy.phJson')}
               onChange={(e) => {
                 // Accept the whole JSON file and pull the three fields out of it.
                 const raw = e.target.value;
@@ -582,7 +582,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
             <div className="min-w-0 flex-1">
               <div className="text-[11px] font-mono text-white">{s.snapshotId}</div>
               <div className="text-[11px] text-neutral-500">
-                {s.documents} documents · expires {s.expiresAt ? new Date(s.expiresAt).toLocaleDateString() : '—'}
+                {s.documents} {t('dbcopy.documents')} · {t('dbcopy.expires')} {s.expiresAt ? new Date(s.expiresAt).toLocaleDateString() : '—'}
               </div>
             </div>
             <button
