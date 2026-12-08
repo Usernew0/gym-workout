@@ -4254,7 +4254,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             {/* Message details & Chat ID */}
                             <div className="flex items-center gap-2 text-[11px] font-mono text-neutral-300 flex-wrap">
                               <div className="flex items-center gap-1.5 bg-neutral-900 px-2 py-0.5 rounded-md border border-white/5">
-                                <span className="text-neutral-500">Chat ID:</span>
+                                <span className="text-neutral-500">{t('admin.tg.chatIdInline')}</span>
                                 <code className="text-sky-300 font-bold">{sender.chatId}</code>
                                 <button
                                   type="button"
