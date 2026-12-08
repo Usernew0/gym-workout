@@ -551,6 +551,22 @@ export const strings: Record<string, Entry> = {
   'admin.toast.lastAdmin': { en: 'Cannot delete the last admin account. At least one admin credential is required.', ar: 'مش ممكن تحذف آخر حساب إدارة. لازم يفضل حساب إدارة واحد على الأقل.' },
   'admin.toast.testEvent': { en: 'Simulated test security event recorded for "{u}" from IP {ip}!', ar: 'تم تسجيل حدث أمان تجريبي لـ "{u}" من IP {ip}!' },
   'admin.toast.testEventFailed': { en: 'Failed to log test security alert.', ar: 'فشل تسجيل تنبيه أمان تجريبي.' },
+  'admin.creds.desc': { en: 'Manage all administrator login accounts and permissions for the admin portal. All changes immediately sync across Firestore & Supabase databases.', ar: 'إدارة كل حسابات دخول الإدارة وصلاحياتها في لوحة التحكم. أي تعديل بيتزامن فورًا مع قواعد بيانات Firestore و Supabase.' },
+  'admin.creds.syncedAcross': { en: 'Synchronized across Firestore & Supabase', ar: 'متزامن مع Firestore و Supabase' },
+  'admin.creds.syncAllTitle': { en: 'Sync all admin credentials across database tables', ar: 'مزامنة كل بيانات دخول الإدارة مع جداول قاعدة البيانات' },
+  'admin.creds.syncAll': { en: 'Sync All', ar: 'مزامنة الكل' },
+  'admin.creds.addAdmin': { en: 'Add Admin', ar: 'إضافة أدمن' },
+  'admin.creds.registered': { en: 'Registered Admin Accounts', ar: 'حسابات الإدارة المسجلة' },
+  'admin.creds.showPw': { en: 'Show Passwords', ar: 'إظهار كلمات المرور' },
+  'admin.creds.hidePw': { en: 'Hide Passwords', ar: 'إخفاء كلمات المرور' },
+  'admin.creds.primary': { en: 'Primary', ar: 'أساسي' },
+  'admin.creds.twoFaActive': { en: '2FA Active', ar: 'المصادقة الثنائية مفعّلة' },
+  'admin.creds.twoFaActiveTitle': { en: '2FA Active - Click to view recovery codes or reconfigure', ar: 'المصادقة الثنائية مفعّلة - اضغط لعرض أكواد الاسترداد أو إعادة الضبط' },
+  'admin.creds.setup2fa': { en: 'Setup 2FA', ar: 'ضبط المصادقة الثنائية' },
+  'admin.creds.setup2faTitle': { en: 'Click to enable Google Authenticator 2FA', ar: 'اضغط لتفعيل المصادقة الثنائية عبر Google Authenticator' },
+  'admin.creds.active': { en: 'Active', ar: 'نشط' },
+  'admin.roles.superAdmin': { en: 'Super Admin', ar: 'سوبر أدمن' },
+  'admin.roles.admin': { en: 'Admin', ar: 'أدمن' },
 };
 
 export function readStoredLang(): Lang {

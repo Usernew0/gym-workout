@@ -3127,7 +3127,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   title="2FA Protected - Click to manage"
                                 >
                                   <ShieldCheck className="w-3 h-3 text-emerald-400" />
-                                  <span>2FA Active</span>
+                                  <span>{t('admin.creds.twoFaActive')}</span>
                                 </button>
                               ) : (
                                 <button
@@ -4895,10 +4895,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <div className="flex items-center gap-2">
                     <h2 className="text-lg font-serif font-bold text-white tracking-wide">{t('admin.h.credentials')}</h2>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                      {adminAccountsList.length} Active
+                      {adminAccountsList.length} {t('admin.creds.active')}
                     </span>
                   </div>
-                  <p className="text-[11px] text-neutral-400 font-mono mt-0.5">Synchronized across Firestore & Supabase</p>
+                  <p className="text-[11px] text-neutral-400 font-mono mt-0.5">{t('admin.creds.syncedAcross')}</p>
                 </div>
               </div>
 
@@ -4908,10 +4908,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   onClick={handleSyncAllAdmins}
                   disabled={isSyncing}
                   className="text-xs text-sky-300 hover:text-white font-mono flex items-center gap-1.5 bg-sky-500/10 hover:bg-sky-500/20 px-3 py-2 rounded-xl border border-sky-500/25 transition-all cursor-pointer disabled:opacity-50 shadow-sm"
-                  title="Sync all admin credentials across database tables"
+                  title={t('admin.creds.syncAllTitle')}
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                  <span>Sync All</span>
+                  <span>{t('admin.creds.syncAll')}</span>
                 </button>
                 <button
                   type="button"
@@ -4926,13 +4926,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   className="text-xs text-white font-mono font-medium flex items-center gap-1.5 bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 px-3.5 py-2 rounded-xl transition-all cursor-pointer shadow-md shadow-indigo-500/20 active:scale-[0.98]"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
-                  <span>Add Admin</span>
+                  <span>{t('admin.creds.addAdmin')}</span>
                 </button>
               </div>
             </div>
 
             <p className="text-xs text-neutral-400 leading-relaxed mb-5">
-              Manage all administrator login accounts and permissions for the admin portal. All changes immediately sync across Firestore & Supabase databases.
+              {t('admin.creds.desc')}
             </p>
 
             <AnimatePresence>
@@ -4965,7 +4965,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <div className="flex items-center justify-between pb-1">
                 <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest font-mono flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
-                  Registered Admin Accounts ({adminAccountsList.length})
+                  {t('admin.creds.registered')} ({adminAccountsList.length})
                 </span>
                 <button
                   type="button"
@@ -4979,7 +4979,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   className="text-[11px] text-neutral-400 hover:text-white font-mono flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   {showAllAdminPasswords ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  <span>{showAllAdminPasswords ? 'Hide Passwords' : 'Show Passwords'}</span>
+                  <span>{showAllAdminPasswords ? t('admin.creds.hidePw') : t('admin.creds.showPw')}</span>
                 </button>
               </div>
 
@@ -5005,12 +5005,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-semibold text-white text-sm font-serif tracking-wide">{acc.username}</span>
                             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                              {acc.role || 'Super Admin'}
+                              {acc.role === 'Super Admin' ? t('admin.roles.superAdmin') : acc.role === 'Admin' ? t('admin.roles.admin') : acc.role || t('admin.roles.superAdmin')}
                             </span>
                             {index === 0 && (
                               <span className="px-2 py-0.5 rounded-full text-[9px] font-mono uppercase font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                                Primary
+                                {t('admin.creds.primary')}
                               </span>
                             )}
                             {acc.twoFactorEnabled ? (
@@ -5018,20 +5018,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 type="button"
                                 onClick={() => handleOpen2FAModalForAdmin(acc)}
                                 className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1 hover:bg-emerald-500/30 transition-colors cursor-pointer"
-                                title="2FA Active - Click to view recovery codes or reconfigure"
+                                title={t('admin.creds.twoFaActiveTitle')}
                               >
                                 <ShieldCheck className="w-2.5 h-2.5 text-emerald-400" />
-                                <span>2FA Active</span>
+                                <span>{t('admin.creds.twoFaActive')}</span>
                               </button>
                             ) : (
                               <button
                                 type="button"
                                 onClick={() => handleOpen2FAModalForAdmin(acc)}
                                 className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-amber-500/10 text-amber-300 border border-amber-500/20 flex items-center gap-1 hover:bg-amber-500/20 transition-colors cursor-pointer"
-                                title="Click to enable Google Authenticator 2FA"
+                                title={t('admin.creds.setup2faTitle')}
                               >
                                 <KeyRound className="w-2.5 h-2.5 text-amber-400" />
-                                <span>Setup 2FA</span>
+                                <span>{t('admin.creds.setup2fa')}</span>
                               </button>
                             )}
                           </div>
