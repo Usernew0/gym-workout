@@ -511,6 +511,18 @@ export const strings: Record<string, Entry> = {
   'admin.tg.okCommandsRegistered': { en: 'Bot commands registered on Telegram!', ar: 'تم تسجيل أوامر البوت على تيليجرام!' },
   'admin.tg.diagPassed': { en: 'Diagnostics passed! Bot', ar: 'نجح التشخيص! البوت' },
   'admin.tg.diagFailed': { en: 'Diagnostics failed:', ar: 'فشل التشخيص:' },
+  'admin.tg.diagModalTitle': { en: 'Telegram Bot Connection Diagnostics & Audit', ar: 'تشخيص وفحص اتصال بوت تيليجرام' },
+  'admin.tg.diagModalSub': { en: 'API key validation, latency check & live test message delivery', ar: 'التحقق من مفتاح الـ API، قياس زمن الاستجابة، وإرسال رسالة اختبار فعلية' },
+  'admin.tg.diagRunning': { en: 'Auditing Telegram API cloud connection & bot credentials...', ar: 'بيفحص اتصال تيليجرام وببيانات البوت...' },
+  'admin.tg.diagOkTitle': { en: 'Diagnostic Passed: Telegram Bot Online 🟢', ar: 'التشخيص ناجح: بوت تيليجرام شغال 🟢' },
+  'admin.tg.diagBadTitle': { en: 'Diagnostic Alert: Connection Issue Detected 🔴', ar: 'تنبيه التشخيص: فيه مشكلة في الاتصال 🔴' },
+  'admin.tg.diagOkBody': { en: 'Bot {u} verified and responding normally.', ar: 'البوت {u} متأكد منه وبيرد بشكل طبيعي.' },
+  'admin.tg.diagFailBody': { en: 'Failed to authenticate with Telegram API.', ar: 'فشل التحقق من تيليجرام API.' },
+  'admin.tg.latencyLabel': { en: 'ms latency', ar: 'مللي ثانية' },
+  'admin.tg.testDestLabel': { en: 'Test Message Destination (Chat ID or @username)', ar: 'وجهة رسالة الاختبار (معرّف المحادثة أو @username)' },
+  'admin.tg.supportsChatId': { en: 'Supports Chat ID & @username', ar: 'يدعم معرّف المحادثة و @username' },
+  'admin.tg.rerunAudit': { en: 'Re-Run Audit', ar: 'إعادة الفحص' },
+  'admin.tg.closeDiagnostics': { en: 'Close Diagnostics', ar: 'إغلاق التشخيص' },
 };
 
 export function readStoredLang(): Lang {

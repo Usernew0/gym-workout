@@ -4649,10 +4649,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </div>
                       <div>
                         <h3 className="text-base font-bold text-white font-serif">
-                          Telegram Bot Connection Diagnostics & Audit
+                          {t('admin.tg.diagModalTitle')}
                         </h3>
                         <p className="text-xs text-neutral-400 font-mono">
-                          API key validation, latency check & live test message delivery
+                          {t('admin.tg.diagModalSub')}
                         </p>
                       </div>
                     </div>
@@ -4671,7 +4671,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <div className="py-12 text-center space-y-3">
                       <div className="w-10 h-10 border-3 border-sky-500/30 border-t-sky-400 rounded-full animate-spin mx-auto" />
                       <p className="text-xs font-mono text-sky-300">
-                        Auditing Telegram API cloud connection & bot credentials...
+                        {t('admin.tg.diagRunning')}
                       </p>
                     </div>
                   )}
@@ -4693,19 +4693,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           )}
                           <div>
                             <h4 className="text-sm font-bold">
-                              {diagnosticReport.success ? 'Diagnostic Passed: Telegram Bot Online 🟢' : 'Diagnostic Alert: Connection Issue Detected 🔴'}
+                              {diagnosticReport.success ? t('admin.tg.diagOkTitle') : t('admin.tg.diagBadTitle')}
                             </h4>
                             <p className="text-xs opacity-90 font-mono mt-0.5">
                               {diagnosticReport.success 
-                                ? `Bot @${diagnosticReport.bot?.username || 'bot'} verified and responding normally.` 
-                                : diagnosticReport.error || 'Failed to authenticate with Telegram API.'}
+                                ? t('admin.tg.diagOkBody').replace('{u}', '@' + (diagnosticReport.bot?.username || 'bot')) 
+                                : diagnosticReport.error || t('admin.tg.diagFailBody')}
                             </p>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-2">
                           <span className="px-3 py-1 bg-black/40 rounded-xl text-xs font-mono font-bold border border-white/10 text-white">
-                            ⚡ {diagnosticReport.latencyMs} ms latency
+                            ⚡ {diagnosticReport.latencyMs} {t('admin.tg.latencyLabel')}
                           </span>
                         </div>
                       </div>
@@ -4714,9 +4714,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <div className="bg-neutral-950 p-3.5 rounded-2xl border border-white/10 space-y-2">
                         <div className="flex items-center justify-between">
                           <label className="text-xs font-semibold text-neutral-300 block">
-                            Test Message Destination (Chat ID or @username)
+                            {t('admin.tg.testDestLabel')}
                           </label>
-                          <span className="text-[10px] text-sky-400 font-mono">Supports Chat ID & @username</span>
+                          <span className="text-[10px] text-sky-400 font-mono">{t('admin.tg.supportsChatId')}</span>
                         </div>
                         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                           <input
@@ -4867,7 +4867,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       className="px-3.5 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${isDiagnosingTelegram ? 'animate-spin' : ''}`} />
-                      <span>Re-Run Audit</span>
+                      <span>{t('admin.tg.rerunAudit')}</span>
                     </button>
 
                     <button
@@ -4875,7 +4875,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       onClick={() => setShowDiagnosticModal(false)}
                       className="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-semibold transition-all cursor-pointer"
                     >
-                      Close Diagnostics
+                      {t('admin.tg.closeDiagnostics')}
                     </button>
                   </div>
                 </div>
