@@ -860,6 +860,16 @@ export const strings: Record<string, Entry> = {
   'adm.editAccount': { en: 'admin account', ar: 'حساب الأدمن' },
   'adm.deleteAccount': { en: 'admin account', ar: 'حساب الأدمن' },
   'usr.secretPassword': { en: 'Secret Password', ar: 'كلمة المرور' },
+  'ex.workoutTitle': { en: 'Workout Title', ar: 'عنوان الخطة' },
+  'ex.weeks': { en: 'Weeks', ar: 'أسابيع' },
+  'ex.weightUnit': { en: 'Weight Unit', ar: 'وحدة الوزن' },
+  'ex.description': { en: 'Description', ar: 'الوصف' },
+  'ex.type': { en: 'Type', ar: 'النوع' },
+  'ex.exerciseName': { en: 'Exercise Name', ar: 'اسم التمرين' },
+  'ex.sets': { en: 'Sets', ar: 'مجموعات' },
+  'ex.reps': { en: 'Reps', ar: 'تكرارات' },
+  'ex.notes': { en: 'Notes', ar: 'ملاحظات' },
+  'ex.videoUrl': { en: 'Video URL', ar: 'رابط الفيديو' },
 };
 
 export function readStoredLang(): Lang {

@@ -683,7 +683,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <label className="flex flex-col gap-1">
-                        <span className="text-[10px] uppercase text-neutral-400 font-semibold">Workout Title</span>
+                        <span className="text-[10px] uppercase text-neutral-400 font-semibold">{t('ex.workoutTitle')}</span>
                         <input
                           value={worksheetDraft.title}
                           onChange={(e) => setWorksheetDraft({ ...worksheetDraft, title: e.target.value })}
@@ -691,7 +691,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                         />
                       </label>
                       <label className="flex flex-col gap-1">
-                        <span className="text-[10px] uppercase text-neutral-400 font-semibold">Weeks</span>
+                        <span className="text-[10px] uppercase text-neutral-400 font-semibold">{t('ex.weeks')}</span>
                         <input
                           type="number"
                           min={1}
@@ -702,7 +702,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                         />
                       </label>
                       <div className="flex flex-col gap-1">
-                        <span className="text-[10px] uppercase text-neutral-400 font-semibold">Weight Unit</span>
+                        <span className="text-[10px] uppercase text-neutral-400 font-semibold">{t('ex.weightUnit')}</span>
                         <div className="inline-flex rounded-xl bg-neutral-900 border border-white/15 p-1 w-fit">
                           {(['kg', 'lbs'] as WeightUnit[]).map((u) => (
                             <button
@@ -731,7 +731,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                         />
                       </label>
                       <label className="flex flex-col gap-1">
-                        <span className="text-[10px] uppercase text-neutral-400 font-semibold">Description</span>
+                        <span className="text-[10px] uppercase text-neutral-400 font-semibold">{t('ex.description')}</span>
                         <textarea
                           rows={2}
                           value={worksheetDraft.description}
@@ -746,12 +746,12 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                         <thead>
                           <tr className="text-[10px] uppercase tracking-wider text-neutral-500 bg-neutral-900/80">
                             <th className="px-2 py-2 w-28">Day</th>
-                            <th className="px-2 py-2 w-20">Type</th>
-                            <th className="px-2 py-2">Exercise Name</th>
-                            <th className="px-2 py-2 w-20">Sets</th>
-                            <th className="px-2 py-2 w-24">Reps</th>
-                            <th className="px-2 py-2">Notes</th>
-                            <th className="px-2 py-2 w-48">Video URL</th>
+                            <th className="px-2 py-2 w-20">{t('ex.type')}</th>
+                            <th className="px-2 py-2">{t('ex.exerciseName')}</th>
+                            <th className="px-2 py-2 w-20">{t('ex.sets')}</th>
+                            <th className="px-2 py-2 w-24">{t('ex.reps')}</th>
+                            <th className="px-2 py-2">{t('ex.notes')}</th>
+                            <th className="px-2 py-2 w-48">{t('ex.videoUrl')}</th>
                             <th className="px-2 py-2 w-10"></th>
                           </tr>
                         </thead>
@@ -932,10 +932,10 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                       <thead>
                         <tr className="text-[10px] uppercase tracking-wider text-neutral-500 bg-neutral-950/50">
                           <th className="px-3 py-2 font-semibold">Day / Exercise</th>
-                          <th className="px-3 py-2 font-semibold w-20">Sets</th>
-                          <th className="px-3 py-2 font-semibold w-24">Reps</th>
+                          <th className="px-3 py-2 font-semibold w-20">{t('ex.sets')}</th>
+                          <th className="px-3 py-2 font-semibold w-24">{t('ex.reps')}</th>
                           <th className="px-3 py-2 font-semibold">Member Logged Updates</th>
-                          <th className="px-3 py-2 font-semibold">Notes</th>
+                          <th className="px-3 py-2 font-semibold">{t('ex.notes')}</th>
                           <th className="px-3 py-2 font-semibold w-16">Video</th>
                         </tr>
                       </thead>
