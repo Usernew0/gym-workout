@@ -7,7 +7,7 @@ import type {
 } from '../types.js';
 import { planHasRirColumn, planHasRpeColumn } from './planColumns.js';
 import { parseSetsCount, splitSetsAndReps } from './sheetParser.js';
-import { planFixedColumns, planWeekColumns, type ExportShape } from './exportContract.js';
+import { planFixedColumns, planWeekColumns, templateColumns, type ExportShape } from './exportContract.js';
 
 const weekKey = (weekIdx: number) => `w${weekIdx + 1}`;
 
@@ -1423,18 +1423,8 @@ export async function buildStandardWorkoutTemplateWorkbook(
     views: [{ state: 'frozen', ySplit: 2 }],
   });
 
-  const headers = [
-    'Day',
-    'Exercises',
-    'Sets',
-    'Reps',
-    'RPE',
-    'RIR',
-    `Weight (${unit})`,
-    'Actual Reps',
-    'Notes',
-    'Video URL',
-  ];
+  // Headers only: the template carries no rows and no sample plan, so nothing is prefilled.
+  const headers = templateColumns(unit).map((c) => c.en);
   const colCount = headers.length;
 
   const titleRow = ws.addRow([
@@ -1446,26 +1436,8 @@ export async function buildStandardWorkoutTemplateWorkbook(
   const headerRow = ws.addRow(headers);
   styleHeaderRow(headerRow, colCount, 'FF1E293B');
 
-  const templateRows: Array<Array<string | number>> = [
-    ['Day 1', 'Barbell Bench Press', 4, '8-10', '8', '2', unit === 'lbs' ? '175 / 185' : '80 / 85', '8 / 8', 'Control eccentric, pause on chest', 'https://www.youtube.com/watch?v=rT7DgCr-3pg'],
-    ['Day 1', 'Incline Dumbbell Press', 3, '10-12', '8.5', '1-2', unit === 'lbs' ? '65' : '30', '10', '30° bench angle', 'https://www.youtube.com/watch?v=8iPEnn-ltC8'],
-    ['Day 1', 'Lateral Raises', 4, '12-15', '9', '1', unit === 'lbs' ? '25' : '12', '12', 'Strict form, no swinging', ''],
-    ['Day 2', 'Lat Pulldown', 4, '10-12', '8', '2', unit === 'lbs' ? '130' : '60', '10', 'Full stretch at top', 'https://www.youtube.com/watch?v=CAwf7n6Luuc'],
-    ['Day 2', 'Seated Cable Row', 3, '10-12', '8', '2', unit === 'lbs' ? '140' : '65', '10', 'Squeeze shoulder blades', ''],
-    ['Day 3', 'Barbell Squat', 4, '6-8', '8.5', '1-2', unit === 'lbs' ? '225' : '100', '6', 'Break parallel with brace', 'https://www.youtube.com/watch?v=ultWZbUMPL8'],
-    ['Day 3', 'Romanian Deadlift', 3, '8-10', '8', '2', unit === 'lbs' ? '185' : '85', '8', 'Hinge at hips, soft knees', ''],
-  ];
-
   const allRows: Array<Array<string | number>> = [headers];
 
-  templateRows.forEach((rowValues, idx) => {
-    const r = ws.addRow(rowValues);
-    r.height = 22;
-    styleDataRow(r, colCount, idx % 2 === 1);
-    r.getCell(1).font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF991B1B' } };
-    r.getCell(2).font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
-    allRows.push(rowValues);
-  });
 
   applySheetColumnWidths(ws, allRows, 11, 44, 0);
   styleAllWorksheetCellsCentered(ws);

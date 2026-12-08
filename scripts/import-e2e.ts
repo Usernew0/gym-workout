@@ -32,13 +32,29 @@ async function main() {
   const { db } = await import('../src/lib/firebase.js');
   const { collection, getDocs, deleteDoc, doc, setDoc } = await import('firebase/firestore');
 
-  const cases: Array<{ id: string; title: string; wb: ExcelJS.Workbook; expectExercises: number }> = [
+  const cases: Array<{ id: string; title: string; wb: ExcelJS.Workbook; expectExercises: number; expectBlocked?: boolean }> = [
     { id: 'A', title: 'E2E A documented order', wb: sheet(pick([0,1,2,3,4,5,6,7,8])), expectExercises: 5 },
     { id: 'B', title: 'E2E B shuffled order', wb: sheet(pick([8,7,6,5,4,3,2,1,0])), expectExercises: 5 },
     { id: 'E', title: 'E2E E extra columns', wb: sheet([['Day','Notes from coach','Exercises','Rest','Sets','Reps','Weight'],
         ...ROWS.map(r => [r[0], r[7], r[1], '90s', r[2], r[3], r[4]])]), expectExercises: 5 },
     { id: 'I', title: 'E2E I arabic headers', wb: sheet([['اليوم','التمارين','المجموعات','التكرارات','الوزن','ملاحظات'],
         ...ROWS.map(r => [r[0], r[1], r[2], r[3], r[4], r[7]])]), expectExercises: 5 },
+    { id: 'M', title: 'E2E M arbitrary day names', wb: sheet([['Day','Exercises','Sets','Reps','Weight'],
+        ['Upper','Bench Press','4','8-12','60'], ['','Incline DB Press','3','10-12','24'],
+        ['Lower','Squat','4','6-8','100'], ['','Romanian Deadlift','3','8-10','85']]), expectExercises: 4 },
+    { id: 'N', title: 'E2E N full body days', wb: sheet([['Day','Exercises','Sets','Reps','Weight'],
+        ['Full Body A','Squat','4','6-8','100'], ['','Bench Press','4','8-10','80'],
+        ['Full Body B','Deadlift','3','5','120'], ['','Overhead Press','3','8-10','40']]), expectExercises: 4 },
+    { id: 'O', title: 'E2E O arabic days english exercises', wb: sheet([['اليوم','التمارين','المجموعات','التكرارات','الوزن'],
+        ['الجزء العلوي','Bench Press','4','8-12','60'], ['','Incline DB Press','3','10-12','24'],
+        ['الجزء السفلي','Squat','4','6-8','100']]), expectExercises: 3 },
+    { id: 'P', title: 'E2E P day from tab name', wb: sheet([['Exercises','Sets','Reps','Weight'],
+        ['Squat','4','6-8','100'], ['Leg Press','3','10-12','120']], 'Legs Day'), expectExercises: 2 },
+    { id: 'Q', title: 'E2E Q no day anywhere', wb: sheet([['Exercises','Sets','Reps','Weight'],
+        ['Squat','4','6-8','100'], ['Leg Press','3','10-12','120']], 'Sheet1'), expectExercises: 2, expectBlocked: true },
+    { id: 'R', title: 'E2E R repeats kept literal', wb: sheet([['Day','Exercises','Sets','Reps','Weight'],
+        ['Day 1','Bench Press','4','8-12','60'], ['Day 1','Bench Press','3','6-8','70'], ['Day 1','Bench Press','2','4-6','80']]), expectExercises: 3 },
+    { id: 'S', title: 'E2E S unrecognized headers', wb: sheet([['Blah','Whatever','Foo'],['a','b','c'],['d','e','f']]), expectExercises: 3, expectBlocked: true },
   ];
 
   const results: any[] = [];
@@ -49,6 +65,12 @@ async function main() {
     const sheets = await parseSheetFileAllSheets(file);
     const workoutSheet = sheets.find((s: any) => s.suggestedRole === 'workout');
     if (!workoutSheet) { results.push({ case: c.id, saved: false, error: 'no workout sheet detected' }); continue; }
+    const missing = (workoutSheet.missingRequiredColumns || []) as string[];
+    if (missing.length > 0) {
+      // The review step is what stops a save: nothing is written until the user maps the column.
+      results.push({ case: c.id, saved: false, blockedByReview: true, missingRequired: missing, expectedBlocked: Boolean(c.expectBlocked) });
+      continue;
+    }
     const plan = buildWorkoutPlan({
       ownerUsername: 'e2e_member',
       title: c.title,

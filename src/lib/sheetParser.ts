@@ -1770,6 +1770,19 @@ export function rowsToExercisesWithMeta(
         Object.values(e.weeklyLogs || {}).some(w => w.entries.some(s => Boolean(s.rir?.trim())))
     );
 
+  // Nothing recognized: every column has to be confirmed by hand, so never let a save
+  // proceed on a guess. The same applies when no day was found for any row.
+  if (!matched) {
+    for (const key of ['name', 'sets', 'reps'] as AssignableColumnKey[]) {
+      if (!missingRequiredColumns.includes(key)) missingRequiredColumns.push(key);
+    }
+  }
+  if (exercises.length > 0 && !exercises.some((e) => (e.day || '').trim() !== '')) {
+    if (!missingRequiredColumns.includes('day' as AssignableColumnKey)) {
+      missingRequiredColumns.push('day' as AssignableColumnKey);
+    }
+  }
+
   return {
     exercises,
     headerMatched: matched,
@@ -1815,6 +1828,29 @@ export function parseSetsCount(setsStr?: string): number {
   }
 
   return 1;
+}
+
+// A sheet that carries one day and has no Day column names its day in the tab itself.
+// Generic tab names must never become a day, and nothing is guessed when there is no day.
+const GENERIC_SHEET_NAME = /^(?:sheet\s*\d*|workout(?:\s*sheet)?|workout plan|plan|program|template|template guide|data|table|log|notes?|ورقة|خطة|تمارين|جدول|بيانات)$/i;
+
+function applySheetNameAsDay(
+  sheetName: string,
+  parsed: {
+    exercises: ParsedExerciseRow[];
+    detectedDays: string[];
+    missingRequiredColumns: AssignableColumnKey[];
+  }
+): void {
+  if (parsed.exercises.length === 0) return;
+  if (parsed.exercises.some((e) => (e.day || '').trim() !== '')) return;
+  const name = (sheetName || '').trim();
+  if (!name || GENERIC_SHEET_NAME.test(name)) return;
+  parsed.exercises.forEach((e) => { e.day = name; });
+  parsed.detectedDays = [name];
+  // The tab name answered the day question, so it is no longer missing.
+  const idx = parsed.missingRequiredColumns.indexOf('day' as AssignableColumnKey);
+  if (idx >= 0) parsed.missingRequiredColumns.splice(idx, 1);
 }
 
 function classifySheetRole(
@@ -2035,6 +2071,7 @@ export async function parseSheetFileAllSheets(file: File): Promise<DetectedSheet
       const sheet = workbook.Sheets[sheetName];
       const { rows: rawRows, linkGrid } = extractExcelHyperlinkGrid(XLSX, sheet);
       const parsed = rowsToExercisesWithMeta(rawRows, linkGrid);
+      applySheetNameAsDay(sheetName, parsed);
       const suggestedRole = classifySheetRole(sheetName, rawRows, parsed.exercises, parsed.headerMatched);
       return {
         name: sheetName,

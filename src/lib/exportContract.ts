@@ -169,3 +169,22 @@ export function shapeFromPlan(plan: {
     hasPrevious,
   };
 }
+
+/**
+ * The standard upload layout: the columns a coach fills in and the importer reads.
+ * The downloadable template is exactly this header row and nothing else.
+ */
+export function templateColumns(unit: string): ExportColumn[] {
+  return [
+    base('day', 'Day', 'اليوم', 18),
+    base('exercise', 'Exercises', 'التمارين', 30),
+    base('sets', 'Sets', 'المجموعات', 8, 'center'),
+    base('reps', 'Reps', 'التكرارات', 10, 'center'),
+    base('rpe', 'RPE', 'RPE', 8, 'center'),
+    base('rir', 'RIR', 'RIR', 8, 'center'),
+    base('weight', `Weight (${unit})`, `الوزن (${unit})`, 12, 'center'),
+    base('actualReps', 'Actual Reps', 'التكرارات الفعلية', 12, 'center'),
+    base('notes', 'Notes', 'ملاحظات', 28),
+    base('video', 'Video URL', 'رابط الفيديو', 24),
+  ];
+}

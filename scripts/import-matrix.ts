@@ -72,6 +72,52 @@ const cases: Case[] = [
       const rows = [head, ...ROWS.map(r => [r[0],r[1],r[2],r[3],r[6],r[8]])];
       return { filename: 'l.xlsx', wb: sheetFrom(rows) };
     } },
+  { name: 'M. arbitrary day names (Upper / Lower)', build: () => {
+      const rows = [HEAD,
+        ['Upper','Bench Press','4','8-12','8','2','60','10','Pause on chest',''],
+        ['','Incline DB Press','3','10-12','9','1','22.5','12','',''],
+        ['Lower','Squat','4','6-8','8','2','100','6','Brace hard',''],
+        ['','Romanian Deadlift','3','8-10','8','2','85','8','','']];
+      return { filename: 'm.xlsx', wb: sheetFrom(rows) };
+    } },
+  { name: 'N. Full Body A / Full Body B', build: () => {
+      const rows = [HEAD,
+        ['Full Body A','Squat','4','6-8','8','2','100','6','',''],
+        ['','Bench Press','4','8-10','8','2','80','8','',''],
+        ['Full Body B','Deadlift','3','5','8','2','120','5','',''],
+        ['','Overhead Press','3','8-10','9','1','40','9','','']];
+      return { filename: 'n.xlsx', wb: sheetFrom(rows) };
+    } },
+  { name: 'O. Arabic day names with English exercises', build: () => {
+      const rows = [['اليوم','التمارين','المجموعات','التكرارات','الوزن','ملاحظات'],
+        ['الجزء العلوي','Bench Press','4','8-12','60','Pause on chest'],
+        ['','Incline DB Press','3','10-12','22.5',''],
+        ['الجزء السفلي','Squat','4','6-8','100','Brace hard']];
+      return { filename: 'o.xlsx', wb: sheetFrom(rows) };
+    } },
+  { name: 'P. one day per sheet, no Day column, day in the sheet name', build: () => {
+      const rows = [['Exercises','Sets','Reps','Weight'],
+        ['Squat','4','6-8','100'],
+        ['Leg Press','3','10-12','120']];
+      return { filename: 'p.xlsx', wb: sheetFrom(rows, 'Legs Day') };
+    } },
+  { name: 'Q. no Day column and no day in the sheet name', build: () => {
+      const rows = [['Exercises','Sets','Reps','Weight'],
+        ['Squat','4','6-8','100'],
+        ['Leg Press','3','10-12','120']];
+      return { filename: 'q.xlsx', wb: sheetFrom(rows, 'Sheet1') };
+    } },
+  { name: 'R. same exercise repeated across weeks (literal rows)', build: () => {
+      const rows = [['Day','Exercises','Sets','Reps','Weight'],
+        ['Day 1','Bench Press','4','8-12','60'],
+        ['Day 1','Bench Press','3','6-8','70'],
+        ['Day 1','Bench Press','2','4-6','80']];
+      return { filename: 'r.xlsx', wb: sheetFrom(rows) };
+    } },
+  { name: 'S. headers we do not recognize at all', build: () => {
+      const rows = [['Blah','Whatever','Foo'],['a','b','c'],['d','e','f']];
+      return { filename: 's.xlsx', wb: sheetFrom(rows) };
+    } },
 ];
 
 async function main() {
