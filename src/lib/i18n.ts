@@ -805,6 +805,7 @@ export const strings: Record<string, Entry> = {
   'sync.gridDesc': { en: 'Sync specific Firestore & Supabase tables individually in either direction (via private server proxy).', ar: 'زامن كل جدول من Firestore وSupabase لوحده في أي اتجاه (عن طريق بروكسي السيرفر الخاص).' },
   'sync.syncAllSupa': { en: 'Sync All ➔ Supabase', ar: 'مزامنة الكل إلى Supabase' },
   'sync.syncAllFs': { en: 'Sync All ➔ Firestore', ar: 'مزامنة الكل إلى Firestore' },
+  'sync.tbl.profiles': { en: 'User Profiles', ar: 'ملفات الأعضاء' },
 };
 
 export function readStoredLang(): Lang {

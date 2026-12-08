@@ -5196,7 +5196,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <div className="min-w-0 pr-2">
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs font-semibold text-white truncate block">
-                            {tbl.displayName}
+                            {t('sync.tbl.' + tbl.tableName).startsWith('sync.tbl.') ? tbl.displayName : t('sync.tbl.' + tbl.tableName)}
                           </span>
                         </div>
                         <span className="text-[10px] font-mono text-neutral-400 block truncate">
