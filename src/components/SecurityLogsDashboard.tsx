@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useLang } from '../lib/lang';
 import { 
   ShieldAlert, ShieldCheck, AlertTriangle, Lock, Unlock, 
   Clock, Search, Filter, RefreshCw, Download, 
@@ -35,6 +36,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
   onSimulateTestAlert,
   defaultCollapsed = true
 }) => {
+  const { t } = useLang();
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('admin_security_dashboard_collapsed');
@@ -300,7 +302,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-xl font-serif font-bold text-white tracking-wide">Security Logs & Threat Dashboard</h2>
+              <h2 className="text-xl font-serif font-bold text-white tracking-wide">{t('sec.title')}</h2>
               <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider border ${
                 stats.threatLevel === 'HIGH' 
                   ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 animate-pulse' 
@@ -313,12 +315,12 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
 
               {isCollapsed && (
                 <span className="px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-400 border border-white/10 text-[10px] font-mono">
-                  Collapsed
+                  {t('sec.collapsed')}
                 </span>
               )}
             </div>
             <p className="text-xs text-neutral-400 font-mono mt-0.5">
-              Automated pattern detection for brute-force logins, off-hour access, and storage tamper attempts
+              {t('sec.desc')}
             </p>
             {stats.trustedFailedLogins > 0 && (
               <p className="text-[10px] text-neutral-500 font-mono mt-1">
@@ -356,7 +358,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
               title="Generate a sample failed login attempt to preview threat alerts"
             >
               <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
-              <span>Simulate Threat Alert</span>
+              <span>{t('sec.simulate')}</span>
             </button>
           )}
 
@@ -367,7 +369,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
               title="Download full security forensics as JSON"
             >
               <Download className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Export Report</span>
+              <span>{t('sec.export')}</span>
             </button>
           )}
 
@@ -394,12 +396,12 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
           >
             {isCollapsed ? (
               <>
-                <span>Expand Dashboard</span>
+                <span>{t('sec.expand')}</span>
                 <ChevronDown className="w-3.5 h-3.5 text-rose-400" />
               </>
             ) : (
               <>
-                <span>Collapse Dashboard</span>
+                <span>{t('sec.collapse')}</span>
                 <ChevronUp className="w-3.5 h-3.5 text-neutral-400" />
               </>
             )}
@@ -420,7 +422,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-white tracking-wide">
-                  Section Collapsed (Saving Space & Data)
+                  {t('sec.collapsedNote')}
                 </span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-neutral-800 text-neutral-300 border border-white/10">
                   {stats.total} Events Analyzed
@@ -434,7 +436,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
 
           <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
             <span className="text-xs text-rose-300 group-hover:text-rose-200 font-semibold font-mono flex items-center gap-1.5 bg-rose-500/10 px-3 py-1.5 rounded-xl border border-rose-500/20">
-              <span>Click to Expand</span>
+              <span>{t('sec.clickExpand')}</span>
               <ChevronDown className="w-3.5 h-3.5 text-rose-400 transition-transform group-hover:translate-y-0.5" />
             </span>
           </div>
@@ -447,47 +449,47 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
         <div className="p-4 rounded-2xl bg-neutral-950/70 border border-white/10 shadow-sm relative overflow-hidden">
           <div className="flex items-center justify-between text-neutral-400 mb-1">
-            <span className="text-[11px] font-mono uppercase tracking-wider">Total Incidents</span>
+            <span className="text-[11px] font-mono uppercase tracking-wider">{t('sec.totalIncidents')}</span>
             <ShieldCheck className="w-4 h-4 text-indigo-400" />
           </div>
           <div className="text-2xl font-bold font-mono text-white">{stats.total}</div>
-          <p className="text-[10px] text-neutral-500 font-mono mt-1">Logged security events</p>
+          <p className="text-[10px] text-neutral-500 font-mono mt-1">{t('sec.loggedEvents')}</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-neutral-950/70 border border-white/10 shadow-sm relative overflow-hidden">
           <div className="flex items-center justify-between text-neutral-400 mb-1">
-            <span className="text-[11px] font-mono uppercase tracking-wider">Failed Logins</span>
+            <span className="text-[11px] font-mono uppercase tracking-wider">{t('sec.failedLogins')}</span>
             <AlertTriangle className="w-4 h-4 text-amber-400" />
           </div>
           <div className="text-2xl font-bold font-mono text-amber-400">{stats.failedLogins}</div>
-          <p className="text-[10px] text-neutral-500 font-mono mt-1">Bad passwords rejected</p>
+          <p className="text-[10px] text-neutral-500 font-mono mt-1">{t('sec.badPasswords')}</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-neutral-950/70 border border-white/10 shadow-sm relative overflow-hidden">
           <div className="flex items-center justify-between text-neutral-400 mb-1">
-            <span className="text-[11px] font-mono uppercase tracking-wider">Active Lockouts</span>
+            <span className="text-[11px] font-mono uppercase tracking-wider">{t('sec.activeLockouts')}</span>
             <Lock className="w-4 h-4 text-rose-400" />
           </div>
           <div className="text-2xl font-bold font-mono text-rose-400">{stats.lockouts}</div>
-          <p className="text-[10px] text-neutral-500 font-mono mt-1">Cooldowns triggered</p>
+          <p className="text-[10px] text-neutral-500 font-mono mt-1">{t('sec.cooldowns')}</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-neutral-950/70 border border-white/10 shadow-sm relative overflow-hidden">
           <div className="flex items-center justify-between text-neutral-400 mb-1">
-            <span className="text-[11px] font-mono uppercase tracking-wider">Unusual Times</span>
+            <span className="text-[11px] font-mono uppercase tracking-wider">{t('sec.unusualTimes')}</span>
             <Clock className="w-4 h-4 text-purple-400" />
           </div>
           <div className="text-2xl font-bold font-mono text-purple-400">{stats.unusualTimes}</div>
-          <p className="text-[10px] text-neutral-500 font-mono mt-1">1:00 AM – 5:00 AM off-hours</p>
+          <p className="text-[10px] text-neutral-500 font-mono mt-1">{t('sec.offHours')}</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-neutral-950/70 border border-white/10 shadow-sm relative overflow-hidden col-span-2 lg:col-span-1">
           <div className="flex items-center justify-between text-neutral-400 mb-1">
-            <span className="text-[11px] font-mono uppercase tracking-wider">DevTools Tamper</span>
+            <span className="text-[11px] font-mono uppercase tracking-wider">{t('sec.devTools')}</span>
             <Terminal className="w-4 h-4 text-cyan-400" />
           </div>
           <div className="text-2xl font-bold font-mono text-cyan-400">{stats.tampers}</div>
-          <p className="text-[10px] text-neutral-500 font-mono mt-1">Storage bypass attempts</p>
+          <p className="text-[10px] text-neutral-500 font-mono mt-1">{t('sec.storageBypass')}</p>
         </div>
       </div>
 
@@ -496,7 +498,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
         <div className="p-4 rounded-2xl bg-gradient-to-r from-rose-950/40 via-amber-950/30 to-purple-950/40 border border-rose-500/30 space-y-3 shadow-lg">
           <div className="flex items-center gap-2 text-rose-300 font-bold text-sm">
             <AlertTriangle className="w-4 h-4 text-rose-400 animate-pulse" />
-            <span>Automated Pattern Analysis: Suspicious Activity Detected</span>
+            <span>{t('sec.patternAlert')}</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
@@ -512,7 +514,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                   </span>
                 </div>
                 <p className="text-neutral-400 text-[11px]">
-                  Targeted usernames: <strong className="text-white font-mono">{item.usersTargeted.join(', ')}</strong>
+                  {t('sec.targetedUsers')} <strong className="text-white font-mono">{item.usersTargeted.join(', ')}</strong>
                 </p>
                 {item.lockouts > 0 && (
                   <p className="text-rose-400 text-[10px] font-mono flex items-center gap-1">
@@ -527,14 +529,14 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                 <div className="flex items-center justify-between">
                   <span className="font-mono font-semibold text-amber-300 flex items-center gap-1.5">
                     <User className="w-3.5 h-3.5 text-amber-400" />
-                    Targeted User: "{u.username}"
+                    Targeted {t('sec.user')} "{u.username}"
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-mono font-bold">
-                    {u.failedCount} Failed Logins
+                    {u.failedCount} {t('sec.failedLogins')}
                   </span>
                 </div>
                 <p className="text-neutral-400 text-[11px]">
-                  Multiple password rejection events recorded for this username.
+                  {t('sec.multiReject')}
                 </p>
               </div>
             ))}
@@ -576,7 +578,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                 : 'bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
             }`}
           >
-            ⚠️ Failed Logins ({stats.failedLogins})
+            ⚠️ {t('sec.failedLogins')} ({stats.failedLogins})
           </button>
 
           <button
@@ -631,7 +633,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
         {filteredEvents.length === 0 ? (
           <div className="p-8 text-center space-y-2">
             <ShieldCheck className="w-8 h-8 text-emerald-400 mx-auto" />
-            <h4 className="text-sm font-semibold text-white">No Suspicious Security Incidents Found</h4>
+            <h4 className="text-sm font-semibold text-white">{t('sec.noIncidents')}</h4>
             <p className="text-xs text-neutral-400 font-mono max-w-md mx-auto">
               {searchQuery ? 'No security events matched your search query.' : 'All system logins, session verifications, and user activities are operating normally.'}
             </p>
@@ -687,7 +689,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                           </span>
 
                           <span className="text-white text-xs font-semibold font-mono">
-                            User: <strong className="text-indigo-300">{event.log.username}</strong>
+                            {t('sec.user')} <strong className="text-indigo-300">{event.log.username}</strong>
                           </span>
 
                           <span className="text-neutral-400 text-xs font-mono flex items-center gap-1">
@@ -731,16 +733,16 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                         <div className="p-3 bg-black/60 rounded-xl border border-white/10 space-y-1.5 text-neutral-300">
                           <div className="text-indigo-300 font-bold flex items-center gap-1.5">
                             <Terminal className="w-3.5 h-3.5" />
-                            <span>Forensic Incident Breakdown</span>
+                            <span>{t('sec.forensic')}</span>
                           </div>
-                          <div><strong>Event ID:</strong> {event.log.id}</div>
-                          <div><strong>Action Code:</strong> {event.log.action}</div>
-                          <div><strong>Timestamp ISO:</strong> {event.log.timestamp}</div>
-                          <div><strong>Reported IP Address:</strong> {event.extractedIp}</div>
-                          <div><strong>Cairo Egypt Access Time:</strong> {event.timeStr} (Hour: {event.timeHour}:00)</div>
-                          <div><strong>Incident Severity:</strong> {event.severity.toUpperCase()}</div>
+                          <div><strong>{t('sec.eventId')}</strong> {event.log.id}</div>
+                          <div><strong>{t('sec.actionCode')}</strong> {event.log.action}</div>
+                          <div><strong>{t('sec.timestampIso')}</strong> {event.log.timestamp}</div>
+                          <div><strong>{t('sec.ip')}</strong> {event.extractedIp}</div>
+                          <div><strong>{t('sec.cairoTime')}</strong> {event.timeStr} (Hour: {event.timeHour}:00)</div>
+                          <div><strong>{t('sec.severity')}</strong> {event.severity.toUpperCase()}</div>
                           <div className="pt-1 text-[11px] text-neutral-400">
-                            <strong>Threat Remediation:</strong> {
+                            <strong>{t('sec.remediation')}</strong> {
                               event.category === 'lockout'
                                 ? 'Account cooldown was automatically applied. Ensure the user has not had credentials compromised.'
                                 : event.category === 'tamper'
