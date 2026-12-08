@@ -886,6 +886,15 @@ export const strings: Record<string, Entry> = {
   'plan.trainHard': { en: 'Train Hard', ar: 'اتمرن بقوة' },
   'plan.weeklyLogs': { en: 'Weekly logs', ar: 'السجلات الأسبوعية' },
   'sheet.uploadedColumn': { en: 'Uploaded Sheet Column Name', ar: 'اسم العمود في الشيت' },
+  'ex.warmupDrill': { en: 'Warm-up Movement / Drill', ar: 'حركة تسخين / تدريب' },
+  'sheet.pickA': { en: 'Pick which sheet contains', ar: 'اختار الشيت اللي فيه' },
+  'sheet.pickWorkouts': { en: 'Workouts', ar: 'التمارين' },
+  'sheet.pickB': { en: ', which holds', ar: '، واللي فيه' },
+  'sheet.pickInfo': { en: 'Info / Instructions', ar: 'معلومات / تعليمات' },
+  'sheet.pickC': { en: ', or skip unused tabs.', ar: '، أو سيب التابات اللي مش مستخدمة.' },
+  'sheet.noBanners': { en: 'No day banner headers were auto-detected in this sheet. You can add a Day header below or click', ar: 'مفيش عناوين أيام اتكشفت تلقائيًا في الشيت ده. تقدر تضيف عنوان يوم تحت أو تدوس' },
+  'sheet.setAsDay': { en: 'Set as Day', ar: 'حدّده كيوم' },
+  'sheet.noBannersB': { en: ' on any exercise row to link subsequent exercises.', ar: ' على أي صف تمرين لربط التمارين اللي بعده.' },
 };
 
 export function readStoredLang(): Lang {

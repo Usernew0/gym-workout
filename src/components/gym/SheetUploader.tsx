@@ -1284,7 +1284,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                 Detected Sheets ({sheets.length}) — Choose Role For Each Tab
               </h4>
               <p className="text-[11px] text-neutral-400 mt-0.5">
-                Pick which sheet contains <strong className="text-red-300">Workouts</strong>, which holds <strong className="text-sky-300">Info / Instructions</strong>, or skip unused tabs.
+                {t('sheet.pickA')} <strong className="text-red-300">{t('sheet.pickWorkouts')}</strong>{t('sheet.pickB')} <strong className="text-sky-300">{t('sheet.pickInfo')}</strong>{t('sheet.pickC')}
               </p>
             </div>
           </div>
@@ -1518,7 +1518,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
             </>
           ) : (
             <p className="text-[11px] text-neutral-400">
-              No day banner headers were auto-detected in this sheet. You can add a Day header below or click <strong className="text-amber-300">Set as Day</strong> on any exercise row to link subsequent exercises.
+              {t('sheet.noBanners')} <strong className="text-amber-300">{t('sheet.setAsDay')}</strong>{t('sheet.noBannersB')}
             </p>
           )}
 

@@ -5110,7 +5110,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     <div className="rounded-xl border border-amber-500/30 bg-neutral-950/80 p-3 space-y-2.5">
                       <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                         <label className="flex flex-col gap-1 sm:col-span-5">
-                          <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Warm-up Movement / Drill</span>
+                          <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">{t('ex.warmupDrill')}</span>
                           <input
                             value={newWarmupDraft.name}
                             onChange={(e) => setNewWarmupDraft({ ...newWarmupDraft, name: e.target.value })}
