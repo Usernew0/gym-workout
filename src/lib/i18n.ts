@@ -870,6 +870,13 @@ export const strings: Record<string, Entry> = {
   'ex.reps': { en: 'Reps', ar: 'تكرارات' },
   'ex.notes': { en: 'Notes', ar: 'ملاحظات' },
   'ex.videoUrl': { en: 'Video URL', ar: 'رابط الفيديو' },
+  'ex.minutes': { en: 'Minutes', ar: 'دقايق' },
+  'ex.targetSets': { en: 'Target Sets', ar: 'المجموعات المستهدفة' },
+  'ex.repsPace': { en: 'Reps / Pace', ar: 'تكرارات / إيقاع' },
+  'ex.warmup': { en: 'Warm-up Movement', ar: 'حركة تسخين' },
+  'ex.sessionNotes': { en: 'Session Notes', ar: 'ملاحظات الجلسة' },
+  'ex.weight': { en: 'Weight', ar: 'الوزن' },
+  'ex.set': { en: 'Set', ar: 'جولة' },
 };
 
 export function readStoredLang(): Lang {

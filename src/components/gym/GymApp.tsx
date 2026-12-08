@@ -4692,7 +4692,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <label className="flex flex-col gap-1">
-                <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Workout Title</span>
+                <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">{t('ex.workoutTitle')}</span>
                 <input
                   value={worksheetDraft.title}
                   onChange={(e) => setWorksheetDraft({ ...worksheetDraft, title: e.target.value })}
@@ -4700,7 +4700,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Weeks</span>
+                <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">{t('ex.weeks')}</span>
                 <input
                   type="number"
                   min={1}
@@ -4741,7 +4741,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Description</span>
+                <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">{t('ex.description')}</span>
                 <textarea
                   rows={2}
                   value={worksheetDraft.description}
@@ -4758,14 +4758,14 @@ export const GymApp: React.FC<GymAppProps> = ({
                 <thead>
                   <tr className="text-xs uppercase tracking-wider text-neutral-500 bg-neutral-900/80">
                     <th className="px-2 py-2 w-32">Day</th>
-                    <th className="px-2 py-2 w-20">Type</th>
-                    <th className="px-2 py-2">Exercise Name</th>
-                    <th className="px-2 py-2 w-20">Sets</th>
-                    <th className="px-2 py-2 w-24">Reps</th>
+                    <th className="px-2 py-2 w-20">{t('ex.type')}</th>
+                    <th className="px-2 py-2">{t('ex.exerciseName')}</th>
+                    <th className="px-2 py-2 w-20">{t('ex.sets')}</th>
+                    <th className="px-2 py-2 w-24">{t('ex.reps')}</th>
                     <th className="px-2 py-2 w-20">RPE</th>
                     <th className="px-2 py-2 w-20">RIR / RIP</th>
-                    <th className="px-2 py-2">Notes</th>
-                    <th className="px-2 py-2 w-56">Video URL</th>
+                    <th className="px-2 py-2">{t('ex.notes')}</th>
+                    <th className="px-2 py-2 w-56">{t('ex.videoUrl')}</th>
                     <th className="px-2 py-2 w-10"></th>
                   </tr>
                 </thead>
@@ -5126,7 +5126,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                         </label>
 
                         <div className="flex flex-col gap-1 sm:col-span-3">
-                          <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Minutes</span>
+                          <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">{t('ex.minutes')}</span>
                           <div className="flex items-center gap-1">
                             <input
                               type="number"
@@ -5156,7 +5156,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                         </div>
 
                         <div className="flex flex-col gap-1 sm:col-span-2">
-                          <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Target Sets</span>
+                          <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">{t('ex.targetSets')}</span>
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
@@ -5193,7 +5193,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                         </div>
 
                         <label className="flex flex-col gap-1 sm:col-span-2">
-                          <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Reps / Pace</span>
+                          <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">{t('ex.repsPace')}</span>
                           <input
                             value={newWarmupDraft.target}
                             onChange={(e) => setNewWarmupDraft({ ...newWarmupDraft, target: e.target.value })}
@@ -5368,7 +5368,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                               <div className="rounded-xl border border-amber-500/30 bg-black/50 p-3 space-y-2 text-xs">
                                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                                   <label className="flex flex-col gap-1 sm:col-span-5">
-                                    <span className="text-xs uppercase text-neutral-400 font-semibold">Warm-up Movement</span>
+                                    <span className="text-xs uppercase text-neutral-400 font-semibold">{t('ex.warmup')}</span>
                                     <input
                                       value={editWarmupDraft.name}
                                       onChange={(e) => setEditWarmupDraft({ ...editWarmupDraft, name: e.target.value })}
@@ -5376,7 +5376,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                     />
                                   </label>
                                   <label className="flex flex-col gap-1 sm:col-span-2">
-                                    <span className="text-xs uppercase text-neutral-400 font-semibold">Minutes</span>
+                                    <span className="text-xs uppercase text-neutral-400 font-semibold">{t('ex.minutes')}</span>
                                     <input
                                       type="number"
                                       min="0"
@@ -5388,7 +5388,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                     />
                                   </label>
                                   <label className="flex flex-col gap-1 sm:col-span-2">
-                                    <span className="text-xs uppercase text-neutral-400 font-semibold">Target Sets</span>
+                                    <span className="text-xs uppercase text-neutral-400 font-semibold">{t('ex.targetSets')}</span>
                                     <input
                                       type="number"
                                       min="1"
@@ -5400,7 +5400,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                     />
                                   </label>
                                   <label className="flex flex-col gap-1 sm:col-span-3">
-                                    <span className="text-xs uppercase text-neutral-400 font-semibold">Reps / Pace</span>
+                                    <span className="text-xs uppercase text-neutral-400 font-semibold">{t('ex.repsPace')}</span>
                                     <input
                                       value={editWarmupDraft.target}
                                       onChange={(e) => setEditWarmupDraft({ ...editWarmupDraft, target: e.target.value })}
@@ -5409,7 +5409,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                     />
                                   </label>
                                   <label className="flex flex-col gap-1 sm:col-span-12">
-                                    <span className="text-xs uppercase text-neutral-400 font-semibold">Notes</span>
+                                    <span className="text-xs uppercase text-neutral-400 font-semibold">{t('ex.notes')}</span>
                                     <input
                                       value={editWarmupDraft.notes}
                                       onChange={(e) => setEditWarmupDraft({ ...editWarmupDraft, notes: e.target.value })}
@@ -5481,7 +5481,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                     : 'grid-cols-[34px_minmax(0,1.4fr)_minmax(0,1fr)]'
                                 } gap-1.5 sm:hidden text-xs uppercase tracking-wider text-neutral-500 font-mono px-0.5`}
                               >
-                                <span className="text-center">Set</span><span>Weight</span><span>Reps</span>{showRpe && <span>RPE</span>}
+                                <span className="text-center">{t('ex.set')}</span><span>{t('ex.weight')}</span><span>{t('ex.reps')}</span>{showRpe && <span>RPE</span>}
                               </div>
 
                               <div className="space-y-1.5">
@@ -5522,7 +5522,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                         </button>
                                       </div>
                                       <label className="relative flex items-center min-w-0">
-                                        <span className="hidden sm:block absolute left-2 text-xs uppercase font-mono text-neutral-500 pointer-events-none">Reps</span>
+                                        <span className="hidden sm:block absolute left-2 text-xs uppercase font-mono text-neutral-500 pointer-events-none">{t('ex.reps')}</span>
                                         <input
                                           type="text"
                                           inputMode="numeric"
@@ -5978,7 +5978,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                         <div className="-ml-9 sm:ml-0 rounded-xl border border-amber-500/30 bg-black/50 p-3 space-y-2.5 text-xs">
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <label className="flex flex-col gap-1">
-                              <span className="text-xs uppercase text-neutral-400 font-semibold">Exercise Name</span>
+                              <span className="text-xs uppercase text-neutral-400 font-semibold">{t('ex.exerciseName')}</span>
                               <input
                                 value={editDraft.name}
                                 onChange={(e) => setEditDraft({ ...editDraft, name: e.target.value })}
@@ -6038,7 +6038,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                               </div>
                             )}
                             <label className="flex flex-col gap-1 sm:col-span-2">
-                              <span className="text-xs uppercase text-neutral-400 font-semibold">Video URL</span>
+                              <span className="text-xs uppercase text-neutral-400 font-semibold">{t('ex.videoUrl')}</span>
                               <input
                                 value={editDraft.videoUrl}
                                 onChange={(e) => setEditDraft({ ...editDraft, videoUrl: e.target.value })}
@@ -6047,7 +6047,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                               />
                             </label>
                             <label className="flex flex-col gap-1 sm:col-span-2">
-                              <span className="text-xs uppercase text-neutral-400 font-semibold">Notes</span>
+                              <span className="text-xs uppercase text-neutral-400 font-semibold">{t('ex.notes')}</span>
                               <input
                                 value={editDraft.notes}
                                 onChange={(e) => setEditDraft({ ...editDraft, notes: e.target.value })}
@@ -6230,7 +6230,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
                                       {/* Reps */}
                                       <label className="relative flex items-center min-w-0">
-                                        <span className="hidden sm:block absolute left-2 text-xs uppercase font-mono text-neutral-500 pointer-events-none">Reps</span>
+                                        <span className="hidden sm:block absolute left-2 text-xs uppercase font-mono text-neutral-500 pointer-events-none">{t('ex.reps')}</span>
                                         <input
                                           type="text"
                                           inputMode="numeric"
@@ -6689,7 +6689,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <FileText className="w-4 h-4 text-red-500 shrink-0" />
-                        <h3 className="text-sm font-bold text-white">Session Notes</h3>
+                        <h3 className="text-sm font-bold text-white">{t('ex.sessionNotes')}</h3>
                       </div>
                       <p className="text-xs text-neutral-400 mt-0.5">
                         Week {selectedWeek} <span aria-hidden="true">·</span> {scopeLabel}
