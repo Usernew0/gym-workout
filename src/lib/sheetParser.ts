@@ -121,11 +121,13 @@ const HEADER_HINTS = {
   day: /^(?:workout\s*day|training\s*day|day\s*(?:[\/|&-]?\s*split)?\s*#?|split(?:\s*day)?|muscle\s*group|body\s*part|session|اليوم)(?:\s*\(.*\))?$/i,
   superset: /^(?:superset|super\s*set|ss|group|pair|code|order|type|method|سوبر)(?:\s*(?:tag|id|code|group|#|no\.?))?(?:\s*\(.*\))?$/i,
   setsReps: /^(?:sets?|rounds?)\s*(?:[x×*\/&,+\\-]|\band\b|\s+)\s*(?:reps?|repetitions?)|^(?:reps?|repetitions?)\s*(?:[x×*\/&,+\\-]|\band\b)\s*(?:sets?|rounds?)/i,
-  name: /^(?:(?:main|primary|core|target)\s+)?(?:ex(?:er|re|cer|ec|cr)?[scz]?i[scz]?e?s?|exc?erc?is\w*|exersis\w*|exeriz\w*|exercise|workout|movement|lifts?|drill|activity|name|title|تمرين|اسم)(?:\s*(?:[/|&-]\s*(?:day|split|videos?|links?|url|notes?)|name|title|#|\(.*\)))*$/i,
-  sets: /^(?:#\s*|no\.?\s*of\s*|num(?:ber)?\s*of\s*|target\s*|planned\s*)?(?:sets?|rounds?|المجموعات|جولات)(?:\s*\(.*\))?$/i,
-  reps: /^(?:#\s*|target\s*|planned\s*|goal\s*)?(?:rep(?:etition)?s?(?:\s*(?:range|goal|target))?|repeat|التكرار|تكرار)(?:\s*\(.*\))?$/i,
-  notes: /^(?:coach\s*|exercise\s*|workout\s*)?(?:note|notes|comment|comments|cue|cues|tempo|rest|instruction|instructions|details|تفاصيل|ملاحظ\w*|تعليق\w*)(?:\s*\(.*\))?$/i,
-  video: /^(?:demo\s*|exercise\s*|workout\s*)?(?:video|link|url|clip|demo|youtube|tutorial|فيديو|رابط)(?:\s*(?:url|link|\(.*\)))*$/i,
+  name: /^(?:(?:main|primary|core|target)\s+)?(?:ex(?:er|re|cer|ec|cr)?[scz]?i[scz]?e?s?|exc?erc?is\w*|exersis\w*|exeriz\w*|exercise|workout|movement|lifts?|drill|activity|name|title|تمرين|تمارين|التمارين|الحركة|الحركات|اسم)(?:\s*(?:[/|&-]\s*(?:day|split|videos?|links?|url|notes?)|name|title|#|\(.*\)))*$/i,
+  sets: /^(?:#\s*|no\.?\s*of\s*|num(?:ber)?\s*of\s*|target\s*|planned\s*)?(?:sets?|rounds?|المجموعات|مجموعات|جولات|الجولات)(?:\s*\(.*\))?$/i,
+  reps: /^(?:#\s*|target\s*|planned\s*|goal\s*)?(?:rep(?:etition)?s?(?:\s*(?:range|goal|target))?|repeat|التكرار|تكرار|التكرارات|تكرارات|العدة|عدة)(?:\s*\(.*\))?$/i,
+  notes: /^(?:coach\s*|exercise\s*|workout\s*)?(?:note|notes|comment|comments|cue|cues|tempo|rest|instruction|instructions|details|تفاصيل|ملاحظ(?:ات|ة)?|تعليق(?:ات)?)(?:\s*\(.*\))?$/i,
+  // Explicit notes columns (notes/comment/details). A generic 'Rest'/'Tempo' column only fills notes when no explicit one exists.
+  notesPrimary: /^(?:(?:coach|exercise|workout|trainer)\s+)?(?:notes?|comments?|remarks?|details|feedback|تفاصيل|ملاحظ(?:ات|ة)?|تعليق(?:ات)?)(?=$|[\s/|(\-–:])/i,
+  video: /^(?:demo\s*|exercise\s*|workout\s*)?(?:video|link|url|clip|demo|youtube|tutorial|فيديو|رابط|الرابط|لينك)(?:\s*(?:url|link|\(.*\)))*$/i,
 };
 
 const INFO_SHEET_NAME_HINT = /info|instruction|guide|intro|readme|note|rule|about|faq|tip|overview|warm|تعليم|معلوم|ارشاد|ملاحظ/i;
@@ -471,6 +473,8 @@ function isHeaderRowMatch(row: string[]): { map: ColumnMap; matched: boolean; ma
   // Track implicit un-numbered Week N blocks when coaches create repeated columns:
   // e.g. Exercise | Sets | Reps | Weight | Reps | Weight | Reps | Weight | Reps
   let implicitWeek = 1;
+  // True when map.notes was filled by a secondary column (Rest/Tempo/Cue) and an explicit Notes column may still override it.
+  let notesColIsSecondary = false;
   const seenInImplicitWeek = new Set<string>();
   const advanceImplicitWeekIfSeen = (key: string) => {
     if (seenInImplicitWeek.has(key)) {
@@ -561,9 +565,16 @@ function isHeaderRowMatch(row: string[]): { map: ColumnMap; matched: boolean; ma
       // Never allow video/link/url columns to fall through and match map.name
       return;
     }
-    if (HEADER_HINTS.notes.test(cell)) {
+    if (HEADER_HINTS.notes.test(cell) || HEADER_HINTS.notesPrimary.test(cell)) {
+      const isPrimaryNotes = HEADER_HINTS.notesPrimary.test(cell);
       if (map.notes === -1) {
         map.notes = idx;
+        notesColIsSecondary = !isPrimaryNotes;
+        matches++;
+      } else if (isPrimaryNotes && notesColIsSecondary) {
+        // An explicit Notes column always beats a generic Rest/Tempo column, whatever their order.
+        map.notes = idx;
+        notesColIsSecondary = false;
         matches++;
       } else if (implicitWeek >= 2 || seenInImplicitWeek.size > 0) {
         advanceImplicitWeekIfSeen('week_notes');
