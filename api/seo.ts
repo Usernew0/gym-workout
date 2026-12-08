@@ -102,6 +102,35 @@ async function readSeo(): Promise<{ seo: Seo; stored: boolean }> {
   }
 }
 
+/** The admin Favicon control stores its image in this settings document. */
+const FAVICON_COLLECTION = 'adminSettings';
+const FAVICON_DOC = 'websiteFavicon';
+
+let faviconCache: { value: string | null; at: number } | null = null;
+
+async function readFavicon(): Promise<string | null> {
+  try {
+    const db = await getAdminDb();
+    if (!db) return null;
+    const doc = await db.collection(FAVICON_COLLECTION).doc(FAVICON_DOC).get();
+    const value = String((doc.data() as any)?.favicon || '').trim();
+    if (!value) return null;
+    // Only a real URL or an inline image may go into the attribute.
+    if (!/^https?:\/\//i.test(value) && !/^data:image\//i.test(value)) return null;
+    return value.slice(0, 400_000);
+  } catch {
+    return null;
+  }
+}
+
+/** A minute of caching keeps one Firestore read per page view rather than per request. */
+async function readFaviconCached(): Promise<string | null> {
+  if (faviconCache && Date.now() - faviconCache.at < 60_000) return faviconCache.value;
+  const value = await readFavicon();
+  faviconCache = { value, at: Date.now() };
+  return value;
+}
+
 function escapeAttr(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -111,7 +140,7 @@ function escapeAttr(value: string): string {
 }
 
 /** Remove every managed tag, then drop one freshly built block into <head>. */
-function injectSeo(html: string, seo: Seo): string {
+function injectSeo(html: string, seo: Seo, favicon: string | null = null): string {
   const managed = [
     /<title>[\s\S]*?<\/title>/gi,
     /<meta[^>]+name=["']description["'][^>]*>/gi,
@@ -152,8 +181,19 @@ function injectSeo(html: string, seo: Seo): string {
     `    <meta name="twitter:image" content="${image}" />`,
   ].join('\n');
 
+  // Crawlers and link previews never run the app, so the uploaded favicon has to be in the
+  // served head. The client keeps its own copy of this logic for live changes.
+  let faviconTags = '';
+  if (favicon) {
+    const href = escapeAttr(favicon);
+    for (const re of [/<link[^>]+rel=["']icon["'][^>]*>/gi, /<link[^>]+rel=["']shortcut icon["'][^>]*>/gi, /<link[^>]+rel=["']alternate icon["'][^>]*>/gi]) {
+      out = out.replace(re, '');
+    }
+    faviconTags = `\n    <link rel="icon" href="${href}" />\n    <link rel="shortcut icon" href="${href}" />`;
+  }
+
   if (!/<\/head>/i.test(out)) return out;
-  return out.replace(/<\/head>/i, `${block}\n  </head>`);
+  return out.replace(/<\/head>/i, `${block}${faviconTags}\n  </head>`);
 }
 
 function readShell(): string | null {
@@ -183,7 +223,8 @@ export default async function handler(req: any, res: any) {
       if (!shell) return res.status(500).send('<!doctype html><title>Gym Workout</title><p>App shell unavailable.</p>');
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
-      return res.status(200).send(injectSeo(shell, seo));
+      const favicon = await readFaviconCached();
+      return res.status(200).send(injectSeo(shell, seo, favicon));
     } catch (err: any) {
       const shell = readShell();
       if (shell) {
