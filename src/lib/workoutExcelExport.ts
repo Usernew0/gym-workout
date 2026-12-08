@@ -7,6 +7,7 @@ import type {
 } from '../types.js';
 import { planHasRirColumn, planHasRpeColumn } from './planColumns.js';
 import { parseSetsCount, splitSetsAndReps } from './sheetParser.js';
+import { planFixedColumns, planWeekColumns, type ExportShape } from './exportContract.js';
 
 const weekKey = (weekIdx: number) => `w${weekIdx + 1}`;
 
@@ -361,20 +362,19 @@ function populatePlanWorkoutSheet(
   }
   const overallPct = totalPossible > 0 ? Math.round((totalDone / totalPossible) * 100) : 0;
 
-  const fixedHeaders: string[] = ['#', 'Day', 'Type', 'Exercise', 'Sets', 'Reps'];
-  if (showRpe) fixedHeaders.push('Target RPE');
-  if (showRir) fixedHeaders.push('Target RIR');
-  fixedHeaders.push('Coach Notes', 'Video');
-  if (hasPrevious) fixedHeaders.push('Previous');
+  // Headers come from the shared export contract (src/lib/exportContract.ts) so the XLSX and
+  // the PDF can never drift apart, and so the importer keeps recognizing what we write.
+  const exportShape: ExportShape = {
+    weeks,
+    unit: planUnit.toUpperCase(),
+    hasRpe: showRpe,
+    hasRir: showRir,
+    hasPrevious,
+  };
+  const fixedHeaders: string[] = planFixedColumns(exportShape).map((c) => c.en);
   const fixedColCount = fixedHeaders.length;
 
-  const weekGroupHeaders = (w: number): string[] => {
-    const h = [`Week ${w} Done`, `Week ${w} Weight (${planUnit})`, `Week ${w} Reps`];
-    if (showRpe) h.push(`Week ${w} RPE`);
-    if (showRir) h.push(`Week ${w} RIR`);
-    h.push(`Week ${w} Set Breakdown`, `Week ${w} Notes`);
-    return h;
-  };
+  const weekGroupHeaders = (w: number): string[] => planWeekColumns(w, exportShape).map((c) => c.en);
   const weekGroupCols = weekGroupHeaders(1).length;
   const totalSheet1Cols = fixedColCount + totalWeekColumns * weekGroupCols;
 
