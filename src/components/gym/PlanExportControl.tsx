@@ -81,8 +81,8 @@ export function PlanExportControl({ plan, ownerName, t, lang = 'en' }: PlanExpor
               <div>
                 <h3 className="text-sm font-bold text-white">{t('plan.exportPreviewTitle')}</h3>
                 <p className="text-[11px] text-neutral-400 mt-1">
-                  {plan.title} · {ownerName || plan.ownerUsername} · {days.length} {t('plan.exportDays')} · {exercises.length}{' '}
-                  {t('plan.exportExercises')} · {weeks} {t('plan.exportWeeks')}
+                  {plan.title} · {ownerName || plan.ownerUsername} · {t('plan.exportDaysLabel')}: {days.length} ·{' '}
+                  {t('plan.exportExercisesLabel')}: {exercises.length} · {t('plan.exportWeeksLabel')}: {weeks}
                 </p>
               </div>
               <button
