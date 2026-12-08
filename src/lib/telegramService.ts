@@ -809,16 +809,16 @@ export async function deleteTelegramWebhook(
 }
 
 export const TELEGRAM_COMMAND_DEFINITIONS = [
-  { command: 'start', description: 'Activate bot & link your Gym Workout account' },
-  { command: 'confirm', description: 'Confirm access & register for gym alerts' },
-  { command: 'id', description: 'Get your Telegram Chat ID & username' },
-  { command: 'status', description: 'Check bot connection & workout alerts status' },
-  { command: 'workouts', description: 'View your assigned workout plans' },
-  { command: 'progress', description: 'Check your weekly training completion' },
-  { command: 'pdf', description: 'Send your workout plan as a PDF document' },
-  { command: 'excel', description: 'Send your workout sheet as an Excel (.xlsx) file' },
-  { command: 'water', description: 'Check water intake goal & hydration reminder' },
-  { command: 'help', description: 'Show all available bot commands' },
+  { command: 'start', description: 'Activate bot & link your Gym Workout account', descriptionAr: 'فعّل البوت واربط حسابك في Gym Workout' },
+  { command: 'confirm', description: 'Confirm access & register for gym alerts', descriptionAr: 'أكّد الوصول وسجّل لاستقبال تنبيهات الجيم' },
+  { command: 'id', description: 'Get your Telegram Chat ID & username', descriptionAr: 'اعرض معرّف محادثتك في تيليجرام واسم المستخدم' },
+  { command: 'status', description: 'Check bot connection & workout alerts status', descriptionAr: 'تحقق من اتصال البوت وحالة تنبيهات التمرين' },
+  { command: 'workouts', description: 'View your assigned workout plans', descriptionAr: 'اعرض خطط التمرين المخصصة لك' },
+  { command: 'progress', description: 'Check your weekly training completion', descriptionAr: 'تحقق من نسبة إنجاز تدريبك الأسبوعي' },
+  { command: 'pdf', description: 'Send your workout plan as a PDF document', descriptionAr: 'أرسل خطة تمرينك كملف PDF' },
+  { command: 'excel', description: 'Send your workout sheet as an Excel (.xlsx) file', descriptionAr: 'أرسل شيت التمرين كملف Excel ‎(.xlsx)' },
+  { command: 'water', description: 'Check water intake goal & hydration reminder', descriptionAr: 'تحقق من هدف شرب الماء وتذكير الترطيب' },
+  { command: 'help', description: 'Show all available bot commands', descriptionAr: 'اعرض كل أوامر البوت المتاحة' },
 ];
 
 export async function syncTelegramBotCommands(

@@ -4482,7 +4482,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             /{item.command}
                           </code>
                           <span className="text-[10px] text-neutral-400 leading-tight">
-                            {item.description}
+                            {lang === 'ar' ? item.descriptionAr : item.description}
                           </span>
                         </div>
                       ))}
@@ -4490,7 +4490,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-neutral-300 block">
-                      Public Webhook Endpoint URL
+                      {t('admin.tg.webhookUrlLabel')}
                     </label>
                     <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                       <input
@@ -4529,7 +4529,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         disabled={isManagingWebhook || !telegramConfig.botToken}
                         onClick={handleDeleteWebhook}
                         className="px-3 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/20 rounded-xl text-xs font-semibold transition-all cursor-pointer shrink-0"
-                        title="Remove webhook and return to polling"
+                        title={t('admin.tg.removeWebhookTitle')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -4771,7 +4771,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               <XCircle className="w-4 h-4 text-rose-400 shrink-0" />
                             )}
                             <span className="text-neutral-300">
-                              Auth: @{diagnosticReport.bot?.username || 'unknown'}
+                              {t('admin.tg.checkAuth')} @{diagnosticReport.bot?.username || t('admin.tg.unknown')}
                             </span>
                           </div>
 
@@ -4782,7 +4782,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
                             )}
                             <span className="text-neutral-300">
-                              Webhook: {diagnosticReport.webhook?.url ? 'Active' : 'Polling Mode'}
+                              {t('admin.tg.checkWebhook')} {diagnosticReport.webhook?.url ? t('admin.tg.webhookStateOn') : t('admin.tg.pollingMode')}
                             </span>
                           </div>
 
@@ -4798,8 +4798,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             )}
                             <span className="text-neutral-300">
                               {diagnosticReport.testMessageSent 
-                                ? (diagnosticReport.testMessageDelivered ? 'Test Message Delivered to Chat ID ✅' : `Delivery Failed: ${diagnosticReport.testMessageError || 'Chat not found'}`)
-                                : 'No Destination Chat ID entered (message test skipped)'}
+                                ? (diagnosticReport.testMessageDelivered ? t('admin.tg.testDelivered') : `${t('admin.tg.deliveryFailed')} ${diagnosticReport.testMessageError || t('admin.tg.chatNotFound')}`)
+                                : t('admin.tg.noDestChat')}
                             </span>
                           </div>
                         </div>
@@ -4809,13 +4809,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {diagnosticReport.bot && (
                         <div className="bg-neutral-950 p-4 rounded-2xl border border-white/10 space-y-2 text-xs font-mono">
                           <h4 className="text-xs font-bold text-neutral-300 uppercase tracking-wider font-mono">
-                            Bot Identity & Permissions
+                            {t('admin.tg.botIdentityTitle')}
                           </h4>
                           <div className="grid grid-cols-2 gap-2 text-neutral-400">
-                            <div><b>Bot ID:</b> <span className="text-white">{diagnosticReport.bot.id}</span></div>
-                            <div><b>Username:</b> <span className="text-sky-300">@{diagnosticReport.bot.username}</span></div>
-                            <div><b>Display Name:</b> <span className="text-white">{diagnosticReport.bot.firstName}</span></div>
-                            <div><b>Join Groups:</b> <span className={diagnosticReport.bot.canJoinGroups ? 'text-emerald-400' : 'text-neutral-500'}>{diagnosticReport.bot.canJoinGroups ? 'Allowed' : 'Disabled'}</span></div>
+                            <div><b>{t('admin.tg.botId')}</b> <span className="text-white">{diagnosticReport.bot.id}</span></div>
+                            <div><b>{t('admin.tg.username')}</b> <span className="text-sky-300">@{diagnosticReport.bot.username}</span></div>
+                            <div><b>{t('admin.tg.displayName')}</b> <span className="text-white">{diagnosticReport.bot.firstName}</span></div>
+                            <div><b>{t('admin.tg.joinGroups')}</b> <span className={diagnosticReport.bot.canJoinGroups ? 'text-emerald-400' : 'text-neutral-500'}>{diagnosticReport.bot.canJoinGroups ? t('admin.tg.joinGroupsAllowed') : t('admin.tg.joinGroupsOff')}</span></div>
                           </div>
                         </div>
                       )}
@@ -4826,7 +4826,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <div className="flex items-center justify-between">
                             <h4 className="text-xs font-bold text-neutral-300 uppercase tracking-wider font-mono flex items-center gap-1.5">
                               <Terminal className="w-3.5 h-3.5 text-sky-400" />
-                              <span>Raw Telegram Response Payload</span>
+                              <span>{t('admin.tg.rawPayload')}</span>
                             </h4>
                             <button
                               type="button"
@@ -4840,12 +4840,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               {copyDiagnosticJsonSuccess ? (
                                 <>
                                   <Check className="w-3 h-3 text-emerald-400" />
-                                  <span className="text-emerald-400 text-[10px]">Copied!</span>
+                                  <span className="text-emerald-400 text-[10px]">{t('admin.tg.copied')}</span>
                                 </>
                               ) : (
                                 <>
                                   <Copy className="w-3 h-3" />
-                                  <span className="text-[10px]">Copy JSON</span>
+                                  <span className="text-[10px]">{t('admin.tg.copyJson')}</span>
                                 </>
                               )}
                             </button>
