@@ -694,8 +694,11 @@ function renderPlanIntoPdfDoc(
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
     doc.setTextColor(255, 255, 255);
+    // A day already named "Day 1 - Push" must not print its number twice.
+    const upperDayName = doc.splitTextToSize(pdfSafeText(dayName).toUpperCase(), contentWidth * 0.56)[0] || '';
+    const dayBanner = /^\s*day\s*\d+\b/i.test(dayName) ? upperDayName : `DAY ${dayIdx + 1}: ${upperDayName}`;
     doc.text(
-      `DAY ${dayIdx + 1}: ${doc.splitTextToSize(pdfSafeText(dayName).toUpperCase(), contentWidth * 0.56)[0]}`,
+      dayBanner,
       margin + 5,
       y + 6.2
     );
