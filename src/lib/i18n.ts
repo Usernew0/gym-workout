@@ -277,6 +277,12 @@ export const strings: Record<string, Entry> = {
   'admin.seo.save': { en: "Save SEO settings", ar: "حفظ إعدادات SEO" },
   'admin.seo.confirmReset': { en: "Confirm reset", ar: "تأكيد الاسترجاع" },
   'admin.seo.reset': { en: "Reset to defaults", ar: "استرجاع الافتراضي" },
+  'admin.seo.canonical': { en: "Canonical / og:url", ar: "الرابط الأساسي / og:url" },
+  'admin.seo.description': { en: "Description", ar: "الوصف" },
+  'admin.seo.shareImage': { en: "Share image URL (1200×630)", ar: "رابط صورة المشاركة (1200×630)" },
+  'admin.seo.keywords': { en: "Keywords", ar: "الكلمات المفتاحية" },
+  'admin.seo.indexTitle': { en: "Let search engines index the site", ar: "السماح لمحركات البحث بفهرسة الموقع" },
+  'admin.seo.indexHint': { en: "Off writes noindex, nofollow", ar: "الإيقاف يكتب noindex, nofollow" },
 };
 
 export function readStoredLang(): Lang {

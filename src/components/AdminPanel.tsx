@@ -2642,7 +2642,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </label>
 
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-mono text-neutral-400">Canonical / og:url</span>
+              <span className="text-[11px] font-mono text-neutral-400">{t('admin.seo.canonical')}</span>
               <input
                 type="url"
                 value={seoForm.canonicalUrl}
@@ -2653,7 +2653,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </label>
 
             <label className="flex flex-col gap-1.5 lg:col-span-2">
-              <span className="text-[11px] font-mono text-neutral-400">Description</span>
+              <span className="text-[11px] font-mono text-neutral-400">{t('admin.seo.description')}</span>
               <textarea
                 value={seoForm.description}
                 maxLength={320}
@@ -2664,7 +2664,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </label>
 
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-mono text-neutral-400">Share image URL (1200×630)</span>
+              <span className="text-[11px] font-mono text-neutral-400">{t('admin.seo.shareImage')}</span>
               <input
                 type="url"
                 value={seoForm.ogImageUrl}
@@ -2675,7 +2675,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </label>
 
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-mono text-neutral-400">Keywords</span>
+              <span className="text-[11px] font-mono text-neutral-400">{t('admin.seo.keywords')}</span>
               <input
                 type="text"
                 value={seoForm.keywords}
@@ -2687,8 +2687,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             <div className="flex items-center justify-between p-4 bg-neutral-950/60 rounded-2xl border border-white/10 lg:col-span-2">
               <div className="flex flex-col gap-0.5">
-                <span className="text-xs font-semibold text-white">Let search engines index the site</span>
-                <span className="text-[10px] text-neutral-500 font-mono">Off writes noindex, nofollow</span>
+                <span className="text-xs font-semibold text-white">{t('admin.seo.indexTitle')}</span>
+                <span className="text-[10px] text-neutral-500 font-mono">{t('admin.seo.indexHint')}</span>
               </div>
               <label className="relative inline-flex items-center cursor-pointer select-none">
                 <input
