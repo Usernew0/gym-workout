@@ -3476,7 +3476,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                 </div>
                 <p className="text-xs text-neutral-400 leading-relaxed mb-6">
-                  Upload an image to customize the tab icon shown in visitors' browsers. We automatically compress it for optimal loading speed.
+                  {t('admin.favicon.help')}
                 </p>
 
                 <AnimatePresence>
@@ -3511,7 +3511,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   return (
                     <div className="space-y-4">
                       <div className="p-4 rounded-2xl bg-neutral-950/40 border border-white/5 space-y-3">
-                        <span className="text-[10px] text-neutral-500 uppercase tracking-wider font-mono">Browser Preview</span>
+                        <span className="text-[10px] text-neutral-500 uppercase tracking-wider font-mono">{t('admin.favicon.preview')}</span>
                         <div className="bg-neutral-900 border border-white/10 rounded-t-xl px-3 py-2 flex items-center gap-2">
                           <div className="flex gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-rose-500/60"></span>
@@ -3573,10 +3573,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </div>
 
                         <p className="text-xs font-semibold text-white">
-                          {isUploadingFavicon ? 'Compressing and uploading...' : 'Upload custom favicon'}
+                          {isUploadingFavicon ? t('admin.favicon.uploading') : t('admin.favicon.upload')}
                         </p>
                         <p className="text-[10px] text-neutral-500 mt-1">
-                          Drag & drop image, or click to browse
+                          {t('admin.favicon.drop')}
                         </p>
                       </label>
 

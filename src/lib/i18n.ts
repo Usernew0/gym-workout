@@ -349,13 +349,18 @@ export const strings: Record<string, Entry> = {
   'admin.security.cooldownHint': { en: "Control lockout duration after incorrect passwords", ar: "التحكم في مدة القفل بعد كلمات المرور الخطأ" },
   'admin.security.maxAttempts': { en: "Max Failed Attempts", ar: "أقصى عدد محاولات فاشلة" },
   'admin.security.lockoutAfter': { en: "Lockout triggers after", ar: "يبدأ القفل بعد" },
-  'admin.security.badPasswords': { en: "bad passwords.", ar: "كلمة مرور خطأ." },
+  'admin.security.badPasswords': { en: "bad passwords.", ar: "محاولات خاطئة." },
   'admin.security.lockoutSeconds': { en: "Lockout Waiting Time (Seconds)", ar: "مدة القفل (بالثواني)" },
   'admin.security.cooldownLabel': { en: "Screen waiting cooldown:", ar: "مدة انتظار الشاشة:" },
   'admin.security.twoFaTitle': { en: "Google Authenticator (2FA / TOTP)", ar: "Google Authenticator (2FA / TOTP)" },
   'admin.security.twoFaHint': { en: "RFC 6238 Two-Factor Protection", ar: "حماية ثنائية وفق RFC 6238" },
   'admin.security.configure2fa': { en: "Configure 2FA", ar: "ضبط المصادقة الثنائية" },
   'admin.security.twoFaHelp': { en: "Generate QR codes, secret backup keys & single-use recovery codes to safeguard admin accounts from unauthorized logins.", ar: "أنشئ رموز QR ومفاتيح احتياطية وأكواد استرداد لمرة واحدة لحماية حسابات الإدارة من الدخول غير المصرح." },
+  'admin.favicon.help': { en: "Upload an image to customize the tab icon shown in visitors' browsers. We automatically compress it for optimal loading speed.", ar: "ارفع صورة لتخصيص أيقونة التبويب التي تظهر في متصفحات الزوار. نضغطها تلقائيًا لتحميل أسرع." },
+  'admin.favicon.preview': { en: "Browser Preview", ar: "معاينة المتصفح" },
+  'admin.favicon.uploading': { en: "Compressing and uploading...", ar: "جاري الضغط والرفع..." },
+  'admin.favicon.upload': { en: "Upload custom favicon", ar: "ارفع أيقونة مخصصة" },
+  'admin.favicon.drop': { en: "Drag & drop image, or click to browse", ar: "اسحب الصورة وأفلتها، أو اضغط للاختيار" },
 };
 
 export function readStoredLang(): Lang {
