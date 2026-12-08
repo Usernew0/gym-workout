@@ -859,6 +859,7 @@ export const strings: Record<string, Entry> = {
   'plan.delete': { en: 'Delete plan', ar: 'حذف الخطة' },
   'adm.editAccount': { en: 'admin account', ar: 'حساب الأدمن' },
   'adm.deleteAccount': { en: 'admin account', ar: 'حساب الأدمن' },
+  'usr.secretPassword': { en: 'Secret Password', ar: 'كلمة المرور' },
 };
 
 export function readStoredLang(): Lang {

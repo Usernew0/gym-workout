@@ -2915,7 +2915,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">Secret Password</label>
+                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('usr.secretPassword')}</label>
                       <div className="relative">
                         <input
                           type={showNewUserPassword ? "text" : "password"}

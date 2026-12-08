@@ -498,11 +498,11 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       {runState && (
         <div className="rounded-2xl border border-white/10 bg-neutral-950/40 p-4 flex flex-col gap-2">
           <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">
-            Copy run {runState.finished ? '· finished' : '· in progress'} · run {runState.run?.id}
+            تشغيل النسخ {runState.finished ? '· خلص' : '· شغال'} · تشغيل {runState.run?.id}
           </div>
           <div className="text-[11px] text-neutral-500">
-            direction {runState.run?.direction} · mode {runState.run?.mode} · cursor saved per table
-            {runState.run?.snapshot ? ` · snapshot ${runState.run.snapshot.id} (${runState.run.snapshot.documents} documents, kept ${runState.run.snapshot.ttlDays} days)` : ''}
+            اتجاه {runState.run?.direction} · وضع {runState.run?.mode} · المؤشر محفوظ لكل جدول
+            {runState.run?.snapshot ? ` · نسخة ${runState.run.snapshot.id} (${runState.run.snapshot.documents} ملف، بتتحفظ ${runState.run.snapshot.ttlDays} يوم)` : ''}
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-[11px] text-left">
@@ -531,7 +531,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
             </table>
           </div>
           <div className="text-[11px] text-neutral-400 font-mono">
-            totals · written {runState.totals?.written ?? 0} · skipped {runState.totals?.skipped ?? 0} · failed{' '}
+            الإجمالي · مكتوب {runState.totals?.written ?? 0} · متخطى {runState.totals?.skipped ?? 0} · فاشل{' '}
             {runState.totals?.failed ?? 0}
           </div>
           {(runState.run?.errors || []).slice(-5).map((e: string, i: number) => (
@@ -634,7 +634,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
         <div className="rounded-2xl border border-white/10 bg-neutral-950/40 p-4 flex flex-col gap-2">
           <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">{t('dbcopy.dryRunNothing')}</div>
           <div className="text-[11px] text-neutral-500">
-            Direction {dryRun.direction} · mode {dryRun.mode}
+            اتجاه {dryRun.direction} · وضع {dryRun.mode}
             {dryRun.targetIdentifier ? ` · target ${dryRun.targetIdentifier}` : ' · no target selected, source inventory only'}
           </div>
           <div className="overflow-x-auto">
@@ -664,9 +664,9 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
             </table>
           </div>
           <div className="text-[11px] text-neutral-400 font-mono">
-            totals · source {dryRun.totals?.sourceCount} · create {dryRun.totals?.wouldCreate} · overwrite{' '}
-            {dryRun.totals?.wouldOverwrite} · skip {dryRun.totals?.wouldSkip} · wrote {dryRun.wrote}
-            {dryRun.totals?.incomplete ? ' · incomplete: at least one table could not be read from the target' : ''}
+            الإجمالي · المصدر {dryRun.totals?.sourceCount} · هيتعمل {dryRun.totals?.wouldCreate} · هيتستبدل{' '}
+            {dryRun.totals?.wouldOverwrite} · هيتخطى {dryRun.totals?.wouldSkip} · اتكتب {dryRun.wrote}
+            {dryRun.totals?.incomplete ? ' · ناقص: جدول واحد على الأقل ما اتقراش من الهدف' : ''}
           </div>
           {(dryRun.tables || []).map((row: any) =>
             row.note ? (
