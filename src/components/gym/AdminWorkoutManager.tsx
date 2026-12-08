@@ -22,6 +22,7 @@ import {
 import { exportWorkoutPlanToPdf } from '../../lib/workoutPdfExport';
 import { exportWorkoutPlanToExcel } from '../../lib/workoutExcelExport';
 import { SheetUploader } from './SheetUploader';
+import { PlanExportControl } from './PlanExportControl';
 import CoachAdherence from './CoachAdherence';
 
 interface AdminWorkoutManagerProps {
@@ -606,23 +607,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                       {t('admin.plans.reUpload')}
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => exportWorkoutPlanToPdf(plan, { ownerName: ownerLabel })}
-                      className="p-2 rounded-lg text-neutral-400 hover:text-red-300 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 cursor-pointer"
-                      title={t('plan.exportPdf')}
-                    >
-                      <Download className="w-4 h-4" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => { void exportWorkoutPlanToExcel(plan, { ownerName: ownerLabel }); }}
-                      className="p-2 rounded-lg text-neutral-400 hover:text-emerald-300 hover:bg-emerald-500/10 border border-transparent hover:border-emerald-500/20 cursor-pointer"
-                      title={t('plan.exportExcel')}
-                    >
-                      <Download className="w-4 h-4" />
-                    </button>
+                    <PlanExportControl plan={plan} ownerName={ownerLabel} t={t} lang={lang} />
 
                     <button
                       type="button"
