@@ -5,6 +5,7 @@ import {
   RefreshCw, KeyRound, AlertTriangle, X, CheckCircle2, Lock, ArrowRight
 } from 'lucide-react';
 import QRCode from 'qrcode';
+import { useLang } from '../lib/lang';
 import { 
   generateTOTPSecret, 
   generateKeyUri, 
@@ -34,6 +35,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
   onSave2FA,
   onDisable2FA
 }) => {
+  const { t } = useLang();
   const [step, setStep] = useState<'overview' | 'enroll' | 'backup_codes' | 'disable_confirm'>('overview');
   const [secret, setSecret] = useState<string>('');
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>('');
@@ -80,7 +82,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
       setQrCodeDataUrl(qrUrl);
       setStep('enroll');
     } catch (err) {
-      setErrorMsg('Failed to generate QR Code.');
+      setErrorMsg(t('tfa.errQr'));
     }
   };
 
@@ -124,7 +126,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
     e.preventDefault();
     setErrorMsg(null);
     if (!testCode.trim()) {
-      setErrorMsg('Please enter the 6-digit code shown in your authenticator app.');
+      setErrorMsg(t('tfa.errEnterCode'));
       return;
     }
 
@@ -132,16 +134,16 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
     try {
       const verifyResult = await verifyTOTP(testCode.trim(), secret, 1);
       if (!verifyResult.valid) {
-        setErrorMsg('Invalid code. Please make sure your device clock is synced and re-enter the 6-digit code.');
+        setErrorMsg(t('tfa.errInvalidCode'));
         setIsSaving(false);
         return;
       }
 
       await onSave2FA(secret, backupCodes);
-      setSuccessMsg('Two-Factor Authentication successfully enabled and secured!');
+      setSuccessMsg(t('tfa.okEnabled'));
       setStep('backup_codes');
     } catch (err) {
-      setErrorMsg('Failed to save 2FA configuration to database.');
+      setErrorMsg(t('tfa.errSave'));
     } finally {
       setIsSaving(false);
     }
@@ -154,7 +156,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
       await onDisable2FA();
       onClose();
     } catch (err) {
-      setErrorMsg('Failed to disable 2FA.');
+      setErrorMsg(t('tfa.errDisable'));
     } finally {
       setIsSaving(false);
     }
@@ -178,10 +180,10 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-serif font-bold text-white">
-                Google Authenticator / 2FA Setup
+                {t('tfa.setupTitle')}
               </h3>
               <p className="text-[11px] text-neutral-400 font-mono">
-                RFC 6238 TOTP Protection for <strong className="text-rose-300">{username}</strong>
+                {t('tfa.protectionFor')} <strong className="text-rose-300">{username}</strong>
               </p>
             </div>
           </div>
@@ -214,9 +216,9 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
               <div className="p-4 bg-emerald-500/10 border border-emerald-500/25 rounded-2xl flex items-start gap-3">
                 <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
                 <div className="space-y-1">
-                  <h4 className="text-xs font-bold text-emerald-200">2FA Protection is Active</h4>
+                  <h4 className="text-xs font-bold text-emerald-200">{t('tfa.active')}</h4>
                   <p className="text-[11px] text-emerald-300/80 leading-relaxed">
-                    This account is currently guarded by RFC 6238 Time-based One-Time Passwords (TOTP). Sign-ins require both password and authenticator code.
+                    {t('tfa.activeDesc')}
                   </p>
                 </div>
               </div>
@@ -224,7 +226,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
               {/* BACKUP CODES SUMMARY */}
               <div className="p-4 bg-neutral-950/60 border border-white/10 rounded-2xl space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-neutral-300">Remaining Backup Codes:</span>
+                  <span className="font-semibold text-neutral-300">{t('tfa.remainingCodes')}</span>
                   <span className="font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded">
                     {currentBackupCodes.length} available
                   </span>
@@ -239,7 +241,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
                   </div>
                 ) : (
                   <p className="text-xs text-rose-300 font-mono">
-                    ⚠️ All backup codes have been consumed! Regenerate your 2FA configuration to get fresh codes.
+                    {t('tfa.allConsumed')}
                   </p>
                 )}
               </div>
@@ -251,7 +253,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
                   className="flex-1 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer shadow"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Reconfigure / New Secret</span>
+                  <span>{t('tfa.reconfigure')}</span>
                 </button>
                 <button
                   type="button"
@@ -259,7 +261,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
                   className="py-2.5 px-4 bg-rose-950/40 hover:bg-rose-900/60 border border-rose-500/30 text-rose-300 font-semibold text-xs rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
                   <Lock className="w-3.5 h-3.5" />
-                  <span>Disable 2FA</span>
+                  <span>{t('tfa.disable')}</span>
                 </button>
               </div>
             </div>
@@ -270,10 +272,10 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
             <div className="space-y-5">
               <div className="space-y-2">
                 <span className="text-xs font-semibold text-indigo-300 uppercase tracking-wider font-mono block">
-                  Step 1: Scan with Authenticator App
+                  {t('tfa.step1')}
                 </span>
                 <p className="text-xs text-neutral-400 leading-relaxed">
-                  Open Google Authenticator, Authy, Apple Passwords, or 1Password on your mobile phone and scan this QR code:
+                  {t('tfa.step1Desc')}
                 </p>
               </div>
 
@@ -283,7 +285,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
                   <img src={qrCodeDataUrl} alt="2FA QR Code" className="w-48 h-48 block" />
                 ) : (
                   <div className="w-48 h-48 flex items-center justify-center text-neutral-400 font-mono text-xs">
-                    Generating QR...
+                    {t('tfa.generatingQr')}
                   </div>
                 )}
               </div>
@@ -291,7 +293,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
               {/* MANUAL SECRET KEY */}
               <div className="space-y-1.5 p-3.5 bg-neutral-950/80 border border-white/10 rounded-2xl">
                 <div className="flex items-center justify-between text-[11px] text-neutral-400">
-                  <span>Can't scan? Enter key manually:</span>
+                  <span>{t('tfa.cantScan')}</span>
                   <button
                     type="button"
                     onClick={handleCopySecret}
@@ -310,10 +312,10 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
               <form onSubmit={handleVerifyAndSave} className="space-y-3 pt-2 border-t border-white/10">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-indigo-300 uppercase tracking-wider font-mono block">
-                    Step 2: Verify 6-Digit Code
+                    {t('tfa.step2')}
                   </label>
                   <p className="text-xs text-neutral-400">
-                    Enter the 6-digit code currently shown on your app to verify setup and activate 2FA:
+                    {t('tfa.step2Desc')}
                   </p>
                 </div>
 
@@ -336,7 +338,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
                       <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     ) : (
                       <>
-                        <span>Activate 2FA</span>
+                        <span>{t('tfa.activate')}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </>
                     )}
@@ -350,9 +352,9 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
           {step === 'backup_codes' && (
             <div className="space-y-4">
               <div className="p-3.5 bg-amber-500/10 border border-amber-500/25 rounded-2xl text-xs text-amber-300 space-y-1">
-                <strong className="block font-bold">⚠️ Save Your Emergency Recovery Codes!</strong>
+                <strong className="block font-bold">{t('tfa.saveCodes')}</strong>
                 <p className="text-[11px] text-amber-200/80 leading-relaxed">
-                  If you ever lose access to your phone or authenticator app, these emergency backup codes are the ONLY way to access your account. Store them in a safe location.
+                  {t('tfa.saveCodesDesc')}
                 </p>
               </div>
 
@@ -381,7 +383,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
                   className="flex-1 py-2.5 px-3 bg-indigo-600/30 hover:bg-indigo-600/50 border border-indigo-500/40 text-indigo-200 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-indigo-300" />
-                  <span>Download .TXT</span>
+                  <span>{t('tfa.downloadTxt')}</span>
                 </button>
               </div>
 
@@ -391,7 +393,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
                 className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow transition-all cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>I Have Saved My Backup Codes</span>
+                <span>{t('tfa.savedCodes')}</span>
               </button>
             </div>
           )}
@@ -400,9 +402,9 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
           {step === 'disable_confirm' && (
             <div className="space-y-4">
               <div className="p-4 bg-rose-500/10 border border-rose-500/25 rounded-2xl text-xs text-rose-300 space-y-1">
-                <strong className="block font-bold">Disable Two-Factor Authentication?</strong>
+                <strong className="block font-bold">{t('tfa.disableTitle')}</strong>
                 <p className="text-[11px] text-rose-200/80 leading-relaxed">
-                  Disabling 2FA will remove the extra layer of security on this account. Anyone with your password will be able to sign in without an authenticator code.
+                  {t('tfa.disableDesc')}
                 </p>
               </div>
 
@@ -412,7 +414,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
                   onClick={() => setStep('overview')}
                   className="flex-1 py-2.5 px-3 bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer"
                 >
-                  Cancel
+                  {t('tfa.cancel')}
                 </button>
                 <button
                   type="button"
@@ -423,7 +425,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
                   {isSaving ? (
                     <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                   ) : (
-                    <span>Confirm Disable</span>
+                    <span>{t('tfa.confirmDisable')}</span>
                   )}
                 </button>
               </div>
