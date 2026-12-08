@@ -5,6 +5,7 @@ import {
   Layers, Eye, Ban, CalendarDays, Tag, Zap, Download, Columns3, ChevronDown, ChevronUp
 } from 'lucide-react';
 import { UserAccount, WeightUnit, WorkoutPlan } from '../../types';
+import { useLang } from '../../lib/lang';
 import {
   parseSheetFileAllSheets,
   rowsToExercisesWithMeta,
@@ -216,6 +217,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
   onSaved,
   onCancel,
 }) => {
+  const { t } = useLang();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isParsing, setIsParsing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1570,11 +1572,11 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
               onChange={(e) => setWeeks(Math.max(1, parseInt(e.target.value, 10) || 1))}
               className="w-24 bg-neutral-900 border border-white/10 focus:border-red-500/60 rounded-xl px-3 py-2 text-sm text-white outline-none"
             />
-            <span className="text-[11px] text-neutral-500">Weekly logs</span>
+            <span className="text-[11px] text-neutral-500">{t('plan.weeklyLogs')}</span>
           </div>
         </label>
         <div className="flex flex-col gap-1">
-          <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">Default Weight Unit</span>
+          <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">{t('ex.defaultWeightUnit')}</span>
           <div className="inline-flex rounded-xl bg-neutral-900 border border-white/10 p-1 w-fit">
             {(['kg', 'lbs'] as WeightUnit[]).map((u) => (
               <button
@@ -1905,7 +1907,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                   <thead>
                     <tr className="border-b border-white/10 text-[10px] uppercase tracking-wider text-neutral-500">
                       <th className="py-1.5 pr-3">Col</th>
-                      <th className="py-1.5 pr-3">Uploaded Sheet Column Name</th>
+                      <th className="py-1.5 pr-3">{t('sheet.uploadedColumn')}</th>
                       <th className="py-1.5 pr-3">Sample Data</th>
                       <th className="py-1.5">Assigned Workout Field</th>
                     </tr>
@@ -2103,7 +2105,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
             <table className="w-full text-left border-collapse min-w-[940px]">
               <thead>
                 <tr className="text-[10px] uppercase tracking-wider text-neutral-500 bg-neutral-900/60">
-                  <th className="px-2 py-2 font-semibold w-40">Day Header</th>
+                  <th className="px-2 py-2 font-semibold w-40">{t('ex.dayHeader')}</th>
                   <th className="px-2 py-2 font-semibold w-24">Type</th>
                   <th className="px-2 py-2 font-semibold">Exercise</th>
                   <th className="px-2 py-2 font-semibold w-24">Sets (Auto)</th>

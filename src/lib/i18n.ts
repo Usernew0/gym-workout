@@ -884,6 +884,8 @@ export const strings: Record<string, Entry> = {
   'plan.starting': { en: 'Starting', ar: 'البداية' },
   'plan.uploadSheet': { en: 'Upload your workout sheet', ar: 'ارفع شيت التمرين بتاعك' },
   'plan.trainHard': { en: 'Train Hard', ar: 'اتمرن بقوة' },
+  'plan.weeklyLogs': { en: 'Weekly logs', ar: 'السجلات الأسبوعية' },
+  'sheet.uploadedColumn': { en: 'Uploaded Sheet Column Name', ar: 'اسم العمود في الشيت' },
 };
 
 export function readStoredLang(): Lang {
