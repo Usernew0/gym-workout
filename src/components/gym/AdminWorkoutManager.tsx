@@ -609,7 +609,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                       type="button"
                       onClick={() => exportWorkoutPlanToPdf(plan, { ownerName: ownerLabel })}
                       className="p-2 rounded-lg text-neutral-400 hover:text-red-300 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 cursor-pointer"
-                      title="Export member workout summary PDF"
+                      title={t('plan.exportPdf')}
                     >
                       <Download className="w-4 h-4" />
                     </button>
@@ -618,7 +618,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                       type="button"
                       onClick={() => setPlanToDelete(plan)}
                       className="p-2 rounded-lg text-neutral-500 hover:text-red-400 hover:bg-red-500/10 cursor-pointer"
-                      title="Delete plan"
+                      title={t('plan.delete')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -627,7 +627,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                       type="button"
                       onClick={() => setExpandedId(isExpanded ? null : plan.id)}
                       className="p-2 text-neutral-500 hover:text-white cursor-pointer"
-                      title={isExpanded ? 'Collapse details' : 'Expand details'}
+                      title={isExpanded ? t('plan.collapse') : t('plan.expand')}
                     >
                       {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                     </button>

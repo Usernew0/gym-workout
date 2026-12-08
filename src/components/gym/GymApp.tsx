@@ -4611,7 +4611,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 <button
                   type="button"
                   onClick={() => setPlanToDelete(plan)}
-                  aria-label="Delete plan"
+                  aria-label={t('plan.delete')}
                   className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl border border-white/10 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />

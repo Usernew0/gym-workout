@@ -853,6 +853,12 @@ export const strings: Record<string, Entry> = {
   'adm.enable2fa': { en: 'Enable Google Authenticator 2FA', ar: 'تفعيل مصادقة Google Authenticator' },
   'adm.syncCredential': { en: 'credential to Firestore & Supabase', ar: 'بيانات الدخول إلى Firestore وSupabase' },
   'adm.cannotDeleteLast': { en: 'Cannot delete last admin account', ar: 'مينفعش تحذف آخر حساب أدمن' },
+  'plan.exportPdf': { en: 'Export member workout summary PDF', ar: 'تصدير ملخص تمرين العضو PDF' },
+  'plan.expand': { en: 'Expand details', ar: 'عرض التفاصيل' },
+  'plan.collapse': { en: 'Collapse details', ar: 'إخفاء التفاصيل' },
+  'plan.delete': { en: 'Delete plan', ar: 'حذف الخطة' },
+  'adm.editAccount': { en: 'admin account', ar: 'حساب الأدمن' },
+  'adm.deleteAccount': { en: 'admin account', ar: 'حساب الأدمن' },
 };
 
 export function readStoredLang(): Lang {

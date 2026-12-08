@@ -5086,7 +5086,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             setEditAdminNotes(acc.notes || '');
                           }}
                           className="p-2 rounded-xl border border-indigo-500/20 hover:bg-indigo-500/15 text-indigo-400 hover:text-indigo-300 transition-all cursor-pointer"
-                          title={`Edit "${acc.username}" admin account`}
+                          title={`${t('adm.editAccount')} ${acc.username}`}
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>
@@ -5094,7 +5094,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           onClick={() => setAdminToDelete(acc)}
                           disabled={adminAccountsList.length <= 1}
                           className="p-2 rounded-xl border border-rose-500/20 hover:bg-rose-500/15 text-rose-400 hover:text-rose-300 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-                          title={adminAccountsList.length <= 1 ? t('adm.cannotDeleteLast') : `Delete "${acc.username}" admin account`}
+                          title={adminAccountsList.length <= 1 ? t('adm.cannotDeleteLast') : `${t('adm.deleteAccount')} ${acc.username}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
