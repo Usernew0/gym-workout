@@ -1119,7 +1119,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
     const key = user.id || user.telegramUsername;
     if (!user.chatId) {
-      setUserActionNotice(prev => ({ ...prev, [key]: 'No Chat ID! Ask user to send /confirm in the bot.' }));
+      setUserActionNotice(prev => ({ ...prev, [key]: t('admin.toast.noChatId') }));
       setTimeout(() => setUserActionNotice(prev => { const n = { ...prev }; delete n[key]; return n; }), 4000);
       return;
     }
@@ -1134,12 +1134,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
       const res = await sendDirectTelegramMessage(telegramConfig.botToken, user.chatId, pingMessage);
       if (res.success) {
-        setUserActionNotice(prev => ({ ...prev, [key]: '✅ Test Ping Sent!' }));
+        setUserActionNotice(prev => ({ ...prev, [key]: t('admin.toast.testPingSent') }));
       } else {
-        setUserActionNotice(prev => ({ ...prev, [key]: `❌ ${res.error || 'Failed'}` }));
+        setUserActionNotice(prev => ({ ...prev, [key]: `❌ ${res.error || t('admin.toast.failed')}` }));
       }
     } catch (e: any) {
-      setUserActionNotice(prev => ({ ...prev, [key]: `❌ ${e.message || 'Error'}` }));
+      setUserActionNotice(prev => ({ ...prev, [key]: `❌ ${e.message || t('admin.toast.error')}` }));
     } finally {
       setTestingUserId(null);
       setTimeout(() => setUserActionNotice(prev => { const n = { ...prev }; delete n[key]; return n; }), 4000);
@@ -1490,13 +1490,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       
       setTableSyncResults(prev => ({ ...prev, [tableKey]: res }));
       if (res.errors.length > 0) {
-        setMigrationError(`${tableKey} sync notice: ${res.errors[0]}`);
+        setMigrationError(`${tableKey} ${t('admin.db.syncNotice')} ${res.errors[0]}`);
       }
       logActivity('Admin', `Sync ${tableKey}`, `Synced ${tableKey} (${direction === 'firestore_to_supabase' ? 'Firestore ➔ Supabase' : 'Supabase ➔ Firestore'}) - ${res.syncedCount} items.`);
       refreshDbStatus();
       refreshTableDiagnostics();
     } catch (err: any) {
-      setMigrationError(`Error syncing ${tableKey}: ${err?.message || String(err)}`);
+      setMigrationError(`${t('admin.db.syncError')} ${tableKey}: ${err?.message || String(err)}`);
     } finally {
       setSyncingTableState(prev => ({ ...prev, [tableKey]: null }));
     }
@@ -1516,14 +1516,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setTableSyncResults(resultMap);
 
       if (errors.length > 0) {
-        setMigrationError(`Bulk sync notices (${errors.length}): ${errors.slice(0, 3).join('; ')}`);
+        setMigrationError(`${t('admin.db.bulkNotices')} (${errors.length}): ${errors.slice(0, 3).join('; ')}`);
       }
 
       logActivity('Admin', `Bulk Sync (${direction})`, `Synced all tables (${direction === 'firestore_to_supabase' ? 'Firestore ➔ Supabase' : 'Supabase ➔ Firestore'}) - total ${totalSynced} items.`);
       refreshDbStatus();
       refreshTableDiagnostics();
     } catch (err: any) {
-      setMigrationError(`Bulk sync failed: ${err?.message || String(err)}`);
+      setMigrationError(`${t('admin.db.bulkFailed')} ${err?.message || String(err)}`);
     } finally {
       setIsSyncingAllData(false);
       setBulkSyncDirection(null);
@@ -1537,7 +1537,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const summary = await syncAllDataToSupabase({ userAccounts, adminSettings });
       setSyncDataSummary(summary);
       if (summary.errors.length > 0) {
-        setMigrationError(`Database sync notices (${summary.errors.length}): ${summary.errors[0]}`);
+        setMigrationError(`${t('admin.db.dbNotices')} (${summary.errors.length}): ${summary.errors[0]}`);
       }
       const prunedNote = summary.pruned.filter(p => p.includes('deleted')).length
         ? ` Pruned ${summary.pruned.filter(p => p.includes('deleted')).length} Supabase row(s) with no Firestore counterpart.`
@@ -1552,7 +1552,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       await refreshDbStatus();
       await refreshTableDiagnostics();
     } catch (err: any) {
-      setMigrationError(err?.message || 'Failed to synchronize database.');
+      setMigrationError(err?.message || t('admin.db.syncDbFailed'));
     } finally {
       setIsSyncingAllData(false);
     }
@@ -1567,7 +1567,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       logActivity('Admin', 'System Maintenance', 'Ran Firestore to Supabase deduplication & purge migration routine.');
       refreshDbStatus();
     } catch (err: any) {
-      setMigrationError(err?.message || 'Migration execution failed.');
+      setMigrationError(err?.message || t('admin.db.migrationFailed'));
     } finally {
       setIsMigrating(false);
     }
@@ -1728,7 +1728,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleFaviconFile = async (file: File) => {
     if (!file.type.startsWith('image/')) {
-      setFaviconErrorMsg('Please select a valid image file.');
+      setFaviconErrorMsg(t('admin.fav.pickImage'));
       setTimeout(() => setFaviconErrorMsg(null), 3000);
       return;
     }
@@ -1757,11 +1757,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const currentAdmin = localStorage.getItem('love_app_username') || 'Admin';
       await logActivity(currentAdmin, 'admin_favicon_updated', 'Uploaded and set a new website favicon');
       
-      setFaviconSuccessMsg('Website favicon updated successfully!');
+      setFaviconSuccessMsg(t('admin.fav.updated'));
       setTimeout(() => setFaviconSuccessMsg(null), 3000);
     } catch (err) {
       console.error("Favicon compression/upload error:", err);
-      setFaviconErrorMsg('Failed to upload and set website favicon.');
+      setFaviconErrorMsg(t('admin.fav.uploadFailed'));
       setTimeout(() => setFaviconErrorMsg(null), 3000);
     } finally {
       setIsUploadingFavicon(false);
@@ -1779,10 +1779,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       });
       const currentAdmin = localStorage.getItem('love_app_username') || 'Admin';
       await logActivity(currentAdmin, 'admin_favicon_reset', 'Reset website favicon to default');
-      setFaviconSuccessMsg('Website favicon reset to default successfully!');
+      setFaviconSuccessMsg(t('admin.fav.reset'));
       setTimeout(() => setFaviconSuccessMsg(null), 3000);
     } catch (err) {
-      setFaviconErrorMsg('Failed to reset website favicon.');
+      setFaviconErrorMsg(t('admin.fav.resetFailed'));
       setTimeout(() => setFaviconErrorMsg(null), 3000);
     } finally {
       setIsUploadingFavicon(false);
@@ -2007,10 +2007,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       await saveUserAccountDoc(user);
       const currentAdmin = localStorage.getItem('love_app_username') || 'Admin';
       await logActivity(currentAdmin, 'user_synced', `Synchronized account "${user.username}" to ${targetDesc}.`);
-      setUserSuccessMsg(`User account "${user.username}" synchronized to ${targetDesc} successfully!`);
+      setUserSuccessMsg(t('admin.toast.userSynced').replace('{u}', user.username).replace('{d}', targetDesc));
       setTimeout(() => setUserSuccessMsg(null), 4000);
     } catch (err: any) {
-      setUserErrorMsg(`Failed to synchronize user account "${user.username}": ${err?.message || String(err)}`);
+      setUserErrorMsg(`${t('admin.toast.userSyncFailed').replace('{u}', user.username)} ${err?.message || String(err)}`);
     } finally {
       setSyncingUserId(null);
       setIsSyncing(false);
@@ -2019,7 +2019,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleSyncAllUsers = async () => {
     if (userAccounts.length === 0) {
-      setUserErrorMsg('No user accounts available to sync.');
+      setUserErrorMsg(t('admin.toast.noAccounts'));
       return;
     }
     setUserSuccessMsg(null);
@@ -2032,10 +2032,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       }
       const currentAdmin = localStorage.getItem('love_app_username') || 'Admin';
       await logActivity(currentAdmin, 'all_users_synced', `Synchronized all ${userAccounts.length} user accounts to ${targetDesc}.`);
-      setUserSuccessMsg(`All ${userAccounts.length} user accounts synchronized to ${targetDesc} successfully!`);
+      setUserSuccessMsg(t('admin.toast.allSynced').replace('{n}', String(userAccounts.length)).replace('{d}', targetDesc));
       setTimeout(() => setUserSuccessMsg(null), 4000);
     } catch (err: any) {
-      setUserErrorMsg(`Failed to synchronize all user accounts: ${err?.message || String(err)}`);
+      setUserErrorMsg(`${t('admin.toast.allSyncFailed')} ${err?.message || String(err)}`);
     } finally {
       setIsSyncing(false);
     }
@@ -2047,11 +2047,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setIsSyncing(true);
     try {
       await deleteUserAccountDoc(user.id);
-      setUserSuccessMsg(`User "${user.username}" deleted successfully.`);
+      setUserSuccessMsg(t('admin.toast.userDeleted').replace('{u}', user.username));
       setUserToDelete(null);
       setTimeout(() => setUserSuccessMsg(null), 4000);
     } catch (err: any) {
-      setUserErrorMsg(`Failed to delete user: ${err?.message || String(err)}`);
+      setUserErrorMsg(`${t('admin.toast.userDeleteFailed')} ${err?.message || String(err)}`);
     } finally {
       setIsSyncing(false);
     }
@@ -2080,10 +2080,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setAdminAccountsList(updatedList);
       const currentAdmin = localStorage.getItem('love_app_username') || 'Admin';
       await logActivity(currentAdmin, 'admin_credentials_updated', logMsg || `Updated admin credentials in ${canUseSupabase ? 'Firestore & Supabase' : 'Firestore'}.`);
-      setAdminSuccessMsg('Admin portal credentials synchronized to database successfully!');
+      setAdminSuccessMsg(t('admin.toast.adminCredsSynced'));
       setTimeout(() => setAdminSuccessMsg(null), 4000);
     } catch (err: any) {
-      setAdminErrorMsg(`Failed to save admin credentials: ${err?.message || String(err)}`);
+      setAdminErrorMsg(`${t('admin.toast.adminCredsFailed')} ${err?.message || String(err)}`);
     } finally {
       setIsSyncing(false);
     }
@@ -2186,7 +2186,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleDeleteAdminAccount = async (account: AdminAccount) => {
     if (adminAccountsList.length <= 1) {
-      setAdminErrorMsg('Cannot delete the last admin account. At least one admin credential is required.');
+      setAdminErrorMsg(t('admin.toast.lastAdmin'));
       setAdminToDelete(null);
       return;
     }
@@ -2344,10 +2344,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         'security_failed_login',
         `Failed login password attempt (4/5). IP: ${randomIp} | Late-night / Unusual Hour (03:42)`
       );
-      setAdminSuccessMsg(`Simulated test security event recorded for "${randomUser}" from IP ${randomIp}!`);
+      setAdminSuccessMsg(t('admin.toast.testEvent').replace('{u}', randomUser).replace('{ip}', randomIp));
       setTimeout(() => setAdminSuccessMsg(null), 3500);
     } catch {
-      setAdminErrorMsg('Failed to log test security alert.');
+      setAdminErrorMsg(t('admin.toast.testEventFailed'));
       setTimeout(() => setAdminErrorMsg(null), 3000);
     }
   };
