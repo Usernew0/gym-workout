@@ -3279,7 +3279,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             
             <div className="mt-4 text-[10px] text-neutral-500 font-mono flex items-center justify-between">
               <span>Showing {logs.length} total logged events</span>
-              <span>Central Audit System</span>
+              <span>{t('diag.auditTitle')}</span>
             </div>
           </div>
 
@@ -3587,7 +3587,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           className="w-full bg-white/5 hover:bg-white/10 border border-white/10 text-neutral-400 hover:text-white font-semibold text-xs py-2 px-4 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 mt-2"
                         >
                           <RefreshCw className="w-3.5 h-3.5" />
-                          Reset to Default
+                          {t('diag.resetDefault')}
                         </button>
                       )}
                     </div>
@@ -5314,7 +5314,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
 
             <p className="text-xs text-neutral-400 leading-relaxed mb-3">
-              Check database health, verify Firestore connectivity, deduplicate activity logs & settings, and mirror data cleanly when dual-cloud Supabase is configured.
+              {t('diag.healthDesc')}
             </p>
 
             {/* Connection latency details in compact row */}
@@ -5358,7 +5358,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div>
                   <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
                     <Database className="w-4 h-4 text-teal-400" />
-                    Bidirectional Data Table Synchronization
+                    {t('diag.syncTitle')}
                   </h3>
                   <p className="text-[11px] text-neutral-400 mt-0.5">
                     {canUseSupabase
@@ -5508,26 +5508,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px]">
                     <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-teal-500/10 flex justify-between">
-                      <span className="text-neutral-400">User Accounts:</span>
+                      <span className="text-neutral-400">{t('diag.userAccounts')}</span>
                       <strong className="text-teal-300">{syncDataSummary?.userAccountsSynced ?? 0}</strong>
                     </div>
                     <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-teal-500/10 flex justify-between">
-                      <span className="text-neutral-400">Admin Settings:</span>
+                      <span className="text-neutral-400">{t('diag.adminSettings')}</span>
                       <strong className="text-teal-300">{syncDataSummary?.adminSettingsSynced ?? 0}</strong>
                     </div>
                     <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-teal-500/10 flex justify-between">
-                      <span className="text-neutral-400">Workout Plans:</span>
+                      <span className="text-neutral-400">{t('diag.workoutPlans')}</span>
                       <strong className="text-teal-300">{syncDataSummary?.workoutPlansSynced ?? 0}</strong>
                     </div>
                     <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-teal-500/10 flex justify-between">
-                      <span className="text-neutral-400">Activity Logs:</span>
+                      <span className="text-neutral-400">{t('diag.activityLogs')}</span>
                       <strong className="text-teal-300">{syncDataSummary?.activityLogsSynced ?? 0}</strong>
                     </div>
                   </div>
 
                   {syncDataSummary?.errors && syncDataSummary.errors.length > 0 && (
                     <div className="mt-1 pt-1 border-t border-teal-500/20 text-[9px] text-rose-300 space-y-0.5 max-h-16 overflow-y-auto">
-                      <span className="font-semibold text-rose-400 block">Notices:</span>
+                      <span className="font-semibold text-rose-400 block">{t('diag.notices')}</span>
                       {syncDataSummary.errors.map((err, idx) => (
                         <p key={`sync-data-err-${idx}`} className="truncate">• {err}</p>
                       ))}
@@ -5565,7 +5565,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <div className="flex items-center justify-between pb-2 border-b border-emerald-500/20 gap-2">
                     <div className="flex items-center gap-1.5 text-emerald-300 font-bold truncate">
                       <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span className="truncate">Maintenance & Purge Complete</span>
+                      <span className="truncate">{t('diag.maintenanceDone')}</span>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
@@ -5589,26 +5589,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   {/* Compact stats pill strip */}
                   <div className="grid grid-cols-2 gap-1.5 text-[10px]">
                     <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-emerald-500/10 flex justify-between">
-                      <span className="text-neutral-400">Logs Migrated:</span>
+                      <span className="text-neutral-400">{t('diag.logsMigrated')}</span>
                       <strong className="text-emerald-300">{migrationResult?.logsMigrated ?? 0}</strong>
                     </div>
                     <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-emerald-500/10 flex justify-between">
-                      <span className="text-neutral-400">Logs Purged:</span>
+                      <span className="text-neutral-400">{t('diag.logsPurged')}</span>
                       <strong className="text-rose-300">{migrationResult?.logsPurgedFromFirestore ?? 0}</strong>
                     </div>
                     <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-emerald-500/10 flex justify-between">
-                      <span className="text-neutral-400">Settings Migrated:</span>
+                      <span className="text-neutral-400">{t('diag.settingsMigrated')}</span>
                       <strong className="text-emerald-300">{migrationResult?.settingsMigrated ?? 0}</strong>
                     </div>
                     <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-emerald-500/10 flex justify-between">
-                      <span className="text-neutral-400">Settings Purged:</span>
+                      <span className="text-neutral-400">{t('diag.settingsPurged')}</span>
                       <strong className="text-rose-300">{migrationResult?.settingsPurgedFromFirestore ?? 0}</strong>
                     </div>
                   </div>
 
                   {migrationResult?.errors && migrationResult.errors.length > 0 && (
                     <div className="mt-1 pt-1 border-t border-emerald-500/20 text-[9px] text-rose-300 space-y-0.5 max-h-16 overflow-y-auto">
-                      <span className="font-semibold text-rose-400 block">Notices:</span>
+                      <span className="font-semibold text-rose-400 block">{t('diag.notices')}</span>
                       {migrationResult.errors.map((err, idx) => (
                         <p key={`mig-res-err-${idx}`} className="truncate">• {err}</p>
                       ))}
@@ -5635,11 +5635,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-xl font-serif font-bold text-white tracking-wide">{t('admin.h.tests')}</h2>
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] uppercase font-mono tracking-wider bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                    Gym Diagnostics Suite
+                    {t('diag.suiteTitle')}
                   </span>
                 </div>
                 <p className="text-xs text-neutral-400 mt-1 font-mono">
-                  Diagnostic runner testing Firestore, Supabase, Workout Plans, Telegram whitelist isolation, TOTP 2FA &amp; file/PDF APIs
+                  {t('diag.suiteSub')}
                 </p>
               </div>
             </div>
@@ -5685,8 +5685,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className="w-12 h-12 rounded-full border-2 border-purple-500/20 border-t-purple-500 animate-spin"></div>
                 <Bug className="w-5 h-5 text-purple-400 absolute inset-0 m-auto" />
               </div>
-              <p className="text-sm text-neutral-300 font-medium font-serif">Testing website modules & cloud connections...</p>
-              <p className="text-xs text-neutral-500 font-mono">Running local storage, Firestore, Supabase & API checks</p>
+              <p className="text-sm text-neutral-300 font-medium font-serif">{t('diag.runningTitle')}</p>
+              <p className="text-xs text-neutral-500 font-mono">{t('diag.runningSub')}</p>
             </div>
           ) : testReport ? (
             <div className="space-y-6 relative z-10">
@@ -5714,7 +5714,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     )}
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase tracking-wider font-mono opacity-80">Overall Health</span>
+                    <span className="text-[10px] uppercase tracking-wider font-mono opacity-80">{t('diag.overallHealth')}</span>
                     <h3 className="text-base font-bold font-serif uppercase tracking-wide">
                       {testReport.overallStatus === 'passed' ? 'System Healthy' : testReport.overallStatus === 'warning' ? 'Passed with Warnings' : 'Critical Errors Detected'}
                     </h3>
@@ -5726,7 +5726,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                 {/* STAT: PASSED */}
                 <div className="p-3.5 bg-neutral-950/50 border border-emerald-500/20 rounded-2xl flex flex-col justify-between">
-                  <span className="text-[10px] text-neutral-400 uppercase font-mono">Passed</span>
+                  <span className="text-[10px] text-neutral-400 uppercase font-mono">{t('diag.passed')}</span>
                   <div className="flex items-baseline justify-between mt-1">
                     <span className="text-xl font-bold text-emerald-400">{testReport.passedCount}</span>
                     <CheckCircle2 className="w-4 h-4 text-emerald-500/60" />
@@ -5735,7 +5735,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                 {/* STAT: WARNINGS */}
                 <div className="p-3.5 bg-neutral-950/50 border border-amber-500/20 rounded-2xl flex flex-col justify-between">
-                  <span className="text-[10px] text-neutral-400 uppercase font-mono">Warnings</span>
+                  <span className="text-[10px] text-neutral-400 uppercase font-mono">{t('diag.warnings')}</span>
                   <div className="flex items-baseline justify-between mt-1">
                     <span className="text-xl font-bold text-amber-400">{testReport.warningCount}</span>
                     <AlertTriangle className="w-4 h-4 text-amber-500/60" />
@@ -5744,7 +5744,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                 {/* STAT: FAILURES */}
                 <div className="p-3.5 bg-neutral-950/50 border border-rose-500/20 rounded-2xl flex flex-col justify-between">
-                  <span className="text-[10px] text-neutral-400 uppercase font-mono">Failures</span>
+                  <span className="text-[10px] text-neutral-400 uppercase font-mono">{t('diag.failures')}</span>
                   <div className="flex items-baseline justify-between mt-1">
                     <span className="text-xl font-bold text-rose-400">{testReport.failedCount}</span>
                     <XCircle className="w-4 h-4 text-rose-500/60" />
@@ -5753,7 +5753,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                 {/* STAT: TOTAL TESTS */}
                 <div className="p-3.5 bg-neutral-950/50 border border-white/10 rounded-2xl flex flex-col justify-between">
-                  <span className="text-[10px] text-neutral-400 uppercase font-mono">Total Cases</span>
+                  <span className="text-[10px] text-neutral-400 uppercase font-mono">{t('diag.totalCases')}</span>
                   <div className="flex items-baseline justify-between mt-1">
                     <span className="text-xl font-bold text-purple-300">{testReport.totalTests}</span>
                     <FileCheck className="w-4 h-4 text-purple-400/60" />
@@ -5806,7 +5806,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               {/* CATEGORY FILTER STRIP */}
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[10px]">
-                <span className="text-neutral-500 font-mono uppercase text-[9px] mr-1">Category:</span>
+                <span className="text-neutral-500 font-mono uppercase text-[9px] mr-1">{t('diag.category')}</span>
                 {[
                   'all',
                   'Database & Cloud Services',
@@ -5849,7 +5849,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   if (filtered.length === 0) {
                     return (
                       <div className="py-8 text-center bg-neutral-950/40 rounded-2xl border border-white/5 text-neutral-500 text-xs font-mono">
-                        No test results match the selected query or filters.
+                        {t('diag.noResults')}
                       </div>
                     );
                   }
@@ -5939,7 +5939,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               {test.details && (
                                 <div>
                                   <span className="text-[10px] uppercase font-mono font-semibold text-neutral-400 block mb-0.5">
-                                    Technical Diagnostics & Logs:
+                                    {t('diag.techLogs')}
                                   </span>
                                   <pre className="p-2 bg-neutral-950 rounded-xl border border-white/5 text-[10px] font-mono text-purple-200 whitespace-pre-wrap overflow-x-auto">
                                     {test.details}
@@ -5951,7 +5951,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <div className="p-2.5 bg-indigo-500/10 border border-indigo-500/20 rounded-xl text-indigo-300 flex items-start gap-2 text-[11px]">
                                   <Bug className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
                                   <div>
-                                    <strong className="block font-semibold text-indigo-200">Suggested Action / Fix:</strong>
+                                    <strong className="block font-semibold text-indigo-200">{t('diag.suggestedFix')}</strong>
                                     <span>{test.remedy}</span>
                                   </div>
                                 </div>
@@ -6239,7 +6239,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onChange={(e) => setNewAdminRole(e.target.value)}
                     className="w-full bg-neutral-950/80 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500/60"
                   >
-                    <option value="Super Admin">Super Admin</option>
+                    <option value="Super Admin">{t('adm.roleSuperAdmin')}</option>
                   </select>
                 </div>
 
@@ -6339,12 +6339,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onChange={(e) => setEditAdminRole(e.target.value)}
                     className="w-full bg-neutral-950/80 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500/60"
                   >
-                    <option value="Super Admin">Super Admin</option>
+                    <option value="Super Admin">{t('adm.roleSuperAdmin')}</option>
                   </select>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">Notes / Label</label>
+                  <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('adm.notesLabelShort')}</label>
                   <input
                     type="text"
                     value={editAdminNotes}
