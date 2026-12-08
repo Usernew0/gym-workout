@@ -1,3 +1,4 @@
+import { useLang } from '../lib/lang';
 import React, { useCallback, useEffect, useState } from 'react';
 import { authFetch } from '../lib/authClient';
 
@@ -32,6 +33,7 @@ const emptySupabase = { projectUrl: '', serviceRoleKey: '' };
 const emptyFirebase = { projectId: '', clientEmail: '', privateKey: '' };
 
 export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
+  const { t } = useLang();
   const [targets, setTargets] = useState<TargetView[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -94,7 +96,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       setLabel('');
       setSupabase({ ...emptySupabase });
       setFirebase({ ...emptyFirebase });
-      showToast('success', 'Target saved. Credentials are stored encrypted on the server.');
+      showToast('success', t('dbcopy.toastSaved'));
       await refresh();
     } catch (err: any) {
       setError(String(err?.message || err));
@@ -183,7 +185,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
         setRunState({ ...json, finished });
         if (!finished && !runId) throw new Error('The run did not return a run id');
       }
-      showToast('success', direction === 'to_target' ? 'Copy into the target finished.' : 'Copy into this database finished.');
+      showToast('success', direction === 'to_target' ? t('dbcopy.toastCopyTarget') : t('dbcopy.toastCopyHere'));
       await refresh();
     } catch (err: any) {
       setError(String(err?.message || err));
@@ -211,7 +213,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
     // answered by a synthetic click, which made the button look dead.
     if (!confirmSnapshot) {
       setConfirmSnapshot(true);
-      showToast('info', 'Click Confirm snapshot to write the restorable copy. Nothing is copied.');
+      showToast('info', t('dbcopy.toastConfirmSnapshot'));
       return;
     }
     setConfirmSnapshot(false);
@@ -302,7 +304,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
     if (!requireArm(`delete:${target.id}`, `Click again to delete the target "${target.label}". Its stored credentials are removed with it.`)) return;
     try {
       await call('dbcopy-target-delete', { id: target.id });
-      showToast('success', 'Target deleted.');
+      showToast('success', t('dbcopy.toastTargetDeleted'));
       await refresh();
     } catch (err: any) {
       showToast('error', String(err?.message || err));
@@ -315,10 +317,9 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
   return (
     <div className="flex flex-col gap-4">
       <div className="rounded-2xl border border-white/10 bg-neutral-950/40 p-4 flex flex-col gap-3">
-        <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">Add a copy target</div>
+        <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">{t('dbcopy.addTarget')}</div>
         <p className="text-[11px] text-neutral-500">
-          Credentials are encrypted on the server and never returned to this page. The panel only ever shows the project
-          identifier, the last four characters of the key, and when it was last tested.
+          {t('dbcopy.credsNote')}
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -338,7 +339,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
           ))}
         </div>
 
-        <input className={field} placeholder="Label (e.g. scratch supabase)" value={label} onChange={(e) => setLabel(e.target.value)} />
+        <input className={field} placeholder={t('dbcopy.labelPlaceholder')} value={label} onChange={(e) => setLabel(e.target.value)} />
 
         {kind === 'supabase' ? (
           <div className="grid gap-2 sm:grid-cols-2">
@@ -405,16 +406,16 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
             disabled={saving || !label.trim()}
             className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-500/20 border border-indigo-500/40 text-indigo-200 hover:bg-indigo-500/30 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
-            {saving ? 'Saving…' : 'Save target'}
+            {saving ? t('dbcopy.saving') : t('dbcopy.saveTarget')}
           </button>
         </div>
       </div>
 
       <div className="rounded-2xl border border-white/10 bg-neutral-950/40 p-4 flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">Saved targets</div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">{t('dbcopy.savedTargets')}</div>
           <button type="button" onClick={refresh} className="text-[11px] text-neutral-400 hover:text-white cursor-pointer">
-            {loading ? 'Refreshing…' : 'Refresh'}
+            {loading ? t('dbcopy.refreshing') : t('dbcopy.refresh')}
           </button>
           <button
             type="button"
@@ -422,19 +423,19 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
             disabled={dryRunning !== null}
             className="ml-3 text-[11px] text-cyan-300 hover:text-cyan-200 disabled:opacity-40 cursor-pointer"
           >
-            {dryRunning === 'source' ? 'Reading…' : 'Dry run (this database only)'}
+            {dryRunning === 'source' ? t('dbcopy.reading') : t('dbcopy.dryRun')}
           </button>
           <select
             value={mode}
             onChange={(e) => setMode(e.target.value === 'overwrite' ? 'overwrite' : 'skip')}
             className="ml-3 bg-neutral-900/70 border border-white/10 rounded-lg px-2 py-1 text-[11px] text-neutral-300"
           >
-            <option value="skip">Existing documents: skip</option>
-            <option value="overwrite">Existing documents: overwrite</option>
+            <option value="skip">{t('dbcopy.skip')}</option>
+            <option value="overwrite">{t('dbcopy.overwrite')}</option>
           </select>
         </div>
 
-        {targets.length === 0 && !loading && <div className="text-[11px] text-neutral-500">No targets yet.</div>}
+        {targets.length === 0 && !loading && <div className="text-[11px] text-neutral-500">{t('dbcopy.noTargets')}</div>}
 
         {targets.map((target) => (
           <div key={target.id} className="rounded-xl border border-white/10 bg-black/30 p-3 flex flex-wrap items-center gap-3">
@@ -480,7 +481,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
                 title="Blocked until restore-from-snapshot has been proven. Copying from the target into this database can overwrite live member data, so it stays off until the restore path is tested."
                 className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-white/10 text-neutral-500 opacity-50 cursor-not-allowed"
               >
-                Copy into this database (blocked)
+                {t('dbcopy.copyBlocked')}
               </button>
               <button
                 type="button"
@@ -507,12 +508,12 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
             <table className="w-full text-[11px] text-left">
               <thead className="text-neutral-500 uppercase tracking-wider">
                 <tr>
-                  <th className="py-1 pr-3">Table</th>
-                  <th className="py-1 pr-3">Written</th>
-                  <th className="py-1 pr-3">Skipped</th>
-                  <th className="py-1 pr-3">Failed</th>
-                  <th className="py-1 pr-3">Cursor</th>
-                  <th className="py-1 pr-3">Done</th>
+                  <th className="py-1 pr-3">{t('dbcopy.table')}</th>
+                  <th className="py-1 pr-3">{t('dbcopy.written')}</th>
+                  <th className="py-1 pr-3">{t('dbcopy.skipped')}</th>
+                  <th className="py-1 pr-3">{t('dbcopy.failed')}</th>
+                  <th className="py-1 pr-3">{t('dbcopy.cursor')}</th>
+                  <th className="py-1 pr-3">{t('dbcopy.done')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -543,10 +544,10 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
 
       <div className="rounded-2xl border border-white/10 bg-neutral-950/40 p-4 flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">Snapshots and runs</div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">{t('dbcopy.snapshotsAndRuns')}</div>
           <div className="flex items-center gap-3">
             <button type="button" onClick={refreshOps} className="text-[11px] text-neutral-400 hover:text-white cursor-pointer">
-              Refresh
+              {t('dbcopy.refresh')}
             </button>
             <button
               type="button"
@@ -554,7 +555,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
               disabled={takingSnapshot}
               className={`text-[11px] disabled:opacity-40 cursor-pointer ${confirmSnapshot ? 'text-amber-300 hover:text-amber-200 font-semibold' : 'text-emerald-300 hover:text-emerald-200'}`}
             >
-              {takingSnapshot ? 'Snapshotting…' : confirmSnapshot ? 'Confirm snapshot' : 'Take snapshot now'}
+              {takingSnapshot ? t('dbcopy.snapshotting') : confirmSnapshot ? t('dbcopy.confirmSnapshot') : t('dbcopy.takeSnapshot')}
             </button>
             <button
               type="button"
@@ -562,7 +563,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
               disabled={cleaning}
               className="text-[11px] text-rose-300 hover:text-rose-200 disabled:opacity-40 cursor-pointer"
             >
-              {cleaning ? 'Cleaning…' : 'Delete expired snapshots and old runs'}
+              {cleaning ? t('dbcopy.cleaning') : t('dbcopy.deleteExpired')}
             </button>
           </div>
         </div>
@@ -575,7 +576,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
               : `Left in place because they were not in the snapshot: ${lastRestore.extraIds.join(', ')}.`}
           </div>
         )}
-        {(snapshots || []).length === 0 && <div className="text-[11px] text-neutral-500">No snapshots.</div>}
+        {(snapshots || []).length === 0 && <div className="text-[11px] text-neutral-500">{t('dbcopy.noSnapshots')}</div>}
         {(snapshots || []).map((s: any) => (
           <div key={s.snapshotId} className="rounded-xl border border-white/10 bg-black/30 p-3 flex flex-wrap items-center gap-3">
             <div className="min-w-0 flex-1">
@@ -594,19 +595,19 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
                 ? 'Restoring…'
                 : armed === `restore:${s.snapshotId}`
                   ? 'Confirm restore'
-                  : 'Restore this snapshot'}
+                  : t('dbcopy.restoreSnapshot')}
             </button>
             <button
               type="button"
               onClick={() => handleDeleteSnapshot(s.snapshotId)}
               className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-rose-900/30 text-rose-300 hover:bg-rose-950/30 cursor-pointer"
             >
-              {armed === `snapshot:${s.snapshotId}` ? 'Confirm delete snapshot' : 'Delete snapshot'}
+              {armed === `snapshot:${s.snapshotId}` ? t('dbcopy.confirmDeleteSnapshot') : t('dbcopy.deleteSnapshot')}
             </button>
           </div>
         ))}
 
-        {(runs || []).length === 0 && <div className="text-[11px] text-neutral-500">No runs.</div>}
+        {(runs || []).length === 0 && <div className="text-[11px] text-neutral-500">{t('dbcopy.noRuns')}</div>}
         {(runs || []).map((r: any) => (
           <div key={r.id} className="rounded-xl border border-white/10 bg-black/30 p-3 flex flex-wrap items-center gap-3">
             <div className="min-w-0 flex-1">
@@ -631,7 +632,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
 
       {dryRun && (
         <div className="rounded-2xl border border-white/10 bg-neutral-950/40 p-4 flex flex-col gap-2">
-          <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">Dry run · nothing written</div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">{t('dbcopy.dryRunNothing')}</div>
           <div className="text-[11px] text-neutral-500">
             Direction {dryRun.direction} · mode {dryRun.mode}
             {dryRun.targetIdentifier ? ` · target ${dryRun.targetIdentifier}` : ' · no target selected, source inventory only'}
@@ -640,12 +641,12 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
             <table className="w-full text-[11px] text-left">
               <thead className="text-neutral-500 uppercase tracking-wider">
                 <tr>
-                  <th className="py-1 pr-3">Table</th>
-                  <th className="py-1 pr-3">Source</th>
-                  <th className="py-1 pr-3">Target</th>
-                  <th className="py-1 pr-3">Would create</th>
-                  <th className="py-1 pr-3">Would overwrite</th>
-                  <th className="py-1 pr-3">Would skip</th>
+                  <th className="py-1 pr-3">{t('dbcopy.table')}</th>
+                  <th className="py-1 pr-3">{t('dbcopy.source')}</th>
+                  <th className="py-1 pr-3">{t('dbcopy.target')}</th>
+                  <th className="py-1 pr-3">{t('dbcopy.wouldCreate')}</th>
+                  <th className="py-1 pr-3">{t('dbcopy.wouldOverwrite')}</th>
+                  <th className="py-1 pr-3">{t('dbcopy.wouldSkip')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -675,7 +676,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
             ) : null
           )}
           <details className="text-[11px] text-neutral-500">
-            <summary className="cursor-pointer">Document ids (first 5 per table)</summary>
+            <summary className="cursor-pointer">{t('dbcopy.docIds')}</summary>
             {(dryRun.tables || []).map((row: any) => (
               <div key={`${row.table}-ids`} className="font-mono">
                 {row.table}: {(row.sampleIds || []).join(', ') || '—'}
