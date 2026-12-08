@@ -1584,7 +1584,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       ``,
       `DATABASE HEALTH STATUS:`,
       `---------------------------------------------------`,
-      `Firebase DB : ${dbStatus.firebase.online ? 'Connected' : 'Offline'} (${dbStatus.firebase.latencyMs}ms) - ${dbStatus.firebase.details}`,
+      `Firebase DB : ${dbStatus.firebase.online ? t('db.connected') : t('db.offline')} (${dbStatus.firebase.latencyMs}ms) - ${dbStatus.firebase.details}`,
       `Supabase DB : ${dbStatus.supabase.online ? 'Connected' : dbStatus.supabase.configured ? 'Unreachable' : 'Local Fallback Mode'} (${dbStatus.supabase.latencyMs}ms) - ${dbStatus.supabase.details}`,
       ``,
       `MIGRATION & DEDUPLICATION RESULTS:`,
@@ -2921,7 +2921,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           type={showNewUserPassword ? "text" : "password"}
                           value={newPassword}
                           onChange={(e) => setNewPassword(e.target.value)}
-                          placeholder="Secret code"
+                          placeholder={t('usr.phSecret')}
                           className="w-full bg-neutral-950/80 border border-white/10 rounded-xl px-3 py-2 pr-9 text-sm text-white focus:outline-none focus:border-indigo-500/60"
                           required
                         />
@@ -2953,7 +2953,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         type="text"
                         value={newUserTelegram}
                         onChange={(e) => setNewUserTelegram(e.target.value)}
-                        placeholder="@username (optional)"
+                        placeholder={t('usr.phTelegram')}
                         className="w-full bg-neutral-950/80 border border-white/10 rounded-xl px-3 py-2 text-sm text-sky-300 font-mono focus:outline-none focus:border-indigo-500/60"
                       />
                     </div>
@@ -3216,7 +3216,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
                 <input
                   type="text"
-                  placeholder="Filter logs by user or action..."
+                  placeholder={t('logs.phFilter')}
                   value={logSearchQuery}
                   onChange={(e) => setLogSearchQuery(e.target.value)}
                   className="w-full bg-neutral-950/80 border border-white/10 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-indigo-500/60"
@@ -5323,7 +5323,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div>
                   <span className="text-[9px] text-neutral-500 uppercase tracking-widest font-mono block">{t('usr.firebaseDb')}</span>
                   <span className={`text-xs font-semibold ${dbStatus.firebase.online ? 'text-emerald-400' : 'text-rose-400'}`}>
-                    {dbStatus.firebase.online ? 'Connected' : 'Offline'}
+                    {dbStatus.firebase.online ? t('db.connected') : t('db.offline')}
                   </span>
                 </div>
                 <span className="text-[10px] text-neutral-400 font-mono px-1.5 py-0.5 bg-white/5 rounded-md">{dbStatus.firebase.latencyMs}ms</span>
@@ -5333,7 +5333,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div>
                   <span className="text-[9px] text-neutral-500 uppercase tracking-widest font-mono block">{t('usr.supabaseDb')}</span>
                   <span className={`text-xs font-semibold ${dbStatus.supabase.online ? 'text-emerald-400' : dbStatus.supabase.configured ? 'text-rose-400' : 'text-amber-400'}`}>
-                    {dbStatus.supabase.online ? 'Connected' : dbStatus.supabase.configured ? 'Unreachable' : 'Not Configured'}
+                    {dbStatus.supabase.online ? t('db.connected') : dbStatus.supabase.configured ? t('db.unreachable') : t('db.notConfigured')}
                   </span>
                 </div>
                 <span className="text-[10px] text-neutral-400 font-mono px-1.5 py-0.5 bg-white/5 rounded-md">{dbStatus.supabase.latencyMs}ms</span>
@@ -5772,7 +5772,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     type="text"
                     value={testSearchQuery}
                     onChange={(e) => setTestSearchQuery(e.target.value)}
-                    placeholder="Search test names, categories or messages..."
+                    placeholder={t('diag.phSearch')}
                     className="w-full pl-9 pr-3 py-1.5 bg-neutral-900 border border-white/10 rounded-xl text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-purple-500/50 font-mono"
                   />
                   {testSearchQuery && (
@@ -6435,7 +6435,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <div className="flex items-center justify-between pb-3 border-b border-white/10">
                 <div className="flex items-center gap-2 text-white">
                   <Database className="w-5 h-5 text-indigo-400" />
-                  <h3 className="font-serif font-bold text-lg">Supabase Schema Fix SQL</h3>
+                  <h3 className="font-serif font-bold text-lg">{t('sql.title')}</h3>
                 </div>
                 <button
                   onClick={() => setShowSqlSetupModal(false)}
@@ -6446,7 +6446,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               <p className="text-xs text-neutral-300 leading-relaxed">
-                Copy and execute this complete script in your <strong className="text-indigo-300">Supabase Dashboard → SQL Editor</strong> to create all Gym Workout tables (<code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">user_accounts</code>, <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">profiles</code>, <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">activity_logs</code>, <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">admin_settings</code>, and <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">workout_plans</code>) in one click:
+                Copy and execute this complete script in your <strong className="text-indigo-300">Supabase Dashboard → SQL Editor</strong> {t('sql.introB')}<code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">user_accounts</code>, <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">profiles</code>, <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">activity_logs</code>, <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">admin_settings</code>, and <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">workout_plans</code>) in one click:
               </p>
 
               <div className="relative">
@@ -6464,12 +6464,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   {copiedSql ? (
                     <>
                       <Check className="w-3.5 h-3.5 text-emerald-300" />
-                      <span>Copied!</span>
+                      <span>{t('sql.copied')}</span>
                     </>
                   ) : (
                     <>
                       <FileText className="w-3.5 h-3.5" />
-                      <span>Copy SQL</span>
+                      <span>{t('sql.copy')}</span>
                     </>
                   )}
                 </button>

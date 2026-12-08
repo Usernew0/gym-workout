@@ -806,6 +806,19 @@ export const strings: Record<string, Entry> = {
   'sync.syncAllSupa': { en: 'Sync All ➔ Supabase', ar: 'مزامنة الكل إلى Supabase' },
   'sync.syncAllFs': { en: 'Sync All ➔ Firestore', ar: 'مزامنة الكل إلى Firestore' },
   'sync.tbl.profiles': { en: 'User Profiles', ar: 'ملفات الأعضاء' },
+  'db.connected': { en: 'Connected', ar: 'متصل' },
+  'db.offline': { en: 'Offline', ar: 'غير متصل' },
+  'db.unreachable': { en: 'Unreachable', ar: 'لا يمكن الوصول' },
+  'db.notConfigured': { en: 'Not Configured', ar: 'مش مضبوط' },
+  'sql.title': { en: 'Supabase Schema Fix SQL', ar: 'سكربت SQL لإصلاح schema في Supabase' },
+  'sql.introA': { en: 'Copy and execute this complete script in your', ar: 'انسخ السكربت ده كامل ونفّذه في' },
+  'sql.introB': { en: 'to create all Gym Workout tables (', ar: 'عشان تنشئ كل جداول Gym Workout (' },
+  'sql.copied': { en: 'Copied!', ar: 'تم النسخ!' },
+  'sql.copy': { en: 'Copy SQL', ar: 'نسخ SQL' },
+  'usr.phSecret': { en: 'Secret code', ar: 'كود سري' },
+  'usr.phTelegram': { en: '@username (optional)', ar: '@username (اختياري)' },
+  'logs.phFilter': { en: 'Filter logs by user or action...', ar: 'فلتر السجلات بالمستخدم أو الإجراء...' },
+  'diag.phSearch': { en: 'Search test names, categories or messages...', ar: 'ابحث في أسماء الاختبارات أو الفئات أو الرسائل...' },
 };
 
 export function readStoredLang(): Lang {
