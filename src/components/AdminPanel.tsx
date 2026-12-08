@@ -3685,7 +3685,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <span>{t('admin.tg.step1')}</span>
                   </div>
                   <p className="text-neutral-400">
-                    Search <code className="text-sky-300">@BotFather</code> in Telegram, send <code className="text-sky-300">/newbot</code>, and copy your HTTP API Bot Token.
+                    {t('admin.tg.step1a')} <code className="text-sky-300">@BotFather</code> {t('admin.tg.step1b')} <code className="text-sky-300">/newbot</code> {t('admin.tg.step1c')}
                   </p>
                 </div>
                 <div className="bg-black/30 p-2.5 rounded-xl border border-white/5 space-y-1">
@@ -3694,7 +3694,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <span>{t('admin.tg.step2')}</span>
                   </div>
                   <p className="text-neutral-400">
-                    Only active users added to the Admin Whitelist below can access the bot. Non-whitelisted senders are blocked on <code className="text-sky-300 font-mono">/start</code>.
+                    {t('admin.tg.step2a')} <code className="text-sky-300 font-mono">/start</code>{t('admin.tg.step2b')}
                   </p>
                 </div>
                 <div className="bg-black/30 p-2.5 rounded-xl border border-white/5 space-y-1">
@@ -3703,7 +3703,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <span>{t('admin.tg.step3')}</span>
                   </div>
                   <p className="text-neutral-400">
-                    Each whitelisted Telegram user is strictly bound to their own Linked App Profile and only sees their own workout plans and alerts.
+                    {t('admin.tg.step3Text')}
                   </p>
                 </div>
               </div>
@@ -3721,7 +3721,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 }`}
               >
                 <Users className="w-4 h-4" />
-                <span>👥 Authorized Users & Whitelist</span>
+                <span>{t('admin.tg.tabUsers')}</span>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                   telegramHubActiveTab === 'users' ? 'bg-white/20 text-white' : 'bg-neutral-800 text-neutral-300'
                 }`}>
@@ -3739,7 +3739,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 }`}
               >
                 <Send className="w-4 h-4" />
-                <span>📥 Detected Senders & Messages</span>
+                <span>{t('admin.tg.tabSenders')}</span>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                   telegramHubActiveTab === 'senders' ? 'bg-white/20 text-white' : 'bg-neutral-800 text-neutral-300'
                 }`}>
@@ -3757,7 +3757,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 }`}
               >
                 <Sliders className="w-4 h-4" />
-                <span>⚙️ Bot Config, Webhook & Triggers</span>
+                <span>{t('admin.tg.tabSettings')}</span>
               </button>
             </div>
 
@@ -3776,7 +3776,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         type="text"
                         value={telegramUserSearch}
                         onChange={(e) => setTelegramUserSearch(e.target.value)}
-                        placeholder="Search directory by @handle, account, or role..."
+                        placeholder={t('admin.tg.searchPlaceholder')}
                         className="w-full bg-neutral-900 border border-white/10 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-neutral-500 font-mono focus:outline-none focus:border-sky-500/60"
                       />
                       {telegramUserSearch && (
@@ -3840,7 +3840,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           className="rounded border-white/20 text-sky-500 focus:ring-0"
                         />
                         <span className="text-[11px] text-neutral-300 font-mono">
-                          Auto-Sync Profiles
+                          {t('admin.tg.autoSync')}
                         </span>
                       </label>
 
@@ -3852,7 +3852,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         title="Deletes active Telegram webhook lock and pulls unread messages"
                       >
                         <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${isRefreshingSenders ? 'animate-spin' : ''}`} />
-                        <span>Unlock & Pull</span>
+                        <span>{t('admin.tg.unlockPull')}</span>
                       </button>
 
                       <button
@@ -3867,7 +3867,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         ) : (
                           <Sparkles className="w-3.5 h-3.5" />
                         )}
-                        <span>Auto-Detect Chat IDs</span>
+                        <span>{t('admin.tg.autoDetectShort')}</span>
                       </button>
                     </div>
                   </div>
@@ -3885,10 +3885,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-white flex items-center gap-1.5">
                         <Plus className="w-3.5 h-3.5 text-sky-400" />
-                        <span>Authorize & Whitelist New Telegram Account</span>
+                        <span>{t('admin.tg.authorizeTitle')}</span>
                       </span>
                       <span className="text-[10px] text-neutral-400 font-mono">
-                        Strict whitelist: 1-to-1 profile isolation enforced
+                        {t('admin.tg.strictNote')}
                       </span>
                     </div>
 
@@ -3896,7 +3896,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {/* Telegram Username */}
                       <div>
                         <label className="text-[10px] font-semibold text-neutral-400 block mb-1 font-mono uppercase">
-                          Telegram Username *
+                          {t('admin.tg.usernameLabel')}
                         </label>
                         <div className="relative">
                           <span className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-neutral-500 font-mono text-xs">
@@ -3904,7 +3904,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </span>
                           <input
                             type="text"
-                            placeholder="username (e.g. mariem)"
+                            placeholder={t('admin.tg.usernamePlaceholder')}
                             value={newAuthUsername}
                             onChange={(e) => setNewAuthUsername(e.target.value)}
                             className="w-full bg-neutral-950 border border-white/10 rounded-xl pl-7 pr-3 py-1.5 text-xs text-white placeholder-neutral-500 font-mono focus:outline-none focus:border-sky-500/60"
@@ -3915,14 +3915,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {/* Linked App Account */}
                       <div>
                         <label className="text-[10px] font-semibold text-neutral-400 block mb-1 font-mono uppercase">
-                          Linked App Profile
+                          {t('admin.tg.linkedProfile')}
                         </label>
                         <select
                           value={newAuthAppUsername}
                           onChange={(e) => setNewAuthAppUsername(e.target.value)}
                           className="w-full bg-neutral-950 border border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500/60 font-mono"
                         >
-                          <option value="">-- Choose Account (Optional) --</option>
+                          <option value="">{t('admin.tg.chooseAccount')}</option>
                           {userAccounts.map(acc => (
                             <option key={`opt-acc-${acc.id}`} value={acc.username}>
                               {acc.username} {acc.gender ? `(${acc.gender})` : ''}
@@ -3934,11 +3934,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {/* Optional Chat ID */}
                       <div>
                         <label className="text-[10px] font-semibold text-neutral-400 block mb-1 font-mono uppercase">
-                          Chat ID (Optional)
+                          {t('admin.tg.chatIdLabel')}
                         </label>
                         <input
                           type="text"
-                          placeholder="Auto-captured on /confirm"
+                          placeholder={t('admin.tg.chatIdPlaceholder')}
                           value={newAuthChatId}
                           onChange={(e) => setNewAuthChatId(e.target.value)}
                           className="w-full bg-neutral-950 border border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-white placeholder-neutral-500 font-mono focus:outline-none focus:border-sky-500/60"
@@ -3949,7 +3949,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <div className="flex items-end gap-2">
                         <div className="flex-1">
                           <label className="text-[10px] font-semibold text-neutral-400 block mb-1 font-mono uppercase">
-                            Access Role
+                            {t('admin.tg.accessRole')}
                           </label>
                           <select
                             value={newAuthRole}
@@ -4019,7 +4019,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                               {user.confirmed ? (
                                 <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full flex items-center gap-1">
-                                  <span>Verified & Active 🟢</span>
+                                  <span>{t('admin.tg.verifiedActive')}</span>
                                 </span>
                               ) : (
                                 <span className="text-[10px] font-mono text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">
@@ -4029,7 +4029,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                               {user.source === 'profile' && (
                                 <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/20">
-                                  Profile Linked
+                                  {t('admin.tg.profileLinked')}
                                 </span>
                               )}
                             </div>
@@ -4097,7 +4097,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             ) : (
                               <Send className="w-3 h-3 text-sky-400" />
                             )}
-                            <span>Test Ping</span>
+                            <span>{t('admin.tg.testPing')}</span>
                           </button>
 
                           {/* Toggle Active Switch if user has id */}
@@ -4586,7 +4586,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 ) : (
                   <Bug className="w-3.5 h-3.5" />
                 )}
-                <span>🔍 Run Bot Diagnostics & API Ping</span>
+                <span>{t('admin.tg.diagPing')}</span>
               </button>
 
               <button
@@ -4601,7 +4601,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 ) : (
                   <Send className="w-3.5 h-3.5 text-sky-400" />
                 )}
-                <span>📢 Broadcast Alert to All Users</span>
+                <span>{t('admin.tg.broadcastAll')}</span>
               </button>
 
               <button
@@ -4616,7 +4616,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 ) : (
                   <Sparkles className="w-3.5 h-3.5 text-purple-400" />
                 )}
-                <span>⚡ Auto-Detect Chat IDs</span>
+                <span>{t('admin.tg.autoDetect')}</span>
               </button>
 
               <button
@@ -4630,7 +4630,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 ) : (
                   <Check className="w-3.5 h-3.5" />
                 )}
-                <span>💾 Save Telegram Settings</span>
+                <span>{t('admin.tg.saveSettings')}</span>
               </button>
             </div>
 
