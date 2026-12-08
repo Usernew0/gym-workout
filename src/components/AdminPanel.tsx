@@ -3613,28 +3613,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h2 className="text-lg font-serif font-bold text-white tracking-wide">
-                      Telegram & Security Hub
+                      {t('admin.tg.title')}
                     </h2>
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${telegramConfig.enabled ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' : 'bg-neutral-800 text-neutral-400 border-white/10'}`}>
-                      {telegramConfig.enabled ? 'Active 🟢' : 'Disabled ⚪'}
+                      {telegramConfig.enabled ? t('admin.tg.active') : t('admin.tg.disabled')}
                     </span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-sky-500/15 text-sky-300 border border-sky-500/25">
-                      {consolidatedTelegramUsers.length} Users
+                      {consolidatedTelegramUsers.length} {t('admin.tg.users')}
                     </span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-purple-500/15 text-purple-300 border border-purple-500/25">
-                      {consolidatedTelegramUsers.filter(u => u.confirmed && u.isActive).length} Verified 🟢
+                      {consolidatedTelegramUsers.filter(u => u.confirmed && u.isActive).length} {t('admin.tg.verified')}
                     </span>
                     {consolidatedTelegramUsers.filter(u => !u.confirmed).length > 0 && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/25">
-                        {consolidatedTelegramUsers.filter(u => !u.confirmed).length} Pending ⏳
+                        {consolidatedTelegramUsers.filter(u => !u.confirmed).length} {t('admin.tg.pending')}
                       </span>
                     )}
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-neutral-800 text-neutral-300 border border-white/10">
-                      {detectedSenders.length} Inbound Msgs
+                      {detectedSenders.length} {t('admin.tg.inbound')}
                     </span>
                   </div>
                   <p className="text-[11px] text-neutral-400 font-mono mt-0.5">
-                    Strict whitelist access control, 1-to-1 profile isolation, live sender detection &amp; security alerts
+                    {t('admin.tg.subtitle')}
                   </p>
                 </div>
               </div>
@@ -3646,18 +3646,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   onClick={() => handleRunDiagnostics()}
                   disabled={isDiagnosingTelegram || !telegramConfig.botToken.trim()}
                   className="px-3.5 py-1.5 bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 shadow-md shadow-sky-500/20"
-                  title="Run end-to-end bot connection audit, API key check, and ping test"
+                  title={t('admin.tg.diagTitle')}
                 >
                   {isDiagnosingTelegram ? (
                     <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                   ) : (
                     <Bug className="w-3.5 h-3.5" />
                   )}
-                  <span>🔍 Run Bot Diagnostics</span>
+                  <span>{t('admin.tg.diagnostics')}</span>
                 </button>
 
                 <div className="flex items-center gap-2 bg-neutral-950/60 border border-white/10 px-3 py-1.5 rounded-xl">
-                  <span className="text-xs font-mono text-neutral-300">Bot Broadcast</span>
+                  <span className="text-xs font-mono text-neutral-300">{t('admin.tg.broadcast')}</span>
                   <button
                     type="button"
                     onClick={() => setTelegramConfig(prev => ({ ...prev, enabled: !prev.enabled }))}
@@ -3674,15 +3674,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 font-semibold text-sky-300">
                   <Sparkles className="w-4 h-4 text-sky-400" />
-                  <span>Telegram Bot Setup & Access Guide:</span>
+                  <span>{t('admin.tg.guideTitle')}</span>
                 </div>
-                <span className="text-[10px] font-mono text-neutral-400">Step-by-step connection</span>
+                <span className="text-[10px] font-mono text-neutral-400">{t('admin.tg.guideSub')}</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1 text-[11px] leading-relaxed">
                 <div className="bg-black/30 p-2.5 rounded-xl border border-white/5 space-y-1">
                   <div className="font-semibold text-white flex items-center gap-1.5">
                     <span className="w-4 h-4 rounded-full bg-sky-500/20 text-sky-300 flex items-center justify-center text-[10px] font-mono font-bold">1</span>
-                    <span>Get Bot Token</span>
+                    <span>{t('admin.tg.step1')}</span>
                   </div>
                   <p className="text-neutral-400">
                     Search <code className="text-sky-300">@BotFather</code> in Telegram, send <code className="text-sky-300">/newbot</code>, and copy your HTTP API Bot Token.
@@ -3691,7 +3691,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className="bg-black/30 p-2.5 rounded-xl border border-white/5 space-y-1">
                   <div className="font-semibold text-white flex items-center gap-1.5">
                     <span className="w-4 h-4 rounded-full bg-sky-500/20 text-sky-300 flex items-center justify-center text-[10px] font-mono font-bold">2</span>
-                    <span>Strict Whitelist Access</span>
+                    <span>{t('admin.tg.step2')}</span>
                   </div>
                   <p className="text-neutral-400">
                     Only active users added to the Admin Whitelist below can access the bot. Non-whitelisted senders are blocked on <code className="text-sky-300 font-mono">/start</code>.
@@ -3700,7 +3700,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className="bg-black/30 p-2.5 rounded-xl border border-white/5 space-y-1">
                   <div className="font-semibold text-white flex items-center gap-1.5">
                     <span className="w-4 h-4 rounded-full bg-sky-500/20 text-sky-300 flex items-center justify-center text-[10px] font-mono font-bold">3</span>
-                    <span>1-to-1 Isolated Data & Alerts</span>
+                    <span>{t('admin.tg.step3')}</span>
                   </div>
                   <p className="text-neutral-400">
                     Each whitelisted Telegram user is strictly bound to their own Linked App Profile and only sees their own workout plans and alerts.

@@ -361,6 +361,22 @@ export const strings: Record<string, Entry> = {
   'admin.favicon.uploading': { en: "Compressing and uploading...", ar: "جاري الضغط والرفع..." },
   'admin.favicon.upload': { en: "Upload custom favicon", ar: "ارفع أيقونة مخصصة" },
   'admin.favicon.drop': { en: "Drag & drop image, or click to browse", ar: "اسحب الصورة وأفلتها، أو اضغط للاختيار" },
+  'admin.tg.title': { en: "Telegram & Security Hub", ar: "مركز تيليجرام والأمان" },
+  'admin.tg.active': { en: "Active 🟢", ar: "مفعّل 🟢" },
+  'admin.tg.disabled': { en: "Disabled ⚪", ar: "موقوف ⚪" },
+  'admin.tg.users': { en: "Users", ar: "مستخدم" },
+  'admin.tg.verified': { en: "Verified 🟢", ar: "موثّق 🟢" },
+  'admin.tg.pending': { en: "Pending ⏳", ar: "قيد الانتظار ⏳" },
+  'admin.tg.inbound': { en: "Inbound Msgs", ar: "رسالة واردة" },
+  'admin.tg.subtitle': { en: "Strict whitelist access control, 1-to-1 profile isolation, live sender detection & security alerts", ar: "تحكم صارم بقائمة المسموح لهم، عزل ملف كل مستخدم، كشف المرسلين لحظيًا وتنبيهات أمان" },
+  'admin.tg.diagTitle': { en: "Run end-to-end bot connection audit, API key check, and ping test", ar: "تشغيل فحص كامل لاتصال البوت والتحقق من مفتاح الواجهة واختبار الاستجابة" },
+  'admin.tg.diagnostics': { en: "🔍 Run Bot Diagnostics", ar: "🔍 تشغيل تشخيص البوت" },
+  'admin.tg.broadcast': { en: "Bot Broadcast", ar: "بث البوت" },
+  'admin.tg.guideTitle': { en: "Telegram Bot Setup & Access Guide:", ar: "دليل إعداد بوت تيليجرام والوصول:" },
+  'admin.tg.guideSub': { en: "Step-by-step connection", ar: "الاتصال خطوة بخطوة" },
+  'admin.tg.step1': { en: "Get Bot Token", ar: "احصل على توكن البوت" },
+  'admin.tg.step2': { en: "Strict Whitelist Access", ar: "وصول بقائمة مسموح صارمة" },
+  'admin.tg.step3': { en: "1-to-1 Isolated Data & Alerts", ar: "بيانات وتنبيهات معزولة لكل مستخدم" },
 };
 
 export function readStoredLang(): Lang {
