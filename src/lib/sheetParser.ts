@@ -132,6 +132,9 @@ const HEADER_HINTS = {
 
 const INFO_SHEET_NAME_HINT = /info|instruction|guide|intro|readme|note|rule|about|faq|tip|overview|warm|تعليم|معلوم|ارشاد|ملاحظ/i;
 const WORKOUT_SHEET_NAME_HINT = /workout|day|week|push|pull|leg|torso|limb|anterior|posterior|upper|lower|full|chest|back|shoulder|delt|arm|bicep|tricep|core|abs|glute|quad|ham|calf|calves|cardio|hiit|program|plan|split|bro|pro|ppl|exercise|تمارين|جدول|يوم/i;
+// Sheets written by the app's own XLSX export that are not the plan itself (analytics,
+// set-by-set log, summary). They must never be read back as a workout on re-import.
+const EXPORT_META_SHEET_NAME_HINT = /^(?:daily\s+|combined\s+)?analytics$|^set-?by-?set\b|^all workouts summary$|^combined set-by-set log$|^template guide$/i;
 const EXERCISE_NOUN_HINT = /\b(?:press|fly|flye|raises?|curls?|extensions?|ext\.?|rows?|pulldowns?|pull-?downs?|pullovers?|push-?ups?|pull-?ups?|pushdowns?|kickbacks?|squats?|lunges?|deadlifts?|rdls?|shrugs?|dips?|crunches?|planks?|twists?|bridges?|thrusts?|marches?|walks?|runs?|sprints?|stretches?|rotations?|raises?|hold|holds|carries|carry|slams?|swings?|jumps?|ups?)\b/i;
 const STRICT_DAY_BANNER_PATTERN = /^(?:day\s*#?\s*\d+|day\s+[a-e]\b|d\d+|split\s*[a-z0-9#]+|(?:pro|bro)\s*split\b|week\s*#?\s*\d+\s*[-–:|]?\s*day\s*#?\s*\d*|session\s*#?\s*[a-z0-9]+|workout\s*[a-z0-9]+|monday|tuesday|wednesday|thursday|friday|saturday|sunday|اليوم)/i;
 const DAY_BANNER_PATTERN = /^(?:day\s*#?\s*\d+|day\s+[a-e]\b|d\d+|split\s*[a-z0-9#]+|(?:pro|bro)\s*split\b|week\s*#?\s*\d+\s*[-–:|]?\s*day\s*#?\s*\d*|session\s*#?\s*[a-z0-9]+|workout\s*[a-z0-9]+|monday|tuesday|wednesday|thursday|friday|saturday|sunday|(?:push|pull|legs?|ppl|torso|limbs?|anterior|posterior|upper(?:\s*body)?|lower(?:\s*body)?|full\s*body|chest|back|shoulders?|delts?|arms?|biceps?|triceps?|forearms?|core|abs|glutes?|quads?|hamstrings?|calves?|cardio|hiit)(?=\s*$|\s+(?:day|session|split|focus|strength|hypertrophy|power|heavy|light|#\d+|\d+|[a-e])(?:\b|$)|\s*[:\-–&+/|(])|اليوم)/i;
@@ -1826,6 +1829,9 @@ function classifySheetRole(
   const hasSetsOrRepsData = exercises.some(
     (e) => Boolean((e.sets || '').trim() || (e.reps || '').trim())
   );
+
+  // Export round-trip guard: the app's own analytics / log / summary sheets are never a plan.
+  if (EXPORT_META_SHEET_NAME_HINT.test(trimmedName)) return 'skip';
 
   if (INFO_SHEET_NAME_HINT.test(trimmedName) && (!headerMatched || !hasSetsOrRepsData)) {
     return 'instructions';
