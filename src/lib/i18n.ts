@@ -1090,7 +1090,7 @@ export const strings: Record<string, Entry> = {
   'fm.actualReps.hint': { en: 'Logged actual reps performed', ar: 'التكرارات اللي اتعملت فعلاً واتسجلت' },
   'fm.rpe.label': { en: 'RPE', ar: 'RPE' },
   'fm.rpe.hint': { en: 'Target or logged RPE effort scale', ar: 'مقياس المجهود RPE المستهدف أو المسجّل' },
-  'fm.rir.label': { en: 'RIP / RIR', ar: 'RIP / RIR' },
+  'fm.rir.label': { en: 'RIR', ar: 'RIR' },
   'fm.rir.hint': { en: 'Reps in Reserve (RIR / RIP)', ar: 'تكرارات في الاحتياطي (RIR / RIP)' },
   'fm.notes.label': { en: 'Notes', ar: 'ملاحظات' },
   'fm.notes.hint': { en: 'Coaching cues, tempo, or rest instructions', ar: 'توجيهات المدرب أو التمبو أو تعليمات الراحة' },

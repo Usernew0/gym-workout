@@ -158,7 +158,7 @@ const BASE_COLUMN_ROLE_OPTIONS: Array<{ value: ManualColumnMappingRole; label: s
   { value: 'actual_reps', label: 'Week 1 / Actual Reps (Logged)' },
   { value: 'weight_reps', label: 'Week 1 / Weight × Reps (Logged)' },
   { value: 'rpe', label: 'RPE (Target / Week 1)' },
-  { value: 'rir', label: 'RIP / RIR (Target / Week 1)' },
+  { value: 'rir', label: 'RIR (Target / Week 1)' },
   { value: 'w1_notes', label: 'Week 1 Notes' },
   { value: 'w1_done', label: 'Week 1 Done / Status' },
   { value: 'w1_combined', label: 'Week 1 Set Breakdown / Combined' },
@@ -170,7 +170,7 @@ const BASE_COLUMN_ROLE_OPTIONS: Array<{ value: ManualColumnMappingRole; label: s
   { value: 'prev_weight', label: 'Previous Weight' },
   { value: 'prev_reps', label: 'Previous Reps' },
   { value: 'prev_rpe', label: 'Previous RPE' },
-  { value: 'prev_rir', label: 'Previous RIR / RIP' },
+  { value: 'prev_rir', label: 'Previous RIR' },
 ];
 
 function buildColumnRoleOptions(maxWeeks: number): Array<{ value: ManualColumnMappingRole; label: string }> {
@@ -181,7 +181,7 @@ function buildColumnRoleOptions(maxWeeks: number): Array<{ value: ManualColumnMa
       { value: `w${w}_weight`, label: `Week ${w} Weight (Logged)` },
       { value: `w${w}_reps`, label: `Week ${w} Reps (Logged)` },
       { value: `w${w}_rpe`, label: `Week ${w} RPE` },
-      { value: `w${w}_rir`, label: `Week ${w} RIP / RIR` },
+      { value: `w${w}_rir`, label: `Week ${w} RIR` },
       { value: `w${w}_notes`, label: `Week ${w} Notes` },
       { value: `w${w}_done`, label: `Week ${w} Done / Status` },
       { value: `w${w}_combined`, label: `Week ${w} Combined / Set Breakdown` }
@@ -1233,7 +1233,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
             <strong className="text-white">{t('sheet.col')} 3:</strong> {t('ex.sets')} ·{' '}
             <strong className="text-white">{t('sheet.col')} 4:</strong> {t('ex.reps')} ·{' '}
             <strong className="text-white">{t('sheet.col')} 5:</strong> RPE ·{' '}
-            <strong className="text-white">{t('sheet.col')} 6:</strong> RIR / RIP ·{' '}
+            <strong className="text-white">{t('sheet.col')} 6:</strong> RIR ·{' '}
             <strong className="text-white">{t('sheet.col')} 7:</strong> {t('ex.weight')} ({weightUnit}) ·{' '}
             <strong className="text-white">{t('sheet.col')} 8:</strong> {t('ex.actualReps')} ·{' '}
             <strong className="text-white">{t('sheet.col')} 9:</strong> {t('ex.notes')} ·{' '}
@@ -1895,7 +1895,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                 </select>
               </div>
 
-              {/* Optional Missing Columns Quick-Assigner (Weight, Actual Reps, RPE, RIP/RIR, Notes, Video URL) */}
+              {/* Optional Missing Columns Quick-Assigner (Weight, Actual Reps, RPE, RIR, Notes, Video URL) */}
               {activeSheet.missingOptionalColumns.length > 0 && (
                 <div className="space-y-1.5">
                   <div className="text-[10px] uppercase tracking-wider font-bold text-neutral-400">
@@ -2033,7 +2033,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
               )}
             </p>
             <p className="text-[11px] text-indigo-300/85">
-              Weights, kg/lbs units, actual reps, Week 1..N logs, Set 1..N data, RPE/RIP, and Done flags import automatically into your weekly history.
+              Weights, kg/lbs units, actual reps, Week 1..N logs, Set 1..N data, RPE/RIR, and Done flags import automatically into your weekly history.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -2117,7 +2117,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                         : 'bg-neutral-900 border-white/10 text-neutral-400 hover:text-white'
                     }`}
                   >
-                    {showRirCol ? '✓ RIR / RIP Col' : '+ RIR / RIP Col'}
+                    {showRirCol ? '✓ RIR Col' : '+ RIR Col'}
                   </button>
                 </>
               )}
@@ -2140,7 +2140,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                   <th className="px-2 py-2 font-semibold w-24">Sets (Auto)</th>
                   <th className="px-2 py-2 font-semibold w-24">{t('ui.repsRange')}</th>
                   {showRpeCol && <th className="px-2 py-2 font-semibold w-20 text-amber-300">RPE</th>}
-                  {showRirCol && <th className="px-2 py-2 font-semibold w-20 text-sky-300">RIR / RIP</th>}
+                  {showRirCol && <th className="px-2 py-2 font-semibold w-20 text-sky-300">RIR</th>}
                   {displayedRows.some(r => r.weeklyLogs || r.loggedWeight || r.loggedReps || r.completed) && (
                     <th className="px-2 py-2 font-semibold w-52 text-indigo-300">{t('ui.prefilled')}</th>
                   )}
