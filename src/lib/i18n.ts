@@ -38,7 +38,6 @@ export const strings: Record<string, Entry> = {
     en: 'Request sent. The gym will set a new password for you, then you can sign in with it.',
     ar: 'تم إرسال الطلب. الجيم هيحدد لك كلمة مرور جديدة وبعدها تقدر تدخل بيها.',
   },
-  'login.language': { en: 'Language', ar: 'اللغة' },
 
   // Progress page and the empty state
   'progress.week': { en: 'Week', ar: 'الأسبوع' },
@@ -50,12 +49,6 @@ export const strings: Record<string, Entry> = {
   'empty.upload': { en: 'Upload a sheet', ar: 'رفع جدول' },
 
   // App shell
-  'nav.dashboard': { en: 'Dashboard', ar: 'الرئيسية' },
-  'nav.workouts': { en: 'My Workouts', ar: 'تماريني' },
-  'nav.weight': { en: 'Body Weight', ar: 'وزن الجسم' },
-  'nav.upload': { en: 'Upload Sheet', ar: 'رفع شيت' },
-  'nav.progress': { en: 'Progress', ar: 'التقدم' },
-  'nav.profile': { en: 'Profile', ar: 'الملف الشخصي' },
   'nav.logout': { en: 'Logout', ar: 'خروج' },
 
   // Progress page
@@ -79,30 +72,6 @@ export const strings: Record<string, Entry> = {
   },
 
   // Coach adherence
-  'coach.title': { en: 'Coach adherence', ar: 'متابعة المدرب' },
-  'coach.subtitle': {
-    en: 'Sets logged in the last 7 days against the sets each member\'s own plan asks for in a week.',
-    ar: 'المجموعات المسجلة في آخر ٧ أيام مقابل اللي خطة كل عضو بتطلبه في الأسبوع.',
-  },
-  'coach.nudge': { en: 'member needs a nudge', ar: 'عضو محتاج متابعة' },
-  'coach.nudgePlural': { en: 'members need a nudge', ar: 'أعضاء محتاجين متابعة' },
-  'coach.allGood': { en: 'Everyone is on their plan.', ar: 'كل الأعضاء ماشيين على خطتهم.' },
-  'coach.member': { en: 'Member', ar: 'العضو' },
-  'coach.status': { en: 'Status', ar: 'الحالة' },
-  'coach.sets7': { en: '7-day sets', ar: 'مجموعات ٧ أيام' },
-  'coach.adherence': { en: 'Adherence', ar: 'الالتزام' },
-  'coach.planDone': { en: 'Plan done', ar: 'إنجاز الخطة' },
-  'coach.lastLogged': { en: 'Last logged', ar: 'آخر تسجيل' },
-  'coach.noMembers': { en: 'No members yet', ar: 'لسه مفيش أعضاء' },
-  'coach.onTrack': { en: 'On track', ar: 'ملتزم' },
-  'coach.slipping': { en: 'Slipping', ar: 'بيتأخر' },
-  'coach.behind': { en: 'Behind', ar: 'متأخر' },
-  'coach.inactive': { en: 'Inactive', ar: 'متوقف' },
-  'coach.noPlan': { en: 'No plan', ar: 'مفيش خطة' },
-  'coach.never': { en: 'never', ar: 'أبدًا' },
-  'coach.today': { en: 'today', ar: 'النهاردة' },
-  'coach.yesterday': { en: 'yesterday', ar: 'امبارح' },
-  'coach.daysAgo': { en: 'd ago', ar: ' يوم' },
   // Dashboard hero, KPI tiles and the water card
   'dash.eyebrow': { en: 'Training Dashboard', ar: 'لوحة التدريب' },
   'dash.hint': {
@@ -172,7 +141,6 @@ export const strings: Record<string, Entry> = {
     ar: 'لا توجد تمارين إحماء بعد. اضغط + إضافة إحماء أعلاه لتحديد الدقائق والمجموعات المستهدفة ومجموعات التسخين.',
   },
 
-  'profile.signOut': { en: "Sign Out", ar: "تسجيل الخروج" },
   'profile.infoTitle': { en: "Profile Information", ar: "بيانات الملف الشخصي" },
   'profile.infoSub': { en: "Your name &amp; training defaults", ar: "اسمك وإعداداتك الأساسية للتمرين" },
   'profile.fullName': { en: "Full / Display Name", ar: "الاسم الكامل / المعروض" },
@@ -195,10 +163,7 @@ export const strings: Record<string, Entry> = {
   'profile.twoFaTitle': { en: "Two-Factor Authentication (2FA)", ar: "المصادقة الثنائية" },
   'profile.twoFaSub': { en: "Protect your login with Google Authenticator or Authy", ar: "احمِ تسجيل دخولك بتطبيق Google Authenticator أو Authy" },
   'profile.bgTitle': { en: "Website Background Image", ar: "صورة خلفية الموقع" },
-  'profile.bgActive': { en: "Custom Background Active", ar: "الخلفية المخصصة مفعّلة" },
   'profile.bgDefault': { en: "Default Dark Theme", ar: "المظهر الداكن الافتراضي" },
-  'profile.bgRemove': { en: "Remove Background", ar: "إزالة الخلفية" },
-  'profile.bgDim': { en: "Background Dim / Readability Overlay", ar: "تعتيم الخلفية لسهولة القراءة" },
   'profile.phName': { en: "Enter your name", ar: "اكتب اسمك" },
   'profile.phUsername': { en: "Enter login username", ar: "اكتب اسم المستخدم" },
   'profile.phCurrent': { en: "Enter current password", ar: "اكتب كلمة المرور الحالية" },

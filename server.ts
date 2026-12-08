@@ -4,7 +4,6 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
-import { GoogleGenAI, Type } from '@google/genai';
 import {
   TELEGRAM_BOT_COMMANDS,
   computeUserWaterGoal,
@@ -42,16 +41,6 @@ const PORT = 3000;
 
 const isProduction = process.env.NODE_ENV === 'production';
 const projectRoot = process.cwd();
-
-// Initialize GoogleGenAI server-side with User-Agent header
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY || '',
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build'
-    }
-  }
-});
 
 
 async function startServer() {
@@ -124,107 +113,6 @@ async function startServer() {
       return res.status(result.status).json(result.json);
     } catch (err: any) {
       return res.status(500).json({ success: false, error: publicError(err, 'Internal error') });
-    }
-  });
-
-  // AI Date Night Itinerary Generator Endpoint (Pro Feature)
-  app.post('/api/generate-date', guardUser, async (req, res) => {
-    try {
-      const { budget, mood, location, duration, occasion } = req.body;
-
-      const prompt = `Design a romantic, memorable, and creative date night itinerary for a couple.
-Occasion: ${occasion || 'Romantic Date'}
-Budget: ${budget || 'Flexible'}
-Mood/Vibe: ${mood || 'Cozy & Romantic'}
-Location/Setting: ${location || 'Local city'}
-Duration: ${duration || 'Evening (3-4 hours)'}
-
-Return a structured JSON object containing:
-- "title": a captivating date title
-- "category": one of ["dinner", "adventure", "home", "budget", "other"]
-- "description": a warm 2-3 sentence overview of why this date is special
-- "theme": a 2-4 word aesthetic theme
-- "cost": one of ["Free", "$", "$$", "$$$"]
-- "checklist": an array of 4-6 step-by-step checklist items with "id" and "text"
-- "notes": romantic advice or secret tips for making it unforgettable`;
-
-      if (process.env.GEMINI_API_KEY) {
-        const response = await ai.models.generateContent({
-          model: 'gemini-3.6-flash',
-          contents: prompt,
-          config: {
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                title: { type: Type.STRING },
-                category: { type: Type.STRING },
-                description: { type: Type.STRING },
-                theme: { type: Type.STRING },
-                cost: { type: Type.STRING },
-                checklist: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      id: { type: Type.STRING },
-                      text: { type: Type.STRING }
-                    },
-                    required: ['id', 'text']
-                  }
-                },
-                notes: { type: Type.STRING }
-              },
-              required: ['title', 'category', 'description', 'checklist']
-            }
-          }
-        });
-
-        const data = JSON.parse(response.text || '{}');
-        return res.json({ success: true, plan: data });
-      } else {
-        // Fallback structured date plan generator if GEMINI_API_KEY is not set yet
-        const fallbackPlan = {
-          title: `${mood || 'Romantic'} Candlelight ${occasion || 'Evening'}`,
-          category: budget === 'Free' || budget === '$' ? 'home' : 'dinner',
-          description: `An intimate, handcrafted ${mood?.toLowerCase() || 'romantic'} experience curated specifically for your setting at ${location || 'home'}. Enjoy quality uninterrupted time together.`,
-          theme: `${mood || 'Cozy'} Elegance`,
-          cost: budget || '$$',
-          checklist: [
-            { id: '1', text: 'Set up soft background acoustic music & warm ambient lighting' },
-            { id: '2', text: `Prepare a special ${budget === 'Free' ? 'homemade treat' : 'dinner reservation'}` },
-            { id: '3', text: 'Put away mobile phones in a memory box for complete focus' },
-            { id: '4', text: 'Exchange a surprise written Love Note or memory card' }
-          ],
-          notes: 'Pro Tip: Take a candid photo during dinner to save in your Memory Vault Scrapbook!'
-        };
-        return res.json({ success: true, plan: fallbackPlan, isFallback: true });
-      }
-    } catch (err: any) {
-      console.error('Error generating AI date itinerary:', err);
-      return res.status(500).json({ success: false, error: publicError(err, 'Failed to generate date plan') });
-    }
-  });
-
-  // Stripe Checkout Session Endpoint (Simulated / Real Handler)
-  app.post('/api/stripe/checkout', guardUser, async (req, res) => {
-    try {
-      const { plan, coupleId, email, promoCode } = req.body;
-      const checkoutId = 'cs_live_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
-      
-      // Simulate successful Stripe checkout session
-      res.json({
-        success: true,
-        sessionId: checkoutId,
-        url: `#stripe-checkout-success?session=${checkoutId}`,
-        plan: plan || 'pro',
-        amount: promoCode === 'LOVE50' ? 2.49 : (plan === 'annual' ? 39.99 : 4.99),
-        currency: 'usd',
-        status: 'complete',
-        customerEmail: email || 'couple@ourhome.app'
-      });
-    } catch (err: any) {
-      res.status(500).json({ success: false, error: publicError(err, 'Request failed') });
     }
   });
 

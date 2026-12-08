@@ -181,53 +181,6 @@ export const getDaysTogetherInEgypt = (anniversaryDateStr: string): number => {
   return Math.max(0, days);
 };
 
-// Calculates calendar days until a milestone, rolling over exactly at midnight local Egypt time
-export const getDaysUntilMilestoneInEgypt = (dateStr: string): number => {
-  if (!dateStr) return 999;
-  
-  // Stored date components in Egypt timezone
-  const storedDate = parseEventDateInEgypt(dateStr);
-  if (isNaN(storedDate.getTime())) return 999;
-  const storedComp = getEgyptCalendarComponents(storedDate);
-  
-  // Current date components in Egypt timezone
-  const nowComp = getEgyptCalendarComponents(new Date());
-  
-  // Construct UTC dates to compare
-  const todayUtc = Date.UTC(nowComp.year, nowComp.month, nowComp.day);
-  const storedUtc = Date.UTC(storedComp.year, storedComp.month, storedComp.day);
-  
-  // 1. If storedDate is in the future, check days until then
-  if (storedUtc >= todayUtc) {
-    const diffTime = storedUtc - todayUtc;
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  }
-  
-  // 2. If storedDate is in the past, it's likely an annual recurring milestone (like a birthday or anniversary).
-  // Check the occurrence for the current year
-  const currentYearOccurrenceUtc = Date.UTC(nowComp.year, storedComp.month, storedComp.day);
-  
-  if (currentYearOccurrenceUtc >= todayUtc) {
-    const diffTime = currentYearOccurrenceUtc - todayUtc;
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  } else {
-    // If it already passed this year, check next year
-    const nextYearOccurrenceUtc = Date.UTC(nowComp.year + 1, storedComp.month, storedComp.day);
-    const diffTime = nextYearOccurrenceUtc - todayUtc;
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  }
-};
-
-// Calculates real-world hours left until a planned date in Egypt timezone
-export const getHoursUntilDatePlanInEgypt = (dateTimeStr: string): number => {
-  if (!dateTimeStr) return -1;
-  const planDate = parseEventDateInEgypt(dateTimeStr);
-  if (isNaN(planDate.getTime())) return -1;
-  const now = new Date();
-  const diffMs = planDate.getTime() - now.getTime();
-  return diffMs / (1000 * 60 * 60);
-};
-
 /**
  * Calculates end date based on start date and duration in days.
  * If durationDays is -1 or <= 0, returns undefined (lifetime/unlimited).
