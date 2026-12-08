@@ -1,0 +1,4 @@
+{
+  "firestore": { "rules": "firestore.emulator.rules" },
+  "emulators": { "firestore": { "port": 8090 }, "ui": { "enabled": false } }
+}

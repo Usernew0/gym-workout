@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import {
   initializeFirestore,
+  connectFirestoreEmulator,
   doc,
   getDocFromServer,
   setLogLevel,
@@ -79,16 +80,33 @@ export const firebaseStorage = getStorage(app);
 // Initialize Firestore with long-polling and a 15-second timeout window.
 // This prevents intermediate proxies/sandboxes from abruptly severing the hanging GET connection,
 // completely eliminating WebChannel "RPC 'Listen' stream transport errored" warnings.
+// Local Firestore emulator support (development and automated tests only). Set
+// FIRESTORE_EMULATOR_HOST (or VITE_FIRESTORE_EMULATOR=host:port) and every read and write
+// goes to the emulator on this machine instead of the real project.
+const emulatorHost =
+  (typeof process !== 'undefined' && process.env?.FIRESTORE_EMULATOR_HOST) ||
+  (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_FIRESTORE_EMULATOR ||
+  '';
+
 export const db = initializeFirestore(app, {
   // IndexedDB persistence: a set logged in a basement with no signal is written to the
   // device first and synced when the connection comes back, instead of failing and being
   // dropped. Multiple tabs share one cache so they cannot fight over the lease.
-  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  // Node (tests) has no IndexedDB, so the cache is only configured in a browser.
+  ...(typeof window !== 'undefined'
+    ? { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }
+    : {}),
   experimentalForceLongPolling: true,
   experimentalLongPollingOptions: {
     timeoutSeconds: 15
   }
 }, (config as { firestoreDatabaseId?: string }).firestoreDatabaseId || '(default)');
+
+if (emulatorHost) {
+  const [host, port] = emulatorHost.split(':');
+  connectFirestoreEmulator(db, host || '127.0.0.1', Number(port) || 8080);
+  console.log(`Firestore emulator in use at ${host}:${port || 8080}`);
+}
 
 // Expose connection status globally so the app UI can display helpful troubleshooting if needed
 export let isFirestoreOnline = true;
@@ -107,4 +125,4 @@ async function testConnection() {
   }
 }
 
-testConnection();
+if (!emulatorHost) testConnection();
