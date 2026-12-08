@@ -2843,7 +2843,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           type="button"
                           onClick={() => setShowEditUserPassword(!showEditUserPassword)}
                           className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white transition-colors p-0.5"
-                          title={showEditUserPassword ? "Hide password" : "Show password"}
+                          title={showEditUserPassword ? t('adm.hidePassword') : t('adm.showPassword')}
                         >
                           {showEditUserPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                         </button>
@@ -2929,7 +2929,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           type="button"
                           onClick={() => setShowNewUserPassword(!showNewUserPassword)}
                           className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white transition-colors p-0.5"
-                          title={showNewUserPassword ? "Hide password" : "Show password"}
+                          title={showNewUserPassword ? t('adm.hidePassword') : t('adm.showPassword')}
                         >
                           {showNewUserPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                         </button>
@@ -3002,7 +3002,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     className="text-[11px] text-indigo-400 hover:text-indigo-300 font-mono flex items-center gap-1.5 bg-indigo-500/10 px-2.5 py-1 rounded-lg border border-indigo-500/20 transition-all cursor-pointer"
                   >
                     {showAllUserPasswords ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    <span>{showAllUserPasswords ? 'Hide All Passwords' : 'Show All Passwords'}</span>
+                    <span>{showAllUserPasswords ? t('adm.hideAllPasswords') : t('adm.showAllPasswords')}</span>
                   </button>
                 </div>
               </div>
@@ -3066,7 +3066,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   [user.id]: !isPasswordVisible
                                 }))}
                                 className="p-1 text-neutral-500 hover:text-indigo-300 hover:bg-white/5 rounded transition-all cursor-pointer"
-                                title={isPasswordVisible ? "Hide password" : "Show password"}
+                                title={isPasswordVisible ? t('adm.hidePassword') : t('adm.showPassword')}
                               >
                                 {isPasswordVisible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                               </button>
@@ -5043,7 +5043,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               type="button"
                               onClick={() => setShowAdminPasswordIds(prev => ({ ...prev, [acc.id]: !prev[acc.id] }))}
                               className="text-neutral-500 hover:text-neutral-200 transition-colors ml-1 p-0.5 rounded cursor-pointer"
-                              title={isPasswordShown ? "Hide password" : "Show password"}
+                              title={isPasswordShown ? t('adm.hidePassword') : t('adm.showPassword')}
                             >
                               {isPasswordShown ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                             </button>
@@ -5064,7 +5064,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               ? 'border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300' 
                               : 'border-white/10 hover:bg-white/10 text-neutral-400 hover:text-white'
                           }`}
-                          title={acc.twoFactorEnabled ? "Manage Google Authenticator 2FA" : "Enable Google Authenticator 2FA"}
+                          title={acc.twoFactorEnabled ? t('adm.manage2fa') : t('adm.enable2fa')}
                         >
                           <ShieldCheck className="w-3.5 h-3.5" />
                         </button>
@@ -5072,7 +5072,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           onClick={() => handleSyncAdminAccount(acc)}
                           disabled={isSyncing || syncingAdminId === acc.id}
                           className="p-2 rounded-xl border border-sky-500/20 hover:bg-sky-500/15 text-sky-400 hover:text-sky-300 transition-all cursor-pointer disabled:opacity-50"
-                          title={`Sync "${acc.username}" credential to Firestore & Supabase`}
+                          title={`${t('adm.syncCredential')} ${acc.username}`}
                         >
                           <RefreshCw className={`w-3.5 h-3.5 ${syncingAdminId === acc.id ? 'animate-spin text-sky-300' : ''}`} />
                         </button>
@@ -5094,7 +5094,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           onClick={() => setAdminToDelete(acc)}
                           disabled={adminAccountsList.length <= 1}
                           className="p-2 rounded-xl border border-rose-500/20 hover:bg-rose-500/15 text-rose-400 hover:text-rose-300 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-                          title={adminAccountsList.length <= 1 ? "Cannot delete last admin account" : `Delete "${acc.username}" admin account`}
+                          title={adminAccountsList.length <= 1 ? t('adm.cannotDeleteLast') : `Delete "${acc.username}" admin account`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

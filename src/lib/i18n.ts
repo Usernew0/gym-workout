@@ -845,6 +845,14 @@ export const strings: Record<string, Entry> = {
   'dbcopy.deleteRun': { en: 'Delete run', ar: 'حذف التشغيل' },
   'dbcopy.testedOn': { en: '· tested ', ar: '· اتجرب ' },
   'dbcopy.errNoRun': { en: 'The run did not return a run id', ar: 'التشغيل ما رجّعش معرّف' },
+  'adm.hidePassword': { en: 'Hide password', ar: 'إخفاء كلمة المرور' },
+  'adm.showPassword': { en: 'Show password', ar: 'إظهار كلمة المرور' },
+  'adm.hideAllPasswords': { en: 'Hide All Passwords', ar: 'إخفاء كل كلمات المرور' },
+  'adm.showAllPasswords': { en: 'Show All Passwords', ar: 'إظهار كلمات المرور' },
+  'adm.manage2fa': { en: 'Manage Google Authenticator 2FA', ar: 'إدارة مصادقة Google Authenticator' },
+  'adm.enable2fa': { en: 'Enable Google Authenticator 2FA', ar: 'تفعيل مصادقة Google Authenticator' },
+  'adm.syncCredential': { en: 'credential to Firestore & Supabase', ar: 'بيانات الدخول إلى Firestore وSupabase' },
+  'adm.cannotDeleteLast': { en: 'Cannot delete last admin account', ar: 'مينفعش تحذف آخر حساب أدمن' },
 };
 
 export function readStoredLang(): Lang {
