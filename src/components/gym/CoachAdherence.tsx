@@ -198,7 +198,7 @@ export default function CoachAdherence({
 
       {onSelectMember && (
         <div className="flex flex-wrap items-center gap-2">
-          {activeMember ? (
+          {activeMember && activeMember !== 'all' ? (
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg pl-2 pr-1 py-1 border border-red-500/40 bg-red-500/10 text-red-200">
               {t('admin.adherence.showing')} {sorted.find((r) => r.username === activeMember)?.displayName || activeMember} {t('admin.adherence.only')}
               <button
