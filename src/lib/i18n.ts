@@ -827,6 +827,7 @@ export const strings: Record<string, Entry> = {
   'adm.syncCredential': { en: 'credential to Firestore & Supabase', ar: 'بيانات الدخول إلى Firestore وSupabase' },
   'adm.cannotDeleteLast': { en: 'Cannot delete last admin account', ar: 'مينفعش تحذف آخر حساب أدمن' },
   'plan.exportPdf': { en: 'Export member workout summary PDF', ar: 'تصدير ملخص تمرين العضو PDF' },
+  'plan.exportExcel': { en: 'Export plan as Excel workbook', ar: 'تصدير الخطة كملف Excel' },
   'plan.expand': { en: 'Expand details', ar: 'عرض التفاصيل' },
   'plan.collapse': { en: 'Collapse details', ar: 'إخفاء التفاصيل' },
   'plan.delete': { en: 'Delete plan', ar: 'حذف الخطة' },
