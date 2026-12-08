@@ -2567,26 +2567,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px]">
                 <div className="bg-black/40 p-2 rounded-xl border border-teal-500/20 flex flex-col items-center">
-                  <span className="text-neutral-400">Users</span>
+                  <span className="text-neutral-400">{t('admin.sync.users')}</span>
                   <strong className="text-teal-300 text-xs mt-0.5">{syncDataSummary?.userAccountsSynced ?? 0}</strong>
                 </div>
                 <div className="bg-black/40 p-2 rounded-xl border border-teal-500/20 flex flex-col items-center">
-                  <span className="text-neutral-400">Settings</span>
+                  <span className="text-neutral-400">{t('admin.sync.settings')}</span>
                   <strong className="text-teal-300 text-xs mt-0.5">{syncDataSummary?.adminSettingsSynced ?? 0}</strong>
                 </div>
                 <div className="bg-black/40 p-2 rounded-xl border border-teal-500/20 flex flex-col items-center">
-                  <span className="text-neutral-400">Workouts</span>
+                  <span className="text-neutral-400">{t('admin.sync.workouts')}</span>
                   <strong className="text-teal-300 text-xs mt-0.5">{syncDataSummary?.workoutPlansSynced ?? 0}</strong>
                 </div>
                 <div className="bg-black/40 p-2 rounded-xl border border-teal-500/20 flex flex-col items-center">
-                  <span className="text-neutral-400">Logs</span>
+                  <span className="text-neutral-400">{t('admin.sync.logs')}</span>
                   <strong className="text-teal-300 text-xs mt-0.5">{syncDataSummary?.activityLogsSynced ?? 0}</strong>
                 </div>
               </div>
 
               {syncDataSummary?.errors && syncDataSummary.errors.length > 0 && (
                 <div className="mt-1 pt-1.5 border-t border-teal-500/20 text-[10px] text-rose-300 space-y-0.5 max-h-20 overflow-y-auto">
-                  <span className="font-semibold text-rose-400">Sync Notices:</span>
+                  <span className="font-semibold text-rose-400">{t('admin.sync.notices')}</span>
                   {syncDataSummary.errors.map((err, idx) => (
                     <p key={`sync-summary-err-${idx}`} className="truncate">• {err}</p>
                   ))}
@@ -2605,7 +2605,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
             <div>
               <h2 className="text-lg font-serif font-bold text-white tracking-wide">{t('admin.h.copy')}</h2>
-              <p className="text-[11px] text-neutral-500">Store a second database's credentials, test the connection, and copy between it and this one.</p>
+              <p className="text-[11px] text-neutral-500">{t('admin.sub.copy')}</p>
             </div>
           </div>
           <DbCopyPanel showToast={showToast} />
@@ -2618,20 +2618,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
             <div>
               <h2 className="text-lg font-serif font-bold text-white tracking-wide">SEO</h2>
-              <p className="text-[11px] text-neutral-400 font-mono mt-0.5">Title, description and share image served with the site</p>
+              <p className="text-[11px] text-neutral-400 font-mono mt-0.5">{t('admin.sub.seo')}</p>
             </div>
             <span className={`ms-auto text-[10px] font-mono px-2 py-1 rounded-lg border ${seoStored ? 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10' : 'text-neutral-400 border-white/10 bg-neutral-950/60'}`}>
-              {seoLoading ? 'loading' : seoStored ? 'saved values' : 'defaults'}
+              {seoLoading ? t('admin.seo.loading') : seoStored ? t('admin.seo.saved') : t('admin.seo.defaults')}
             </span>
           </div>
 
           <p className="text-xs text-neutral-400 leading-relaxed mb-5">
-            These values are written into the page HTML on the server, so search engines and chat previews read them without running the app. A saved change shows up on the next page load.
+            {t('admin.seo.help')}
           </p>
 
           <form onSubmit={saveSeo} className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-mono text-neutral-400">Page title</span>
+              <span className="text-[11px] font-mono text-neutral-400">{t('admin.seo.pageTitle')}</span>
               <input
                 type="text"
                 value={seoForm.title}
@@ -2708,7 +2708,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-semibold inline-flex items-center gap-2"
               >
                 <Check className="w-4 h-4" />
-                {seoSaving ? 'Saving…' : 'Save SEO settings'}
+                {seoSaving ? t('admin.seo.saving') : t('admin.seo.save')}
               </button>
               <button
                 type="button"
@@ -2717,7 +2717,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 className="px-4 py-2 rounded-xl bg-neutral-950/60 border border-white/10 hover:border-white/20 disabled:opacity-50 text-neutral-300 text-sm font-medium inline-flex items-center gap-2"
               >
                 <RefreshCw className="w-4 h-4" />
-                {seoResetArmed ? 'Confirm reset' : 'Reset to defaults'}
+                {seoResetArmed ? t('admin.seo.confirmReset') : t('admin.seo.reset')}
               </button>
               <a
                 href="/?cb=preview"
@@ -2726,7 +2726,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 className="text-xs text-emerald-300 hover:text-emerald-200 inline-flex items-center gap-1.5"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                Open the site
+                {t('admin.seo.openSite')}
               </a>
             </div>
           </form>

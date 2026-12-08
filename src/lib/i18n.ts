@@ -260,6 +260,23 @@ export const strings: Record<string, Entry> = {
   'admin.h.indexNav': { en: "Section Index Navigation", ar: "التنقل بين الأقسام" },
   'admin.sub.indexNav': { en: "Jump directly to any admin panel section", ar: "انتقل مباشرة إلى أي قسم في لوحة الإدارة" },
   'admin.save.security': { en: "Save Security Settings", ar: "حفظ إعدادات الأمان" },
+  'admin.sub.copy': { en: "Store a second database's credentials, test the connection, and copy between it and this one.", ar: "تخزين بيانات قاعدة بيانات ثانية، اختبار الاتصال، والنسخ بينها وبين هذه القاعدة." },
+  'admin.sub.seo': { en: "Title, description and share image served with the site", ar: "العنوان والوصف وصورة المشاركة التي تُقدَّم مع الموقع" },
+  'admin.seo.help': { en: "These values are written into the page HTML on the server, so search engines and chat previews read them without running the app. A saved change shows up on the next page load.", ar: "هذه القيم تُكتب داخل HTML الصفحة على السيرفر، فتقرأها محركات البحث ومعاينات المحادثات بدون تشغيل التطبيق. التغيير المحفوظ يظهر مع تحميل الصفحة التالي." },
+  'admin.seo.pageTitle': { en: "Page title", ar: "عنوان الصفحة" },
+  'admin.seo.openSite': { en: "Open the site", ar: "فتح الموقع" },
+  'admin.sync.users': { en: "Users", ar: "الأعضاء" },
+  'admin.sync.settings': { en: "Settings", ar: "الإعدادات" },
+  'admin.sync.workouts': { en: "Workouts", ar: "التمارين" },
+  'admin.sync.logs': { en: "Logs", ar: "السجلات" },
+  'admin.sync.notices': { en: "Sync Notices:", ar: "ملاحظات المزامنة:" },
+  'admin.seo.loading': { en: "loading", ar: "جاري التحميل" },
+  'admin.seo.saved': { en: "saved values", ar: "قيم محفوظة" },
+  'admin.seo.defaults': { en: "defaults", ar: "القيم الافتراضية" },
+  'admin.seo.saving': { en: "Saving…", ar: "جاري الحفظ…" },
+  'admin.seo.save': { en: "Save SEO settings", ar: "حفظ إعدادات SEO" },
+  'admin.seo.confirmReset': { en: "Confirm reset", ar: "تأكيد الاسترجاع" },
+  'admin.seo.reset': { en: "Reset to defaults", ar: "استرجاع الافتراضي" },
 };
 
 export function readStoredLang(): Lang {
