@@ -447,6 +447,15 @@ export const strings: Record<string, Entry> = {
   'admin.tg.removeTitle': { en: "Remove user from Telegram & Security Hub", ar: "إزالة المستخدم من مركز تيليجرام والأمان" },
   'admin.tg.noMatch': { en: "No matching users found in directory.", ar: "لا يوجد مستخدمون مطابقون في الدليل." },
   'admin.tg.noUsers': { en: "No users registered in Telegram & Security Hub yet.", ar: "لا يوجد مستخدمون مسجلون في مركز تيليجرام والأمان بعد." },
+  'admin.tg.sendersTitle': { en: "Live Detected Telegram Senders", ar: "المرسلون المكتشفون" },
+  'admin.tg.sendersSubA': { en: "Inbound messages sent to your bot (", ar: "الرسائل الواردة إلى بوتك (" },
+  'admin.tg.sendersSubB': { en: ". Link any sender to an account with 1 click.", ar: ")۔ اربط أي مرسل بحساب بضغطة واحدة." },
+  'admin.tg.noUsername': { en: "No @username", ar: "بدون اسم مستخدم" },
+  'admin.tg.verifiedLinked': { en: "Verified & Linked", ar: "موثّق ومرتبط" },
+  'admin.tg.unlinked': { en: "Unlinked Sender ⚠️", ar: "مرسل غير مرتبط ⚠️" },
+  'admin.tg.msgLabel': { en: "Msg: ", ar: "الرسالة: " },
+  'admin.tg.thisSender': { en: "This Sender:", ar: "هذا المرسل:" },
+  'admin.tg.linkVerify': { en: "⚡ Link & Verify", ar: "⚡ ربط وتحقق" },
 };
 
 export function readStoredLang(): Lang {

@@ -4153,10 +4153,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <div className="flex items-center justify-between flex-wrap gap-3">
                     <div>
                       <h4 className="text-xs font-bold text-white uppercase tracking-wider font-mono">
-                        Live Detected Telegram Senders ({detectedSenders.length})
+                        {t('admin.tg.sendersTitle')} ({detectedSenders.length})
                       </h4>
                       <p className="text-[11px] text-neutral-400">
-                        Inbound messages sent to your bot (<code className="text-sky-300 font-mono">/start</code>, <code className="text-sky-300 font-mono">/confirm</code>). Link any sender to an account with 1 click.
+                        {t('admin.tg.sendersSubA')} <code className="text-sky-300 font-mono">/start</code>, <code className="text-sky-300 font-mono">/confirm</code>{t('admin.tg.sendersSubB')}
                       </p>
                     </div>
 
@@ -4236,17 +4236,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 </a>
                               ) : (
                                 <span className="text-[10px] font-mono text-neutral-500 italic">
-                                  No @username
+                                  {t('admin.tg.noUsername')}
                                 </span>
                               )}
 
                               {isLinked ? (
                                 <span className="text-[10px] font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full font-bold">
-                                  Verified & Linked {linkedUser ? `(${linkedUser.telegramUsername})` : ''} 🟢
+                                  {t('admin.tg.verifiedLinked')} {linkedUser ? `(${linkedUser.telegramUsername})` : ''} 🟢
                                 </span>
                               ) : (
                                 <span className="text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full font-bold">
-                                  Unlinked Sender ⚠️
+                                  {t('admin.tg.unlinked')}
                                 </span>
                               )}
                             </div>
@@ -4268,7 +4268,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                               {sender.text && (
                                 <div className="bg-neutral-900 px-2 py-0.5 rounded-md border border-white/5 text-neutral-300 truncate max-w-[240px]">
-                                  <span>Msg: </span>
+                                  <span>{t('admin.tg.msgLabel')}</span>
                                   <strong className="text-white">"{sender.text}"</strong>
                                 </div>
                               )}
@@ -4310,7 +4310,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 ))}
                               </optgroup>
                               {sender.username && !activeCombinedWhitelist.includes(sender.username.toLowerCase()) && (
-                                <option value={sender.username}>This Sender: {sender.username}</option>
+                                <option value={sender.username}>{t('admin.tg.thisSender')} {sender.username}</option>
                               )}
                             </select>
 
@@ -4326,7 +4326,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               ) : (
                                 <Check className="w-3.5 h-3.5" />
                               )}
-                              <span>⚡ Link & Verify</span>
+                              <span>{t('admin.tg.linkVerify')}</span>
                             </button>
                           </div>
                         )}
