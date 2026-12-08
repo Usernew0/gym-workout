@@ -826,6 +826,9 @@ export const strings: Record<string, Entry> = {
   'sec.monC': { en: 'lockout cooldown(s), and', ar: 'فترة قفل، و' },
   'sec.monD': { en: 'storage tamper attempt(s)', ar: 'محاولة تلاعب في التخزين' },
   'sql.introC': { en: 'in one click:', ar: 'بضغطة واحدة:' },
+  'sec.threat.low': { en: 'LOW', ar: 'منخفض' },
+  'sec.threat.elevated': { en: 'ELEVATED', ar: 'مرتفع' },
+  'sec.threat.high': { en: 'HIGH', ar: 'عالي' },
 };
 
 export function readStoredLang(): Lang {

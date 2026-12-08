@@ -310,7 +310,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                   ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
                   : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
               }`}>
-                {t('sec.threatLevel')} {stats.threatLevel}
+                {t('sec.threatLevel')} {t('sec.threat.' + stats.threatLevel.toLowerCase())}
               </span>
 
               {isCollapsed && (
