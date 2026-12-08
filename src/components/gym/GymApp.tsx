@@ -3495,7 +3495,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   >
                     <Send className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-white">Send PDF to Telegram Bot</div>
+                      <div className="text-xs font-bold text-white">{t('plan.sendPdfToBot')}</div>
                       <div className="text-[11px] text-neutral-400 leading-snug">Delivers .pdf file to your bot chat</div>
                     </div>
                   </button>
@@ -4711,7 +4711,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 />
               </label>
               <div className="flex flex-col gap-1">
-                <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Default Weight Unit</span>
+                <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">{t('ex.defaultWeightUnit')}</span>
                 <div className="inline-flex rounded-xl bg-neutral-900 border border-white/15 p-1 w-fit">
                   {(['kg', 'lbs'] as WeightUnit[]).map((u) => (
                     <button
@@ -5986,7 +5986,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                               />
                             </label>
                             <label className="flex flex-col gap-1">
-                              <span className="text-xs uppercase text-neutral-400 font-semibold">Day Header</span>
+                              <span className="text-xs uppercase text-neutral-400 font-semibold">{t('ex.dayHeader')}</span>
                               <input
                                 value={editDraft.day}
                                 onChange={(e) => setEditDraft({ ...editDraft, day: e.target.value })}
@@ -6012,7 +6012,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                               />
                             </label>
                             <label className="flex flex-col gap-1">
-                              <span className="text-xs uppercase text-neutral-400 font-semibold">Target Reps Range</span>
+                              <span className="text-xs uppercase text-neutral-400 font-semibold">{t('ex.targetRepsRange')}</span>
                               <input
                                 value={editDraft.reps}
                                 onChange={(e) => setEditDraft({ ...editDraft, reps: e.target.value })}
@@ -7082,7 +7082,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             </div>
           </div>
           <div className="rounded-xl border border-white/10 bg-neutral-900/70 p-3.5">
-            <div className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">Starting</div>
+            <div className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">{t('plan.starting')}</div>
             <div className="text-xl font-black text-neutral-200 font-mono tabular-nums mt-1">
               {first ? `${first.weight} ${bodyWeightChartUnit}` : '—'}
             </div>
@@ -7970,7 +7970,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             </div>
             <div className="flex flex-col leading-tight text-left">
               <span className="font-black text-sm sm:text-base tracking-tight text-white">GYM WORKOUT</span>
-              <span className="text-[8px] sm:text-[9px] uppercase tracking-[0.25em] text-red-500 font-bold">Train Hard</span>
+              <span className="text-[8px] sm:text-[9px] uppercase tracking-[0.25em] text-red-500 font-bold">{t('plan.trainHard')}</span>
             </div>
           </button>
 
@@ -8072,7 +8072,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           {activeTab === 'upload' && (
             <div className="space-y-4">
               <div>
-                <h2 className="text-lg font-black text-white">Upload your workout sheet</h2>
+                <h2 className="text-lg font-black text-white">{t('plan.uploadSheet')}</h2>
                 <p className="text-[13px] text-neutral-400 mt-0.5">
                   Upload a multi-sheet Excel, CSV, or PDF file. Supports combined &ldquo;Sets × Reps&rdquo; (e.g. 4 × 5–12), Day headers, Supersets, RPE/RIR columns, and auto-fetched video URLs.
                 </p>

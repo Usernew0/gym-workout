@@ -877,6 +877,13 @@ export const strings: Record<string, Entry> = {
   'ex.sessionNotes': { en: 'Session Notes', ar: 'ملاحظات الجلسة' },
   'ex.weight': { en: 'Weight', ar: 'الوزن' },
   'ex.set': { en: 'Set', ar: 'جولة' },
+  'plan.sendPdfToBot': { en: 'Send PDF to Telegram Bot', ar: 'ابعت PDF لبوت تيليجرام' },
+  'ex.defaultWeightUnit': { en: 'Default Weight Unit', ar: 'وحدة الوزن الافتراضية' },
+  'ex.dayHeader': { en: 'Day Header', ar: 'عنوان اليوم' },
+  'ex.targetRepsRange': { en: 'Target Reps Range', ar: 'نطاق التكرارات المستهدف' },
+  'plan.starting': { en: 'Starting', ar: 'البداية' },
+  'plan.uploadSheet': { en: 'Upload your workout sheet', ar: 'ارفع شيت التمرين بتاعك' },
+  'plan.trainHard': { en: 'Train Hard', ar: 'اتمرن بقوة' },
 };
 
 export function readStoredLang(): Lang {
