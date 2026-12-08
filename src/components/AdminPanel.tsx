@@ -2790,7 +2790,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <form onSubmit={handleUpdateUserPassword} className="space-y-4">
                   <div className="flex justify-between items-center">
                     <h3 className="text-xs font-semibold text-indigo-300 uppercase tracking-widest font-mono">
-                      Edit Account Details for: <span className="text-white capitalize">{editingUser.username}</span>
+                      {t('adm.editDetailsFor')} <span className="text-white capitalize">{editingUser.username}</span>
                     </h3>
                     <button
                       type="button"
@@ -2804,7 +2804,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       }}
                       className="text-xs text-neutral-400 hover:text-white transition-all"
                     >
-                      Cancel Edit
+                      {t('adm.cancelEdit')}
                     </button>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -2830,7 +2830,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">New Password (Optional)</label>
+                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('adm.newPasswordOpt')}</label>
                       <div className="relative">
                         <input
                           type={showEditUserPassword ? "text" : "password"}
@@ -2882,7 +2882,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       className="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-md disabled:opacity-50 h-10"
                     >
                       <CheckCircle className="w-3.5 h-3.5" />
-                      Save Account Changes
+                      {t('adm.saveChanges')}
                     </button>
                   </div>
                 </form>
@@ -4985,7 +4985,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               {adminAccountsList.length === 0 ? (
                 <div className="p-5 rounded-2xl bg-neutral-950/50 border border-white/5 text-center text-xs text-neutral-500 font-mono">
-                  No custom admin accounts configured. Default environment admin is active.
+                  {t('adm.noCustomAdmins')}
                 </div>
               ) : (
                 adminAccountsList.map((acc, index) => {
@@ -6087,12 +6087,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
                 <div>
                   <h3 className="text-lg font-serif font-bold text-white">{t('usr.deleteUserTitle')}</h3>
-                  <p className="text-xs text-neutral-400 font-mono uppercase tracking-widest mt-0.5">Irreversible Action</p>
+                  <p className="text-xs text-neutral-400 font-mono uppercase tracking-widest mt-0.5">{t('adm.irreversible')}</p>
                 </div>
               </div>
 
               <p className="text-sm text-neutral-300 leading-relaxed mb-6">
-                Are you absolutely sure you want to delete <span className="text-indigo-300 font-semibold capitalize">"{userToDelete.username}"</span>? This will permanently remove their login access to Gym Workout.
+                {t('adm.confirmDeleteUserA')} <span className="text-indigo-300 font-semibold capitalize">"{userToDelete.username}"</span>{t('adm.confirmDeleteUserB')}
               </p>
 
               <div className="flex gap-3 justify-end">
@@ -6100,7 +6100,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   onClick={() => setUserToDelete(null)}
                   className="px-4 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider text-neutral-400 hover:text-white bg-white/5 hover:bg-white/10 transition-all cursor-pointer border border-white/5"
                 >
-                  Cancel
+                  {t('adm.cancel')}
                 </button>
                 <button
                   onClick={() => handleDeleteUser(userToDelete)}
@@ -6108,7 +6108,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   className="px-4 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider bg-rose-600 hover:bg-rose-500 text-white shadow-md transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  Delete Permanently
+                  {t('adm.deletePermanently')}
                 </button>
               </div>
             </motion.div>
@@ -6150,7 +6150,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   onClick={() => setConfirmActionDialog(null)}
                   className="px-4 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider text-neutral-400 hover:text-white bg-white/5 hover:bg-white/10 transition-all cursor-pointer border border-white/5 disabled:opacity-50"
                 >
-                  Cancel
+                  {t('adm.cancel')}
                 </button>
                 <button
                   type="button"
@@ -6189,8 +6189,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <UserPlus className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="text-base font-serif font-bold text-white">Add New Admin Credential</h3>
-                    <p className="text-[10px] text-neutral-400 font-mono">Create administrator login account</p>
+                    <h3 className="text-base font-serif font-bold text-white">{t('adm.addCredential')}</h3>
+                    <p className="text-[10px] text-neutral-400 font-mono">{t('adm.createLogin')}</p>
                   </div>
                 </div>
                 <button
@@ -6209,7 +6209,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                 )}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">Admin Username</label>
+                  <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('adm.username')}</label>
                   <input
                     type="text"
                     value={newAdminUser}
@@ -6221,7 +6221,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">Admin Password</label>
+                  <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('adm.password')}</label>
                   <input
                     type="password"
                     value={newAdminPass}
@@ -6233,7 +6233,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">Role Title</label>
+                  <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('adm.roleTitle')}</label>
                   <select
                     value={newAdminRole}
                     onChange={(e) => setNewAdminRole(e.target.value)}
@@ -6260,7 +6260,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onClick={() => setIsAddingAdmin(false)}
                     className="px-4 py-2 rounded-xl text-xs font-semibold text-neutral-400 hover:text-white bg-white/5 hover:bg-white/10 transition-all cursor-pointer border border-white/5"
                   >
-                    Cancel
+                    {t('adm.cancel')}
                   </button>
                   <button
                     type="submit"
@@ -6268,7 +6268,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     className="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                   >
                     <Check className="w-3.5 h-3.5" />
-                    Save Admin Credential
+                    {t('adm.saveCredential')}
                   </button>
                 </div>
               </form>
@@ -6291,8 +6291,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <Edit3 className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="text-base font-serif font-bold text-white">Edit Admin Account</h3>
-                    <p className="text-[10px] text-neutral-400 font-mono">Update username, password, or role</p>
+                    <h3 className="text-base font-serif font-bold text-white">{t('adm.editAdmin')}</h3>
+                    <p className="text-[10px] text-neutral-400 font-mono">{t('adm.updateHint')}</p>
                   </div>
                 </div>
                 <button
@@ -6311,7 +6311,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                 )}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">Admin Username</label>
+                  <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('adm.username')}</label>
                   <input
                     type="text"
                     value={editAdminUser}
@@ -6322,7 +6322,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">New Password (Leave empty to keep current)</label>
+                  <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('adm.newPasswordKeep')}</label>
                   <input
                     type="password"
                     value={editAdminPass}
@@ -6333,7 +6333,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">Role Title</label>
+                  <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('adm.roleTitle')}</label>
                   <select
                     value={editAdminRole}
                     onChange={(e) => setEditAdminRole(e.target.value)}
@@ -6360,7 +6360,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onClick={() => setEditingAdmin(null)}
                     className="px-4 py-2 rounded-xl text-xs font-semibold text-neutral-400 hover:text-white bg-white/5 hover:bg-white/10 transition-all cursor-pointer border border-white/5"
                   >
-                    Cancel
+                    {t('adm.cancel')}
                   </button>
                   <button
                     type="submit"
@@ -6368,7 +6368,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     className="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                   >
                     <Check className="w-3.5 h-3.5" />
-                    Update Admin
+                    {t('adm.updateAdmin')}
                   </button>
                 </div>
               </form>
@@ -6392,13 +6392,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <ShieldAlert className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-serif font-bold text-white">Delete Admin Credential?</h3>
+                  <h3 className="text-lg font-serif font-bold text-white">{t('adm.deleteCredentialTitle')}</h3>
                   <p className="text-xs text-neutral-400 font-mono uppercase tracking-widest mt-0.5">{t('usr.revokeAccess')}</p>
                 </div>
               </div>
 
               <p className="text-sm text-neutral-300 leading-relaxed mb-6">
-                Are you sure you want to delete admin account <span className="text-indigo-300 font-semibold">"{adminToDelete.username}"</span>? They will no longer be able to log in to the admin portal.
+                {t('adm.confirmDeleteAdminA')} <span className="text-indigo-300 font-semibold">"{adminToDelete.username}"</span>{t('adm.confirmDeleteAdminB')}
               </p>
 
               <div className="flex gap-3 justify-end">
@@ -6406,7 +6406,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   onClick={() => setAdminToDelete(null)}
                   className="px-4 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider text-neutral-400 hover:text-white bg-white/5 hover:bg-white/10 transition-all cursor-pointer border border-white/5"
                 >
-                  Cancel
+                  {t('adm.cancel')}
                 </button>
                 <button
                   onClick={() => handleDeleteAdminAccount(adminToDelete)}
@@ -6414,7 +6414,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   className="px-4 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider bg-rose-600 hover:bg-rose-500 text-white shadow-md transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  Delete Admin Account
+                  {t('adm.deleteAdminAccount')}
                 </button>
               </div>
             </motion.div>
@@ -6480,7 +6480,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   onClick={() => setShowSqlSetupModal(false)}
                   className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold rounded-xl cursor-pointer"
                 >
-                  Close
+                  {t('adm.close')}
                 </button>
               </div>
             </motion.div>
