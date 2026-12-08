@@ -4110,9 +4110,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   ? 'bg-sky-500/15 border-sky-500/30 text-sky-300'
                                   : 'bg-neutral-800 border-white/5 text-neutral-500'
                               }`}
-                              title={user.isActive ? "Pause alerts for this user" : "Resume alerts"}
+                              title={user.isActive ? t('admin.tg.pauseTitle') : t('admin.tg.resumeTitle')}
                             >
-                              {user.isActive ? 'Active' : 'Paused'}
+                              {user.isActive ? t('admin.tg.userActive') : t('admin.tg.userPaused')}
                             </button>
                           )}
 
@@ -4121,7 +4121,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             type="button"
                             onClick={() => handleRemoveConsolidatedUser(user)}
                             className="p-1.5 text-neutral-500 hover:text-rose-400 rounded-lg hover:bg-rose-500/10 transition-colors cursor-pointer"
-                            title="Remove user from Telegram & Security Hub"
+                            title={t('admin.tg.removeTitle')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -4133,7 +4133,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   {filteredConsolidatedUsers.length === 0 && (
                     <div className="p-6 rounded-2xl border border-dashed border-white/10 text-center space-y-2">
                       <p className="text-xs text-neutral-300 font-semibold">
-                        {telegramUserSearch ? 'No matching users found in directory.' : 'No users registered in Telegram & Security Hub yet.'}
+                        {telegramUserSearch ? t('admin.tg.noMatch') : t('admin.tg.noUsers')}
                       </p>
                       <p className="text-[11px] text-neutral-400 max-w-md mx-auto">
                         Add a gym member&apos;s Telegram username above (or link a detected sender) to grant them isolated bot access!
@@ -4169,7 +4169,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         title="Fetch latest updates and unread messages"
                       >
                         <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${isRefreshingSenders ? 'animate-spin' : ''}`} />
-                        <span>Refresh Messages</span>
+                        <span>{t('admin.tg.refreshMessages')}</span>
                       </button>
 
                       {detectedSenders.length > 0 && (
@@ -4180,7 +4180,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           title="Clear message history"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
-                          <span>Clear Log</span>
+                          <span>{t('admin.tg.clearLog')}</span>
                         </button>
                       )}
                     </div>
@@ -4336,9 +4336,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                   {detectedSenders.length === 0 && (
                     <div className="p-6 rounded-2xl border border-dashed border-white/10 text-center space-y-2">
-                      <p className="text-xs text-neutral-300 font-semibold">No recent Telegram bot messages captured yet.</p>
+                      <p className="text-xs text-neutral-300 font-semibold">{t('admin.tg.emptyTitle')}</p>
                       <p className="text-[11px] text-neutral-400 max-w-lg mx-auto">
-                        Open your bot in Telegram and send <code className="text-sky-300 font-mono font-bold">/start</code> or <code className="text-sky-300 font-mono font-bold">/confirm</code>. Then click <b>"Refresh Messages"</b> or <b>"Auto-Detect Chat IDs"</b> above!
+                        {t('admin.tg.emptyA')} <code className="text-sky-300 font-mono font-bold">/start</code> {t('admin.tg.emptyB')} <code className="text-sky-300 font-mono font-bold">/confirm</code>{t('admin.tg.emptyC')}
                       </p>
                     </div>
                   )}
@@ -4402,10 +4402,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <div className="flex items-center justify-between">
                     <div>
                       <h4 className="text-xs font-bold text-white uppercase tracking-wider font-mono">
-                        Alert Notification Triggers
+                        {t('admin.tg.triggersTitle')}
                       </h4>
                       <p className="text-[11px] text-neutral-400">
-                        Control automated Telegram alerts for login security and member water intake reminders
+                        {t('admin.tg.triggersSub')}
                       </p>
                     </div>
                   </div>
@@ -4419,8 +4419,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         className="rounded border-white/20 text-sky-500 focus:ring-0"
                       />
                       <div>
-                        <span className="text-xs font-semibold text-white block">🛡️ Security &amp; Login Alerts</span>
-                        <span className="text-[10px] text-neutral-400 font-mono">Logins, password changes, 2FA &amp; lockout alerts</span>
+                        <span className="text-xs font-semibold text-white block">{t('admin.tg.trigSecurity')}</span>
+                        <span className="text-[10px] text-neutral-400 font-mono">{t('admin.tg.trigSecuritySub')}</span>
                       </div>
                     </label>
 
@@ -4432,8 +4432,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         className="rounded border-white/20 text-sky-500 focus:ring-0"
                       />
                       <div>
-                        <span className="text-xs font-semibold text-white block">💧 Water Intake Alerts</span>
-                        <span className="text-[10px] text-neutral-400 font-mono">Instant &amp; scheduled hydration reminders via bot</span>
+                        <span className="text-xs font-semibold text-white block">{t('admin.tg.trigWater')}</span>
+                        <span className="text-[10px] text-neutral-400 font-mono">{t('admin.tg.trigWaterSub')}</span>
                       </div>
                     </label>
                   </div>
@@ -4445,14 +4445,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
                           <h4 className="text-xs font-bold text-white uppercase tracking-wider font-mono">
-                            Telegram Webhook &amp; Bot Commands Engine
+                            {t('admin.tg.webhookTitle')}
                           </h4>
                           <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-bold border ${telegramConfig.webhookEnabled ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' : 'bg-sky-500/15 text-sky-300 border-sky-500/30'}`}>
-                            {telegramConfig.webhookEnabled ? 'Webhook Active 🟢' : 'Auto-Polling Active 🟢'}
+                            {telegramConfig.webhookEnabled ? t('admin.tg.webhookOn') : t('admin.tg.pollingOn')}
                           </span>
                         </div>
                         <p className="text-[11px] text-neutral-400">
-                          Handles interactive commands in both Webhook and Direct Polling modes and auto-replies with Chat ID, account link, workouts &amp; progress.
+                          {t('admin.tg.webhookSub')}
                         </p>
                       </div>
                       <button
@@ -4467,7 +4467,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         ) : (
                           <Sparkles className="w-3.5 h-3.5" />
                         )}
-                        <span>Sync Bot / Menu</span>
+                        <span>{t('admin.tg.syncBot')}</span>
                       </button>
                     </div>
 
@@ -4512,7 +4512,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         ) : (
                           <Sparkles className="w-3.5 h-3.5" />
                         )}
-                        <span>Activate Webhook</span>
+                        <span>{t('admin.tg.activateWebhook')}</span>
                       </button>
 
                       <button
@@ -4521,7 +4521,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onClick={handleCheckWebhookInfo}
                         className="px-3.5 py-2 bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-neutral-300 hover:text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
                       >
-                        <span>Inspect Info</span>
+                        <span>{t('admin.tg.inspectInfo')}</span>
                       </button>
 
                       <button
@@ -4545,10 +4545,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                   {webhookInfoData && (
                     <div className="bg-black/50 p-3 rounded-xl border border-white/5 text-[11px] font-mono space-y-1 text-neutral-300">
-                      <div><b>Active URL:</b> <span className="text-sky-300">{webhookInfoData.url || 'None'}</span></div>
-                      <div><b>Pending Updates:</b> {webhookInfoData.pending_update_count || 0}</div>
+                      <div><b>{t('admin.tg.activeUrl')}</b> <span className="text-sky-300">{webhookInfoData.url || t('admin.tg.none')}</span></div>
+                      <div><b>{t('admin.tg.pendingUpdates')}</b> {webhookInfoData.pending_update_count || 0}</div>
                       {webhookInfoData.last_error_message && (
-                        <div className="text-rose-400"><b>Last Error:</b> {webhookInfoData.last_error_message}</div>
+                        <div className="text-rose-400"><b>{t('admin.tg.lastError')}</b> {webhookInfoData.last_error_message}</div>
                       )}
                     </div>
                   )}
