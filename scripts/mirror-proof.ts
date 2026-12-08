@@ -73,13 +73,7 @@ async function main() {
     return pass;
   };
 
-  // ---- before snapshot -------------------------------------------------------
-  const beforeAll = await sb.from(TABLE).select('id', { count: 'exact' });
-  if (beforeAll.error) fail(`target read failed: ${beforeAll.error.message} (code ${beforeAll.error.code || '-'})`);
-  const beforeIds = (beforeAll.data || []).map((r: any) => r.id).sort();
-  const beforeCount = beforeAll.count ?? beforeIds.length;
-
-  // ---- import #1 ------------------------------------------------------------
+  // ---- parse and build first, so a sheet problem fails before anything is read or written ----
   const file = await sheetFile();
   const sheets = await parseSheetFileAllSheets(file);
   const workoutSheet = sheets.find((s: any) => s.suggestedRole === 'workout');
@@ -95,6 +89,13 @@ async function main() {
     importSheetData: true,
   });
   plan.id = PLAN_ID;
+
+  // ---- before snapshot -------------------------------------------------------
+  const beforeAll = await sb.from(TABLE).select('id', { count: 'exact' });
+  if (beforeAll.error) fail(`target read failed: ${beforeAll.error.message} (code ${beforeAll.error.code || '-'})`);
+  const beforeIds = (beforeAll.data || []).map((r: any) => r.id).sort();
+  const beforeCount = beforeAll.count ?? beforeIds.length;
+
   await saveWorkoutPlanDoc(plan);
 
   if (MIRROR_MODE === 'direct') {
