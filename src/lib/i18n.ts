@@ -336,6 +336,26 @@ export const strings: Record<string, Entry> = {
   'admin.plans.preserves': { en: "Preserves Saved Member Data", ar: "مع الحفاظ على بيانات الأعضاء المحفوظة" },
   'admin.plans.updateHint': { en: "Modify exercises, sets, reps, supersets, video links or import an updated sheet file without erasing logged sets.", ar: "عدّل التمارين أو المجموعات أو التكرارات أو السوبر سِت أو روابط الفيديو، أو استورد شيت محدّث بدون مسح المجموعات المسجلة." },
   'admin.plans.importFile': { en: "Import Updated File", ar: "استيراد ملف محدّث" },
+  'admin.security.help': { en: "Configure auto-logout timers to log users (including admin) out automatically after a specific period of inactivity for enhanced privacy.", ar: "اضبط مؤقتات الخروج التلقائي لتسجيل خروج المستخدمين (بمن فيهم الإدارة) تلقائيًا بعد فترة خمول محددة لحماية أكبر." },
+  'admin.security.autoLogout': { en: "Auto-Logout on Inactivity", ar: "الخروج التلقائي عند عدم النشاط" },
+  'admin.security.autoLogoutHint': { en: "Enable automatic session termination", ar: "تفعيل إنهاء الجلسة تلقائيًا" },
+  'admin.security.idleMinutes': { en: "Screen Inactivity Waiting Time (Minutes)", ar: "مدة خمول الشاشة (بالدقائق)" },
+  'admin.security.idlePlaceholder': { en: "e.g. 15", ar: "مثال: 15" },
+  'admin.security.locksAfter': { en: "Screen will automatically lock after", ar: "سيتم قفل الشاشة تلقائيًا بعد" },
+  'admin.security.minute': { en: "minute", ar: "دقيقة" },
+  'admin.security.minutes': { en: "minutes", ar: "دقيقة" },
+  'admin.security.ofInactivity': { en: "of inactivity.", ar: "من عدم النشاط." },
+  'admin.security.cooldownTitle': { en: "Login Cooldown & Anti-Brute-Force Waiting Time", ar: "مدة الانتظار بعد المحاولات الفاشلة" },
+  'admin.security.cooldownHint': { en: "Control lockout duration after incorrect passwords", ar: "التحكم في مدة القفل بعد كلمات المرور الخطأ" },
+  'admin.security.maxAttempts': { en: "Max Failed Attempts", ar: "أقصى عدد محاولات فاشلة" },
+  'admin.security.lockoutAfter': { en: "Lockout triggers after", ar: "يبدأ القفل بعد" },
+  'admin.security.badPasswords': { en: "bad passwords.", ar: "كلمة مرور خطأ." },
+  'admin.security.lockoutSeconds': { en: "Lockout Waiting Time (Seconds)", ar: "مدة القفل (بالثواني)" },
+  'admin.security.cooldownLabel': { en: "Screen waiting cooldown:", ar: "مدة انتظار الشاشة:" },
+  'admin.security.twoFaTitle': { en: "Google Authenticator (2FA / TOTP)", ar: "Google Authenticator (2FA / TOTP)" },
+  'admin.security.twoFaHint': { en: "RFC 6238 Two-Factor Protection", ar: "حماية ثنائية وفق RFC 6238" },
+  'admin.security.configure2fa': { en: "Configure 2FA", ar: "ضبط المصادقة الثنائية" },
+  'admin.security.twoFaHelp': { en: "Generate QR codes, secret backup keys & single-use recovery codes to safeguard admin accounts from unauthorized logins.", ar: "أنشئ رموز QR ومفاتيح احتياطية وأكواد استرداد لمرة واحدة لحماية حسابات الإدارة من الدخول غير المصرح." },
 };
 
 export function readStoredLang(): Lang {
@@ -356,6 +376,17 @@ export function storeLang(lang: Lang) {
 }
 
 export const isRtl = (lang: Lang) => lang === 'ar';
+
+/** Dates in the console: Arabic month names with a 12-hour clock and ص/م, Latin digits kept. */
+export function formatDateTime(lang: Lang, value: string | number | Date, withTime = true): string {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', {
+    month: 'short',
+    day: 'numeric',
+    ...(withTime ? { hour: '2-digit', minute: '2-digit', hour12: true } : {}),
+  });
+}
 
 /** Mirrors the whole document, so every `dir`-aware style and the browser follow along. */
 export function applyDocumentLang(lang: Lang) {

@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { ExerciseLogEntry, UserAccount, WeightUnit, WorkoutExercise, WorkoutPlan } from '../../types';
 import { useLang } from '../../lib/lang';
+import { formatDateTime } from '../../lib/i18n';
 import {
   subscribeToWorkoutPlans,
   deleteWorkoutPlanDoc,
@@ -71,7 +72,7 @@ function formatEntryBrief(entry: ExerciseLogEntry | undefined, fallbackUnit: Wei
 }
 
 export const AdminWorkoutManager: React.FC<AdminWorkoutManagerProps> = ({ userAccounts, currentAdmin = 'admin' }) => {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [plans, setPlans] = useState<WorkoutPlan[]>([]);
   const [filterUser, setFilterUser] = useState<string>('all');
   const [isUploadOpen, setIsUploadOpen] = useState(false);
@@ -491,7 +492,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
             const planUnit: WeightUnit = plan.defaultWeightUnit || 'kg';
             const ownerLabel = ownerDisplayMap.get((plan.ownerUsername || '').toLowerCase().trim()) || plan.ownerUsername;
             const lastDateStr = plan.updatedAt || plan.createdAt;
-            const formattedDate = lastDateStr ? new Date(lastDateStr).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+            const formattedDate = lastDateStr ? formatDateTime(lang, lastDateStr) : '';
 
             return (
               <div key={plan.id} className="rounded-2xl border border-white/10 bg-neutral-900/70 overflow-hidden">
