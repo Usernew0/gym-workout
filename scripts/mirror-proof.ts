@@ -63,8 +63,6 @@ async function main() {
   const { parseSheetFileAllSheets } = await import('../src/lib/sheetParser.js');
   const { buildWorkoutPlan, saveWorkoutPlanDoc } = await import('../src/lib/gymService.js');
   const { mapToDb } = await import('../src/lib/supabaseService.js');
-  const { db } = await import('../src/lib/firebase.js');
-  const { collection, getDocs, deleteDoc, doc } = await import('firebase/firestore');
 
   const checks: Array<{ check: string; expected: any; actual: any; pass: boolean }> = [];
   const record = (check: string, expected: any, actual: any) => {
@@ -164,11 +162,7 @@ async function main() {
   record('table row count back to before', beforeCount, afterAll.count ?? afterIds.length);
   record('table ids back to before', beforeIds, afterIds);
 
-  // Emulator side cleanup so a rerun starts clean.
-  const emuSnap = await getDocs(collection(db, 'workoutPlans'));
-  for (const d of emuSnap.docs) {
-    if (d.id === PLAN_ID) await deleteDoc(doc(db, 'workoutPlans', d.id));
-  }
+  // The emulator is thrown away by the runner, so its document needs no cleanup here.
 
   const failures = checks.filter((c) => !c.pass);
   const out = {

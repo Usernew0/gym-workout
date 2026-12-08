@@ -15,7 +15,7 @@ cd "$(dirname "$0")/.."
 
 export FIRESTORE_EMULATOR_HOST="${FIRESTORE_EMULATOR_HOST:-127.0.0.1:8090}"
 MODE="${MIRROR_MODE:-app}"
-OUT_BUNDLE=/tmp/mirror-proof.bundle.cjs
+OUT_BUNDLE="$(pwd)/.mirror-proof.bundle.cjs"
 EMU_LOG=/tmp/mirror-emulator.log
 
 cleanup() {
