@@ -567,6 +567,13 @@ export const strings: Record<string, Entry> = {
   'admin.creds.active': { en: 'Active', ar: 'نشط' },
   'admin.roles.superAdmin': { en: 'Super Admin', ar: 'سوبر أدمن' },
   'admin.roles.admin': { en: 'Admin', ar: 'أدمن' },
+  'admin.creds.allGrant': { en: 'All admin accounts grant full administrative access to the Gym Workout portal and activity logs.', ar: 'كل حسابات الإدارة عندها صلاحية كاملة على بوابة Gym Workout وسجلات النشاط.' },
+  'admin.db.checkTables': { en: 'Check Tables', ar: 'فحص الجداول' },
+  'admin.db.checkDesc': { en: 'Verifies if critical Supabase PostgreSQL tables exist in schema cache upon application load. Missing tables automatically trigger local fallback storage to guarantee zero downtime.', ar: 'يتحقق من وجود جداول Supabase PostgreSQL المهمة في كاش الـ schema عند تحميل التطبيق. لو فيه جداول ناقصة، النظام بيرجع للتخزين المحلي تلقائيًا عشان مفيش توقف.' },
+  'admin.db.allActive': { en: 'All Critical Tables Active & Synchronized', ar: 'كل الجداول المهمة شغالة ومتزامنة' },
+  'admin.db.someMissing': { en: 'Synchronization Issue: Some Critical Tables Missing', ar: 'مشكلة مزامنة: فيه جداول مهمة ناقصة' },
+  'admin.db.unconfigured': { en: 'Supabase Unconfigured (Local Storage Active)', ar: 'Supabase غير مضبوط (التخزين المحلي شغال)' },
+  'admin.db.checked': { en: 'Checked:', ar: 'تم الفحص:' },
 };
 
 export function readStoredLang(): Lang {

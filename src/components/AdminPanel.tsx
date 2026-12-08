@@ -5108,7 +5108,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <div className="mt-6 pt-4 border-t border-white/5 flex items-start gap-2.5 text-[11px] text-neutral-500 leading-relaxed font-mono">
               <ShieldAlert className="w-4 h-4 text-neutral-500 flex-shrink-0 mt-0.5" />
               <span>
-                All admin accounts grant full administrative access to the Gym Workout portal and activity logs.
+                {t('admin.creds.allGrant')}
               </span>
             </div>
 
@@ -5133,12 +5133,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 title="Re-check table status"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isCheckingTables ? 'animate-spin text-sky-400' : ''}`} />
-                <span className="hidden sm:inline">Check Tables</span>
+                <span className="hidden sm:inline">{t('admin.db.checkTables')}</span>
               </button>
             </div>
 
             <p className="text-xs text-neutral-400 leading-relaxed mb-4">
-              Verifies if critical Supabase PostgreSQL tables exist in schema cache upon application load. Missing tables automatically trigger local fallback storage to guarantee zero downtime.
+              {t('admin.db.checkDesc')}
             </p>
 
             {/* Overall Status Banner */}
@@ -5160,14 +5160,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   )}
                   <span className="font-semibold">
                     {tableDiagnostics.allCriticalTablesExist
-                      ? 'All Critical Tables Active & Synchronized'
+                      ? t('admin.db.allActive')
                       : tableDiagnostics.configured
-                      ? 'Synchronization Issue: Some Critical Tables Missing'
-                      : 'Supabase Unconfigured (Local Storage Active)'}
+                      ? t('admin.db.someMissing')
+                      : t('admin.db.unconfigured')}
                   </span>
                 </div>
                 <span className="text-[10px] font-mono text-neutral-400 shrink-0">
-                  Checked: {tableDiagnostics.checkedAt}
+                  {t('admin.db.checked')} {tableDiagnostics.checkedAt}
                 </span>
               </div>
             )}
