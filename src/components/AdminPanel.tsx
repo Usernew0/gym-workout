@@ -5348,7 +5348,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 title={!canUseSupabase ? 'Requires private SUPABASE_URL & SUPABASE_ANON_KEY (or SUPABASE_SERVICE_ROLE_KEY) in server environment' : 'Migrate & deduplicate activity logs to Supabase'}
               >
                 <RefreshCw className={`w-4 h-4 ${isMigrating ? 'animate-spin' : ''}`} />
-                {isMigrating ? 'Processing Deduplication & Purge...' : 'Run Migration & Purge Old Firestore Data'}
+                {isMigrating ? t('sync.migrationRunning') : t('sync.migrationRun')}
               </button>
             </div>
 
@@ -5362,7 +5362,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </h3>
                   <p className="text-[11px] text-neutral-400 mt-0.5">
                     {canUseSupabase
-                      ? 'Sync specific Firestore & Supabase tables individually in either direction (via private server proxy).'
+                      ? t('sync.gridDesc')
                       : 'Firestore cloud is active. Set SUPABASE_URL & SUPABASE_ANON_KEY (or SUPABASE_SERVICE_ROLE_KEY) in server env and restart to enable Supabase mirroring.'}
                   </p>
                 </div>
@@ -5376,7 +5376,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     title="Sync all Firestore collections to Supabase"
                   >
                     <Upload className={`w-3.5 h-3.5 ${bulkSyncDirection === 'to_supabase' ? 'animate-spin' : ''}`} />
-                    <span>Sync All ➔ Supabase</span>
+                    <span>{t('sync.syncAllSupa')}</span>
                   </button>
 
                   <button
@@ -5386,7 +5386,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     title="Sync all Supabase tables to Firestore"
                   >
                     <Download className={`w-3.5 h-3.5 ${bulkSyncDirection === 'to_firestore' ? 'animate-spin' : ''}`} />
-                    <span>Sync All ➔ Firestore</span>
+                    <span>{t('sync.syncAllFs')}</span>
                   </button>
                 </div>
               </div>
@@ -5408,13 +5408,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-semibold text-neutral-200">{table.label}</span>
+                            <span className="text-xs font-semibold text-neutral-200">{t('sync.tbl.' + table.key)}</span>
                             <span className="text-[9px] font-mono text-neutral-500 bg-white/5 px-1.5 py-0.5 rounded">
                               {table.supabaseTable}
                             </span>
                           </div>
                           <p className="text-[10px] text-neutral-400 mt-0.5 leading-tight">
-                            {table.description}
+                            {t('sync.desc.' + table.key)}
                           </p>
                         </div>
 
@@ -5422,7 +5422,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <div className="flex items-center gap-1 text-[10px] shrink-0">
                             {diagStatus.status === 'active' ? (
                               <span className="px-1.5 py-0.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono rounded-md">
-                                Active
+                                {t('sync.active')}
                               </span>
                             ) : (
                               <span className="px-1.5 py-0.5 bg-rose-500/10 border border-rose-500/20 text-rose-400 font-mono rounded-md">
@@ -5458,7 +5458,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           onClick={() => handleSyncSingleTable(table.key, 'firestore_to_supabase')}
                           disabled={isBusy}
                           className="w-full bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30 text-teal-300 hover:text-teal-100 text-[11px] font-medium py-1.5 px-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-40"
-                          title={`Sync Firestore ${table.label} to Supabase`}
+                          title={`Sync Firestore ${t('sync.tbl.' + table.key)} to Supabase`}
                         >
                           <Upload className={`w-3 h-3 ${isSyncingToSupa ? 'animate-spin' : ''}`} />
                           <span>{isSyncingToSupa ? 'Uploading...' : 'FS ➔ Supabase'}</span>
@@ -5468,7 +5468,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           onClick={() => handleSyncSingleTable(table.key, 'supabase_to_firestore')}
                           disabled={isBusy}
                           className="w-full bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 text-sky-300 hover:text-sky-100 text-[11px] font-medium py-1.5 px-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-40"
-                          title={`Sync Supabase ${table.label} to Firestore`}
+                          title={`Sync Supabase ${t('sync.tbl.' + table.key)} to Firestore`}
                         >
                           <Download className={`w-3.5 h-3.5 ${isSyncingToFire ? 'animate-spin' : ''}`} />
                           <span>{isSyncingToFire ? 'Downloading...' : 'Supabase ➔ FS'}</span>
@@ -6046,7 +6046,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <div className="flex items-center gap-2">
                         {isActive && (
                           <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                            Active
+                            {t('sync.active')}
                           </span>
                         )}
                         <ChevronRight className="w-4 h-4 text-neutral-500" />

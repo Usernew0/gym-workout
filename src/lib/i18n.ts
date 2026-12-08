@@ -791,6 +791,20 @@ export const strings: Record<string, Entry> = {
   'diag.category': { en: 'Category:', ar: 'الفئة:' },
   'adm.roleSuperAdmin': { en: 'Super Admin', ar: 'أدمن رئيسي' },
   'adm.notesLabelShort': { en: 'Notes / Label', ar: 'ملاحظات / تسمية' },
+  'sync.tbl.user_accounts': { en: 'User Accounts', ar: 'حسابات الأعضاء' },
+  'sync.tbl.admin_settings': { en: 'Admin Settings', ar: 'إعدادات الإدارة' },
+  'sync.tbl.workout_plans': { en: 'Workout Plans', ar: 'خطط التمرين' },
+  'sync.tbl.activity_logs': { en: 'Activity Logs', ar: 'سجلات النشاط' },
+  'sync.desc.user_accounts': { en: 'Registered account credentials and profiles', ar: 'بيانات الدخول والملفات المسجّلة للأعضاء' },
+  'sync.desc.admin_settings': { en: 'Admin panel configs and access permissions', ar: 'إعدادات لوحة الإدارة وصلاحيات الوصول' },
+  'sync.desc.workout_plans': { en: 'Gym workout sheets, exercises, and progress tracking', ar: 'شيتات التمرين والتمارين ومتابعة التقدّم' },
+  'sync.desc.activity_logs': { en: 'System audit logs and user activity tracking', ar: 'سجلات تدقيق النظام وتتبّع نشاط الأعضاء' },
+  'sync.active': { en: 'Active', ar: 'نشط' },
+  'sync.migrationRun': { en: 'Run Migration & Purge Old Firestore Data', ar: 'تشغيل الترحيل وتنظيف بيانات Firestore القديمة' },
+  'sync.migrationRunning': { en: 'Processing Deduplication & Purge...', ar: 'بنجرّي إزالة التكرار والتنظيف...' },
+  'sync.gridDesc': { en: 'Sync specific Firestore & Supabase tables individually in either direction (via private server proxy).', ar: 'زامن كل جدول من Firestore وSupabase لوحده في أي اتجاه (عن طريق بروكسي السيرفر الخاص).' },
+  'sync.syncAllSupa': { en: 'Sync All ➔ Supabase', ar: 'مزامنة الكل إلى Supabase' },
+  'sync.syncAllFs': { en: 'Sync All ➔ Firestore', ar: 'مزامنة الكل إلى Firestore' },
 };
 
 export function readStoredLang(): Lang {
