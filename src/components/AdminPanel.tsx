@@ -6446,7 +6446,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               <p className="text-xs text-neutral-300 leading-relaxed">
-                Copy and execute this complete script in your <strong className="text-indigo-300">Supabase Dashboard → SQL Editor</strong> {t('sql.introB')}<code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">user_accounts</code>, <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">profiles</code>, <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">activity_logs</code>, <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">admin_settings</code>, and <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">workout_plans</code>) in one click:
+                {t('sql.introA')} <strong className="text-indigo-300">Supabase Dashboard → SQL Editor</strong> {t('sql.introB')}<code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">user_accounts</code>, <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">profiles</code>, <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">activity_logs</code>, <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">admin_settings</code>, and <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">workout_plans</code>) in one click:
               </p>
 
               <div className="relative">

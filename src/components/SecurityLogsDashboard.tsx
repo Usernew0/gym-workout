@@ -336,16 +336,16 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
           {isCollapsed && stats.total > 0 && (
             <div className="hidden md:flex items-center gap-1.5 mr-1 font-mono text-[11px]">
               <span className="px-2 py-1 rounded-xl bg-neutral-950 border border-white/10 text-neutral-300">
-                <strong className="text-white">{stats.total}</strong> Events
+                <strong className="text-white">{stats.total}</strong> {t('sec.events')}
               </span>
               {stats.failedLogins > 0 && (
                 <span className="px-2 py-1 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300">
-                  <strong>{stats.failedLogins}</strong> Failed
+                  <strong>{stats.failedLogins}</strong> {t('sec.failed')}
                 </span>
               )}
               {stats.lockouts > 0 && (
                 <span className="px-2 py-1 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300">
-                  <strong>{stats.lockouts}</strong> Lockouts
+                  <strong>{stats.lockouts}</strong> {t('sec.lockouts')}
                 </span>
               )}
             </div>
