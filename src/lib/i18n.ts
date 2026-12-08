@@ -449,7 +449,7 @@ export const strings: Record<string, Entry> = {
   'admin.tg.noUsers': { en: "No users registered in Telegram & Security Hub yet.", ar: "لا يوجد مستخدمون مسجلون في مركز تيليجرام والأمان بعد." },
   'admin.tg.sendersTitle': { en: "Live Detected Telegram Senders", ar: "المرسلون المكتشفون" },
   'admin.tg.sendersSubA': { en: "Inbound messages sent to your bot (", ar: "الرسائل الواردة إلى بوتك (" },
-  'admin.tg.sendersSubB': { en: ". Link any sender to an account with 1 click.", ar: ")۔ اربط أي مرسل بحساب بضغطة واحدة." },
+  'admin.tg.sendersSubB': { en: ". Link any sender to an account with 1 click.", ar: "). اربط أي مرسل بحساب بضغطة واحدة." },
   'admin.tg.noUsername': { en: "No @username", ar: "بدون اسم مستخدم" },
   'admin.tg.verifiedLinked': { en: "Verified & Linked", ar: "موثّق ومرتبط" },
   'admin.tg.unlinked': { en: "Unlinked Sender ⚠️", ar: "مرسل غير مرتبط ⚠️" },
