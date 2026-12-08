@@ -826,18 +826,31 @@ export function mergeUpdatedWorksheetIntoPlan(
       const resolvedTargetRpe = (e.targetRpe ?? e.rpe ?? '').trim();
       const resolvedTargetRir = (e.targetRir ?? e.rir ?? '').trim();
 
+      // A blank cell in the updated sheet means "leave it alone", never "erase it".
+      // Only a value the sheet actually carries replaces what is stored.
+      const keepOr = (incoming: string | undefined, stored: string | undefined) =>
+        (incoming || '').trim() ? (incoming as string).trim() : (stored || '').trim();
+      const nextDay = keepOr(e.day, matchedExisting?.day);
+      const nextSets = keepOr(e.sets, matchedExisting?.sets);
+      const nextReps = keepOr(e.reps, matchedExisting?.reps);
+      const nextRpe = keepOr(resolvedTargetRpe, matchedExisting?.targetRpe);
+      const nextRir = keepOr(resolvedTargetRir, matchedExisting?.targetRir);
+      const nextNotes = keepOr(e.notes, matchedExisting?.notes);
+      const nextVideo = keepOr(resolvedVideo, matchedExisting?.videoUrl);
+      const nextSupersetGroup = keepOr(e.supersetGroup, matchedExisting?.supersetGroup);
+
       return {
         id: resolvedId,
-        name: (e.name || 'Exercise').trim(),
-        ...(e.day?.trim() ? { day: e.day.trim() } : {}),
-        ...(e.sets?.trim() ? { sets: e.sets.trim() } : {}),
-        ...(e.reps?.trim() ? { reps: e.reps.trim() } : {}),
-        ...(resolvedTargetRpe ? { targetRpe: resolvedTargetRpe } : {}),
-        ...(resolvedTargetRir ? { targetRir: resolvedTargetRir } : {}),
-        ...(e.notes?.trim() ? { notes: e.notes.trim() } : {}),
-        ...(resolvedVideo ? { videoUrl: resolvedVideo } : {}),
-        ...(e.isSuperset ? { isSuperset: true } : {}),
-        ...(e.isSuperset && e.supersetGroup?.trim() ? { supersetGroup: e.supersetGroup.trim() } : {}),
+        name: (e.name || matchedExisting?.name || 'Exercise').trim(),
+        ...(nextDay ? { day: nextDay } : {}),
+        ...(nextSets ? { sets: nextSets } : {}),
+        ...(nextReps ? { reps: nextReps } : {}),
+        ...(nextRpe ? { targetRpe: nextRpe } : {}),
+        ...(nextRir ? { targetRir: nextRir } : {}),
+        ...(nextNotes ? { notes: nextNotes } : {}),
+        ...(nextVideo ? { videoUrl: nextVideo } : {}),
+        ...((e.isSuperset || matchedExisting?.isSuperset) ? { isSuperset: true } : {}),
+        ...(nextSupersetGroup ? { supersetGroup: nextSupersetGroup } : {}),
       };
     });
 
