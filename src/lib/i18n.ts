@@ -825,7 +825,7 @@ export const strings: Record<string, Entry> = {
   'sec.monB': { en: 'failed password(s),', ar: 'محاولة دخول فاشلة، و' },
   'sec.monC': { en: 'lockout cooldown(s), and', ar: 'فترة قفل، و' },
   'sec.monD': { en: 'storage tamper attempt(s)', ar: 'محاولة تلاعب في التخزين' },
-  'sql.introC': { en: 'in one click.', ar: 'بضغطة واحدة.' },
+  'sql.introC': { en: 'in one click:', ar: 'بضغطة واحدة:' },
 };
 
 export function readStoredLang(): Lang {
