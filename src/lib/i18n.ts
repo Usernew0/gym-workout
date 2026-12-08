@@ -755,6 +755,13 @@ export const strings: Record<string, Entry> = {
   'adm.confirmDeleteUserA': { en: 'Are you absolutely sure you want to delete', ar: 'متأكد تمامًا إنك عايز تحذف' },
   'adm.confirmDeleteUserB': { en: '? This will permanently remove their login access to Gym Workout.', ar: '؟ ده هيشيل وصولهم لتسجيل الدخول في Gym Workout نهائيًا.' },
   'adm.noCustomAdmins': { en: 'No custom admin accounts configured. Default environment admin is active.', ar: 'مفيش حسابات إدارة مخصصة متضبطة. أدمن البيئة الافتراضي شغال.' },
+  'adm.phUsername': { en: 'e.g. admin_manager', ar: 'مثال: admin_manager' },
+  'adm.phPassword': { en: 'Password for admin login', ar: 'كلمة مرور دخول الأدمن' },
+  'adm.notesLabel': { en: 'Notes / Label (Optional)', ar: 'ملاحظات / تسمية (اختياري)' },
+  'adm.phNotes': { en: 'e.g. Primary backup admin', ar: 'مثال: أدمن احتياطي أساسي' },
+  'adm.phEditNotes': { en: 'e.g. Primary admin account', ar: 'مثال: حساب أدمن أساسي' },
+  'usr.phUsername': { en: 'e.g. alex', ar: 'مثال: alex' },
+  'usr.phDisplay': { en: 'e.g. Alex Carter', ar: 'مثال: أحمد علي' },
 };
 
 export function readStoredLang(): Lang {

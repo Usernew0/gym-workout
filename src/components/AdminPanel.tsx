@@ -2899,7 +2899,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         type="text"
                         value={newUsername}
                         onChange={(e) => setNewUsername(e.target.value)}
-                        placeholder="e.g. alex"
+                        placeholder={t('usr.phUsername')}
                         className="w-full bg-neutral-950/80 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500/60"
                         required
                       />
@@ -2910,7 +2910,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         type="text"
                         value={newDisplayName}
                         onChange={(e) => setNewDisplayName(e.target.value)}
-                        placeholder="e.g. Alex Carter"
+                        placeholder={t('usr.phDisplay')}
                         className="w-full bg-neutral-950/80 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500/60"
                       />
                     </div>
@@ -6214,7 +6214,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     type="text"
                     value={newAdminUser}
                     onChange={(e) => setNewAdminUser(e.target.value)}
-                    placeholder="e.g. admin_manager"
+                    placeholder={t('adm.phUsername')}
                     className="w-full bg-neutral-950/80 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500/60"
                     required
                   />
@@ -6226,7 +6226,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     type="password"
                     value={newAdminPass}
                     onChange={(e) => setNewAdminPass(e.target.value)}
-                    placeholder="Password for admin login"
+                    placeholder={t('adm.phPassword')}
                     className="w-full bg-neutral-950/80 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500/60"
                     required
                   />
@@ -6244,12 +6244,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">Notes / Label (Optional)</label>
+                  <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('adm.notesLabel')}</label>
                   <input
                     type="text"
                     value={newAdminNotes}
                     onChange={(e) => setNewAdminNotes(e.target.value)}
-                    placeholder="e.g. Primary backup admin"
+                    placeholder={t('adm.phNotes')}
                     className="w-full bg-neutral-950/80 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500/60"
                   />
                 </div>
@@ -6349,7 +6349,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     type="text"
                     value={editAdminNotes}
                     onChange={(e) => setEditAdminNotes(e.target.value)}
-                    placeholder="e.g. Primary admin account"
+                    placeholder={t('adm.phEditNotes')}
                     className="w-full bg-neutral-950/80 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500/60"
                   />
                 </div>
