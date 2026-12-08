@@ -88,6 +88,7 @@ const ViewLoadingFallback = () => {
 };
 
 export default function App() {
+  const { t } = useLang();
   // Auth states
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   // A saved session is verified on the server, which takes a moment. Until it answers,
@@ -184,7 +185,7 @@ export default function App() {
       localStorage.removeItem('love_app_username');
       localStorage.removeItem('love_app_role');
       setUserRole('');
-      setLogoutMessage('Session expired. Please sign in again.');
+      setLogoutMessage(t('app.sessionExpired'));
       setSessionChecked(true);
     };
     checkSession();
@@ -196,7 +197,7 @@ export default function App() {
       localStorage.removeItem('love_app_is_logged_in');
       localStorage.removeItem('love_app_username');
       void signOutFirebase();
-      setLogoutMessage('Session expired. Please sign in again.');
+      setLogoutMessage(t('app.sessionExpired'));
     };
     window.addEventListener('auth:expired', onExpired);
     return () => window.removeEventListener('auth:expired', onExpired);

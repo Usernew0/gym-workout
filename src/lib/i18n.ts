@@ -1010,6 +1010,118 @@ export const strings: Record<string, Entry> = {
   'idle.after': { en: 'seconds, because the site signs out after {m} of inactivity.', ar: 'ثانية، لأن الموقع بيسجّل خروج تلقائي بعد {m} من غير نشاط.' },
   'idle.minutes': { en: '{m} minutes', ar: '{m} دقيقة' },
   'idle.stay': { en: 'Stay signed in', ar: 'خليني داخل' },
+
+  // Admin panel tooltips and placeholders (batch 4x)
+  'adm.dismiss': { en: 'Dismiss notification', ar: 'اقفل الإشعار' },
+  'adm.syncAllTip': { en: 'Sync All Data & Sections to Database', ar: 'زامن كل البيانات والأقسام مع قاعدة البيانات' },
+  'adm.viewSqlTip': { en: 'View full Supabase SQL Schema Setup Script', ar: 'اعرض سكربت إعداد سكيما Supabase كامل' },
+  'adm.closeNotif': { en: 'Close notification', ar: 'اقفل الإشعار' },
+  'adm.phLoginUsername': { en: 'Login username', ar: 'اسم مستخدم الدخول' },
+  'adm.phFullName': { en: 'Full name', ar: 'الاسم الكامل' },
+  'adm.phKeepCurrent': { en: 'Leave blank to keep current', ar: 'سيبه فاضي لو عايز تسيب الحالي' },
+  'adm.phAtUsername': { en: '@username', ar: 'اسم المستخدم' },
+  'adm.syncAccountsTip': { en: 'Sync and push all user accounts to Firestore & Supabase', ar: 'زامن وارفع كل حسابات الأعضاء لفايرستور وSupabase' },
+  'adm.tfaTip': { en: '2FA Protected - Click to manage', ar: 'محمي بالمصادقة الثنائية - اضغط للإدارة' },
+  'adm.editAccountTip': { en: 'Edit Account Details', ar: 'عدّل بيانات الحساب' },
+  'adm.deleteAccountTip': { en: 'Delete Account', ar: 'احذف الحساب' },
+  'adm.faviconAlt': { en: 'Favicon', ar: 'أيقونة الموقع' },
+  'adm.tgAutoGrantTip': { en: 'Disabled by default for strict security: when enabled, automatically grants bot access to Telegram handles entered in member profiles', ar: 'مقفول افتراضيًا للأمان: لما يتفعّل بيمنح البوت وصول تلقائي لحسابات تيليجرام المكتوبة في بروفايلات الأعضاء' },
+  'adm.tgWebhookResetTip': { en: 'Deletes active Telegram webhook lock and pulls unread messages', ar: 'بيحذف قفل الويبهوك النشط بتاع تيليجرام ويسحب الرسايل غير المقروءة' },
+  'adm.tgInspectTip': { en: 'Inspect Telegram updates to auto-detect numeric Chat IDs for every username', ar: 'افحص تحديثات تيليجرام عشان يكتشف رقم Chat ID لكل اسم مستخدم تلقائيًا' },
+  'adm.tgVerifyTip': { en: 'Manually verify and grant access without waiting for /confirm', ar: 'أكّد وامنح الوصول يدويًا من غير ما تستنى /confirm' },
+  'adm.tgFetchTip': { en: 'Fetch latest updates and unread messages', ar: 'هات آخر التحديثات والرسايل غير المقروءة' },
+  'adm.tgClearTip': { en: 'Clear message history', ar: 'فضّي سجل الرسايل' },
+  'adm.copyChatIdTip': { en: 'Copy numeric Chat ID', ar: 'انسخ رقم Chat ID' },
+  'adm.whitelistHandles': { en: 'Whitelist Handles', ar: 'الأسماء المسموحة' },
+  'adm.appAccounts': { en: 'App User Accounts', ar: 'حسابات الأعضاء' },
+  'adm.linkChatIdTip': { en: 'Instantly link and verify this Telegram Chat ID to the selected account', ar: 'اربط وأكّد رقم Chat ID ده على الحساب المختار على طول' },
+  'adm.tgCommandsTip': { en: 'Register slash commands menu (setMyCommands) and process pending messages', ar: 'سجّل قائمة الأوامر (setMyCommands) واعالج الرسايل المعلّقة' },
+  'adm.tgDiagTip': { en: 'Sends a test diagnostic message and audits Bot API connection, latency, and keys', ar: 'بيبعت رسالة تشخيص تجريبية ويفحص اتصال Bot API والاستجابة والمفاتيح' },
+  'adm.tgAlertAllTip': { en: 'Dispatches a test alert to all confirmed user chat IDs simultaneously', ar: 'بيبعت تنبيه تجريبي لكل أرقام الشات المؤكدة في نفس الوقت' },
+  'adm.tgAutoDetectTip': { en: 'Auto-detects Chat IDs for all whitelisted usernames from Telegram bot updates', ar: 'يكتشف Chat ID لكل الأسماء المسموحة تلقائيًا من تحديثات البوت' },
+  'adm.recheckTablesTip': { en: 'Re-check table status', ar: 'افحص حالة الجداول تاني' },
+  'adm.fixSchemaTip': { en: 'Fix missing table schema', ar: 'صلّح سكيما الجدول الناقصة' },
+  'adm.fixDbErrorTip': { en: 'Fix database error', ar: 'صلّح خطأ قاعدة البيانات' },
+  'adm.repairRunTip': { en: 'Run automatic schema repair and sync routine', ar: 'شغّل إصلاح السكيما والمزامنة التلقائية' },
+  'adm.pingTip': { en: 'Ping connection health', ar: 'افحص اتصال قاعدة البيانات' },
+  'adm.ping': { en: 'Ping', ar: 'افحص' },
+  'adm.syncFsToSbTip': { en: 'Sync all Firestore collections to Supabase', ar: 'زامن كل مجموعات فايرستور مع Supabase' },
+  'adm.syncSbToFsTip': { en: 'Sync all Supabase tables to Firestore', ar: 'زامن كل جداول Supabase مع فايرستور' },
+  'adm.dismissSummary': { en: 'Dismiss summary', ar: 'اقفل الملخص' },
+  'adm.downloadTxtTip': { en: 'Download report TXT file', ar: 'نزّل التقرير كملف TXT' },
+  'adm.copyErrorsTip': { en: 'Copy error details to clipboard', ar: 'انسخ تفاصيل الخطأ' },
+  'adm.downloadReportTip': { en: 'Download complete test report as TXT', ar: 'نزّل تقرير الاختبار الكامل كملف TXT' },
+  'adm.reportTxt': { en: 'Report .TXT', ar: 'التقرير .TXT' },
+  'adm.sections': { en: 'Sections', ar: 'الأقسام' },
+
+  // Errors, empty states and small labels (batch 4x, part 2)
+  'app.sessionExpired': { en: 'Session expired. Please sign in again.', ar: 'الجلسة انتهت. سجّل دخولك تاني.' },
+  'login.errEnterUsername': { en: 'Enter your username.', ar: 'اكتب اسم المستخدم.' },
+  'login.errSendRequest': { en: 'Could not send the request. Try again.', ar: 'الطلب مبعثش. جرّب تاني.' },
+  'login.errLockedShort': { en: 'Too many failed attempts. Please wait {s}s before trying again.', ar: 'محاولات كتير غلط. استنى {s} ثانية وجرّب تاني.' },
+  'login.errLockedLong': { en: 'Too many failed login attempts. Please wait {s} seconds.', ar: 'محاولات دخول كتير غلط. استنى {s} ثانية.' },
+  'login.errUsernameRequired': { en: 'Please enter your username', ar: 'اكتب اسم المستخدم' },
+  'login.errPasswordRequired': { en: 'Please enter your password', ar: 'اكتب كلمة المرور' },
+  'login.errUnavailable': { en: 'Sign in is unavailable right now. Try again.', ar: 'تسجيل الدخول مش متاح دلوقتي. جرّب تاني.' },
+  'login.errBadCredentials': { en: 'Incorrect username or password. ({n} attempts remaining)', ar: 'اسم المستخدم أو كلمة المرور غلط. فاضل {n} محاولة.' },
+  'login.errNo2fa': { en: 'No 2FA session found.', ar: 'مفيش جلسة مصادقة ثنائية.' },
+  'login.errVerifyUnavailable': { en: 'Verification is unavailable right now. Try again.', ar: 'التحقق مش متاح دلوقتي. جرّب تاني.' },
+  'login.errVerifyExpired': { en: 'Verification expired. Please sign in again.', ar: 'التحقق انتهت صلاحيته. سجّل دخولك تاني.' },
+  'err.somethingWrong': { en: 'Something went wrong', ar: 'حصلت مشكلة' },
+  'err.updated': { en: 'Workspace Synchronization Updated', ar: 'تم تحديث مساحة العمل' },
+  'err.updatedHint': { en: 'A live update was deployed. Click Reload Space to refresh components smoothly.', ar: 'نزل تحديث جديد. اضغط "أعد تحميل المساحة" عشان المكونات تتحدّث بسلاسة.' },
+  'err.unexpected': { en: 'An unexpected runtime error occurred.', ar: 'حصل خطأ غير متوقع.' },
+  'sec.noMatch': { en: 'No security events matched your search query.', ar: 'مفيش أحداث أمان مطابقة للبحث.' },
+  'sec.allNormal': { en: 'All system logins, session verifications, and user activities are operating normally.', ar: 'كل عمليات الدخول والتحقق وأنشطة المستخدمين شغالة طبيعي.' },
+  'sec.remLockout': { en: 'Account cooldown was automatically applied. Ensure the user has not had credentials compromised.', ar: 'اتفعّل تهدئة للحساب تلقائيًا. اتأكد إن بيانات الدخول بتاعة المستخدم مش اتسرقت.' },
+  'sec.remTamper': { en: 'Browser storage tampering was blocked by cryptographic signature verification. No session was granted.', ar: 'اتمنع التلاعب بتخزين المتصفح عن طريق التحقق من التوقيع. ومسموحش بجلسة.' },
+  'sec.remFailedLogin': { en: 'Single password rejection. Monitored for subsequent attempts.', ar: 'كلمة مرور مرفوضة مرة واحدة. بنتابع المحاولات اللي بعدها.' },
+  'sec.remAccess': { en: 'Access was verified and logged for audit purposes.', ar: 'تم التحقق من الوصول وتسجيله للمراجعة.' },
+  'tfa.errInvalidCodeFallback': { en: 'Invalid 6-digit authenticator code. Please check your app.', ar: 'كود المصادقة السداسي غلط. راجع التطبيق.' },
+  'tfa.errBackupCode': { en: 'Invalid or already consumed backup code.', ar: 'كود الاحتياطي غلط أو اتستخدم قبل كده.' },
+  'sheet.scanningFile': { en: 'Scanning updated file...', ar: 'بنتفح الملف المحدّث...' },
+  'sheet.noRowsInFile': { en: 'No exercise rows detected in this file.', ar: 'مفيش صفوف تمارين اتكشفت في الملف ده.' },
+  'sheet.nothingChanged': { en: 'Nothing changed, so nothing was written.', ar: 'مفيش حاجة اتغيرت، فمفيش حاجة اتكتبت.' },
+  'sheet.missing': { en: 'Missing', ar: 'ناقص' },
+  'sheet.selectColumnFor': { en: '— Select sheet column for {l} —', ar: '— اختار عمود الشيت بتاع {l} —' },
+  'sheet.assignMissing': { en: 'Assign the missing column(s) below using the columns found in your uploaded sheet:', ar: 'اربط الأعمدة الناقصة من الأعمدة اللي اتلقت في الشيت اللي رفعته:' },
+  'sheet.optionalColumns': { en: 'Optional / Data Columns Not Yet Assigned (Assign if your sheet uses custom names)', ar: 'أعمدة اختيارية / بيانات مش مربوطة (اربطها لو الشيت بيستخدم أسماء مختلفة)' },
+  'sheet.targetedCurrent': { en: 'Targeted current active workout', ar: 'متوجّه لخطة التمرين النشطة الحالية' },
+  'dbcopy.lastRestore': { en: 'Last restore: {n} document(s) from {s}.', ar: 'آخر استرجاع: {n} مستند من {s}.' },
+  'dbcopy.restoreComplete': { en: 'Every document the snapshot covers was in it; nothing was created after it.', ar: 'كل مستندات النسخة كانت موجودة فيها، ومفيش حاجة اتضافت بعدها.' },
+  'dbcopy.restoreLeftBehind': { en: 'Left in place because they were not in the snapshot: {ids}.', ar: 'سايبينهم مكانهم لأنهم مش في النسخة: {ids}.' },
+  'motiv.a': { en: 'All sets crushed — great discipline!', ar: 'خلّصت كل المجموعات — التزام جامد!' },
+  'motiv.b': { en: 'Target locked in — strong finish!', ar: 'الهدف اتحقق — نهاية قوية!' },
+  'motiv.c': { en: 'Full set volume logged — keep pushing!', ar: 'كل المجموعات اتسجلت — كمّل كده!' },
+  'motiv.d': { en: 'Exercise complete — unstoppable momentum!', ar: 'التمرين خلص — استمرارية ملهاش وقفة!' },
+  'sound.chime': { en: 'Harmonic Chime', ar: 'نغمة هادية' },
+  'sound.bell': { en: 'Boxing Bell', ar: 'جرس ملاكمة' },
+  'sound.beep': { en: 'Digital Beep', ar: 'بيب رقمي' },
+  'sound.gong': { en: 'Zen Gong', ar: 'جونج هادي' },
+  'sound.fanfare': { en: 'Power Fanfare', ar: 'نفير حماسي' },
+  'sound.silent': { en: 'Silent (Visual/Vibrate)', ar: 'صامت (إضاءة/اهتزاز)' },
+  'fm.name.label': { en: 'Exercises Name', ar: 'اسم التمرين' },
+  'fm.name.hint': { en: 'Column containing movement names (and optional Day rows)', ar: 'العمود اللي فيه أسماء الحركات (وممكن صفوف الأيام)' },
+  'fm.sets.label': { en: 'Sets', ar: 'المجموعات' },
+  'fm.sets.hint': { en: 'Column with target set count (e.g. 3 or 4)', ar: 'العمود اللي فيه عدد المجموعات المستهدفة (مثال: 3 أو 4)' },
+  'fm.reps.label': { en: 'Reps', ar: 'التكرارات' },
+  'fm.reps.hint': { en: 'Column with target rep range (e.g. 8-12)', ar: 'العمود اللي فيه نطاق التكرارات (مثال: 8-12)' },
+  'fm.setsReps.label': { en: 'Sets × Reps', ar: 'المجموعات × التكرارات' },
+  'fm.setsReps.hint': { en: 'Combined column like "4 × 10"', ar: 'عمود مجمّع زي "4 × 10"' },
+  'fm.day.label': { en: 'Day Header', ar: 'عنوان اليوم' },
+  'fm.day.hint': { en: 'Separate Day column if days are not inline banners', ar: 'عمود يوم منفصل لو الأيام مش عناوين وسط الشيت' },
+  'fm.weight.label': { en: 'Weight', ar: 'الوزن' },
+  'fm.weight.hint': { en: 'Pre-filled or logged weights (kg/lbs)', ar: 'أوزان مكتوبة مسبقًا أو مسجّلة (كجم/رطل)' },
+  'fm.actualReps.label': { en: 'Actual Reps', ar: 'التكرارات الفعلية' },
+  'fm.actualReps.hint': { en: 'Logged actual reps performed', ar: 'التكرارات اللي اتعملت فعلاً واتسجلت' },
+  'fm.rpe.label': { en: 'RPE', ar: 'RPE' },
+  'fm.rpe.hint': { en: 'Target or logged RPE effort scale', ar: 'مقياس المجهود RPE المستهدف أو المسجّل' },
+  'fm.rir.label': { en: 'RIP / RIR', ar: 'RIP / RIR' },
+  'fm.rir.hint': { en: 'Reps in Reserve (RIR / RIP)', ar: 'تكرارات في الاحتياطي (RIR / RIP)' },
+  'fm.notes.label': { en: 'Notes', ar: 'ملاحظات' },
+  'fm.notes.hint': { en: 'Coaching cues, tempo, or rest instructions', ar: 'توجيهات المدرب أو التمبو أو تعليمات الراحة' },
+  'fm.video.label': { en: 'Video URL', ar: 'رابط الفيديو' },
+  'fm.video.hint': { en: 'Exercise demo link (YouTube, Vimeo, Drive, etc.)', ar: 'رابط شرح التمرين (يوتيوب، فيميو، درايف، إلخ)' },
 };
 
 export function readStoredLang(): Lang {
@@ -1047,6 +1159,48 @@ export function applyDocumentLang(lang: Lang) {
   if (typeof document === 'undefined') return;
   document.documentElement.lang = lang;
   document.documentElement.dir = isRtl(lang) ? 'rtl' : 'ltr';
+}
+
+/**
+ * Messages the copy endpoints answer with. They arrive as English strings from the server, so the
+ * panel maps the known ones to Arabic and shows anything unknown as it came.
+ */
+const SERVER_MESSAGE_AR: Record<string, string> = {
+  'A label is required': 'لازم تكتب اسم للهدف',
+  'A valid Supabase project URL is required': 'لازم رابط مشروع Supabase صحيح',
+  'A Supabase service_role key is required': 'لازم مفتاح service_role بتاع Supabase',
+  'A valid Firebase project id is required': 'لازم معرّف مشروع Firebase صحيح',
+  'A valid service account client email is required': 'لازم إيميل حساب الخدمة (service account) صحيح',
+  'The service account private key is required': 'لازم المفتاح الخاص بتاع حساب الخدمة',
+  'Unknown target kind': 'نوع الهدف غير معروف',
+  'Database unavailable': 'قاعدة البيانات مش متاحة دلوقتي',
+  'Copy targets are not configured (DB_COPY_KEY or SESSION_SECRET missing)': 'أهداف النسخ مش مظبوطة على السيرفر (DB_COPY_KEY أو SESSION_SECRET ناقص)',
+  'id is required': 'محتاج id',
+  'targetId is required': 'محتاج targetId',
+  'A valid runId is required': 'محتاج runId صحيح',
+  'A valid snapshotId is required': 'محتاج snapshotId صحيح',
+  'Target not found': 'الهدف مش موجود',
+  'Stored credentials could not be decrypted with the current key': 'بيانات الاعتماد المخزّنة مش بتتفك بالمفتاح الحالي',
+  'Run not found': 'التشغيل مش موجود',
+  'Run belongs to a different target': 'التشغيل ده تابع لهدف تاني',
+  'Run belongs to a different direction': 'التشغيل ده تابع لاتجاه تاني',
+  'Snapshot not found': 'النسخة مش موجودة',
+  'Snapshot not found or empty': 'النسخة مش موجودة أو فاضية',
+  'Taking a snapshot needs explicit confirmation: send confirm="take-snapshot".': 'أخد نسخة احتياطية محتاج تأكيد صريح: ابعت confirm="take-snapshot".',
+  'Deleting a snapshot needs explicit confirmation: send confirm="delete-snapshot".': 'حذف النسخة محتاج تأكيد صريح: ابعت confirm="delete-snapshot".',
+  'Restoring needs explicit confirmation: send confirm="restore-snapshot".': 'الاسترجاع محتاج تأكيد صريح: ابعت confirm="restore-snapshot".',
+  'Copying from the target into this database needs explicit confirmation for this run: send confirm="copy-into-current". A snapshot of the five tables is written first.': 'النسخ من الهدف للقاعدة دي محتاج تأكيد صريح للتشغيل ده: ابعت confirm="copy-into-current". وبتتاخد نسخة احتياطية للجداول الخمسة الأول.',
+};
+
+export function translateServerMessage(lang: Lang, message: string): string {
+  if (lang !== 'ar' || !message) return message;
+  const exact = SERVER_MESSAGE_AR[message];
+  if (exact) return exact;
+  const supabase = message.match(/^Supabase answered (\d+)(.*)$/);
+  if (supabase) return `Supabase رد بـ ${supabase[1]}${supabase[2]}`;
+  const failed = message.match(/^Request failed \((\d+)\)$/);
+  if (failed) return `الطلب فشل (${failed[1]})`;
+  return message;
 }
 
 export function translate(lang: Lang, key: string): string {

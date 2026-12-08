@@ -73,12 +73,12 @@ export class ErrorBoundary extends React.Component<Props, State> {
             </div>
             <div>
               <h2 className="text-lg font-bold font-serif text-white">
-                {isViteMismatch ? 'Workspace Synchronization Updated' : (this.props.fallbackTitle || 'Something went wrong')}
+                {isViteMismatch ? translate(readStoredLang(), 'err.updated') : (this.props.fallbackTitle || translate(readStoredLang(), 'err.somethingWrong'))}
               </h2>
               <p className="text-xs text-rose-300 font-mono mt-0.5">
                 {isViteMismatch 
-                  ? 'A live update was deployed. Click Reload Space to refresh components smoothly.' 
-                  : (this.state.error?.message || 'An unexpected runtime error occurred.')}
+                  ? translate(readStoredLang(), 'err.updatedHint')
+                  : (this.state.error?.message || translate(readStoredLang(), 'err.unexpected'))}
               </p>
             </div>
           </div>

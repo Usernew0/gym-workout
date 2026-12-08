@@ -203,7 +203,7 @@ export const AdminWorkoutManager: React.FC<AdminWorkoutManagerProps> = ({ userAc
 
   const handleImportFileForPlan = async (file: File, plan: WorkoutPlan) => {
     if (!worksheetDraft) return;
-    setWorksheetNotice('Scanning updated file...');
+    setWorksheetNotice(t('sheet.scanningFile'));
     try {
       const detected = await parseSheetFileAllSheets(file);
       const workoutTabs = detected.filter(s => s.suggestedRole === 'workout' && s.exercises.length > 0);
@@ -214,7 +214,7 @@ export const AdminWorkoutManager: React.FC<AdminWorkoutManagerProps> = ({ userAc
         detected.find(s => s.exercises.length > 0);
 
       if (!bestTab || bestTab.exercises.length === 0) {
-        setWorksheetNotice('No exercise rows detected in this file.');
+        setWorksheetNotice(t('sheet.noRowsInFile'));
         return;
       }
 
@@ -371,7 +371,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
         // Rows were added or removed, so the list is written whole.
         await saveWorkoutPlanDoc(merged);
       } else if (Object.keys(scalars).length === 0 && Object.keys(exerciseChanges).length === 0) {
-        setWorksheetNotice('Nothing changed, so nothing was written.');
+        setWorksheetNotice(t('sheet.nothingChanged'));
         setEditingPlanId(null);
         setWorksheetDraft(null);
         return;

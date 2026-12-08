@@ -82,22 +82,17 @@ const weekKey = (weekIdx: number) => `w${weekIdx + 1}`;
 const SESSION_NOTE_KEY_PREFIX = '__session_note__';
 const WATER_DAILY_GOAL = 8;
 const WATER_REMINDER_PRESETS = [5, 10, 15, 30, 45, 60, 90] as const;
-const EXERCISE_MOTIVATIONS = [
-  'All sets crushed — great discipline!',
-  'Target locked in — strong finish!',
-  'Full set volume logged — keep pushing!',
-  'Exercise complete — unstoppable momentum!',
-];
+const EXERCISE_MOTIVATIONS = ['motiv.a', 'motiv.b', 'motiv.c', 'motiv.d'];
 
 type RestSoundType = 'chime' | 'bell' | 'beep' | 'gong' | 'fanfare' | 'silent';
 
-const REST_SOUND_OPTIONS: { id: RestSoundType; label: string }[] = [
-  { id: 'chime', label: 'Harmonic Chime' },
-  { id: 'bell', label: 'Boxing Bell' },
-  { id: 'beep', label: 'Digital Beep' },
-  { id: 'gong', label: 'Zen Gong' },
-  { id: 'fanfare', label: 'Power Fanfare' },
-  { id: 'silent', label: 'Silent (Visual/Vibrate)' },
+const REST_SOUND_OPTIONS: { id: RestSoundType; labelKey: string }[] = [
+  { id: 'chime', labelKey: 'sound.chime' },
+  { id: 'bell', labelKey: 'sound.bell' },
+  { id: 'beep', labelKey: 'sound.beep' },
+  { id: 'gong', labelKey: 'sound.gong' },
+  { id: 'fanfare', labelKey: 'sound.fanfare' },
+  { id: 'silent', labelKey: 'sound.silent' },
 ];
 
 interface ActiveRestTimerState {
@@ -1590,7 +1585,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     if (celebrationClearTimerRef.current) {
       clearTimeout(celebrationClearTimerRef.current);
     }
-    const phrase = EXERCISE_MOTIVATIONS[Math.floor(Math.random() * EXERCISE_MOTIVATIONS.length)];
+    const phrase = t(EXERCISE_MOTIVATIONS[Math.floor(Math.random() * EXERCISE_MOTIVATIONS.length)]);
     setJustCompletedExKey(dKey);
     setJustCompletedMotivation(phrase);
     try {
@@ -5730,7 +5725,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   className="h-11 sm:h-7 bg-neutral-950 border border-white/15 focus:border-amber-500/70 rounded-lg px-2 text-xs text-neutral-200 outline-none cursor-pointer"
                 >
                   {REST_SOUND_OPTIONS.map(opt => (
-                    <option key={opt.id} value={opt.id}>{opt.label}</option>
+                    <option key={opt.id} value={opt.id}>{t(opt.labelKey)}</option>
                   ))}
                 </select>
                 <button

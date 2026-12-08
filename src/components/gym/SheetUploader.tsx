@@ -190,18 +190,18 @@ function buildColumnRoleOptions(maxWeeks: number): Array<{ value: ManualColumnMa
   return [...BASE_COLUMN_ROLE_OPTIONS, ...weekOpts];
 }
 
-const FIELD_META: Record<AssignableColumnKey | 'setsReps', { label: string; role: ManualColumnMappingRole; hint: string }> = {
-  name: { label: 'Exercises Name', role: 'name', hint: 'Column containing movement names (and optional Day rows)' },
-  sets: { label: 'Sets', role: 'sets', hint: 'Column with target set count (e.g. 3 or 4)' },
-  reps: { label: 'Reps', role: 'reps', hint: 'Column with target rep range (e.g. 8-12)' },
-  setsReps: { label: 'Sets × Reps', role: 'setsReps', hint: 'Combined column like "4 × 10"' },
-  day: { label: 'Day Header', role: 'day', hint: 'Separate Day column if days are not inline banners' },
-  weight: { label: 'Weight', role: 'weight', hint: 'Pre-filled or logged weights (kg/lbs)' },
-  actual_reps: { label: 'Actual Reps', role: 'actual_reps', hint: 'Logged actual reps performed' },
-  rpe: { label: 'RPE', role: 'rpe', hint: 'Target or logged RPE effort scale' },
-  rir: { label: 'RIP / RIR', role: 'rir', hint: 'Reps in Reserve (RIR / RIP)' },
-  notes: { label: 'Notes', role: 'notes', hint: 'Coaching cues, tempo, or rest instructions' },
-  video: { label: 'Video URL', role: 'video', hint: 'Exercise demo link (YouTube, Vimeo, Drive, etc.)' },
+const FIELD_META: Record<AssignableColumnKey | 'setsReps', { labelKey: string; role: ManualColumnMappingRole; hintKey: string }> = {
+  name: { labelKey: 'fm.name.label', role: 'name', hintKey: 'fm.name.hint' },
+  sets: { labelKey: 'fm.sets.label', role: 'sets', hintKey: 'fm.sets.hint' },
+  reps: { labelKey: 'fm.reps.label', role: 'reps', hintKey: 'fm.reps.hint' },
+  setsReps: { labelKey: 'fm.setsReps.label', role: 'setsReps', hintKey: 'fm.setsReps.hint' },
+  day: { labelKey: 'fm.day.label', role: 'day', hintKey: 'fm.day.hint' },
+  weight: { labelKey: 'fm.weight.label', role: 'weight', hintKey: 'fm.weight.hint' },
+  actual_reps: { labelKey: 'fm.actualReps.label', role: 'actual_reps', hintKey: 'fm.actualReps.hint' },
+  rpe: { labelKey: 'fm.rpe.label', role: 'rpe', hintKey: 'fm.rpe.hint' },
+  rir: { labelKey: 'fm.rir.label', role: 'rir', hintKey: 'fm.rir.hint' },
+  notes: { labelKey: 'fm.notes.label', role: 'notes', hintKey: 'fm.notes.hint' },
+  video: { labelKey: 'fm.video.label', role: 'video', hintKey: 'fm.video.hint' },
 };
 
 const ACCEPTED = '.xlsx,.xls,.csv,.tsv,.txt,.pdf';
@@ -347,7 +347,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
     if (nextMode === 'update_current') {
       const target = currentWorkoutPlan;
       if (target) {
-        selectTargetPlanToUpdate(target.id, 'Targeted current active workout');
+        selectTargetPlanToUpdate(target.id, t('sheet.targetedCurrent'));
       }
       return;
     }
@@ -1800,7 +1800,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
             <div className="rounded-xl border border-amber-500/30 bg-black/40 p-3 space-y-2.5">
               <div className="text-[11px] font-semibold text-amber-200 flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                Assign the missing column(s) below using the columns found in your uploaded sheet:
+                {t('sheet.assignMissing')}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 {activeSheet.missingRequiredColumns.map((missingKey) => {
@@ -1811,7 +1811,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                   return (
                     <label key={missingKey} className="flex flex-col gap-1">
                       <span className="text-[11px] font-bold text-amber-100">
-                        Missing: {meta.label} *
+                        {t('sheet.missing')}: {t(meta.labelKey)} *
                       </span>
                       <select
                         value={assignedCol ? String(assignedCol.colIdx) : ''}
@@ -1822,7 +1822,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                         }}
                         className="bg-neutral-950 border border-amber-500/40 focus:border-amber-400 rounded-xl px-2.5 py-2 text-xs text-white outline-none"
                       >
-                        <option value="">— Select sheet column for {meta.label} —</option>
+                        <option value="">{t('sheet.selectColumnFor').replace('{l}', t(meta.labelKey))}</option>
                         {activeSheet.detectedColumns.map((col) => (
                           <option key={col.colIdx} value={String(col.colIdx)}>
                             Col {col.columnLetter}: {col.headerName}
@@ -1830,7 +1830,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                           </option>
                         ))}
                       </select>
-                      <span className="text-[10px] text-neutral-400">{meta.hint}</span>
+                      <span className="text-[10px] text-neutral-400">{t(meta.hintKey)}</span>
                     </label>
                   );
                 })}
@@ -1870,7 +1870,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
               {activeSheet.missingOptionalColumns.length > 0 && (
                 <div className="space-y-1.5">
                   <div className="text-[10px] uppercase tracking-wider font-bold text-neutral-400">
-                    Optional / Data Columns Not Yet Assigned (Assign if your sheet uses custom names)
+                    {t('sheet.optionalColumns')}
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                     {activeSheet.missingOptionalColumns.map((optKey) => {
@@ -1878,7 +1878,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                       const currentCol = activeSheet.detectedColumns.find(c => c.assignedRole === meta.role);
                       return (
                         <div key={optKey} className="flex items-center justify-between gap-2 rounded-lg bg-neutral-900/70 border border-white/10 px-2.5 py-1.5">
-                          <span className="text-[11px] font-semibold text-neutral-300 shrink-0">{meta.label}</span>
+                          <span className="text-[11px] font-semibold text-neutral-300 shrink-0">{t(meta.labelKey)}</span>
                           <select
                             value={currentCol ? String(currentCol.colIdx) : ''}
                             onChange={(e) => {
@@ -2335,7 +2335,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                             type="button"
                             onClick={() => removeRow(idx)}
                             className="p-1.5 text-neutral-500 hover:text-red-400 rounded-lg hover:bg-red-500/10 cursor-pointer"
-                            title="Remove"
+                            title={t('sheet.removeRow')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

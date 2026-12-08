@@ -7,6 +7,7 @@ import { apiLogin, apiRequestPasswordReset, apiVerify2FA, LoginResponse } from '
 import { logActivity } from '../lib/syncService';
 import { TwoFactorAuthStep } from './TwoFactorAuthStep';
 import { useLang } from '../lib/lang';
+import { translateServerMessage } from '../lib/i18n';
 
 interface LoginProps {
   onLoginSuccess: (username: string, session: LoginResponse) => void;
@@ -123,7 +124,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
   const handleForgotRequest = async () => {
     const target = (forgotUsername.trim() || username.trim()).trim();
     if (!target) {
-      setForgotError('Enter your username.');
+      setForgotError(t('login.errEnterUsername'));
       return;
     }
     setForgotSending(true);
@@ -131,7 +132,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
     const res = await apiRequestPasswordReset(target);
     setForgotSending(false);
     if (res.success) setForgotSent(true);
-    else setForgotError(res.error || 'Could not send the request. Try again.');
+    else setForgotError(translateServerMessage(lang, res.error || t('login.errSendRequest')));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -139,15 +140,15 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
     setError(null);
 
     if (Date.now() < lockoutUntil) {
-      setError(`Too many failed attempts. Please wait ${lockoutRemaining}s before trying again.`);
+      setError(t('login.errLockedShort').replace('{s}', String(lockoutRemaining)));
       return;
     }
     if (!username.trim()) {
-      setError('Please enter your username');
+      setError(t('login.errUsernameRequired'));
       return;
     }
     if (!password) {
-      setError('Please enter your password');
+      setError(t('login.errPasswordRequired'));
       return;
     }
 
@@ -185,16 +186,16 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
 
     // Server or network problem (not a wrong password): do not count it as a failed attempt.
     if (res.status !== 401 && res.status !== 400) {
-      setError(res.error || 'Sign in is unavailable right now. Try again.');
+      setError(translateServerMessage(lang, res.error || t('login.errUnavailable')));
       setIsSubmitting(false);
       return;
     }
 
     const locked = registerFailure(username.trim(), 'security_failed_login', 'Failed login password attempt', clientIp, unusualTime.label);
     if (locked) {
-      setError(`Too many failed login attempts. Please wait ${configuredLockoutSeconds} seconds.`);
+      setError(t('login.errLockedLong').replace('{s}', String(configuredLockoutSeconds)));
     } else {
-      setError(`Incorrect username or password. (${Math.max(0, configuredMaxAttempts - (failedAttempts + 1))} attempts remaining)`);
+      setError(t('login.errBadCredentials').replace('{n}', String(Math.max(0, configuredMaxAttempts - (failedAttempts + 1)))));
     }
     setIsSubmitting(false);
   };
@@ -203,7 +204,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
     code: string,
     kind: 'totp' | 'backup'
   ): Promise<{ success: boolean; message?: string }> => {
-    if (!pending2FA) return { success: false, message: 'No 2FA session found.' };
+    if (!pending2FA) return { success: false, message: t('login.errNo2fa') };
     const clientIp = await getClientIp();
     const unusualTime = isUnusualAccessHour();
 
@@ -224,11 +225,11 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
     }
 
     if (res.status !== 401 && res.status !== 400) {
-      return { success: false, message: res.error || 'Verification is unavailable right now. Try again.' };
+      return { success: false, message: translateServerMessage(lang, res.error || t('login.errVerifyUnavailable')) };
     }
     if (/expired|sign in again/i.test(res.error || '')) {
       setPending2FA(null);
-      setError('Verification expired. Please sign in again.');
+      setError(t('login.errVerifyExpired'));
       return { success: false, message: res.error };
     }
 

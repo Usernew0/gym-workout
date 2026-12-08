@@ -635,7 +635,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
             <ShieldCheck className="w-8 h-8 text-emerald-400 mx-auto" />
             <h4 className="text-sm font-semibold text-white">{t('sec.noIncidents')}</h4>
             <p className="text-xs text-neutral-400 font-mono max-w-md mx-auto">
-              {searchQuery ? 'No security events matched your search query.' : 'All system logins, session verifications, and user activities are operating normally.'}
+              {searchQuery ? t('sec.noMatch') : t('sec.allNormal')}
             </p>
           </div>
         ) : (
@@ -744,12 +744,12 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                           <div className="pt-1 text-[11px] text-neutral-400">
                             <strong>{t('sec.remediation')}</strong> {
                               event.category === 'lockout'
-                                ? 'Account cooldown was automatically applied. Ensure the user has not had credentials compromised.'
+                                ? t('sec.remLockout')
                                 : event.category === 'tamper'
-                                ? 'Browser storage tampering was blocked by cryptographic signature verification. No session was granted.'
+                                ? t('sec.remTamper')
                                 : event.category === 'failed_login'
-                                ? 'Single password rejection. Monitored for subsequent attempts.'
-                                : 'Access was verified and logged for audit purposes.'
+                                ? t('sec.remFailedLogin')
+                                : t('sec.remAccess')
                             }
                           </div>
                         </div>

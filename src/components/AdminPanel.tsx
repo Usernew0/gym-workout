@@ -2379,7 +2379,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               type="button"
               onClick={() => setToast(null)}
               className="p-1 rounded-lg hover:bg-white/10 text-neutral-300 hover:text-white cursor-pointer"
-              title="Dismiss notification"
+              title={t('adm.dismiss')}
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -2499,7 +2499,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               onClick={handleSyncAllSupabaseData}
               disabled={isSyncingAllData || isSyncing}
               className="px-3 py-2 rounded-xl border border-teal-500/30 bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 hover:text-teal-100 transition-all duration-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50"
-              title="Sync All Data & Sections to Database"
+              title={t('adm.syncAllTip')}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSyncingAllData || isSyncing ? 'animate-spin text-teal-300' : 'text-teal-400'}`} />
               <span className="hidden sm:inline">
@@ -2510,7 +2510,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <button
               onClick={() => setShowSqlSetupModal(true)}
               className="px-3 py-2 rounded-xl border border-indigo-500/40 bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 hover:text-white transition-all duration-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
-              title="View full Supabase SQL Schema Setup Script"
+              title={t('adm.viewSqlTip')}
             >
               <Code className="w-3.5 h-3.5 text-indigo-300" />
               <span>{t('admin.fixDb')}</span>
@@ -2560,7 +2560,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <button
                   onClick={() => setSyncDataSummary(null)}
                   className="p-1 hover:bg-teal-500/20 rounded-md transition-all cursor-pointer text-neutral-400 hover:text-white shrink-0"
-                  title="Close notification"
+                  title={t('adm.closeNotif')}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -2814,7 +2814,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         type="text"
                         value={editingUsername}
                         onChange={(e) => setEditingUsername(e.target.value)}
-                        placeholder="Login username"
+                        placeholder={t('adm.phLoginUsername')}
                         className="w-full bg-neutral-950/80 border border-white/10 rounded-xl px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-indigo-500/60"
                         required
                       />
@@ -2825,7 +2825,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         type="text"
                         value={editingDisplayName}
                         onChange={(e) => setEditingDisplayName(e.target.value)}
-                        placeholder="Full name"
+                        placeholder={t('adm.phFullName')}
                         className="w-full bg-neutral-950/80 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500/60"
                       />
                     </div>
@@ -2836,7 +2836,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           type={showEditUserPassword ? "text" : "password"}
                           value={editingPassword}
                           onChange={(e) => setEditingPassword(e.target.value)}
-                          placeholder="Leave blank to keep current"
+                          placeholder={t('adm.phKeepCurrent')}
                           className="w-full bg-neutral-950/80 border border-white/10 rounded-xl px-3 py-2 pr-9 text-sm text-white focus:outline-none focus:border-indigo-500/60"
                         />
                         <button
@@ -2869,7 +2869,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         type="text"
                         value={editingUserTelegram}
                         onChange={(e) => setEditingUserTelegram(e.target.value)}
-                        placeholder="@username"
+                        placeholder={t('adm.phAtUsername')}
                         className="w-full bg-neutral-950/80 border border-white/10 rounded-xl px-3 py-2 text-sm text-sky-300 font-mono focus:outline-none focus:border-indigo-500/60"
                       />
                     </div>
@@ -2985,7 +2985,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onClick={handleSyncAllUsers}
                     disabled={isSyncing}
                     className="text-[11px] text-sky-400 hover:text-sky-300 font-mono flex items-center gap-1.5 bg-sky-500/10 px-2.5 py-1 rounded-lg border border-sky-500/20 transition-all cursor-pointer disabled:opacity-50"
-                    title="Sync and push all user accounts to Firestore & Supabase"
+                    title={t('adm.syncAccountsTip')}
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
                     <span>{t('usr.syncAllUsers')}</span>
@@ -3124,7 +3124,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   type="button"
                                   onClick={() => handleOpen2FAModalForUser(user)}
                                   className="inline-flex items-center gap-1 text-[10px] font-mono bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 px-2 py-0.5 rounded-full hover:bg-emerald-500/25 transition-colors cursor-pointer"
-                                  title="2FA Protected - Click to manage"
+                                  title={t('adm.tfaTip')}
                                 >
                                   <ShieldCheck className="w-3 h-3 text-emerald-400" />
                                   <span>{t('admin.creds.twoFaActive')}</span>
@@ -3176,14 +3176,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               setUserErrorMsg(null);
                             }}
                             className="p-1.5 rounded-lg border border-white/10 hover:bg-white/5 text-neutral-400 hover:text-white transition-all cursor-pointer"
-                            title="Edit Account Details"
+                            title={t('adm.editAccountTip')}
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
                           <button
                             onClick={() => setUserToDelete(user)}
                             className="p-1.5 rounded-lg border border-rose-900/10 hover:bg-rose-950/20 text-neutral-500 hover:text-rose-400 transition-all cursor-pointer"
-                            title="Delete Account"
+                            title={t('adm.deleteAccountTip')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -3522,7 +3522,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             {hasCustomFavicon ? (
                               <img 
                                 src={faviconDoc.favicon} 
-                                alt="Favicon" 
+                                alt={t('adm.faviconAlt')} 
                                 className="w-3.5 h-3.5 rounded object-contain"
                                 referrerPolicy="no-referrer"
                               />
@@ -3832,7 +3832,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                     {/* Toolbar Actions */}
                     <div className="flex items-center gap-2 flex-wrap">
-                      <label className="flex items-center gap-2 bg-neutral-900 px-3 py-1.5 rounded-xl border border-white/10 cursor-pointer" title="Disabled by default for strict security: when enabled, automatically grants bot access to Telegram handles entered in member profiles">
+                      <label className="flex items-center gap-2 bg-neutral-900 px-3 py-1.5 rounded-xl border border-white/10 cursor-pointer" title={t('adm.tgAutoGrantTip')}>
                         <input
                           type="checkbox"
                           checked={telegramConfig.autoSyncProfiles === true}
@@ -3849,7 +3849,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onClick={handleReleaseWebhookAndPull}
                         disabled={isRefreshingSenders || !telegramConfig.botToken.trim()}
                         className="px-3 py-1.5 bg-neutral-900 hover:bg-neutral-800 border border-white/10 text-neutral-300 hover:text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-                        title="Deletes active Telegram webhook lock and pulls unread messages"
+                        title={t('adm.tgWebhookResetTip')}
                       >
                         <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${isRefreshingSenders ? 'animate-spin' : ''}`} />
                         <span>{t('admin.tg.unlockPull')}</span>
@@ -3860,7 +3860,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onClick={handleAutoResolveChatIds}
                         disabled={isResolvingChatIds || !telegramConfig.botToken.trim()}
                         className="px-3.5 py-1.5 bg-gradient-to-r from-purple-600 to-sky-600 hover:from-purple-500 hover:to-sky-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 shadow-md shadow-purple-500/20"
-                        title="Inspect Telegram updates to auto-detect numeric Chat IDs for every username"
+                        title={t('adm.tgInspectTip')}
                       >
                         {isResolvingChatIds ? (
                           <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -4078,7 +4078,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 }
                               }}
                               className="px-2.5 py-1 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 rounded-lg text-[10px] font-semibold transition-all cursor-pointer"
-                              title="Manually verify and grant access without waiting for /confirm"
+                              title={t('adm.tgVerifyTip')}
                             >
                               {t('usr.verifyAccess')}
                             </button>
@@ -4166,7 +4166,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onClick={handleRefreshDetectedSenders}
                         disabled={isRefreshingSenders || !telegramConfig.botToken.trim()}
                         className="px-3 py-1.5 bg-neutral-900 hover:bg-neutral-800 border border-white/10 text-neutral-300 hover:text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-                        title="Fetch latest updates and unread messages"
+                        title={t('adm.tgFetchTip')}
                       >
                         <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${isRefreshingSenders ? 'animate-spin' : ''}`} />
                         <span>{t('admin.tg.refreshMessages')}</span>
@@ -4177,7 +4177,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           type="button"
                           onClick={handleClearDetectedSenders}
                           className="px-2.5 py-1.5 bg-neutral-900 hover:bg-neutral-800 border border-white/10 text-neutral-400 hover:text-rose-400 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer"
-                          title="Clear message history"
+                          title={t('adm.tgClearTip')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           <span>{t('admin.tg.clearLog')}</span>
@@ -4260,7 +4260,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   type="button"
                                   onClick={() => handleCopyChatId(sender.chatId)}
                                   className="text-neutral-400 hover:text-white transition-colors cursor-pointer ml-0.5"
-                                  title="Copy numeric Chat ID"
+                                  title={t('adm.copyChatIdTip')}
                                 >
                                   {isCopied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                                 </button>
@@ -4297,12 +4297,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               onChange={(e) => setSelectedLinkTargets(prev => ({ ...prev, [sender.chatId]: e.target.value }))}
                               className="bg-neutral-900 border border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500/60 font-mono"
                             >
-                              <optgroup label="Whitelist Handles">
+                              <optgroup label={t('adm.whitelistHandles')}>
                                 {activeCombinedWhitelist.map(u => (
                                   <option key={`wh-tgt-${u}`} value={u}>{u}</option>
                                 ))}
                               </optgroup>
-                              <optgroup label="App User Accounts">
+                              <optgroup label={t('adm.appAccounts')}>
                                 {userAccounts.map(acc => (
                                   <option key={`acc-tgt-${acc.id}`} value={`account:${acc.username}`}>
                                     {acc.username} {acc.telegramUsername ? `(${acc.telegramUsername})` : ''}
@@ -4319,7 +4319,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               disabled={isLinking}
                               onClick={() => handleQuickLinkSender(sender)}
                               className="px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-sky-600 hover:from-emerald-500 hover:to-sky-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 shadow-md shadow-emerald-500/15 shrink-0"
-                              title="Instantly link and verify this Telegram Chat ID to the selected account"
+                              title={t('adm.linkChatIdTip')}
                             >
                               {isLinking ? (
                                 <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -4460,7 +4460,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         disabled={isSyncingCommands || !telegramConfig.botToken}
                         onClick={handleSyncBotCommands}
                         className="px-3 py-1.5 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 shrink-0"
-                        title="Register slash commands menu (setMyCommands) and process pending messages"
+                        title={t('adm.tgCommandsTip')}
                       >
                         {isSyncingCommands ? (
                           <div className="w-3 h-3 border-2 border-sky-300/30 border-t-sky-300 rounded-full animate-spin" />
@@ -4579,7 +4579,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 disabled={isDiagnosingTelegram || !telegramConfig.botToken.trim()}
                 onClick={() => handleRunDiagnostics()}
                 className="px-4 py-2.5 bg-gradient-to-r from-sky-600 via-indigo-600 to-purple-600 hover:from-sky-500 hover:to-purple-500 text-white rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50 shadow-md shadow-sky-500/20"
-                title="Sends a test diagnostic message and audits Bot API connection, latency, and keys"
+                title={t('adm.tgDiagTip')}
               >
                 {isDiagnosingTelegram ? (
                   <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -4594,7 +4594,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 disabled={isTestingTelegram || !telegramConfig.botToken.trim()}
                 onClick={handleTestTelegramConnection}
                 className="px-4 py-2.5 bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-white rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
-                title="Dispatches a test alert to all confirmed user chat IDs simultaneously"
+                title={t('adm.tgAlertAllTip')}
               >
                 {isTestingTelegram ? (
                   <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -4609,7 +4609,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 disabled={isResolvingChatIds || !telegramConfig.botToken.trim()}
                 onClick={handleAutoResolveChatIds}
                 className="px-4 py-2.5 bg-purple-950/60 hover:bg-purple-900/60 border border-purple-500/30 text-purple-200 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
-                title="Auto-detects Chat IDs for all whitelisted usernames from Telegram bot updates"
+                title={t('adm.tgAutoDetectTip')}
               >
                 {isResolvingChatIds ? (
                   <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -5130,7 +5130,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 onClick={() => refreshTableDiagnostics()}
                 disabled={isCheckingTables}
                 className="p-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs text-neutral-300 transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
-                title="Re-check table status"
+                title={t('adm.recheckTablesTip')}
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isCheckingTables ? 'animate-spin text-sky-400' : ''}`} />
                 <span className="hidden sm:inline">{t('admin.db.checkTables')}</span>
@@ -5218,7 +5218,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <button
                               onClick={() => setShowSqlSetupModal(true)}
                               className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-rose-600/80 hover:bg-rose-500 text-white border border-rose-400/40 shadow-sm transition-all cursor-pointer flex items-center gap-1"
-                              title="Fix missing table schema"
+                              title={t('adm.fixSchemaTip')}
                             >
                               <Wrench className="w-3 h-3" /> Fix
                             </button>
@@ -5232,7 +5232,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <button
                               onClick={() => setShowSqlSetupModal(true)}
                               className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-amber-600/80 hover:bg-amber-500 text-white border border-amber-400/40 shadow-sm transition-all cursor-pointer flex items-center gap-1"
-                              title="Fix database error"
+                              title={t('adm.fixDbErrorTip')}
                             >
                               <Wrench className="w-3 h-3" /> Fix
                             </button>
@@ -5262,7 +5262,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onClick={handleAutoFixDatabase}
                     disabled={isFixingDb}
                     className="px-3.5 py-1.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-semibold rounded-xl shadow transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
-                    title="Run automatic schema repair and sync routine"
+                    title={t('adm.repairRunTip')}
                   >
                     <Wrench className={`w-3.5 h-3.5 ${isFixingDb ? 'animate-spin' : ''}`} />
                     <span>{isFixingDb ? t('admin.db.repairing') : t('admin.db.fixDb')}</span>
@@ -5306,10 +5306,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 onClick={() => refreshDbStatus()}
                 disabled={isCheckingDb}
                 className="p-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs text-neutral-300 transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
-                title="Ping connection health"
+                title={t('adm.pingTip')}
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isCheckingDb ? 'animate-spin text-indigo-400' : ''}`} />
-                <span className="hidden sm:inline">Ping</span>
+                <span className="hidden sm:inline">{t('adm.ping')}</span>
               </button>
             </div>
 
@@ -5373,7 +5373,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onClick={() => handleBulkSyncTables('firestore_to_supabase')}
                     disabled={isSyncingAllData || !canUseSupabase}
                     className="px-3 py-1.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-medium text-[11px] rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shadow disabled:opacity-40"
-                    title="Sync all Firestore collections to Supabase"
+                    title={t('adm.syncFsToSbTip')}
                   >
                     <Upload className={`w-3.5 h-3.5 ${bulkSyncDirection === 'to_supabase' ? 'animate-spin' : ''}`} />
                     <span>{t('sync.syncAllSupa')}</span>
@@ -5383,7 +5383,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onClick={() => handleBulkSyncTables('supabase_to_firestore')}
                     disabled={isSyncingAllData || !canUseSupabase}
                     className="px-3 py-1.5 bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-medium text-[11px] rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shadow disabled:opacity-40"
-                    title="Sync all Supabase tables to Firestore"
+                    title={t('adm.syncSbToFsTip')}
                   >
                     <Download className={`w-3.5 h-3.5 ${bulkSyncDirection === 'to_firestore' ? 'animate-spin' : ''}`} />
                     <span>{t('sync.syncAllFs')}</span>
@@ -5500,7 +5500,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <button 
                       onClick={() => setSyncDataSummary(null)}
                       className="p-1 hover:bg-teal-500/20 rounded-md transition-all cursor-pointer text-neutral-400 hover:text-white shrink-0"
-                      title="Dismiss summary"
+                      title={t('adm.dismissSummary')}
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -5571,15 +5571,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <button
                         onClick={handleDownloadReport}
                         className="px-2 py-1 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 rounded-lg text-[10px] font-semibold text-emerald-200 transition-all cursor-pointer flex items-center gap-1 shadow-sm"
-                        title="Download report TXT file"
+                        title={t('adm.downloadTxtTip')}
                       >
                         <Download className="w-3 h-3 text-emerald-300" />
-                        <span>Report .TXT</span>
+                        <span>{t('adm.reportTxt')}</span>
                       </button>
                       <button 
                         onClick={() => setMigrationResult(null)}
                         className="p-1 hover:bg-emerald-500/20 rounded-md transition-all cursor-pointer text-neutral-400 hover:text-white"
-                        title="Dismiss summary"
+                        title={t('adm.dismissSummary')}
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -5649,7 +5649,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <button
                   onClick={handleCopyErrors}
                   className="px-3 py-2 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 rounded-xl text-xs font-semibold text-rose-300 transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
-                  title="Copy error details to clipboard"
+                  title={t('adm.copyErrorsTip')}
                 >
                   {copiedErrors ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-rose-400" />}
                   <span>{copiedErrors ? 'Copied!' : 'Copy Errors'}</span>
@@ -5660,10 +5660,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <button
                   onClick={handleDownloadTestReport}
                   className="px-3.5 py-2 bg-neutral-800 hover:bg-neutral-700 border border-white/10 rounded-xl text-xs font-semibold text-neutral-200 transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
-                  title="Download complete test report as TXT"
+                  title={t('adm.downloadReportTip')}
                 >
                   <Download className="w-3.5 h-3.5 text-purple-400" />
-                  <span>Report .TXT</span>
+                  <span>{t('adm.reportTxt')}</span>
                 </button>
               )}
 
@@ -5979,7 +5979,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           className="flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-4 py-3 rounded-full shadow-2xl border border-white/20 backdrop-blur-xl cursor-pointer text-xs font-bold"
         >
           <Compass className="w-4 h-4 text-white" />
-          <span>Sections</span>
+          <span>{t('adm.sections')}</span>
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
         </motion.button>
       </div>

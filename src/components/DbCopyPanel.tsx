@@ -1,4 +1,5 @@
 import { useLang } from '../lib/lang';
+import { translateServerMessage } from '../lib/i18n';
 import React, { useCallback, useEffect, useState } from 'react';
 import { authFetch } from '../lib/authClient';
 
@@ -33,7 +34,8 @@ const emptySupabase = { projectUrl: '', serviceRoleKey: '' };
 const emptyFirebase = { projectId: '', clientEmail: '', privateKey: '' };
 
 export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const trErr = (message: string) => translateServerMessage(lang, message);
   const [targets, setTargets] = useState<TargetView[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -65,7 +67,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
     });
     const json = await res.json().catch(() => null);
     if (!res.ok || !json?.success) {
-      throw new Error(json?.error || `Request failed (${res.status})`);
+      throw new Error(trErr(json?.error || `Request failed (${res.status})`));
     }
     return json;
   }, []);
@@ -77,7 +79,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       setTargets(Array.isArray(json.targets) ? json.targets : []);
       setError(null);
     } catch (err: any) {
-      setError(String(err?.message || err));
+      setError(trErr(String(err?.message || err)));
     } finally {
       setLoading(false);
     }
@@ -99,7 +101,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       showToast('success', t('dbcopy.toastSaved'));
       await refresh();
     } catch (err: any) {
-      setError(String(err?.message || err));
+      setError(trErr(String(err?.message || err)));
     } finally {
       setSaving(false);
     }
@@ -137,7 +139,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       const json = await call('dbcopy-dry-run', target ? { targetId: target.id } : {});
       setDryRun(json);
     } catch (err: any) {
-      setError(String(err?.message || err));
+      setError(trErr(String(err?.message || err)));
     } finally {
       setDryRunning(null);
     }
@@ -188,7 +190,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       showToast('success', direction === 'to_target' ? t('dbcopy.toastCopyTarget') : t('dbcopy.toastCopyHere'));
       await refresh();
     } catch (err: any) {
-      setError(String(err?.message || err));
+      setError(trErr(String(err?.message || err)));
     } finally {
       setCopying(null);
     }
@@ -223,7 +225,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       showToast('success', `Snapshot ${json.snapshotId} taken: ${json.documents} documents, kept ${json.ttlDays} days.`);
       await refreshOps();
     } catch (err: any) {
-      showToast('error', String(err?.message || err));
+      showToast('error', trErr(String(err?.message || err)));
     } finally {
       setTakingSnapshot(false);
     }
@@ -236,7 +238,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       showToast('success', `Deleted ${json.runsDeleted} run(s) and ${json.snapshotsDeleted} expired snapshot document(s).`);
       await refreshOps();
     } catch (err: any) {
-      showToast('error', String(err?.message || err));
+      showToast('error', trErr(String(err?.message || err)));
     } finally {
       setCleaning(false);
     }
@@ -248,7 +250,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       await call('dbcopy-run-delete', { runId });
       await refreshOps();
     } catch (err: any) {
-      showToast('error', String(err?.message || err));
+      showToast('error', trErr(String(err?.message || err)));
     }
   };
 
@@ -259,7 +261,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       showToast('success', `Deleted snapshot ${snapshotId} (${json.deleted} stored document(s)).`);
       await refreshOps();
     } catch (err: any) {
-      showToast('error', String(err?.message || err));
+      showToast('error', trErr(String(err?.message || err)));
     }
   };
 
@@ -294,7 +296,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       }
       await refreshOps();
     } catch (err: any) {
-      showToast('error', String(err?.message || err));
+      showToast('error', trErr(String(err?.message || err)));
     } finally {
       setRestoring(null);
     }
@@ -307,7 +309,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       showToast('success', t('dbcopy.toastTargetDeleted'));
       await refresh();
     } catch (err: any) {
-      showToast('error', String(err?.message || err));
+      showToast('error', trErr(String(err?.message || err)));
     }
   };
 
@@ -536,7 +538,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
           </div>
           {(runState.run?.errors || []).slice(-5).map((e: string, i: number) => (
             <div key={`runerr-${i}`} className="text-[11px] text-rose-300 font-mono">
-              {e}
+              {trErr(e)}
             </div>
           ))}
         </div>
@@ -570,10 +572,10 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
 
         {lastRestore && (
           <div className="text-[11px] text-neutral-400">
-            Last restore: {lastRestore.total} document(s) from {lastRestore.snapshotId}.{' '}
+            {t('dbcopy.lastRestore').replace('{n}', String(lastRestore.total)).replace('{s}', lastRestore.snapshotId)}{' '}
             {lastRestore.extraIds.length === 0
-              ? 'Every document the snapshot covers was in it; nothing was created after it.'
-              : `Left in place because they were not in the snapshot: ${lastRestore.extraIds.join(', ')}.`}
+              ? t('dbcopy.restoreComplete')
+              : t('dbcopy.restoreLeftBehind').replace('{ids}', lastRestore.extraIds.join(', '))}
           </div>
         )}
         {(snapshots || []).length === 0 && <div className="text-[11px] text-neutral-500">{t('dbcopy.noSnapshots')}</div>}

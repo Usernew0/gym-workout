@@ -102,7 +102,7 @@ export const TwoFactorAuthStep: React.FC<TwoFactorAuthStepProps> = ({
     setIsVerifying(false);
 
     if (!result.success) {
-      setErrorMessage(result.message || 'Invalid 6-digit authenticator code. Please check your app.');
+      setErrorMessage(result.message || t('tfa.errInvalidCodeFallback'));
       setIsShaking(true);
       setTimeout(() => setIsShaking(false), 500);
       // Clear inputs and re-focus first
@@ -122,7 +122,7 @@ export const TwoFactorAuthStep: React.FC<TwoFactorAuthStepProps> = ({
     setIsVerifying(false);
 
     if (!result.success) {
-      setErrorMessage(result.message || 'Invalid or already consumed backup code.');
+      setErrorMessage(result.message || t('tfa.errBackupCode'));
       setIsShaking(true);
       setTimeout(() => setIsShaking(false), 500);
     }
