@@ -89,9 +89,8 @@ DO $$
 DECLARE
   t TEXT;
   tables TEXT[] := ARRAY[
-    'user_accounts', 'profiles', 'memories', 'date_plans', 'milestones',
-    'letters', 'couple_questions', 'admin_settings', 'activity_logs',
-    'workout_plans'
+    'user_accounts', 'profiles', 'admin_settings', 'activity_logs',
+    'workout_plans', 'user_secrets'
   ];
 BEGIN
   FOREACH t IN ARRAY tables LOOP
