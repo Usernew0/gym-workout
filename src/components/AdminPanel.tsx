@@ -291,7 +291,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onLogout,
   onUsernameChanged
 }) => {
-  const { lang, toggleLang } = useLang();
+  const { t, lang, toggleLang } = useLang();
   const [newUsername, setNewUsername] = useState('');
   const [newDisplayName, setNewDisplayName] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -1283,18 +1283,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   // Section index list for floating navigation
   const SECTION_LIST = useMemo(() => [
-    { id: 'workout_plans_section', label: 'Workout Plans', icon: Dumbbell, badge: 'Gym' },
-    { id: 'users_section', label: 'User Accounts', icon: Users, count: userAccounts.length },
-    { id: 'activity_logs_section', label: 'Live Website Activity Logs', icon: Activity, badge: 'Logs' },
-    { id: 'security_threats_section', label: 'Security Logs', icon: ShieldAlert, badge: 'Threats' },
-    { id: 'security_favicon_section', label: 'Security Settings & Favicon', icon: ShieldCheck, badge: 'Settings' },
-    { id: 'telegram_alerts_section', label: 'Telegram Bot Alerts', icon: Send, badge: 'Telegram' },
-    { id: 'credentials_section', label: 'Admin Portal Credentials', icon: KeyRound, badge: 'Auth' },
-    { id: 'db_diagnostics_section', label: 'Database Diagnostics & Sync', icon: Database, badge: 'Sync' },
-    { id: 'test_report_section', label: 'Automated Test Report', icon: CheckCircle2, badge: 'Tests' },
-    { id: 'seo_section', label: 'SEO', icon: Globe, badge: 'Meta' },
-    { id: 'db_copy_section', label: 'Cross-Database Copy', icon: Database, badge: 'Copy' },
-  ], [userAccounts.length]);
+    { id: 'workout_plans_section', label: t('admin.sec.plans'), icon: Dumbbell, badge: t('admin.badge.gym') },
+    { id: 'users_section', label: t('admin.sec.users'), icon: Users, count: userAccounts.length },
+    { id: 'activity_logs_section', label: t('admin.sec.logs'), icon: Activity, badge: t('admin.badge.logs') },
+    { id: 'security_threats_section', label: t('admin.sec.security'), icon: ShieldAlert, badge: t('admin.badge.threats') },
+    { id: 'security_favicon_section', label: t('admin.sec.settingsFavicon'), icon: ShieldCheck, badge: t('admin.badge.settings') },
+    { id: 'telegram_alerts_section', label: t('admin.sec.telegram'), icon: Send, badge: t('admin.badge.telegram') },
+    { id: 'credentials_section', label: t('admin.sec.credentials'), icon: KeyRound, badge: t('admin.badge.auth') },
+    { id: 'db_diagnostics_section', label: t('admin.sec.diagnostics'), icon: Database, badge: t('admin.badge.sync') },
+    { id: 'test_report_section', label: t('admin.sec.tests'), icon: CheckCircle2, badge: t('admin.badge.tests') },
+    { id: 'seo_section', label: t('admin.sec.seo'), icon: Globe, badge: t('admin.badge.meta') },
+    { id: 'db_copy_section', label: t('admin.sec.copy'), icon: Database, badge: t('admin.badge.copy') },
+  ], [userAccounts.length, t]);
 
   // Admin credentials state (Multi-admin portal support)
   const [adminAccountsList, setAdminAccountsList] = useState<AdminAccount[]>([]);
@@ -2401,11 +2401,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <h1 className="font-serif text-xl font-bold tracking-tight text-white flex items-center gap-2">
                 Gym Workout
                 <span className="px-2 py-0.5 rounded-full text-[10px] uppercase font-mono tracking-wider bg-red-500/20 text-red-300 border border-red-500/25">
-                  Admin
+                  {t('admin.badge.admin')}
                 </span>
               </h1>
               <p className="text-[10px] text-neutral-400 font-mono tracking-widest uppercase mt-0.5">
-                Gym Admin Console
+                {t('admin.subtitle')}
               </p>
             </div>
           </div>
@@ -2419,9 +2419,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 className="px-3 sm:px-3.5 py-2 rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 hover:text-white transition-all duration-200 text-xs font-semibold inline-flex items-center gap-2 cursor-pointer shadow-sm"
               >
                 <Compass className="w-4 h-4 text-indigo-400 shrink-0" />
-                <span className="hidden md:inline font-mono text-[10px] uppercase tracking-wider text-indigo-300">Section Index:</span>
+                <span className="hidden md:inline font-mono text-[10px] uppercase tracking-wider text-indigo-300">{t('admin.sectionIndex')}</span>
                 <span className="max-w-[120px] sm:max-w-[160px] truncate text-white">
-                  {SECTION_LIST.find(s => s.id === activeSectionId)?.label || 'Workout Plans'}
+                  {SECTION_LIST.find(s => s.id === activeSectionId)?.label || t('admin.sec.plans')}
                 </span>
                 <ChevronDown className={`w-3.5 h-3.5 text-neutral-400 transition-transform duration-200 ${isSectionMenuOpen ? 'rotate-180 text-white' : ''}`} />
               </button>
@@ -2444,7 +2444,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     >
                       <div className="px-2 py-1.5 mb-1 border-b border-white/10 flex items-center justify-between">
                         <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">Jump to Section</span>
-                        <span className="text-[9px] font-mono text-indigo-400 font-bold">{SECTION_LIST.length} Sections</span>
+                        <span className="text-[9px] font-mono text-indigo-400 font-bold">{SECTION_LIST.length} {t('admin.sectionsCount')}</span>
                       </div>
                       
                       {SECTION_LIST.map((sec, idx) => {
@@ -2502,7 +2502,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSyncingAllData || isSyncing ? 'animate-spin text-teal-300' : 'text-teal-400'}`} />
               <span className="hidden sm:inline">
-                {isSyncingAllData ? 'Syncing All...' : 'Sync All Data'}
+                {isSyncingAllData ? t('admin.syncingAll') : t('admin.syncAll')}
               </span>
             </button>
 
@@ -2512,7 +2512,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               title="View full Supabase SQL Schema Setup Script"
             >
               <Code className="w-3.5 h-3.5 text-indigo-300" />
-              <span>Fix DB / SQL Script</span>
+              <span>{t('admin.fixDb')}</span>
             </button>
             <button
               type="button"
@@ -2529,7 +2529,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               className="px-3.5 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 transition-all cursor-pointer text-rose-400 hover:text-rose-300 hover:bg-rose-950/20 border border-rose-900/10 shadow-sm"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>Lock Panel</span>
+              <span>{t('admin.lock')}</span>
             </button>
           </div>
         </div>
