@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import type { ExerciseLogEntry, SetLogEntry, WeightUnit, WorkoutExercise, WorkoutPlan } from '../types.js';
-import { weekRowColumns } from './exportContract.js';
+import { dayTableColumns, dayTableLegend, weekRowColumns } from './exportContract.js';
 import { planHasRirColumn, planHasRpeColumn } from './planColumns.js';
 import { parseSetsCount, splitSetsAndReps } from './sheetParser.js';
 
@@ -707,25 +707,41 @@ function renderPlanIntoPdfDoc(
     doc.text(rightMeta, pageWidth - margin - 3, y + 6.2, { align: 'right' });
     y += 12.5;
 
-    dayItems.forEach(({ ex, globalIdx }) => {
+    // One table per day: the same column names and order as the plan sheet, with the weeks
+    // collapsed into a single cell per exercise so the table still prints on a page.
+    const dayShape = { weeks: Math.max(1, weeks), unit: planUnit, hasRpe: showRpe, hasRir: showRir };
+    const dayCols = dayTableColumns(dayShape);
+    const colWidths = (() => {
+      const available = contentWidth - 8;
+      const raw = dayCols.map((c) => Math.max(16, c.width || 20));
+      const total = raw.reduce((a, b) => a + b, 0);
+      const scaled = raw.map((w) => (w / total) * available);
+      // Re-normalise so the table never runs past the margin.
+      const scaledTotal = scaled.reduce((a, b) => a + b, 0);
+      return scaled.map((w) => (w / scaledTotal) * available);
+    })();
+    const headerHeight = 7;
+    const drawHeader = () => {
+      doc.setFillColor(30, 41, 59);
+      doc.rect(margin + 3, y, contentWidth - 6, headerHeight, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7);
+      doc.setTextColor(255, 255, 255);
+      let hx = margin + 4.5;
+      dayCols.forEach((c, i) => {
+        doc.text(c.pdfShort || c.en, hx, y + 4.6, { width: colWidths[i] - 3, align: 'left' } as any);
+        hx += colWidths[i];
+      });
+      y += headerHeight;
+    };
+
+    ensureSpace(headerHeight + 10);
+    drawHeader();
+
+    dayItems.forEach(({ ex }, rowIdx) => {
       const { setsDisplay, repsDisplay } = getTargetText(ex);
-      const completedWeeks: string[] = [];
-      for (let w = 1; w <= weeks; w++) {
-        if ((plan.progress?.[weekKey(w - 1)] || []).includes(ex.id)) {
-          completedWeeks.push(`W${w}`);
-        }
-      }
-
-      // Build structured weekly log rows for this exercise (No Volume; conditional RPE & RIR)
-      const weekTableRows: Array<{
-        wkLabel: string;
-        status: string;
-        setsText: string;
-        avgRpe: string;
-        avgRir: string;
-        note: string;
-      }> = [];
-
+      const notesText = pdfSafeText(ex.notes);
+      const weekLines: string[] = [];
       sortedWeekNums.forEach((w) => {
         const wk = weekKey(w - 1);
         const entry = plan.exerciseLogs?.[wk]?.[ex.id];
@@ -733,214 +749,64 @@ function renderPlanIntoPdfDoc(
         const popSets = getPopulatedSetList(ex, entry, planUnit);
         const wkNote = pdfSafeText(entry?.notes);
         if (popSets.length === 0 && !wkNote && !isDone) return;
-
-        weekTableRows.push({
-          wkLabel: `W${w}`,
-          status: isDone ? 'Done' : '-',
-          setsText: popSets.length > 0 ? popSets.map((s) => formatCompactSet(s, planUnit, showRpe, showRir)).join('  |  ') : '-',
-          avgRpe: showRpe && popSets.length > 0 ? calcAvgMetric(popSets, 'rpe') : '-',
-          avgRir: showRir && popSets.length > 0 ? calcAvgMetric(popSets, 'rir') : '-',
-          note: wkNote || '',
-        });
+        const setsText = popSets.length > 0
+          ? popSets.map((s) => formatCompactSet(s, planUnit, showRpe, showRir)).join(' | ')
+          : '-';
+        const done = isDone ? ' [done]' : '';
+        weekLines.push(`W${w}: ${setsText}${done}${wkNote ? ` - ${wkNote}` : ''}`);
       });
 
-      const metaBadges: string[] = [];
-      if (ex.isSuperset) {
-        metaBadges.push(
-          ex.supersetGroup && ex.supersetGroup.toUpperCase() !== 'SUPERSET'
-            ? `SUPERSET (${pdfSafeText(ex.supersetGroup)})`
-            : 'SUPERSET'
-        );
-      }
-      if (setsDisplay || repsDisplay) {
-        metaBadges.push(`Target: ${[setsDisplay && `${setsDisplay} sets`, repsDisplay && `${repsDisplay} reps`].filter(Boolean).join(' x ')}`);
-      }
-      if (showRpe && ex.targetRpe?.trim()) {
-        metaBadges.push(`Target RPE: ${pdfSafeText(ex.targetRpe)}`);
-      }
-      if (ex.targetRir?.trim()) {
-        metaBadges.push(`Target RIR: ${pdfSafeText(ex.targetRir)}`);
-      }
-      if (completedWeeks.length > 0) {
-        metaBadges.push(`Done: ${completedWeeks.join(', ')}`);
-      }
+      const cellText: string[] = [
+        String(rowIdx + 1),
+        pdfSafeText(ex.name || ''),
+        setsDisplay || '-',
+        repsDisplay || '-',
+      ];
+      if (showRpe) cellText.push(pdfSafeText(ex.targetRpe) || '-');
+      if (showRir) cellText.push(pdfSafeText(ex.targetRir) || '-');
+      cellText.push(notesText || '-');
+      cellText.push(weekLines.length > 0 ? weekLines.join('\n') : '-');
 
-      const prevSets = getPopulatedSetList(ex, plan.previousLogs?.[ex.id], planUnit);
-      const prevSummaryLine =
-        prevSets.length > 0
-          ? `Previous: ${prevSets.map((s) => formatCompactSet(s, planUnit, showRpe, showRir)).join('  |  ')}`
-          : '';
-      const prevLines = prevSummaryLine
-        ? doc.splitTextToSize(pdfSafeText(prevSummaryLine), contentWidth - 10)
-        : [];
-
-      const coachNotesLines = ex.notes?.trim()
-        ? doc.splitTextToSize(`Coach Note: ${pdfSafeText(ex.notes)}`, contentWidth - 12)
-        : [];
-      const coachNoteBoxH = coachNotesLines.length > 0 ? coachNotesLines.length * 3.8 + 2.6 : 0;
-
-      const extraColW = (showRpe ? 16 : 0) + (showRir ? 16 : 0);
-      const setsColW = contentWidth - 6 - 26 - extraColW;
-      const wrappedRows = weekTableRows.map((r) => {
-        const setLines = doc.splitTextToSize(pdfSafeText(r.setsText), setsColW - 4);
-        const noteLines = r.note ? doc.splitTextToSize(`Note: ${pdfSafeText(r.note)}`, setsColW - 4) : [];
-        const totalLines = setLines.length + noteLines.length;
-        const rh = Math.max(5.5, totalLines * 3.7 + 2.2);
-        return { ...r, setLines, noteLines, rh };
+      const wrappedCells = cellText.map((t, i) => {
+        const w = colWidths[i] - 4;
+        return String(t).split('\n').flatMap((part) => doc.splitTextToSize(part, w));
       });
-      const tableTotalH = wrappedRows.length > 0 ? 5.8 + wrappedRows.reduce((s, r) => s + r.rh, 0) : 7.5;
+      const lineCount = Math.max(1, ...wrappedCells.map((c) => c.length));
+      const rowHeight = lineCount * 3.6 + 2.6;
 
-      const cardH =
-        11.5 +
-        (metaBadges.length > 0 ? 4.4 : 0) +
-        prevLines.length * 3.8 +
-        coachNoteBoxH +
-        (ex.videoUrl ? 3.8 : 0) +
-        tableTotalH +
-        3;
+      ensureSpace(rowHeight + 2);
 
-      const fitsSingle = cardH <= pageHeight - 36;
-      ensureSpace(fitsSingle ? cardH + 2.5 : 32);
+      doc.setFillColor(rowIdx % 2 === 0 ? 255 : 249, rowIdx % 2 === 0 ? 255 : 250, rowIdx % 2 === 0 ? 255 : 252);
+      doc.setDrawColor(226, 232, 240);
+      doc.rect(margin + 3, y, contentWidth - 6, rowHeight, 'FD');
 
-      // Card chrome
-      const boxDrawH = fitsSingle ? cardH : Math.min(cardH, bottomLimit - y);
-      if (ex.isSuperset) {
-        doc.setFillColor(253, 244, 255);
-        doc.setDrawColor(217, 70, 239);
-      } else {
-        doc.setFillColor(255, 255, 255);
-        doc.setDrawColor(226, 232, 240);
-      }
-      doc.roundedRect(margin, y, contentWidth, boxDrawH, 2, 2, 'FD');
-
-      let cy = y + 5.2;
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10);
-      doc.setTextColor(15, 23, 42);
-      doc.text(`#${globalIdx + 1}  ${pdfSafeText(ex.name)}`, margin + 3.5, cy);
-      cy += 4.3;
-
-      if (metaBadges.length > 0) {
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.8);
-        doc.setTextColor(ex.isSuperset ? 162 : 185, ex.isSuperset ? 28 : 28, ex.isSuperset ? 175 : 28);
-        doc.text(doc.splitTextToSize(metaBadges.join('   |   '), contentWidth - 8)[0], margin + 3.5, cy);
-        cy += 4.3;
-      }
-
-      if (prevLines.length > 0) {
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.6);
-        doc.setTextColor(79, 70, 229);
-        doc.text(prevLines, margin + 3.5, cy);
-        cy += prevLines.length * 3.8;
-      }
-
-      if (coachNotesLines.length > 0) {
-        doc.setFillColor(255, 251, 235);
-        doc.setDrawColor(253, 230, 138);
-        doc.roundedRect(margin + 3, cy - 2.6, contentWidth - 6, coachNoteBoxH - 0.8, 1.2, 1.2, 'FD');
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.6);
-        doc.setTextColor(146, 64, 14);
-        doc.text(coachNotesLines, margin + 4.5, cy + 0.8);
-        cy += coachNoteBoxH;
-      }
-
-      if (ex.videoUrl) {
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(7.3);
-        doc.setTextColor(37, 99, 235);
-        doc.text(doc.splitTextToSize(`Video: ${pdfSafeText(ex.videoUrl)}`, contentWidth - 8)[0], margin + 3.5, cy);
-        cy += 3.8;
-      }
-
-      if (wrappedRows.length > 0) {
-        // Sub-table Header
-        doc.setFillColor(241, 245, 249);
-        doc.setDrawColor(203, 213, 225);
-        doc.rect(margin + 3, cy, contentWidth - 6, 5.5, 'FD');
-        doc.setFont('helvetica', 'bold');
+      let rx = margin + 4.5;
+      wrappedCells.forEach((cellLines, i) => {
+        const isName = i === 1;
+        doc.setFont('helvetica', isName ? 'bold' : 'normal');
         doc.setFontSize(7.2);
-        doc.setTextColor(51, 65, 85);
+        doc.setTextColor(isName ? 15 : 51, isName ? 23 : 65, isName ? 42 : 85);
+        doc.text(cellLines, rx, y + 3.4, { width: colWidths[i] - 4, align: 'left' } as any);
+        rx += colWidths[i];
+      });
+      y += rowHeight;
 
-        // Labels come from the shared export contract so the printed table and the
-        // spreadsheet's per-week group always read the same way.
-        const weekRowShape = { weeks: 1, unit: '', hasRpe: showRpe, hasRir: showRir };
-        const tblHeaders: string[] = weekRowColumns(weekRowShape).map((c) => c.en);
-        const innerCols: number[] = [13, 13, setsColW];
-        if (showRpe) innerCols.push(16);
-        if (showRir) innerCols.push(16);
-
-        let tx = margin + 3;
-        tblHeaders.forEach((hdr, i) => {
-          doc.text(hdr, tx + 1.8, cy + 3.9);
-          tx += innerCols[i];
-        });
-        cy += 5.5;
-
-        wrappedRows.forEach((wr, rIdx) => {
-          if (cy + wr.rh > bottomLimit) {
-            doc.addPage();
-            cy = 16;
-          }
-          doc.setFillColor(rIdx % 2 === 0 ? 255 : 248, rIdx % 2 === 0 ? 255 : 250, rIdx % 2 === 0 ? 255 : 252);
-          doc.setDrawColor(226, 232, 240);
-          doc.rect(margin + 3, cy, contentWidth - 6, wr.rh, 'FD');
-
-          let rx = margin + 3;
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(7.5);
-          doc.setTextColor(15, 23, 42);
-          doc.text(wr.wkLabel, rx + 1.8, cy + 3.8);
-          rx += innerCols[0];
-
-          doc.setFont('helvetica', 'bold');
-          doc.setTextColor(wr.status === 'Done' ? 22 : 148, wr.status === 'Done' ? 163 : 163, wr.status === 'Done' ? 74 : 184);
-          doc.text(wr.status, rx + 1.8, cy + 3.8);
-          rx += innerCols[1];
-
-          doc.setFont('courier', 'normal');
-          doc.setFontSize(7.2);
-          doc.setTextColor(30, 41, 59);
-          doc.text(wr.setLines, rx + 1.8, cy + 3.8);
-          if (wr.noteLines.length > 0) {
-            const noteY = cy + 3.8 + wr.setLines.length * 3.7;
-            doc.setFont('helvetica', 'italic');
-            doc.setFontSize(7.3);
-            doc.setTextColor(146, 64, 14);
-            doc.text(wr.noteLines, rx + 1.8, noteY);
-          }
-          rx += innerCols[2];
-
-          let extraColIdx = 3;
-          if (showRpe) {
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(7.5);
-            doc.setTextColor(180, 83, 9);
-            doc.text(wr.avgRpe, rx + 1.8, cy + 3.8);
-            rx += innerCols[extraColIdx];
-            extraColIdx++;
-          }
-          if (showRir) {
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(7.5);
-            doc.setTextColor(3, 105, 161);
-            doc.text(wr.avgRir, rx + 1.8, cy + 3.8);
-          }
-
-          cy += wr.rh;
-        });
-      } else {
-        doc.setFont('helvetica', 'italic');
-        doc.setFontSize(7.6);
-        doc.setTextColor(148, 163, 184);
-        doc.text('No weekly logs recorded for this exercise yet.', margin + 3.5, cy + 3.8);
-        cy += 6.5;
+      // Keep the header visible when a table spills onto the next page.
+      if (y > bottomLimit - 12) {
+        doc.addPage();
+        y = 16;
+        drawHeader();
       }
-
-      y = cy + 4.5;
     });
+
+    // Legend under the table, from the same column list.
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(6.8);
+    doc.setTextColor(120, 132, 148);
+    const legendLines = doc.splitTextToSize(dayTableLegend(dayShape), contentWidth - 8);
+    ensureSpace(legendLines.length * 3.4 + 3);
+    doc.text(legendLines, margin + 4, y + 3.6);
+    y += legendLines.length * 3.4 + 6;
 
     // Render any Day-Matched Session Notes right at the close of that Day's block
     if (dayNotes.length > 0) {

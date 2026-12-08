@@ -17,6 +17,9 @@ export interface ExportColumn {
   ar: string;
   width?: number;
   align?: 'left' | 'center' | 'right';
+  /** Compact header for the PDF day table, where a narrow column cannot fit the full name.
+   *  The full name still appears in the legend printed under the table. */
+  pdfShort?: string;
 }
 
 export interface ExportShape {
@@ -223,10 +226,10 @@ export function dayTableColumns(shape: ExportShape): ExportColumn[] {
     base('sets', 'Sets', 'المجموعات', 10, 'center'),
     base('reps', 'Reps', 'التكرارات', 12, 'center'),
   ];
-  if (shape.hasRpe) cols.push(base('targetRpe', 'Target RPE', 'RPE المستهدف', 12, 'center'));
-  if (shape.hasRir) cols.push(base('targetRir', 'Target RIR', 'RIR المستهدف', 12, 'center'));
+  if (shape.hasRpe) cols.push({ ...base('targetRpe', 'Target RPE', 'RPE المستهدف', 14, 'center'), pdfShort: 'RPE' });
+  if (shape.hasRir) cols.push({ ...base('targetRir', 'Target RIR', 'RIR المستهدف', 14, 'center'), pdfShort: 'RIR' });
   cols.push(
-    base('notes', 'Coach Notes', 'ملاحظات المدرب', 40),
+    base('notes', 'Coach Notes', 'ملاحظات المدرب', 34),
     base('weeks', 'Weekly Logs', 'سجل الأسابيع', 90),
   );
   return cols;
