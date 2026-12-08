@@ -931,6 +931,18 @@ export const strings: Record<string, Entry> = {
   'ph.focusGoals': { en: 'Focus, goals, coach notes...', ar: 'التركيز، الأهداف، ملاحظات المدرب...' },
   'ph.focusNotes': { en: 'Focus / coach notes...', ar: 'التركيز / ملاحظات المدرب...' },
   'ph.addDayHeader': { en: 'Add day header (e.g. Day 1, Day 2, Day 3)', ar: 'أضف عنوان يوم (مثال: يوم 1، يوم 2، يوم 3)' },
+  'ar.kgLbs': { en: 'Switch between kg and lbs', ar: 'بدّل بين كجم و باوند' },
+  'ar.warmupUnit': { en: 'Switch warm-up weight unit', ar: 'بدّل وحدة وزن التسخين' },
+  'ar.warmupSets': { en: 'Warm-up target sets', ar: 'مجموعات التسخين المستهدفة' },
+  'ar.warmupMinutes': { en: 'Warm-up duration in minutes', ar: 'مدة التسخين بالدقايق' },
+  'ar.warmupInc': { en: 'Increase target warm-up sets', ar: 'زوّد مجموعات التسخين المستهدفة' },
+  'ar.warmupRemove': { en: 'Remove warm-up set', ar: 'احذف مجموعة تسخين' },
+  'ar.warmupReset': { en: 'Reset warm-up timer', ar: 'صفّر مؤقت التسخين' },
+  'ar.removeLastSet': { en: 'Remove last set', ar: 'احذف آخر مجموعة' },
+  'ar.resetStopwatch': { en: 'Reset the stopwatch', ar: 'صفّر ساعة الإيقاف' },
+  'ar.restSound': { en: 'Rest timer notification sound', ar: 'صوت تنبيه مؤقت الراحة' },
+  'ar.dismissRest': { en: 'Dismiss rest timer', ar: 'اقفل مؤقت الراحة' },
+  'ar.profile': { en: 'Profile', ar: 'البروفايل' },
 };
 
 export function readStoredLang(): Lang {

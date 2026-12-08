@@ -5135,7 +5135,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                               value={newWarmupDraft.minutes}
                               onChange={(e) => setNewWarmupDraft({ ...newWarmupDraft, minutes: e.target.value })}
                               placeholder="5"
-                              aria-label="Warm-up duration in minutes"
+                              aria-label={t('ar.warmupMinutes')}
                               className="w-full min-w-0 bg-neutral-900 border border-white/15 focus:border-amber-500/60 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono tabular-nums outline-none"
                             />
                             {['3', '5', '10'].map(preset => (
@@ -5175,7 +5175,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                               max="10"
                               value={newWarmupDraft.targetSets}
                               onChange={(e) => setNewWarmupDraft({ ...newWarmupDraft, targetSets: e.target.value })}
-                              aria-label="Warm-up target sets"
+                              aria-label={t('ar.warmupSets')}
                               className="w-full min-w-0 text-center bg-neutral-900 border border-white/15 focus:border-amber-500/60 rounded-lg px-1.5 py-1.5 text-xs text-white font-mono tabular-nums outline-none"
                             />
                             <button
@@ -5184,7 +5184,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                 const cur = parseInt(newWarmupDraft.targetSets || '2', 10) || 2;
                                 setNewWarmupDraft(prev => ({ ...prev, targetSets: String(Math.min(10, cur + 1)) }));
                               }}
-                              aria-label="Increase target warm-up sets"
+                              aria-label={t('ar.warmupInc')}
                               className="h-7 w-7 inline-flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300 cursor-pointer shrink-0"
                             >
                               <Plus className="w-3 h-3" />
@@ -5330,7 +5330,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                       <button
                                         type="button"
                                         onClick={() => resetWarmupTimer(wu)}
-                                        aria-label="Reset warm-up timer"
+                                        aria-label={t('ar.warmupReset')}
                                         className="h-7 w-7 inline-flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 text-neutral-400 hover:text-white cursor-pointer"
                                         title="Reset warm-up timer"
                                       >
@@ -5449,7 +5449,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                         type="button"
                                         onClick={() => adjustWarmupSetCount(plan, selectedWeek, wu, -1)}
                                         disabled={wuSetEntries.length <= 1}
-                                        aria-label="Remove warm-up set"
+                                        aria-label={t('ar.warmupRemove')}
                                         className="h-7 w-7 inline-flex items-center justify-center rounded-md bg-white/5 hover:bg-white/10 disabled:opacity-30 text-neutral-300 cursor-pointer"
                                       >
                                         <Minus className="w-3 h-3" />
@@ -5515,7 +5515,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                         <button
                                           type="button"
                                           onClick={() => updateWarmupSetField(plan, selectedWeek, wu, sIdx, 'unit', sUnit === 'kg' ? 'lbs' : 'kg')}
-                                          aria-label="Switch warm-up weight unit"
+                                          aria-label={t('ar.warmupUnit')}
                                           className="absolute right-1 h-7 sm:h-auto px-1 sm:py-0.5 rounded bg-white/10 text-xs font-bold uppercase text-neutral-200 cursor-pointer"
                                         >
                                           {sUnit}
@@ -5652,7 +5652,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 <button
                   type="button"
                   onClick={() => setStopwatch({ running: false, startedAt: null, elapsedMs: 0 })}
-                  aria-label="Reset the stopwatch"
+                  aria-label={t('ar.resetStopwatch')}
                   className="h-9 w-9 inline-flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300 cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
@@ -5726,7 +5726,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     updateRestSound(nextSound);
                     playRestFinishedChime(nextSound);
                   }}
-                  aria-label="Rest timer notification sound"
+                  aria-label={t('ar.restSound')}
                   className="h-11 sm:h-7 bg-neutral-950 border border-white/15 focus:border-amber-500/70 rounded-lg px-2 text-xs text-neutral-200 outline-none cursor-pointer"
                 >
                   {REST_SOUND_OPTIONS.map(opt => (
@@ -5789,7 +5789,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               <button
                 type="button"
                 onClick={stopSetRestTimer}
-                aria-label="Dismiss rest timer"
+                aria-label={t('ar.dismissRest')}
                 className="h-6 w-6 inline-flex items-center justify-center rounded bg-white/5 hover:bg-red-500/25 text-neutral-400 hover:text-red-300 cursor-pointer"
               >
                 <X className="w-3 h-3" />
@@ -6113,7 +6113,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                   type="button"
                                   onClick={() => adjustSetCount(plan, selectedWeek, ex, -1)}
                                   disabled={setEntries.length <= 1}
-                                  aria-label="Remove last set"
+                                  aria-label={t('ar.removeLastSet')}
                                   className="h-8 w-8 inline-flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 disabled:opacity-30 text-neutral-300 cursor-pointer"
                                 >
                                   <Minus className="w-3.5 h-3.5" />
@@ -6221,7 +6221,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                         <button
                                           type="button"
                                           onClick={() => updateSetField(plan, selectedWeek, ex, sIdx, 'unit', setUnit === 'kg' ? 'lbs' : 'kg')}
-                                          aria-label="Switch between kg and lbs"
+                                          aria-label={t('ar.kgLbs')}
                                           className="absolute right-1 h-8 sm:h-auto px-1.5 sm:py-0.5 rounded-md bg-white/10 active:bg-white/25 text-xs font-bold uppercase text-neutral-200 cursor-pointer"
                                         >
                                           {setUnit}
@@ -7979,7 +7979,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('profile')}
-              aria-label="Profile"
+              aria-label={t('ar.profile')}
               className={`sm:hidden h-10 w-10 rounded-full font-black text-sm uppercase flex items-center justify-center border ${
                 activeTab === 'profile' ? 'bg-red-600 border-red-400 text-white' : 'bg-neutral-900 border-white/15 text-red-300'
               }`}
