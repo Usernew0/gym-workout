@@ -1128,7 +1128,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     try {
       const pingMessage = `🏋️ <b>Gym Workout Verification Ping</b> ✅\n\n` +
         `Hello <b>${user.telegramUsername}</b>!\n` +
-        `Your personal Telegram access is <b>Verified &amp; Active</b> in Gym Workout.\n` +
+        `Your personal Telegram access is <b>{t('usr.verifiedActive')}</b> in Gym Workout.\n` +
         `Use <code>/workouts</code>, <code>/pdf</code>, <code>/excel</code>, <code>/water</code>, <code>/progress</code>, or <code>/status</code> to manage your personal training sheets, hydration reminders &amp; security alerts in this chat.\n\n` +
         `<i>Sent at ${new Date().toLocaleTimeString()}</i>`;
 
@@ -2809,7 +2809,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">Username</label>
+                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('usr.username')}</label>
                       <input
                         type="text"
                         value={editingUsername}
@@ -2820,7 +2820,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">Display Name</label>
+                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('usr.displayName')}</label>
                       <input
                         type="text"
                         value={editingDisplayName}
@@ -2851,20 +2851,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">Gender</label>
+                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('usr.gender')}</label>
                       <select
                         value={editingUserGender}
                         onChange={(e) => setEditingUserGender(e.target.value)}
                         className="w-full bg-neutral-950/80 border border-indigo-500/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
                       >
-                        <option value="male">Male 👨</option>
-                        <option value="female">Female 👩</option>
-                        <option value="other">Other 🧑</option>
+                        <option value="male">{t('usr.male')}</option>
+                        <option value="female">{t('usr.female')}</option>
+                        <option value="other">{t('usr.other')}</option>
                       </select>
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">Telegram @Handle</label>
+                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('usr.tgHandle')}</label>
                       <input
                         type="text"
                         value={editingUserTelegram}
@@ -2890,11 +2890,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <form onSubmit={handleCreateUser} className="space-y-4">
                   <h3 className="text-xs font-semibold text-indigo-300 uppercase tracking-widest font-mono flex items-center gap-1.5">
                     <UserPlus className="w-3.5 h-3.5" />
-                    Create New Website User
+                    {t('usr.createUser')}
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">Username</label>
+                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('usr.username')}</label>
                       <input
                         type="text"
                         value={newUsername}
@@ -2905,7 +2905,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">Display Name</label>
+                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('usr.displayName')}</label>
                       <input
                         type="text"
                         value={newDisplayName}
@@ -2936,19 +2936,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </div>
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">Gender</label>
+                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('usr.gender')}</label>
                       <select
                         value={newUserGender}
                         onChange={(e) => setNewUserGender(e.target.value)}
                         className="w-full bg-neutral-950/80 border border-indigo-500/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
                       >
-                        <option value="male">Male 👨</option>
-                        <option value="female">Female 👩</option>
-                        <option value="other">Other 🧑</option>
+                        <option value="male">{t('usr.male')}</option>
+                        <option value="female">{t('usr.female')}</option>
+                        <option value="other">{t('usr.other')}</option>
                       </select>
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">Telegram @Handle</label>
+                      <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('usr.tgHandle')}</label>
                       <input
                         type="text"
                         value={newUserTelegram}
@@ -2966,7 +2966,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       className="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-md disabled:opacity-50 h-10"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
-                      Create Account
+                      {t('usr.createAccount')}
                     </button>
                   </div>
                 </form>
@@ -2977,7 +2977,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <div className="space-y-3">
               <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
                 <h3 className="text-xs font-semibold text-neutral-400 uppercase tracking-widest font-mono">
-                  Active User Accounts
+                  {t('usr.activeAccounts')}
                 </h3>
                 <div className="flex items-center gap-2 flex-wrap">
                   <button
@@ -2988,7 +2988,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     title="Sync and push all user accounts to Firestore & Supabase"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                    <span>Sync All Users</span>
+                    <span>{t('usr.syncAllUsers')}</span>
                   </button>
                   <button
                     type="button"
@@ -3009,7 +3009,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               {userAccounts.length === 0 ? (
                 <div className="text-center py-6 text-neutral-500 text-xs font-mono">
-                  Loading user accounts...
+                  {t('usr.loading')}
                 </div>
               ) : (
                 <div className="divide-y divide-white/5 border border-white/10 rounded-2xl overflow-hidden bg-neutral-950/20">
@@ -3054,7 +3054,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                             <div className="flex items-center gap-2 mt-1">
                               <p className="text-xs text-neutral-500 font-mono flex items-center gap-1">
-                                <span>Password:</span>
+                                <span>{t('usr.password')}</span>
                                 <span className="text-indigo-300 font-sans tracking-wide">
                                   {isPasswordVisible ? (user.password?.startsWith('sha256_v1:') ? '🔒 [SHA-256 Hashed]' : (user.password || '••••••••')) : '••••••••'}
                                 </span>
@@ -3137,7 +3137,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   title={t('admin.creds.setup2faUser')}
                                 >
                                   <KeyRound className="w-2.5 h-2.5 text-neutral-500" />
-                                  <span>2FA Off</span>
+                                  <span>{t('usr.twoFaOff')}</span>
                                 </button>
                               )}
                             </div>
@@ -4045,7 +4045,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                     {user.chatId}
                                   </code>
                                 ) : (
-                                  <span className="text-neutral-500 italic">Pending /confirm in bot</span>
+                                  <span className="text-neutral-500 italic">{t('usr.pendingConfirm')}</span>
                                 )}
                               </span>
                               {user.confirmedAt && (
@@ -4080,7 +4080,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               className="px-2.5 py-1 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 rounded-lg text-[10px] font-semibold transition-all cursor-pointer"
                               title="Manually verify and grant access without waiting for /confirm"
                             >
-                              Verify Access
+                              {t('usr.verifyAccess')}
                             </button>
                           )}
 
@@ -5321,7 +5321,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <div className="grid grid-cols-2 gap-2 mb-3">
               <div className="p-2.5 bg-neutral-950/50 border border-white/5 rounded-2xl flex items-center justify-between">
                 <div>
-                  <span className="text-[9px] text-neutral-500 uppercase tracking-widest font-mono block">Firebase DB</span>
+                  <span className="text-[9px] text-neutral-500 uppercase tracking-widest font-mono block">{t('usr.firebaseDb')}</span>
                   <span className={`text-xs font-semibold ${dbStatus.firebase.online ? 'text-emerald-400' : 'text-rose-400'}`}>
                     {dbStatus.firebase.online ? 'Connected' : 'Offline'}
                   </span>
@@ -5331,7 +5331,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               <div className="p-2.5 bg-neutral-950/50 border border-white/5 rounded-2xl flex items-center justify-between">
                 <div>
-                  <span className="text-[9px] text-neutral-500 uppercase tracking-widest font-mono block">Supabase DB</span>
+                  <span className="text-[9px] text-neutral-500 uppercase tracking-widest font-mono block">{t('usr.supabaseDb')}</span>
                   <span className={`text-xs font-semibold ${dbStatus.supabase.online ? 'text-emerald-400' : dbStatus.supabase.configured ? 'text-rose-400' : 'text-amber-400'}`}>
                     {dbStatus.supabase.online ? 'Connected' : dbStatus.supabase.configured ? 'Unreachable' : 'Not Configured'}
                   </span>
@@ -6086,7 +6086,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <ShieldAlert className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-serif font-bold text-white">Delete User Account?</h3>
+                  <h3 className="text-lg font-serif font-bold text-white">{t('usr.deleteUserTitle')}</h3>
                   <p className="text-xs text-neutral-400 font-mono uppercase tracking-widest mt-0.5">Irreversible Action</p>
                 </div>
               </div>
@@ -6393,7 +6393,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
                 <div>
                   <h3 className="text-lg font-serif font-bold text-white">Delete Admin Credential?</h3>
-                  <p className="text-xs text-neutral-400 font-mono uppercase tracking-widest mt-0.5">Revoke Portal Access</p>
+                  <p className="text-xs text-neutral-400 font-mono uppercase tracking-widest mt-0.5">{t('usr.revokeAccess')}</p>
                 </div>
               </div>
 
