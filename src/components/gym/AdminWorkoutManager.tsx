@@ -480,8 +480,8 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
       {visiblePlans.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-white/15 bg-neutral-900/40 p-8 text-center">
           <Dumbbell className="w-8 h-8 text-red-500/60 mx-auto mb-2" />
-          <p className="text-sm font-bold text-white">No workout plans yet</p>
-          <p className="text-[12px] text-neutral-500 mt-1">Upload a sheet to assign a plan to a member.</p>
+          <p className="text-sm font-bold text-white">{t('ui.noPlansYet')}</p>
+          <p className="text-[12px] text-neutral-500 mt-1">{t('ui.uploadToAssign')}</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -931,12 +931,12 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                     <table className="w-full text-left border-collapse min-w-[740px]">
                       <thead>
                         <tr className="text-[10px] uppercase tracking-wider text-neutral-500 bg-neutral-950/50">
-                          <th className="px-3 py-2 font-semibold">Day / Exercise</th>
+                          <th className="px-3 py-2 font-semibold">{t('ui.dayExercise')}</th>
                           <th className="px-3 py-2 font-semibold w-20">{t('ex.sets')}</th>
                           <th className="px-3 py-2 font-semibold w-24">{t('ex.reps')}</th>
-                          <th className="px-3 py-2 font-semibold">Member Logged Updates</th>
+                          <th className="px-3 py-2 font-semibold">{t('ui.memberUpdates')}</th>
                           <th className="px-3 py-2 font-semibold">{t('ex.notes')}</th>
-                          <th className="px-3 py-2 font-semibold w-16">Video</th>
+                          <th className="px-3 py-2 font-semibold w-16">{t('ui.video')}</th>
                         </tr>
                       </thead>
                       <tbody>

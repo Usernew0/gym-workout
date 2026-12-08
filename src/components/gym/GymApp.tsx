@@ -3496,7 +3496,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     <Send className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-white">{t('plan.sendPdfToBot')}</div>
-                      <div className="text-[11px] text-neutral-400 leading-snug">Delivers .pdf file to your bot chat</div>
+                      <div className="text-[11px] text-neutral-400 leading-snug">{t('ui.deliversPdf')}</div>
                     </div>
                   </button>
                   <button
@@ -3509,7 +3509,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     <Send className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-white">{t('ui.sendExcelBot')}</div>
-                      <div className="text-[11px] text-neutral-400 leading-snug">Delivers .xlsx sheet to your bot chat</div>
+                      <div className="text-[11px] text-neutral-400 leading-snug">{t('ui.deliversXlsx')}</div>
                     </div>
                   </button>
                 </div>
@@ -3986,7 +3986,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     setIsTestingTelegram(true);
     try {
       const msg =
-        `🏋️ <b>Gym Workout Profile Test</b>\n\n` +
+        `🏋️ <b>{t('ui.profileTest')}</b>\n\n` +
         `Hello <b>${resolvedDisplayName}</b> (@${currentUser})!\n` +
         `Your Telegram notifications are linked and working properly.`;
       const res = await sendDirectTelegramMessage(token, chatId, msg);
@@ -6654,7 +6654,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             );
           })}
           {visibleExercises.length === 0 && (
-            <p className="text-sm text-neutral-500 text-center py-6">No exercises in this filter yet.</p>
+            <p className="text-sm text-neutral-500 text-center py-6">{t('ui.noExercisesFilter')}</p>
           )}
 
           {/* SESSION NOTES (CHECKITEM DISABLED BY DEFAULT UNTIL ENABLED, SAVED UNDER plan.exerciseLogs FOR CURRENT WEEK & DAY) */}
@@ -7777,7 +7777,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   <div className="text-base font-black text-white">{stats.plans}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase text-neutral-500 font-semibold">Exercises</div>
+                  <div className="text-[10px] uppercase text-neutral-500 font-semibold">{t('ui.exercises')}</div>
                   <div className="text-base font-black text-white">{stats.totalExercises}</div>
                 </div>
                 <div>

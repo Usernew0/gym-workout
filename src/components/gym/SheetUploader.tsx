@@ -1386,7 +1386,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                           {r.filter(Boolean).join(' | ')}
                         </div>
                       ))}
-                      {sheet.rawRows.length === 0 && <span className="text-neutral-500">Empty sheet</span>}
+                      {sheet.rawRows.length === 0 && <span className="text-neutral-500">{t('ui.emptySheet')}</span>}
                     </div>
                   )}
                 </div>
@@ -1887,7 +1887,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                             }}
                             className="bg-neutral-950 border border-white/10 rounded-lg px-2 py-1 text-[11px] text-white outline-none max-w-[170px]"
                           >
-                            <option value="">Not in sheet</option>
+                            <option value="">{t('ui.notInSheet')}</option>
                             {activeSheet.detectedColumns.map((col) => (
                               <option key={col.colIdx} value={String(col.colIdx)}>
                                 Col {col.columnLetter}: {col.headerName}
@@ -1908,7 +1908,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                     <tr className="border-b border-white/10 text-[10px] uppercase tracking-wider text-neutral-500">
                       <th className="py-1.5 pr-3">Col</th>
                       <th className="py-1.5 pr-3">{t('sheet.uploadedColumn')}</th>
-                      <th className="py-1.5 pr-3">Sample Data</th>
+                      <th className="py-1.5 pr-3">{t('ui.sampleData')}</th>
                       <th className="py-1.5">Assigned Workout Field</th>
                     </tr>
                   </thead>
@@ -2106,16 +2106,16 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
               <thead>
                 <tr className="text-[10px] uppercase tracking-wider text-neutral-500 bg-neutral-900/60">
                   <th className="px-2 py-2 font-semibold w-40">{t('ex.dayHeader')}</th>
-                  <th className="px-2 py-2 font-semibold w-24">Type</th>
-                  <th className="px-2 py-2 font-semibold">Exercise</th>
+                  <th className="px-2 py-2 font-semibold w-24">{t('ex.type')}</th>
+                  <th className="px-2 py-2 font-semibold">{t('ui.exercise')}</th>
                   <th className="px-2 py-2 font-semibold w-24">Sets (Auto)</th>
-                  <th className="px-2 py-2 font-semibold w-24">Reps Range</th>
+                  <th className="px-2 py-2 font-semibold w-24">{t('ui.repsRange')}</th>
                   {showRpeCol && <th className="px-2 py-2 font-semibold w-20 text-amber-300">RPE</th>}
                   {showRirCol && <th className="px-2 py-2 font-semibold w-20 text-sky-300">RIR / RIP</th>}
                   {displayedRows.some(r => r.weeklyLogs || r.loggedWeight || r.loggedReps || r.completed) && (
-                    <th className="px-2 py-2 font-semibold w-52 text-indigo-300">Prefilled Sheet Data</th>
+                    <th className="px-2 py-2 font-semibold w-52 text-indigo-300">{t('ui.prefilled')}</th>
                   )}
-                  <th className="px-2 py-2 font-semibold">Notes</th>
+                  <th className="px-2 py-2 font-semibold">{t('ex.notes')}</th>
                   <th className="px-2 py-2 font-semibold w-64">Video URL (Auto)</th>
                   <th className="px-2 py-2 w-20"></th>
                 </tr>

@@ -914,6 +914,15 @@ export const strings: Record<string, Entry> = {
   'ui.irreversible': { en: 'Irreversible Action', ar: 'إجراء لا يمكن الرجوع فيه' },
   'ui.onlyVisible': { en: 'Only visible to your account when uploaded', ar: 'بيظهر لحسابك بس لما ترفعه' },
   'ui.video': { en: 'Video', ar: 'فيديو' },
+  'ui.uploadToAssign': { en: 'Upload a sheet to assign a plan to a member.', ar: 'ارفع شيت عشان تسند خطة لعضو.' },
+  'ui.noExercisesFilter': { en: 'No exercises in this filter yet.', ar: 'مفيش تمارين في الفلتر ده لسه.' },
+  'ui.exercises': { en: 'Exercises', ar: 'التمارين' },
+  'ui.exercise': { en: 'Exercise', ar: 'تمرين' },
+  'ui.emptySheet': { en: 'Empty sheet', ar: 'شيت فاضي' },
+  'ui.deliversXlsx': { en: 'Delivers .xlsx sheet to your bot chat', ar: 'بيبعت شيت .xlsx لشات البوت' },
+  'ui.deliversPdf': { en: 'Delivers .pdf file to your bot chat', ar: 'بيبعت ملف .pdf لشات البوت' },
+  'ui.dayExercise': { en: 'Day / Exercise', ar: 'اليوم / التمرين' },
+  'ui.profileTest': { en: 'Gym Workout Profile Test', ar: 'اختبار بروفايل Gym Workout' },
 };
 
 export function readStoredLang(): Lang {
