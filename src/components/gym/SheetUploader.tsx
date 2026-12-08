@@ -206,6 +206,24 @@ const FIELD_META: Record<AssignableColumnKey | 'setsReps', { labelKey: string; r
 
 const ACCEPTED = '.xlsx,.xls,.csv,.tsv,.txt,.pdf';
 
+
+/**
+ * True when the uploaded sheet shares at least one exercise name with the given plan.
+ * An unmatched sheet must never default to updating an existing plan: saving would then
+ * delete every exercise that plan has and the sheet does not mention.
+ */
+function sheetSharesExercisesWithPlan(
+  entries: Array<{ role: string; exercises: Array<{ name?: string }> }>,
+  plan: WorkoutPlan
+): boolean {
+  const norm = (v?: string) => (v || '').trim().toLowerCase();
+  const planNames = new Set((plan.exercises || []).map((e) => norm(e.name)).filter(Boolean));
+  if (planNames.size === 0) return false;
+  return entries
+    .filter((s) => s.role === 'workout')
+    .some((s) => (s.exercises || []).some((e) => planNames.has(norm(e.name))));
+}
+
 export const SheetUploader: React.FC<SheetUploaderProps> = ({
   mode,
   currentUser,
@@ -246,6 +264,8 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
   const [autoMatchReason, setAutoMatchReason] = useState<string | null>(null);
   const [importSheetData, setImportSheetData] = useState(true);
   const [replaceExistingWeekLogs, setReplaceExistingWeekLogs] = useState(false);
+  // Two-step confirmation for a save that would delete exercises from an existing plan.
+  const [confirmRemoveExercises, setConfirmRemoveExercises] = useState(false);
   const [manualShowRpe, setManualShowRpe] = useState(false);
   const [manualShowRir, setManualShowRir] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -325,7 +345,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
             Boolean(extractWeekNumberFromTabName(s.name)))
       );
       if (loadedHasTrainedWeeks) {
-        setReplaceExistingWeekLogs(true);
+        setReplaceExistingWeekLogs(false);
       }
       // When updating one specific plan, keep all days combined inside it unless separate existing day plans exist
       setSheets(prev =>
@@ -477,8 +497,8 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
           if (!description.trim() && matched.plan.description) {
             setDescription(matched.plan.description);
           }
-        } else if (currentWorkoutPlan) {
-          // Automatic fallback to current active workout so uploaded updated sheets auto-update without manual selection
+        } else if (currentWorkoutPlan && sheetSharesExercisesWithPlan(entries, currentWorkoutPlan)) {
+          // Fallback to the current plan only when the sheet shares exercises with it.
           resolvedTargetPlan = currentWorkoutPlan;
           setTargetPlanIdToUpdate(currentWorkoutPlan.id);
           setAutoMatchReason('Auto-updating current workout plan');
@@ -572,7 +592,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
               Boolean(extractWeekNumberFromTabName(st.name)))
         );
         if (targetPlanIdToUpdate && nowHasTrainedData) {
-          setReplaceExistingWeekLogs(true);
+          setReplaceExistingWeekLogs(false);
         }
       }
       return next;
@@ -805,6 +825,15 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
 
   const handleSave = async () => {
     setError(null);
+    // Deleting exercises from an existing plan is destructive, so it takes a second,
+    // explicit click that names how many would go. Switching to Create as New is the safe way out.
+    if (selectedExistingPlan && mergePreviewSummary.removedCount > 0 && !confirmRemoveExercises) {
+      setConfirmRemoveExercises(true);
+      setError(
+        `Saving would delete ${mergePreviewSummary.removedCount} exercise${mergePreviewSummary.removedCount === 1 ? '' : 's'} from "${selectedExistingPlan.title}", because the sheet does not mention them. Click Save again to confirm, or switch to Create as New Plan.`
+      );
+      return;
+    }
     const ownerUsername = mode === 'admin' ? assignTo.trim() : currentUser.trim();
     if (!ownerUsername) {
       setError(mode === 'admin' ? 'Please choose which member this plan is assigned to.' : 'Missing user.');
