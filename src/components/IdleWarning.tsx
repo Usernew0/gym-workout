@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLang } from '../lib/lang';
 
 interface IdleWarningProps {
   secondsLeft: number;
@@ -11,7 +12,8 @@ interface IdleWarningProps {
  * who is reading rather than typing is not thrown out mid-thought.
  */
 export const IdleWarning: React.FC<IdleWarningProps> = ({ secondsLeft, minutes, onStay }) => {
-  const minuteLabel = `${minutes} minute${minutes === 1 ? '' : 's'}`;
+  const { t } = useLang();
+  const minuteLabel = t('idle.minutes').replace('{m}', String(minutes));
   return (
     <div
       role="alertdialog"
@@ -21,11 +23,11 @@ export const IdleWarning: React.FC<IdleWarningProps> = ({ secondsLeft, minutes, 
       <div className="flex items-start gap-2">
         <span className="mt-0.5 text-amber-300" aria-hidden="true">⏳</span>
         <div className="min-w-0">
-          <div className="text-sm font-semibold text-amber-300">Still there?</div>
+          <div className="text-sm font-semibold text-amber-300">{t('idle.title')}</div>
           <p className="mt-1 text-[11px] leading-relaxed text-neutral-300">
-            No activity for a while. You will be signed out in{' '}
-            <span className="font-bold text-white">{secondsLeft}</span> second{secondsLeft === 1 ? '' : 's'},
-            because the site signs out after {minuteLabel} of inactivity.
+            {t('idle.before')}{' '}
+            <span className="font-bold text-white">{secondsLeft}</span>{' '}
+            {t('idle.after').replace('{m}', minuteLabel)}
           </p>
         </div>
       </div>
@@ -34,7 +36,7 @@ export const IdleWarning: React.FC<IdleWarningProps> = ({ secondsLeft, minutes, 
         onClick={onStay}
         className="mt-3 w-full rounded-xl bg-amber-500 px-3 py-2 text-xs font-bold text-black hover:bg-amber-400 cursor-pointer"
       >
-        Stay signed in
+        {t('idle.stay')}
       </button>
     </div>
   );

@@ -584,7 +584,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                           ? 'bg-emerald-600 text-white border-emerald-400'
                           : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/30'
                       }`}
-                      title="Edit exercises, sets, reps, notes or import updated file while preserving saved logs"
+                      title={t('ex.editPreserve')}
                     >
                       <FileSpreadsheet className="w-3.5 h-3.5" />
                       {isEditing ? t('admin.plans.closeEditor') : t('admin.plans.updateSheet')}
@@ -745,7 +745,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                       <table className="w-full text-left border-collapse min-w-[780px]">
                         <thead>
                           <tr className="text-[10px] uppercase tracking-wider text-neutral-500 bg-neutral-900/80">
-                            <th className="px-2 py-2 w-28">Day</th>
+                            <th className="px-2 py-2 w-28">{t('ex.day')}</th>
                             <th className="px-2 py-2 w-20">{t('ex.type')}</th>
                             <th className="px-2 py-2">{t('ex.exerciseName')}</th>
                             <th className="px-2 py-2 w-20">{t('ex.sets')}</th>
@@ -787,7 +787,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                                       : 'bg-neutral-900 border-white/10 text-neutral-400'
                                   }`}
                                 >
-                                  <Zap className="w-3 h-3" /> {row.isSuperset ? (row.supersetGroup || 'SS') : 'Std'}
+                                  <Zap className="w-3 h-3" /> {row.isSuperset ? (row.supersetGroup || 'SS')  : t('ex.std')}
                                 </button>
                               </td>
                               <td className="px-1.5 py-1">
@@ -857,7 +857,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                                     setWorksheetDraft({ ...worksheetDraft, exercises: next });
                                   }}
                                   className="p-1.5 text-neutral-500 hover:text-red-400 rounded-lg hover:bg-red-500/10 cursor-pointer"
-                                  title="Remove exercise row"
+                                  title={t('ex.removeRow')}
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -924,7 +924,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                   <div className="border-t border-white/10 overflow-x-auto">
                     {plan.instructions && plan.instructions.trim() !== '' && (
                       <div className="px-4 py-2.5 bg-sky-950/20 border-b border-sky-500/15 text-[11px] text-sky-200/90 whitespace-pre-wrap">
-                        <span className="font-bold uppercase tracking-wider text-sky-300 mr-2">Instructions:</span>
+                        <span className="font-bold uppercase tracking-wider text-sky-300 mr-2">{t('sheet.instructions')}:</span>
                         {plan.instructions}
                       </div>
                     )}
@@ -1046,7 +1046,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                 <ShieldAlert className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-white">Delete Workout Plan?</h3>
+                <h3 className="text-lg font-bold text-white">{t('plan.deleteConfirm')}</h3>
                 <p className="text-[11px] text-neutral-400 font-mono uppercase tracking-wider mt-0.5">
                   Irreversible Action
                 </p>

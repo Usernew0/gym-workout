@@ -1199,16 +1199,16 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
             Standard Sheet Column Layout
           </div>
           <p className="text-[11px] text-neutral-400 leading-relaxed">
-            <strong className="text-white">Col 1:</strong> Day ·{' '}
-            <strong className="text-white">Col 2:</strong> Exercises ·{' '}
-            <strong className="text-white">Col 3:</strong> Sets ·{' '}
-            <strong className="text-white">Col 4:</strong> Reps ·{' '}
-            <strong className="text-white">Col 5:</strong> RPE ·{' '}
-            <strong className="text-white">Col 6:</strong> RIR / RIP ·{' '}
-            <strong className="text-white">Col 7:</strong> Weight ({weightUnit}) ·{' '}
-            <strong className="text-white">Col 8:</strong> Actual Reps ·{' '}
-            <strong className="text-white">Col 9:</strong> Notes ·{' '}
-            <strong className="text-white">Col 10:</strong> Video URL
+            <strong className="text-white">{t('sheet.col')} 1:</strong> {t('ex.day')} ·{' '}
+            <strong className="text-white">{t('sheet.col')} 2:</strong> {t('ui.exercises')} ·{' '}
+            <strong className="text-white">{t('sheet.col')} 3:</strong> {t('ex.sets')} ·{' '}
+            <strong className="text-white">{t('sheet.col')} 4:</strong> {t('ex.reps')} ·{' '}
+            <strong className="text-white">{t('sheet.col')} 5:</strong> RPE ·{' '}
+            <strong className="text-white">{t('sheet.col')} 6:</strong> RIR / RIP ·{' '}
+            <strong className="text-white">{t('sheet.col')} 7:</strong> {t('ex.weight')} ({weightUnit}) ·{' '}
+            <strong className="text-white">{t('sheet.col')} 8:</strong> {t('ex.actualReps')} ·{' '}
+            <strong className="text-white">{t('sheet.col')} 9:</strong> {t('ex.notes')} ·{' '}
+            <strong className="text-white">{t('sheet.col')} 10:</strong> {t('ex.videoUrl')}
           </p>
         </div>
         <button
@@ -1336,7 +1336,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                       type="button"
                       onClick={() => setPreviewInfoSheetIdx(previewInfoSheetIdx === idx ? null : idx)}
                       className="text-[10px] text-neutral-400 hover:text-white inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/5 shrink-0 cursor-pointer"
-                      title="Preview raw sheet lines"
+                      title={t('sheet.previewRaw')}
                     >
                       <Eye className="w-3 h-3" /> Preview
                     </button>
@@ -1399,7 +1399,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
       {/* Switcher when multiple sheets are tagged as Workout */}
       {workoutSheets.length > 1 && (
         <div className="flex flex-wrap items-center gap-2 bg-neutral-900/70 border border-white/10 rounded-xl p-2.5">
-          <span className="text-[11px] text-neutral-400 font-semibold px-1">Editing workout tab:</span>
+          <span className="text-[11px] text-neutral-400 font-semibold px-1">{t('sheet.editingTab')}</span>
           {workoutSheets.map(({ sheet, idx }) => (
             <button
               key={`edit-ws-${sheet.name}-${idx}`}
@@ -1490,7 +1490,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
 
               {activeSheet.selectedDays.length > 1 && (
                 <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-amber-500/15 text-[11px]">
-                  <span className="text-neutral-300 font-semibold">How to save selected days:</span>
+                  <span className="text-neutral-300 font-semibold">{t('sheet.howToSave')}</span>
                   <button
                     type="button"
                     onClick={() => toggleSplitByDay(activeSheetIndex, true)}
@@ -1557,7 +1557,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                 setManualTitle(e.target.value);
               }
             }}
-            placeholder="e.g. 4-Week Program — Phase 1"
+            placeholder={t('ph.planName')}
             className="bg-neutral-900 border border-white/10 focus:border-red-500/60 rounded-xl px-3 py-2 text-sm text-white outline-none"
           />
         </label>
@@ -1682,7 +1682,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
             }}
             className="w-full bg-neutral-950 border border-emerald-500/30 focus:border-emerald-400 rounded-xl px-3 py-2 text-xs font-semibold text-white outline-none"
           >
-            <option value="">Create as a New Workout Plan</option>
+            <option value="">{t('sheet.createNew')}</option>
             {candidateExistingPlans.map((p) => (
               <option key={p.id} value={p.id}>
                 {currentWorkoutPlan?.id === p.id ? '[Current] ' : ''}Update existing: {p.title} ({p.exercises.length} exercises, {p.weeks}w — keeps saved data)
@@ -1692,7 +1692,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
 
           {selectedExistingPlan && mergePreviewSummary && (
             <div className="rounded-xl bg-black/40 border border-emerald-500/20 px-3 py-2 text-[11px] text-emerald-100 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums">
-              <span className="font-sans font-semibold text-emerald-300">Merge preview:</span>
+              <span className="font-sans font-semibold text-emerald-300">{t('sheet.mergePreview')}</span>
               <span>{mergePreviewSummary.updatedCount} matched</span>
               {mergePreviewSummary.preservedLoggedCount > 0 && (
                 <span className="text-sky-300">{mergePreviewSummary.preservedLoggedCount} with saved logs preserved</span>
@@ -1721,7 +1721,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
             value={instructions}
             onChange={(e) => setInstructions(e.target.value)}
             rows={4}
-            placeholder="General instructions, warm-up rules, tempo or nutrition notes..."
+            placeholder={t('ph.planNotes')}
             className="bg-sky-950/15 border border-sky-500/30 focus:border-sky-400 rounded-xl px-3 py-2 text-xs text-sky-100 outline-none resize-y font-sans leading-relaxed"
           />
         </label>
@@ -1906,10 +1906,10 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-white/10 text-[10px] uppercase tracking-wider text-neutral-500">
-                      <th className="py-1.5 pr-3">Col</th>
+                      <th className="py-1.5 pr-3">{t('sheet.col')}</th>
                       <th className="py-1.5 pr-3">{t('sheet.uploadedColumn')}</th>
                       <th className="py-1.5 pr-3">{t('ui.sampleData')}</th>
-                      <th className="py-1.5">Assigned Workout Field</th>
+                      <th className="py-1.5">{t('sheet.assignedField')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
@@ -2174,10 +2174,10 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                               ? 'bg-fuchsia-500/25 border-fuchsia-400/60 text-fuchsia-200'
                               : 'bg-neutral-900 border-white/10 text-neutral-500 hover:text-neutral-300'
                           }`}
-                          title="Toggle Superset highlight"
+                          title={t('sheet.toggleSuperset')}
                         >
                           <Zap className="w-3 h-3" />
-                          {row.isSuperset ? (row.supersetGroup || 'SS') : 'Std'}
+                          {row.isSuperset ? (row.supersetGroup || 'SS')  : t('ex.std')}
                         </button>
                       </td>
 
@@ -2326,7 +2326,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                               type="button"
                               onClick={() => promoteRowToDayHeader(idx)}
                               className="p-1.5 text-amber-400 hover:text-amber-300 rounded-lg hover:bg-amber-500/10 cursor-pointer"
-                              title="Set this row as Day Header for exercises below"
+                              title={t('sheet.setDayHeaderRow')}
                             >
                               <Tag className="w-3.5 h-3.5" />
                             </button>

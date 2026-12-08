@@ -1,5 +1,6 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useLang } from '../lib/lang';
 
 interface HorizontalScrollWrapperProps {
   children: React.ReactNode;
@@ -16,6 +17,7 @@ export const HorizontalScrollWrapper: React.FC<HorizontalScrollWrapperProps> = (
   showButtons = true,
   scrollAmount = 200
 }) => {
+  const { t } = useLang();
   const containerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -90,7 +92,7 @@ export const HorizontalScrollWrapper: React.FC<HorizontalScrollWrapperProps> = (
               onClick={handleScrollLeft}
               type="button"
               className="absolute left-1 top-1/2 -translate-y-1/2 z-30 p-1.5 rounded-full bg-neutral-900/90 text-rose-300 border border-white/20 hover:bg-rose-600 hover:text-white shadow-xl backdrop-blur-md transition-all active:scale-95 cursor-pointer"
-              aria-label="Scroll left"
+              aria-label={t('ui.scrollLeft')}
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -115,7 +117,7 @@ export const HorizontalScrollWrapper: React.FC<HorizontalScrollWrapperProps> = (
               onClick={handleScrollRight}
               type="button"
               className="absolute right-1 top-1/2 -translate-y-1/2 z-30 p-1.5 rounded-full bg-neutral-900/90 text-rose-300 border border-white/20 hover:bg-rose-600 hover:text-white shadow-xl backdrop-blur-md transition-all active:scale-95 cursor-pointer"
-              aria-label="Scroll right"
+              aria-label={t('ui.scrollRight')}
             >
               <ChevronRight className="w-4 h-4 animate-pulse" />
             </button>

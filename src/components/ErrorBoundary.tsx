@@ -1,5 +1,6 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { ShieldAlert, RefreshCw } from 'lucide-react';
+import { readStoredLang, translate } from '../lib/i18n';
 
 interface Props {
   children: ReactNode;
@@ -91,14 +92,14 @@ export class ErrorBoundary extends React.Component<Props, State> {
               onClick={this.handleReset}
               className="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-semibold text-xs rounded-xl transition-all flex items-center gap-2 cursor-pointer border border-white/10"
             >
-              <span>Try Again</span>
+              <span>{translate(readStoredLang(), 'err.tryAgain')}</span>
             </button>
             <button
               onClick={this.handleReload}
               className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl transition-all flex items-center gap-2 cursor-pointer shadow-md"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Reload Space</span>
+              <span>{translate(readStoredLang(), 'err.reload')}</span>
             </button>
           </div>
         </div>

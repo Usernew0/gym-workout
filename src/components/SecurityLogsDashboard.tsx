@@ -355,7 +355,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
             <button
               onClick={onSimulateTestAlert}
               className="px-3 py-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-200 hover:text-white transition-all text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-sm"
-              title="Generate a sample failed login attempt to preview threat alerts"
+              title={t('sec.sampleAttempt')}
             >
               <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
               <span>{t('sec.simulate')}</span>
@@ -366,7 +366,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
             <button
               onClick={handleExportJson}
               className="px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-neutral-300 hover:text-white transition-all text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-sm"
-              title="Download full security forensics as JSON"
+              title={t('sec.downloadForensics')}
             >
               <Download className="w-3.5 h-3.5 text-indigo-400" />
               <span>{t('sec.export')}</span>
@@ -377,7 +377,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
             <button
               onClick={onRefreshLogs}
               className="p-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-neutral-300 hover:text-white transition-all cursor-pointer"
-              title="Refresh security logs"
+              title={t('sec.refreshLogs')}
             >
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
@@ -622,7 +622,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search IP, username, or details..."
+            placeholder={t('sec.searchPlaceholder')}
             className="w-full bg-neutral-950/80 border border-white/10 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500/60 transition-all font-mono placeholder:text-neutral-500"
           />
         </div>

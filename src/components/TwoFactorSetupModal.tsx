@@ -282,7 +282,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
               {/* QR CODE CARD */}
               <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl shadow-xl w-fit mx-auto border-4 border-indigo-500/20">
                 {qrCodeDataUrl ? (
-                  <img src={qrCodeDataUrl} alt="2FA QR Code" className="w-48 h-48 block" />
+                  <img src={qrCodeDataUrl} alt={t('tfa.qrAlt')} className="w-48 h-48 block" />
                 ) : (
                   <div className="w-48 h-48 flex items-center justify-center text-neutral-400 font-mono text-xs">
                     {t('tfa.generatingQr')}

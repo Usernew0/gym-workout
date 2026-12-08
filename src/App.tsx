@@ -5,6 +5,7 @@ import { Login } from './components/Login';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { IdleWarning } from './components/IdleWarning';
 import { useIdleLogout } from './hooks/useIdleLogout';
+import { useLang } from './lib/lang';
 
 import { UserAccount, AdminSetting } from './types';
 import {
@@ -74,14 +75,17 @@ function lazyWithRetry<T extends React.ComponentType<any>>(
 const GymApp = lazyWithRetry(() => import('./components/gym/GymApp'), 'GymApp');
 const AdminPanel = lazyWithRetry(() => import('./components/AdminPanel'), 'AdminPanel');
 
-const ViewLoadingFallback = () => (
+const ViewLoadingFallback = () => {
+  const { t } = useLang();
+  return (
   <div className="min-h-screen bg-black flex items-center justify-center text-white">
     <div className="flex flex-col items-center gap-3">
       <div className="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin" />
-      <span className="text-xs text-neutral-400 font-sans tracking-wide">Loading training space...</span>
+      <span className="text-xs text-neutral-400 font-sans tracking-wide">{t('app.loading')}</span>
     </div>
   </div>
-);
+  );
+};
 
 export default function App() {
   // Auth states
