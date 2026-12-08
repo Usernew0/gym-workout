@@ -1,14 +1,13 @@
-# Project Changelog
+# Changelog
 
-## [Latest] - 2026-07-30
-- **Notifications Dialog**:
-  - Enhanced category filter tabs (`All`, `Unread`, `Chat`, `Letters`, `Activities`) with responsive 5-column grid auto-fitting across mobile/desktop viewports without horizontal scrolling.
-  - Added real-time category item badges and liquid Framer Motion pill transitions.
-  - Streamlined dialog modal header and removed redundant footer block.
-  - Explained real-time database aggregation & local storage persistence model.
-- **Admin Panel Automated Test Suite (`src/utils/autoTester.ts`)**:
-  - Integrated full automated diagnostic test suite runner into the Admin Panel (`Automated Test Report` section).
-  - Runs automated assertions covering Storage & Local State, Database Connectivity (Firestore/Supabase), Schema Integrity, Browser & Runtime APIs, Navigation Registry, Mobile Horizontal Overflow & 10-Preset Viewport Breakpoints, Multi-Tenant `couple_id` Privacy Isolation, and Notification Modal 5-Column Grid Auto-Fit.
-  - Features real-time status filtering, text search, report downloading (`.txt`), and one-click copy of warnings and failed test remedies.
-- **Header & Mobile Navigation**:
-  - Compact icon-only header controls on mobile viewports (`p-1.5` / `p-2`) for Subscription, Profile, Notifications, and Lock/Logout.
+## Unreleased
+- Arabic pass over the member and admin surfaces: labels, tooltips, login errors, sheet column hints, server error messages.
+- Sheet parser: Arabic plural headers (التمارين، التكرارات، الملاحظات) are recognized; an explicit Notes column now wins over a generic Rest/Tempo column.
+- Export round-trip: the app's own analytics, set-by-set log, summary and template sheets are skipped on import, so re-importing an exported file no longer adds junk exercises.
+- One shared column contract for exports (`src/lib/exportContract.ts`); the XLSX plan headers are built from it.
+- Dev-only Firestore emulator hook plus an end-to-end import test that runs against it.
+
+## Earlier
+- Arabic console work across the admin panel, plan editor, member view and sheet uploader.
+- Removal of the previous project's leftovers (couple-scoped columns, dead endpoints, dead i18n keys).
+- Repo docs rewritten for this project.
