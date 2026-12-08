@@ -829,6 +829,22 @@ export const strings: Record<string, Entry> = {
   'sec.threat.low': { en: 'LOW', ar: 'منخفض' },
   'sec.threat.elevated': { en: 'ELEVATED', ar: 'مرتفع' },
   'sec.threat.high': { en: 'HIGH', ar: 'عالي' },
+  'db.failed': { en: 'Failed', ar: 'فاشل' },
+  'dbcopy.neverTested': { en: 'Never tested', ar: 'لسه ما اتجربش' },
+  'dbcopy.btnTesting': { en: 'Testing…', ar: 'بنجرّب…' },
+  'dbcopy.btnTest': { en: 'Test connection', ar: 'اختبار الاتصال' },
+  'dbcopy.btnReading': { en: 'Reading…', ar: 'بنقرأ…' },
+  'dbcopy.btnDryRun': { en: 'Dry run', ar: 'تجربة جافة' },
+  'dbcopy.btnCopying': { en: 'Copying…', ar: 'بينسخ…' },
+  'dbcopy.btnCopy': { en: 'Copy to target', ar: 'نسخ إلى الهدف' },
+  'dbcopy.confirmDelete': { en: 'Confirm delete', ar: 'تأكيد الحذف' },
+  'dbcopy.btnDelete': { en: 'Delete', ar: 'حذف' },
+  'dbcopy.restoring': { en: 'Restoring…', ar: 'بيسترجع…' },
+  'dbcopy.confirmRestore': { en: 'Confirm restore', ar: 'تأكيد الاسترجاع' },
+  'dbcopy.confirmDeleteRun': { en: 'Confirm delete run', ar: 'تأكيد حذف التشغيل' },
+  'dbcopy.deleteRun': { en: 'Delete run', ar: 'حذف التشغيل' },
+  'dbcopy.testedOn': { en: '· tested ', ar: '· اتجرب ' },
+  'dbcopy.errNoRun': { en: 'The run did not return a run id', ar: 'التشغيل ما رجّعش معرّف' },
 };
 
 export function readStoredLang(): Lang {

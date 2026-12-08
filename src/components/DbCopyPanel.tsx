@@ -183,7 +183,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
         runId = json.run?.id || runId;
         finished = Boolean(json.finished);
         setRunState({ ...json, finished });
-        if (!finished && !runId) throw new Error('The run did not return a run id');
+        if (!finished && !runId) throw new Error(t('dbcopy.errNoRun'));
       }
       showToast('success', direction === 'to_target' ? t('dbcopy.toastCopyTarget') : t('dbcopy.toastCopyHere'));
       await refresh();
@@ -446,8 +446,8 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
               </div>
               <div className="text-[11px] text-neutral-500">
                 {target.lastTestedAt
-                  ? `${target.lastTestOk ? 'Connected' : 'Failed'} · tested ${new Date(target.lastTestedAt).toLocaleString()}${target.lastTestMessage ? ` · ${target.lastTestMessage}` : ''}`
-                  : 'Never tested'}
+                  ? `${target.lastTestOk ? t('db.connected') : t('db.failed')}${t('dbcopy.testedOn')}${new Date(target.lastTestedAt).toLocaleString()}${target.lastTestMessage ? ` · ${target.lastTestMessage}` : ''}`
+                  : t('dbcopy.neverTested')}
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -457,7 +457,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
                 disabled={testingId === target.id}
                 className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-sky-500/30 text-sky-300 hover:bg-sky-500/10 disabled:opacity-40 cursor-pointer"
               >
-                {testingId === target.id ? 'Testing…' : 'Test connection'}
+                {testingId === target.id ? t('dbcopy.btnTesting') : t('dbcopy.btnTest')}
               </button>
               <button
                 type="button"
@@ -465,7 +465,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
                 disabled={dryRunning !== null}
                 className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/10 disabled:opacity-40 cursor-pointer"
               >
-                {dryRunning === target.id ? 'Reading…' : 'Dry run'}
+                {dryRunning === target.id ? t('dbcopy.btnReading') : t('dbcopy.btnDryRun')}
               </button>
               <button
                 type="button"
@@ -473,7 +473,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
                 disabled={copying !== null}
                 className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 disabled:opacity-40 cursor-pointer"
               >
-                {copying === target.id ? 'Copying…' : 'Copy to target'}
+                {copying === target.id ? t('dbcopy.btnCopying') : t('dbcopy.btnCopy')}
               </button>
               <button
                 type="button"
@@ -488,7 +488,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
                 onClick={() => handleDelete(target)}
                 className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-rose-900/30 text-rose-300 hover:bg-rose-950/30 cursor-pointer"
               >
-                {armed === `delete:${target.id}` ? 'Confirm delete' : 'Delete'}
+                {armed === `delete:${target.id}` ? t('dbcopy.confirmDelete') : t('dbcopy.btnDelete')}
               </button>
             </div>
           </div>
@@ -592,9 +592,9 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
               className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-amber-500/30 text-amber-300 hover:bg-amber-500/10 disabled:opacity-40 cursor-pointer"
             >
               {restoring === s.snapshotId
-                ? 'Restoring…'
+                ? t('dbcopy.restoring')
                 : armed === `restore:${s.snapshotId}`
-                  ? 'Confirm restore'
+                  ? t('dbcopy.confirmRestore')
                   : t('dbcopy.restoreSnapshot')}
             </button>
             <button
@@ -624,7 +624,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
               onClick={() => handleDeleteRun(r.id)}
               className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-rose-900/30 text-rose-300 hover:bg-rose-950/30 cursor-pointer"
             >
-              {armed === `run:${r.id}` ? 'Confirm delete run' : 'Delete run'}
+              {armed === `run:${r.id}` ? t('dbcopy.confirmDeleteRun') : t('dbcopy.deleteRun')}
             </button>
           </div>
         ))}
