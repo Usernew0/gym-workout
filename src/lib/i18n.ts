@@ -819,6 +819,12 @@ export const strings: Record<string, Entry> = {
   'usr.phTelegram': { en: '@username (optional)', ar: '@username (اختياري)' },
   'logs.phFilter': { en: 'Filter logs by user or action...', ar: 'فلتر السجلات بالمستخدم أو الإجراء...' },
   'diag.phSearch': { en: 'Search test names, categories or messages...', ar: 'ابحث في أسماء الاختبارات أو الفئات أو الرسائل...' },
+  'sec.threatLevel': { en: 'Threat Level:', ar: 'مستوى التهديد:' },
+  'sec.eventsAnalyzed': { en: 'Events Analyzed', ar: 'أحداث تم تحليلها' },
+  'sec.monA': { en: 'Monitoring', ar: 'بنراقب' },
+  'sec.monB': { en: 'failed password(s),', ar: 'محاولة دخول فاشلة، و' },
+  'sec.monC': { en: 'lockout cooldown(s), and', ar: 'فترة قفل، و' },
+  'sec.monD': { en: 'storage tamper attempt(s)', ar: 'محاولة تلاعب في التخزين' },
 };
 
 export function readStoredLang(): Lang {

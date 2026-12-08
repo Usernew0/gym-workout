@@ -310,7 +310,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                   ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
                   : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
               }`}>
-                Threat Level: {stats.threatLevel}
+                {t('sec.threatLevel')} {stats.threatLevel}
               </span>
 
               {isCollapsed && (
@@ -425,11 +425,11 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                   {t('sec.collapsedNote')}
                 </span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-neutral-800 text-neutral-300 border border-white/10">
-                  {stats.total} Events Analyzed
+                  {stats.total} {t('sec.eventsAnalyzed')}
                 </span>
               </div>
               <p className="text-[11px] text-neutral-400 font-mono mt-0.5">
-                Monitoring {stats.failedLogins} failed password(s), {stats.lockouts} lockout cooldown(s), and {stats.tampers} storage tamper attempt(s)
+                {t('sec.monA')} {stats.failedLogins} {t('sec.monB')} {stats.lockouts} {t('sec.monC')} {stats.tampers} {t('sec.monD')}
               </p>
             </div>
           </div>
