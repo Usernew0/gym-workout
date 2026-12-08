@@ -862,11 +862,6 @@ export async function safeUpsert(table: string, payload: any, onConflict: string
         continue;
       }
 
-      if (msg.includes('couple_id') && 'couple_id' in currentPayload) {
-        delete currentPayload.couple_id;
-        continue;
-      }
-
       if (
         msg.includes('profiles_username_key') ||
         msg.includes('username_key') ||

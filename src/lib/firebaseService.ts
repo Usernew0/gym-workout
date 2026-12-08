@@ -279,7 +279,6 @@ const ALLOWED_FIRESTORE_USER_ACCOUNT_KEYS = new Set([
   'twoFactorBackupCodes',
   'twoFactorCreatedAt',
   'visibleTabs',
-  'coupleId',
   'createdAt',
   'updatedAt',
 ]);

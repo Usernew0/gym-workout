@@ -44,7 +44,6 @@ const MEMBER_WRITABLE_ACCOUNT_KEYS = [
   'bodyWeightHistory',
   'restTimerPrefs',
   'visibleTabs',
-  'coupleId',
   'updatedAt',
 ];
 
