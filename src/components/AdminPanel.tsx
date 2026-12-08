@@ -364,7 +364,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleAutoResolveChatIds = async () => {
     if (!telegramConfig.botToken.trim()) {
-      setAutoResolveStatus('⚠️ Please enter your Bot Token first.');
+      setAutoResolveStatus(t('admin.tg.errBotTokenFirst'));
       setTimeout(() => setAutoResolveStatus(null), 4000);
       return;
     }
@@ -404,7 +404,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleRefreshDetectedSenders = async () => {
     if (!telegramConfig.botToken.trim()) {
-      setAutoResolveStatus('⚠️ Please enter your Bot Token first.');
+      setAutoResolveStatus(t('admin.tg.errBotTokenFirst'));
       setTimeout(() => setAutoResolveStatus(null), 3000);
       return;
     }
@@ -419,7 +419,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         }));
       }
       if (detailed.webhookReleased) {
-        setAutoResolveStatus('🔓 Note: Bot webhook was active; automatically unlocked pending updates from Telegram!');
+        setAutoResolveStatus(t('admin.tg.noteWebhookUnlocked'));
       } else {
         setAutoResolveStatus(`⚡ Retrieved ${detailed.senders?.length || 0} recent message(s) from Telegram Bot!`);
       }
@@ -435,13 +435,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setConfirmActionDialog({
       title: 'Clear Recent Telegram History?',
       subtitle: 'Detected Senders Cache',
-      message: 'Are you sure you want to clear the recent Telegram messages & detected senders history?',
+      message: t('admin.tg.confirmClearHistory'),
       confirmLabel: 'Clear History',
       onConfirm: async () => {
         await clearCapturedTelegramSenders();
         setDetectedSenders([]);
         setTelegramConfig(prev => ({ ...prev, capturedSenders: [] }));
-        setAutoResolveStatus('Cleared recent message history.');
+        setAutoResolveStatus(t('admin.tg.okHistoryCleared'));
         setTimeout(() => setAutoResolveStatus(null), 3000);
       }
     });
@@ -449,12 +449,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleReleaseWebhookAndPull = async () => {
     if (!telegramConfig.botToken.trim()) {
-      setAutoResolveStatus('⚠️ Please enter your Bot Token first.');
+      setAutoResolveStatus(t('admin.tg.errBotTokenFirst'));
       setTimeout(() => setAutoResolveStatus(null), 3000);
       return;
     }
     setIsRefreshingSenders(true);
-    setAutoResolveStatus('🔓 Releasing Telegram webhook lock and pulling unread messages...');
+    setAutoResolveStatus(t('admin.tg.noteReleasing'));
     try {
       await deleteTelegramWebhook(telegramConfig.botToken);
       await new Promise(r => setTimeout(r, 400));
@@ -484,7 +484,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       (userAccounts[0] ? `account:${userAccounts[0].username}` : '')
     ).trim();
     if (!rawTarget) {
-      setAutoResolveStatus('Please select a whitelisted handle or app user account to link.');
+      setAutoResolveStatus(t('admin.tg.errSelectHandle'));
       setTimeout(() => setAutoResolveStatus(null), 3000);
       return;
     }
@@ -566,7 +566,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     if (!telegramConfig.botToken.trim()) {
       setTelegramTestStatus({
         success: false,
-        message: 'Please enter your Telegram Bot Token.'
+        message: t('admin.tg.errBotTokenRequired')
       });
       return;
     }
@@ -613,12 +613,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       await persistTelegramConfig(telegramConfig, async (setting) => {
         await saveAdminSettingDoc(setting);
       });
-      setTelegramSaveStatus('Telegram configuration saved and synchronized successfully!');
+      setTelegramSaveStatus(t('admin.tg.okConfigSaved'));
       setTimeout(() => setTelegramSaveStatus(null), 4000);
     } catch (err: any) {
       setTelegramTestStatus({
         success: false,
-        message: 'Failed to save settings: ' + (err.message || String(err))
+        message: t('admin.tg.errSaveFailed') + ' ' + (err.message || String(err))
       });
     } finally {
       setIsSavingTelegram(false);
@@ -698,7 +698,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   // Webhook Handlers
   const handleSetWebhook = async () => {
     if (!telegramConfig.botToken || !webhookInputUrl) {
-      setWebhookStatusNotice({ success: false, message: 'Please provide both Bot Token and Webhook URL.' });
+      setWebhookStatusNotice({ success: false, message: t('admin.tg.errBothTokenUrl') });
       return;
     }
     setIsManagingWebhook(true);
@@ -725,7 +725,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleCheckWebhookInfo = async () => {
     if (!telegramConfig.botToken) {
-      setWebhookStatusNotice({ success: false, message: 'Bot Token is required to inspect webhook.' });
+      setWebhookStatusNotice({ success: false, message: t('admin.tg.errTokenInspect') });
       return;
     }
     setIsManagingWebhook(true);
@@ -753,13 +753,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleDeleteWebhook = () => {
     if (!telegramConfig.botToken) {
-      setWebhookStatusNotice({ success: false, message: 'Bot Token is required.' });
+      setWebhookStatusNotice({ success: false, message: t('admin.tg.errTokenRequiredShort') });
       return;
     }
     setConfirmActionDialog({
       title: 'Remove Telegram Webhook?',
       subtitle: 'Bot Connection Mode',
-      message: 'Are you sure you want to remove the active Telegram webhook? The bot will revert to direct push/polling mode.',
+      message: t('admin.tg.confirmRemoveWebhook'),
       confirmLabel: 'Remove Webhook',
       onConfirm: async () => {
         setIsManagingWebhook(true);
@@ -769,7 +769,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           if (res.success) {
             setTelegramConfig(prev => ({ ...prev, webhookEnabled: false }));
             setWebhookInfoData(null);
-            setWebhookStatusNotice({ success: true, message: 'Webhook removed successfully!' });
+            setWebhookStatusNotice({ success: true, message: t('admin.tg.okWebhookRemoved') });
           } else {
             setWebhookStatusNotice({ success: false, message: res.error || 'Failed to delete webhook.' });
           }
@@ -786,7 +786,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleSyncBotCommands = async () => {
     if (!telegramConfig.botToken?.trim()) {
-      setWebhookStatusNotice({ success: false, message: 'Enter your Telegram Bot Token first to register commands.' });
+      setWebhookStatusNotice({ success: false, message: t('admin.tg.errTokenRegister') });
       return;
     }
     setIsSyncingCommands(true);
@@ -802,7 +802,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         const replyInfo = res.repliesSent ? ` (${res.repliesSent} pending message${res.repliesSent === 1 ? '' : 's'} answered)` : '';
         setWebhookStatusNotice({
           success: true,
-          message: `${res.message || 'Bot commands registered on Telegram!'}${replyInfo}`
+          message: `${res.message || t('admin.tg.okCommandsRegistered')}${replyInfo}`
         });
       } else {
         setWebhookStatusNotice({ success: false, message: res.error || 'Failed to sync bot commands.' });
@@ -928,7 +928,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     if (!telegramConfig.botToken.trim()) {
       setTelegramTestStatus({
         success: false,
-        message: 'Please enter your Telegram Bot Token before running diagnostics.'
+        message: t('admin.tg.errTokenDiagnostics')
       });
       return;
     }
@@ -951,7 +951,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       if (report.success) {
         setTelegramTestStatus({
           success: true,
-          message: `Diagnostics passed! Bot @${report.bot?.username || 'bot'} verified (${report.latencyMs}ms latency).`
+          message: `${t('admin.tg.diagPassed')} @${report.bot?.username || 'bot'} (${report.latencyMs}ms)`
         });
       } else {
         setTelegramTestStatus({
@@ -962,7 +962,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     } catch (err: any) {
       setTelegramTestStatus({
         success: false,
-        message: `Diagnostics failed: ${err.message || String(err)}`
+        message: `${t('admin.tg.diagFailed')} ${err.message || String(err)}`
       });
     } finally {
       setIsDiagnosingTelegram(false);
@@ -1064,7 +1064,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       await persistTelegramConfig(updated, async (setting) => {
         await saveAdminSettingDoc(setting);
       });
-      setTelegramSaveStatus('Authorized user removed.');
+      setTelegramSaveStatus(t('admin.tg.okUserRemoved'));
       setTimeout(() => setTelegramSaveStatus(null), 3000);
     } catch (err: any) {
       console.warn("Could not auto-save after removing authorized user:", err);
@@ -1105,7 +1105,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       await persistTelegramConfig(updated, async (setting) => {
         await saveAdminSettingDoc(setting);
       });
-      setTelegramSaveStatus('User marked as manually confirmed & access granted!');
+      setTelegramSaveStatus(t('admin.tg.okUserConfirmed'));
       setTimeout(() => setTelegramSaveStatus(null), 4000);
     } catch (err: any) {
       console.warn("Could not save manual confirm:", err);
@@ -1114,7 +1114,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleTestIndividualUser = async (user: { id?: string; telegramUsername: string; chatId?: string }) => {
     if (!telegramConfig.botToken) {
-      setTelegramTestStatus({ success: false, message: 'Bot Token is required to send tests.' });
+      setTelegramTestStatus({ success: false, message: t('admin.tg.errTokenTests') });
       return;
     }
     const key = user.id || user.telegramUsername;
