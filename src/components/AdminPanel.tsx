@@ -185,9 +185,11 @@ CREATE TABLE IF NOT EXISTS public.activity_logs (
   username TEXT NOT NULL,
   action TEXT NOT NULL,
   details TEXT,
+  couple_id TEXT,
   timestamp TEXT NOT NULL,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+ALTER TABLE public.activity_logs ADD COLUMN IF NOT EXISTS couple_id TEXT;
 ALTER TABLE public.activity_logs ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Activity logs access policy" ON public.activity_logs;
 CREATE POLICY "Activity logs access policy" ON public.activity_logs FOR ALL USING (true) WITH CHECK (true);
