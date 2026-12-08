@@ -5,6 +5,7 @@ import {
   ShieldCheck, Zap, CalendarDays, Download, Loader2, History, Clock
 } from 'lucide-react';
 import { ExerciseLogEntry, UserAccount, WeightUnit, WorkoutExercise, WorkoutPlan } from '../../types';
+import { useLang } from '../../lib/lang';
 import {
   subscribeToWorkoutPlans,
   deleteWorkoutPlanDoc,
@@ -70,6 +71,7 @@ function formatEntryBrief(entry: ExerciseLogEntry | undefined, fallbackUnit: Wei
 }
 
 export const AdminWorkoutManager: React.FC<AdminWorkoutManagerProps> = ({ userAccounts, currentAdmin = 'admin' }) => {
+  const { t } = useLang();
   const [plans, setPlans] = useState<WorkoutPlan[]>([]);
   const [filterUser, setFilterUser] = useState<string>('all');
   const [isUploadOpen, setIsUploadOpen] = useState(false);
@@ -400,19 +402,19 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
       <div className="flex flex-wrap items-center gap-3">
         <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-neutral-900 border border-white/10 text-xs text-neutral-300">
           <Users className="w-4 h-4 text-red-500" />
-          <span className="font-semibold">{plans.length}</span> total plans
+          <span className="font-semibold">{plans.length}</span> {t('admin.plans.totalPlans')}
           <span className="text-neutral-600">•</span>
-          <span className="font-semibold">{owners.length}</span> members
+          <span className="font-semibold">{owners.length}</span> {t('admin.plans.members')}
         </div>
 
         <label className="inline-flex items-center gap-2 text-xs text-neutral-400">
-          Filter by member:
+          {t('admin.plans.filterBy')}
           <select
             value={filterUser}
             onChange={(e) => setFilterUser(e.target.value)}
             className="bg-neutral-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none"
           >
-            <option value="all">All members</option>
+            <option value="all">{t('admin.plans.allMembers')}</option>
             {owners.map((o) => {
               const disp = ownerDisplayMap.get(o.toLowerCase().trim());
               return (
@@ -438,7 +440,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
           className="ml-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white text-xs font-bold shadow-lg shadow-red-950/40 cursor-pointer"
         >
           {isUploadOpen ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-          {isUploadOpen ? 'Close uploader' : 'Upload & assign sheet'}
+          {isUploadOpen ? t('admin.plans.closeUploader') : t('admin.plans.uploadAssign')}
         </button>
       </div>
 
@@ -447,8 +449,8 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
         <div className="rounded-2xl border border-red-500/20 bg-neutral-950/60 p-4">
           <p className="text-[12px] text-neutral-400 mb-3">
             {uploaderTarget?.targetPlanId
-              ? `Updating existing plan for "${uploaderTarget.assignTo}" — upload a revised sheet to merge updates while preserving all saved member logs.`
-              : 'Upload an Excel / CSV / PDF sheet and assign it to a member, or select an existing plan below to update it cleanly.'}
+              ? `${t('admin.plans.updatingFor')} "${uploaderTarget.assignTo}" — ${t('admin.plans.updatingHint')}`
+              : t('admin.plans.uploadIntro')}
           </p>
           <SheetUploader
             mode="admin"
@@ -504,7 +506,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                       <span className="font-bold text-white text-[14px] truncate">{plan.title}</span>
                       {plan.assignedByAdmin && (
                         <span className="text-[9px] uppercase tracking-wider text-red-300 bg-red-500/10 border border-red-500/20 rounded-full px-2 py-0.5 shrink-0">
-                          Coach
+                          {t('admin.plans.coachBadge')}
                         </span>
                       )}
                       <span className="text-[10px] font-mono font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-full px-2 py-0.5 shrink-0">
@@ -517,13 +519,13 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
 
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-neutral-400 mt-1">
                       <span>
-                        Member:{' '}
+                        {t('admin.plans.member')}{' '}
                         <span className="text-neutral-200 font-semibold">
                           {ownerLabel !== plan.ownerUsername ? `${ownerLabel} (@${plan.ownerUsername})` : plan.ownerUsername}
                         </span>
                       </span>
                       <span>·</span>
-                      <span>{plan.exercises.length} exercises</span>
+                      <span>{plan.exercises.length} {t('admin.plans.exercises')}</span>
                       <span>·</span>
                       <span>{plan.weeks}w</span>
                       {plan.sourceFileName && (
@@ -537,7 +539,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                           <span>·</span>
                           <span className="inline-flex items-center gap-1 text-sky-300/90">
                             <Clock className="w-3 h-3" />
-                            {plan.updatedAt ? `Updated ${formattedDate}` : `Created ${formattedDate}`}
+                            {plan.updatedAt ? `${t('admin.plans.updated')} ${formattedDate}` : `${t('admin.plans.created')} ${formattedDate}`}
                           </span>
                         </>
                       )}
@@ -584,7 +586,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                       title="Edit exercises, sets, reps, notes or import updated file while preserving saved logs"
                     >
                       <FileSpreadsheet className="w-3.5 h-3.5" />
-                      {isEditing ? 'Close Editor' : 'Update Sheet'}
+                      {isEditing ? t('admin.plans.closeEditor') : t('admin.plans.updateSheet')}
                     </button>
 
                     <button
@@ -599,7 +601,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                       title={`Upload new sheet file directly into "${plan.title}"`}
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      Re-Upload
+                      {t('admin.plans.reUpload')}
                     </button>
 
                     <button
@@ -645,10 +647,10 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                       <div>
                         <h4 className="text-xs font-bold text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
                           <ShieldCheck className="w-4 h-4" />
-                          Update Sheet for {ownerLabel} — Preserves Saved Member Data
+                          {t('admin.plans.updateFor')} {ownerLabel} — {t('admin.plans.preserves')}
                         </h4>
                         <p className="text-[11px] text-neutral-400 mt-0.5">
-                          Modify exercises, sets, reps, supersets, video links or import an updated sheet file without erasing logged sets.
+                          {t('admin.plans.updateHint')}
                         </p>
                       </div>
                       <div>
@@ -667,7 +669,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                           onClick={() => fileInputRef.current?.click()}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600/25 hover:bg-sky-600/40 border border-sky-400/40 text-sky-200 text-xs font-bold cursor-pointer"
                         >
-                          <Upload className="w-3.5 h-3.5" /> Import Updated File
+                          <Upload className="w-3.5 h-3.5" /> {t('admin.plans.importFile')}
                         </button>
                       </div>
                     </div>
