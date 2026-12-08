@@ -923,6 +923,14 @@ export const strings: Record<string, Entry> = {
   'ui.deliversPdf': { en: 'Delivers .pdf file to your bot chat', ar: 'بيبعت ملف .pdf لشات البوت' },
   'ui.dayExercise': { en: 'Day / Exercise', ar: 'اليوم / التمرين' },
   'ui.profileTest': { en: 'Gym Workout Profile Test', ar: 'اختبار بروفايل Gym Workout' },
+  'ph.day': { en: 'Day...', ar: 'اليوم...' },
+  'ph.telegramStart': { en: 'Send /start in bot, then click Auto-Detect', ar: 'ابعت /start في البوت وبعدين دوس كشف تلقائي' },
+  'ph.warmupNotes': { en: 'Optional guidelines / warm-up notes...', ar: 'إرشادات اختيارية / ملاحظات تسخين...' },
+  'ph.refeed': { en: 'Morning fasted, post-refeed...', ar: 'صايم الصبح، بعد الريفيد...' },
+  'ph.group': { en: 'Group (e.g. A1)', ar: 'المجموعة (مثال: A1)' },
+  'ph.focusGoals': { en: 'Focus, goals, coach notes...', ar: 'التركيز، الأهداف، ملاحظات المدرب...' },
+  'ph.focusNotes': { en: 'Focus / coach notes...', ar: 'التركيز / ملاحظات المدرب...' },
+  'ph.addDayHeader': { en: 'Add day header (e.g. Day 1, Day 2, Day 3)', ar: 'أضف عنوان يوم (مثال: يوم 1، يوم 2، يوم 3)' },
 };
 
 export function readStoredLang(): Lang {

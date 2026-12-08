@@ -769,7 +769,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                                     next[rIdx] = { ...next[rIdx], day: e.target.value };
                                     setWorksheetDraft({ ...worksheetDraft, exercises: next });
                                   }}
-                                  placeholder="Day..."
+                                  placeholder={t('ph.day')}
                                   className="w-full bg-neutral-900 border border-white/10 rounded-lg px-2 py-1 text-[11px] text-amber-200 outline-none"
                                 />
                               </td>

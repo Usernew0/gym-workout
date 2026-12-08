@@ -1528,7 +1528,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
               value={newDayInput}
               onChange={(e) => setNewDayInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustomDayHeader(); } }}
-              placeholder="Add day header (e.g. Day 1, Day 2, Day 3)"
+              placeholder={t('ph.addDayHeader')}
               className="bg-neutral-950 border border-white/10 focus:border-amber-500/60 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none flex-1 min-w-[200px]"
             />
             <button
@@ -1733,7 +1733,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           rows={2}
-          placeholder="Focus, goals, coach notes..."
+          placeholder={t('ph.focusGoals')}
           className="bg-neutral-900 border border-white/10 focus:border-red-500/60 rounded-xl px-3 py-2 text-sm text-white outline-none resize-none"
         />
       </label>
@@ -2158,7 +2158,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                           <input
                             value={row.day || ''}
                             onChange={(e) => updateRow(idx, 'day', e.target.value)}
-                            placeholder="Day..."
+                            placeholder={t('ph.day')}
                             className="w-full bg-transparent focus:bg-neutral-900 border border-transparent focus:border-amber-500/40 rounded-lg px-2 py-1.5 text-[11px] text-amber-200 outline-none"
                           />
                         )}

@@ -4736,7 +4736,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   rows={2}
                   value={worksheetDraft.instructions}
                   onChange={(e) => setWorksheetDraft({ ...worksheetDraft, instructions: e.target.value })}
-                  placeholder="Optional guidelines / warm-up notes..."
+                  placeholder={t('ph.warmupNotes')}
                   className="bg-neutral-900 border border-white/15 focus:border-emerald-500/60 rounded-xl px-3 py-2 text-xs text-white outline-none resize-y"
                 />
               </label>
@@ -4746,7 +4746,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   rows={2}
                   value={worksheetDraft.description}
                   onChange={(e) => setWorksheetDraft({ ...worksheetDraft, description: e.target.value })}
-                  placeholder="Focus / coach notes..."
+                  placeholder={t('ph.focusNotes')}
                   className="bg-neutral-900 border border-white/15 focus:border-emerald-500/60 rounded-xl px-3 py-2 text-xs text-white outline-none resize-y"
                 />
               </label>
@@ -4783,7 +4783,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                             next[rIdx] = { ...next[rIdx], day: e.target.value };
                             setWorksheetDraft({ ...worksheetDraft, exercises: next });
                           }}
-                          placeholder="Day..."
+                          placeholder={t('ph.day')}
                           className="w-full bg-neutral-900 border border-white/10 rounded-lg px-2 py-1 text-xs text-amber-200 outline-none"
                         />
                       </td>
@@ -6074,7 +6074,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                 <input
                                   value={editDraft.supersetGroup}
                                   onChange={(e) => setEditDraft({ ...editDraft, supersetGroup: e.target.value })}
-                                  placeholder="Group (e.g. A1)"
+                                  placeholder={t('ph.group')}
                                   className="w-28 bg-neutral-900 border border-fuchsia-500/40 rounded-lg px-2 py-1 text-xs text-fuchsia-200 outline-none"
                                 />
                               )}
@@ -7186,7 +7186,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 type="text"
                 value={bodyWeightNoteInput}
                 onChange={(e) => setBodyWeightNoteInput(e.target.value)}
-                placeholder="Morning fasted, post-refeed..."
+                placeholder={t('ph.refeed')}
                 className="h-10 bg-neutral-950 border border-white/15 focus:border-red-500/60 rounded-xl px-3 text-xs text-white outline-none"
               />
             </label>
@@ -7702,7 +7702,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   type="text"
                   value={tgChatIdInput}
                   onChange={(e) => setTgChatIdInput(e.target.value)}
-                  placeholder="Send /start in bot, then click Auto-Detect"
+                  placeholder={t('ph.telegramStart')}
                   dir="auto"
                   className="w-full bg-neutral-950 border border-white/15 focus:border-sky-500/60 rounded-xl px-3.5 py-2.5 text-sm text-white font-mono outline-none text-start"
                 />
