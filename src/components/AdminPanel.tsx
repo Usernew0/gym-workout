@@ -2604,7 +2604,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <Database className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-serif font-bold text-white tracking-wide">Cross-Database Copy</h2>
+              <h2 className="text-lg font-serif font-bold text-white tracking-wide">{t('admin.h.copy')}</h2>
               <p className="text-[11px] text-neutral-500">Store a second database's credentials, test the connection, and copy between it and this one.</p>
             </div>
           </div>
@@ -2738,7 +2738,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <Dumbbell className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-serif font-bold text-white tracking-wide">Workout Plans & Sheet Assignment</h2>
+              <h2 className="text-lg font-serif font-bold text-white tracking-wide">{t('admin.h.plans')}</h2>
               <p className="text-[11px] text-neutral-400 font-mono mt-0.5">Upload training sheets and assign them to specific gym members</p>
             </div>
           </div>
@@ -2752,8 +2752,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <Users className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-lg font-serif font-bold text-white tracking-wide">Website User Accounts</h2>
-                <p className="text-[11px] text-neutral-400 font-mono mt-0.5">User accounts, passwords & access rules</p>
+                <h2 className="text-lg font-serif font-bold text-white tracking-wide">{t('admin.h.users')}</h2>
+                <p className="text-[11px] text-neutral-400 font-mono mt-0.5">{t('admin.sub.users')}</p>
               </div>
             </div>
 
@@ -3205,8 +3205,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <Clock className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-serif font-bold text-white tracking-wide">Live Website Activity Logs</h2>
-                  <p className="text-[11px] text-neutral-400 font-mono mt-0.5">Real-time session auditing & tracking</p>
+                  <h2 className="text-lg font-serif font-bold text-white tracking-wide">{t('admin.h.logs')}</h2>
+                  <p className="text-[11px] text-neutral-400 font-mono mt-0.5">{t('admin.sub.logs')}</p>
                 </div>
               </div>
 
@@ -3312,8 +3312,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <ShieldCheck className="w-5 h-5" />
                   </div>
                   <div>
-                    <h2 className="text-lg font-serif font-bold text-white tracking-wide">Security Settings</h2>
-                    <p className="text-[11px] text-neutral-400 font-mono mt-0.5">Session timeout & access controls</p>
+                    <h2 className="text-lg font-serif font-bold text-white tracking-wide">{t('admin.h.security')}</h2>
+                    <p className="text-[11px] text-neutral-400 font-mono mt-0.5">{t('admin.sub.security')}</p>
                   </div>
                 </div>
 
@@ -3460,7 +3460,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     ) : (
                       <>
                         <ShieldCheck className="w-4 h-4" />
-                        <span>Save Security Settings</span>
+                        <span>{t('admin.save.security')}</span>
                       </>
                     )}
                   </button>
@@ -3476,8 +3476,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <Upload className="w-5 h-5" />
                   </div>
                   <div>
-                    <h2 className="text-lg font-serif font-bold text-white tracking-wide">Website Favicon</h2>
-                    <p className="text-[11px] text-neutral-400 font-mono mt-0.5">Browser tab icon customization</p>
+                    <h2 className="text-lg font-serif font-bold text-white tracking-wide">{t('admin.h.favicon')}</h2>
+                    <p className="text-[11px] text-neutral-400 font-mono mt-0.5">{t('admin.sub.favicon')}</p>
                   </div>
                 </div>
                 <p className="text-xs text-neutral-400 leading-relaxed mb-6">
@@ -4898,7 +4898,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-lg font-serif font-bold text-white tracking-wide">Admin Portal Credentials</h2>
+                    <h2 className="text-lg font-serif font-bold text-white tracking-wide">{t('admin.h.credentials')}</h2>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
                       {adminAccountsList.length} Active
                     </span>
@@ -5127,8 +5127,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <Database className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-serif font-bold text-white tracking-wide">Database Diagnostics & Sync</h2>
-                  <p className="text-[11px] text-neutral-400 font-mono mt-0.5">Automated table existence & sync checks</p>
+                  <h2 className="text-lg font-serif font-bold text-white tracking-wide">{t('admin.h.diagnostics')}</h2>
+                  <p className="text-[11px] text-neutral-400 font-mono mt-0.5">{t('admin.sub.diagnostics')}</p>
                 </div>
               </div>
               <button
@@ -5303,8 +5303,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <Database className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="text-base font-serif font-bold text-white">Database Maintenance & Clean</h2>
-                  <p className="text-[10px] text-neutral-400 font-mono uppercase tracking-wider">Verify & Sync Collections</p>
+                  <h2 className="text-base font-serif font-bold text-white">{t('admin.h.maintenance')}</h2>
+                  <p className="text-[10px] text-neutral-400 font-mono uppercase tracking-wider">{t('admin.sub.maintenance')}</p>
                 </div>
               </div>
               <button
@@ -5638,7 +5638,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-xl font-serif font-bold text-white tracking-wide">Automated Gym Workout Test Report</h2>
+                  <h2 className="text-xl font-serif font-bold text-white tracking-wide">{t('admin.h.tests')}</h2>
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] uppercase font-mono tracking-wider bg-purple-500/20 text-purple-300 border border-purple-500/30">
                     Gym Diagnostics Suite
                   </span>
@@ -6005,8 +6005,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <Compass className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-serif font-bold text-white">Section Index Navigation</h3>
-                    <p className="text-[10px] text-neutral-400 font-mono">Jump directly to any admin panel section</p>
+                    <h3 className="text-sm font-serif font-bold text-white">{t('admin.h.indexNav')}</h3>
+                    <p className="text-[10px] text-neutral-400 font-mono">{t('admin.sub.indexNav')}</p>
                   </div>
                 </div>
                 <button
