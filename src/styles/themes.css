@@ -262,6 +262,23 @@
   box-shadow: 0 12px 26px -22px rgba(27, 35, 64, 0.55);
 }
 
+[data-theme='calm'] .calm-muted {
+  color: #5a6480;
+}
+
+[data-theme='calm'] .calm-bar {
+  background-color: #e4e9f5;
+}
+
+[data-theme='calm'] .calm-bar-fill {
+  background-color: #5b4be8;
+}
+
+[data-theme='calm'] .calm-badge {
+  background-color: rgba(107, 92, 240, 0.12);
+  color: #5b4be8;
+}
+
 [data-theme='calm'] .calm-pair .gym-num {
   color: #1b2340;
 }

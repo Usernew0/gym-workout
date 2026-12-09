@@ -6927,6 +6927,28 @@ export const GymApp: React.FC<GymAppProps> = ({
                 </div>
               ))}
             </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('progress')}
+              className="calm-pair mt-3 flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3.5 text-start cursor-pointer"
+            >
+              <span aria-hidden className="shrink-0 text-lg leading-none calm-muted">{rtl ? '\u2039' : '\u203a'}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold">{t('dash.planProgress')}</span>
+                <span className="calm-muted mt-0.5 block text-[11px]">
+                  {stats.done} {t('dash.of')} {stats.total} {t('dash.setsDone')}
+                </span>
+                <span className="calm-bar mt-2 block h-1.5 w-full overflow-hidden rounded-full">
+                  <span
+                    className="calm-bar-fill block h-full rounded-full"
+                    style={{ width: `${Math.min(100, Math.max(0, stats.pct))}%` }}
+                  />
+                </span>
+              </span>
+              <span className="calm-badge grid h-10 w-10 shrink-0 place-items-center rounded-full">
+                <Dumbbell className="h-4 w-4" />
+              </span>
+            </button>
           </div>
         ) : theme === 'volt' ? (
           /* Volt reads as a training card: the numbers stand in a ruled column on
