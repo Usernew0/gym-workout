@@ -7710,20 +7710,20 @@ export const GymApp: React.FC<GymAppProps> = ({
     return (
       <div className={`space-y-5 ${theme === 'poster' ? 'gym-band gym-band-screen' : ''}`} data-band={theme === 'poster' ? 'pink' : undefined}>
         {/* Profile Header Card */}
-        <div className="gym-card rounded-2xl border border-red-500/20 bg-gradient-to-r from-red-950/40 via-neutral-900 to-neutral-900 p-5 sm:p-6">
+        <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-red-600 to-rose-700 text-white font-black text-xl flex items-center justify-center shadow-lg shadow-red-950/50 uppercase">
+              <div className="w-12 h-12 rounded-xl bg-white/8 border border-white/10 text-white font-bold text-lg flex items-center justify-center uppercase">
                 {resolvedDisplayName.charAt(0)}
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-xl font-black text-white">{resolvedDisplayName}</h2>
+                  <h2 className="text-[16px] font-bold text-white">{resolvedDisplayName}</h2>
                   <span className="text-[11px] font-mono text-neutral-400 bg-white/5 border border-white/10 rounded-md px-2 py-0.5">
                     @{currentUser}
                   </span>
                   {is2FAEnabled && (
-                    <span className="text-[10px] font-mono text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 rounded-full px-2 py-0.5 inline-flex items-center gap-1">
+                    <span className="text-[10px] text-neutral-300 bg-white/5 border border-white/12 rounded-full px-2 py-0.5 inline-flex items-center gap-1">
                       <ShieldCheck className="w-3 h-3" /> 2FA Active
                     </span>
                   )}
@@ -7749,7 +7749,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         {/* Appearance — the member's theme */}
         <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-5 space-y-3.5">
           <div className="flex items-center gap-2.5 border-b border-white/10 pb-3">
-            <div className="p-2 rounded-xl bg-red-500/15 border border-red-500/25 text-red-400">
+            <div className="p-2 rounded-xl bg-white/5 border border-white/10 text-neutral-400">
               <Palette className="w-4 h-4" />
             </div>
             <div className="min-w-0">
@@ -7780,7 +7780,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           {/* 1. Profile Name & Preferences */}
           <form onSubmit={handleSaveProfileDetails} className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-5 space-y-4">
             <div className="flex items-center gap-2.5 border-b border-white/10 pb-3">
-              <div className="p-2 rounded-xl bg-red-500/15 border border-red-500/25 text-red-400">
+              <div className="p-2 rounded-xl bg-white/5 border border-white/10 text-neutral-400">
                 <User className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -7878,7 +7878,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           {/* 2. Change Password (Old -> New -> Confirm New) */}
           <form onSubmit={handleChangeOwnPassword} className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-5 space-y-4">
             <div className="flex items-center gap-2.5 border-b border-white/10 pb-3">
-              <div className="p-2 rounded-xl bg-amber-500/15 border border-amber-500/25 text-amber-400">
+               <div className="p-2 rounded-xl bg-white/5 border border-white/10 text-neutral-400">
                 <KeyRound className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -7978,7 +7978,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             <button
               type="submit"
               disabled={isChangingPassword}
-              className="w-full min-h-11 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+               className="rd-btn w-full disabled:opacity-50"
             >
               {isChangingPassword ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
               Update Password
@@ -7989,7 +7989,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           <form onSubmit={handleSaveMemberTelegram} className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
               <div className="flex min-w-0 items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-sky-500/15 border border-sky-500/25 text-sky-400">
+                 <div className="p-2 rounded-xl bg-white/5 border border-white/10 text-neutral-400">
                   <Send className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -8047,7 +8047,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   onChange={(e) => setTgUsernameInput(e.target.value)}
                   placeholder={t('profile.phTelegram')}
                   dir="ltr"
-                  className="w-full bg-neutral-950 border border-white/15 focus:border-sky-500/60 rounded-xl px-3.5 py-2.5 text-sm text-white font-mono outline-none text-start"
+                  className="w-full bg-neutral-950 border border-white/15 focus:border-white/30 rounded-xl px-3.5 py-2.5 text-sm text-white font-mono outline-none text-start"
                 />
               </label>
 
@@ -8058,7 +8058,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     type="button"
                     disabled={isDetectingTelegram || !isBotTokenReady}
                     onClick={handleAutoDetectTelegramChatId}
-                    className="text-[11px] font-semibold text-sky-400 hover:text-sky-300 disabled:opacity-40 cursor-pointer"
+                    className="text-[11px] font-semibold text-white underline underline-offset-2 hover:text-neutral-300 disabled:opacity-40 cursor-pointer"
                   >
                     {isDetectingTelegram ? 'Scanning bot...' : '⚡ Auto-Detect from Bot'}
                   </button>
@@ -8069,20 +8069,20 @@ export const GymApp: React.FC<GymAppProps> = ({
                   onChange={(e) => setTgChatIdInput(e.target.value)}
                   placeholder={t('ph.telegramStart')}
                   dir="auto"
-                  className="w-full bg-neutral-950 border border-white/15 focus:border-sky-500/60 rounded-xl px-3.5 py-2.5 text-sm text-white font-mono outline-none text-start"
+                  className="w-full bg-neutral-950 border border-white/15 focus:border-white/30 rounded-xl px-3.5 py-2.5 text-sm text-white font-mono outline-none text-start"
                 />
               </div>
 
               <label className="flex items-center justify-between p-3 rounded-xl bg-neutral-950/70 border border-white/10 cursor-pointer">
                 <div className="flex items-center gap-2 text-xs text-neutral-200">
-                  <Bell className="w-4 h-4 text-sky-400" />
+                  <Bell className="w-4 h-4 text-neutral-400" />
                   <span>{t('profile.telegramAlerts')}</span>
                 </div>
                 <input
                   type="checkbox"
                   checked={tgNotificationsEnabled}
                   onChange={(e) => setTgNotificationsEnabled(e.target.checked)}
-                  className="w-4 h-4 accent-sky-500 cursor-pointer"
+                  className="w-4 h-4 accent-[var(--ac)] cursor-pointer"
                 />
               </label>
             </div>
@@ -8091,7 +8091,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               <button
                 type="submit"
                 disabled={isSavingTelegram}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                 className="rd-btn flex-1 disabled:opacity-50"
               >
                 {isSavingTelegram ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                 Save Telegram Settings
@@ -8100,7 +8100,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 type="button"
                 disabled={isTestingTelegram || !isBotTokenReady || !tgChatIdInput.trim()}
                 onClick={handleSendTestTelegram}
-                className="py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-40 border border-white/15 text-sky-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-40 border border-white/15 text-neutral-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 {isTestingTelegram ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
                 Send Test
@@ -8113,7 +8113,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-indigo-500/15 border border-indigo-500/25 text-indigo-400">
+                   <div className="p-2 rounded-xl bg-white/5 border border-white/10 text-neutral-400">
                     <ShieldCheck className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
@@ -8147,7 +8147,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 </div>
                 <div>
                   <div className="text-[10px] uppercase text-neutral-500 font-semibold">{t('ui.progress')}</div>
-                  <div className="text-base font-black text-red-400">{stats.pct}%</div>
+                  <div className="text-base font-bold text-white tabular-nums">{stats.pct}%</div>
                 </div>
               </div>
             </div>
@@ -8156,14 +8156,14 @@ export const GymApp: React.FC<GymAppProps> = ({
               type="button"
               onClick={() => setIs2FAModalOpen(true)}
               data-primary="true"
-              className={`w-full min-h-11 py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-all ${
+              className={`rd-btn w-full ${
                 is2FAEnabled
-                  ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300'
-                  : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow'
+                  ? 'bg-white/8 hover:bg-white/12 border border-white/15 text-white'
+                   : 'bg-[var(--ac)] text-[var(--on)] border-transparent'
               }`}
             >
-              <ShieldCheck className="w-4 h-4" />
-              {is2FAEnabled ? 'Manage 2FA & Backup Codes' : 'Enable Two-Factor Authentication'}
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span className="whitespace-nowrap text-[13px]">{is2FAEnabled ? 'Manage 2FA & Backup Codes' : 'Enable Two-Factor Authentication'}</span>
             </button>
           </div>
 
@@ -8171,7 +8171,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           <div className="gym-card lg:col-span-2 rounded-2xl border border-white/10 bg-neutral-900/70 p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
               <div className="flex min-w-0 items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-fuchsia-500/15 border border-fuchsia-500/25 text-fuchsia-400">
+                 <div className="p-2 rounded-xl bg-white/5 border border-white/10 text-neutral-400">
                   <ImageIcon className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -8182,7 +8182,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 </div>
               </div>
               {userBgImageUrl && (
-                <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-fuchsia-500/15 border border-fuchsia-500/30 text-fuchsia-200">
+                 <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-neutral-300">
                   Custom Background Active
                 </span>
               )}
@@ -8240,7 +8240,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     type="button"
                     disabled={isUploadingBg}
                     onClick={() => bgFileInputRef.current?.click()}
-                    className="py-2.5 px-4 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer shadow-lg shadow-fuchsia-950/30"
+                     className="rd-btn disabled:opacity-50"
                   >
                     {isUploadingBg ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                     {userBgImageUrl ? 'Change Background Image' : 'Upload Background Image'}
