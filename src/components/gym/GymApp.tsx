@@ -7305,6 +7305,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             <div className="flex items-end sm:col-span-2">
               <button
                 type="submit"
+                data-primary="true"
                 className="w-full h-10 px-4 rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-lg shadow-red-950/40 cursor-pointer"
               >
                 <Plus className="w-4 h-4" /> Log Weight
@@ -7671,6 +7672,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             <button
               type="submit"
               disabled={isSavingProfile}
+              data-primary="true"
               className="w-full py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-red-950/40"
             >
               {isSavingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}

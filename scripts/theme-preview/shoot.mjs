@@ -39,6 +39,35 @@ for (const shot of spec) {
     if (!ok) console.log('TAB NOT FOUND', shot.tab);
     await new Promise(r => setTimeout(r, 700));
   }
+  if (shot.expandRow) {
+    const ok = await page.evaluate((needle) => {
+      const leaf = [...document.querySelectorAll('main *')]
+        .filter((x) => x.children.length === 0 && (x.textContent || '').includes(needle))
+        .pop();
+      if (!leaf) return false;
+      let row = leaf;
+      for (let i = 0; i < 8 && row; i++, row = row.parentElement) {
+        if ((row.className || '').toString().includes('rounded-xl') || (row.className || '').toString().includes('rounded-2xl')) break;
+      }
+      const btns = row ? [...row.querySelectorAll('button')] : [];
+      const btn = btns[btns.length - 1] || btns[0];
+      if (!btn) return false;
+      btn.click();
+      return true;
+    }, shot.expandRow);
+    if (!ok) console.log('EXPAND TARGET NOT FOUND', shot.expandRow);
+    await new Promise((r) => setTimeout(r, 600));
+  }
+  if (shot.scrollTo) {
+    await page.evaluate((needle) => {
+      const scroller = document.querySelector('main');
+      const el = [...document.querySelectorAll('main *')].find((x) => x.children.length === 0 && (x.textContent || '').includes(needle));
+      if (!el) return;
+      const top = el.getBoundingClientRect().top + (scroller ? scroller.scrollTop : 0) - 140;
+      (scroller || window).scrollTo({ top, behavior: 'instant' });
+    }, shot.scrollTo);
+    await new Promise((r) => setTimeout(r, 400));
+  }
   const file = `/tmp/shots/${shot.name}.png`;
   await page.screenshot({ path: file });
   console.log('shot', file);

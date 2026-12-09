@@ -747,19 +747,39 @@
   --band-fg: #111111;
 }
 
-/* The stat tiles that sat on a dark card become the mockup's ink strip. */
-[data-theme='poster'] .gym-band :is(.bg-black\/40, .bg-black\/50, .bg-neutral-900\/70, .bg-neutral-900\/75) {
+/* On the yellow hero band the stat tiles become the mockup's ink strip. */
+[data-theme='poster'] .gym-band[data-band='yellow'] :is(.bg-black\/40, .bg-black\/50, .bg-neutral-900\/70, .bg-neutral-900\/75) {
   background-color: var(--band-ink);
   border-color: transparent;
   color: #ffffff;
 }
 
-[data-theme='poster'] .gym-band :is(.bg-black\/40, .bg-black\/50, .bg-neutral-900\/70, .bg-neutral-900\/75) :is(.text-white, .text-neutral-200, .text-neutral-300) {
+[data-theme='poster'] .gym-band[data-band='yellow'] :is(.bg-black\/40, .bg-black\/50, .bg-neutral-900\/70, .bg-neutral-900\/75) :is(.text-white, .text-neutral-200, .text-neutral-300) {
   color: #ffffff;
 }
 
-[data-theme='poster'] .gym-band :is(.bg-black\/40, .bg-black\/50, .bg-neutral-900\/70, .bg-neutral-900\/75) :is(.text-neutral-400, .text-neutral-500) {
+[data-theme='poster'] .gym-band[data-band='yellow'] :is(.bg-black\/40, .bg-black\/50, .bg-neutral-900\/70, .bg-neutral-900\/75) :is(.text-neutral-400, .text-neutral-500) {
   color: rgba(255, 255, 255, 0.72);
+}
+
+/* The pink band carries ink text on flat pink, with its surfaces showing through. */
+[data-theme='poster'] .gym-band[data-band='pink'] {
+  background-color: var(--band-pink);
+  color: #111111;
+}
+
+[data-theme='poster'] .gym-band[data-band='pink'] :is(.gym-card, .bg-black\/40, .bg-black\/50, .bg-neutral-900\/40, .bg-neutral-900\/70, .bg-neutral-900\/75, .bg-neutral-950\/70) {
+  background-color: transparent;
+  border-color: rgba(17, 17, 17, 0.25);
+  box-shadow: none;
+}
+
+[data-theme='poster'] .gym-band[data-band='pink'] :is(.text-white, .text-neutral-100, .text-neutral-200, .text-neutral-300, h1, h2, h3) {
+  color: #111111;
+}
+
+[data-theme='poster'] .gym-band[data-band='pink'] :is(.text-neutral-400, .text-neutral-500) {
+  color: rgba(17, 17, 17, 0.7);
 }
 
 /* Inside a dark band every muted tone has to lift to stay readable. */
@@ -810,6 +830,12 @@
   background-color: #111111;
 }
 
+/* Water controls are ink on poster, never a blue default button. */
+[data-theme='poster'] :is(.bg-sky-600, .bg-sky-500) {
+  background-color: #111111;
+  color: #ffffff;
+}
+
 [data-theme='poster'] .gym-nav {
   background-color: var(--band-ink);
   border-top: 0;
@@ -844,11 +870,7 @@
   color: #111111;
 }
 
-/* The workouts block already carries its own ink surface; the band behind it
-   must not peek out under it as a coloured strip. */
-[data-theme='poster'] .gym-band[data-band='pink'] {
-  background-color: transparent;
-}
+
 
 /* ---------------------------------------------------- wider Arabic faces --
    Cairo and Noto Sans Arabic run wider than the shipped Latin stack, so a

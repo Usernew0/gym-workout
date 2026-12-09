@@ -2405,6 +2405,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
           type="button"
           onClick={handleSave}
           disabled={isSaving || totalWorkoutsToSave === 0}
+          data-primary="true"
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-bold shadow-lg shadow-red-950/50 cursor-pointer"
         >
           {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}

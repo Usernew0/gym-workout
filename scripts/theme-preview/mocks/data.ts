@@ -54,6 +54,27 @@ const exercises = [
   { id: 'ex7', name: 'Hanging Leg Raise', day: 'Day 1 - Torso A', sets: '3', reps: '15' },
 ];
 
+const SAMPLE_LOGS = {
+  ex1: {
+    setEntries: [
+      { setNumber: 1, weight: '25', unit: 'kg', reps: '12', rpe: '7' },
+      { setNumber: 2, weight: '30', unit: 'kg', reps: '10', rpe: '8' },
+      { setNumber: 3, weight: '32.5', unit: 'kg', reps: '9', rpe: '8' },
+      { setNumber: 4, weight: '32.5', unit: 'kg', reps: '8', rpe: '9' },
+    ],
+    notes: 'Felt strong, add 2.5kg next week.',
+    updatedAt: new Date().toISOString(),
+  },
+  ex2: {
+    setEntries: [
+      { setNumber: 1, weight: '40', unit: 'kg', reps: '12', rpe: '7' },
+      { setNumber: 2, weight: '45', unit: 'kg', reps: '10', rpe: '8' },
+      { setNumber: 3, weight: '45', unit: 'kg', reps: '8', rpe: '9' },
+    ],
+    updatedAt: new Date().toISOString(),
+  },
+};
+
 export const previewPlans: WorkoutPlan[] = [
   {
     id: 'plan_torso_a',
@@ -67,8 +88,9 @@ export const previewPlans: WorkoutPlan[] = [
     createdBy: 'coach',
     createdAt: dayKey(30),
     updatedAt: new Date().toISOString(),
-    progress: { w0: ['ex1'] },
+    progress: { w0: ['ex1'], w1: ['ex1'] },
     exerciseLogs: {
+      w1: SAMPLE_LOGS,
       w0: {
         ex1: {
           setEntries: [
