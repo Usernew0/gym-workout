@@ -68,6 +68,20 @@ for (const shot of spec) {
     }, shot.scrollTo);
     await new Promise((r) => setTimeout(r, 400));
   }
+  if (shot.probe) {
+    const info = await page.evaluate((needle) => {
+      const out = [];
+      const scope = document.querySelector('main') || document.body;
+      out.push({ mainFound: !!document.querySelector('main'), total: scope.querySelectorAll('*').length, bodyText: document.body.textContent.length });
+      scope.querySelectorAll('*').forEach((el) => {
+        if ((el.textContent || '').includes(needle)) {
+          out.push({ tag: el.tagName, n: el.children.length, cls: String(el.className).slice(0, 200), color: getComputedStyle(el).color, bg: getComputedStyle(el).backgroundColor });
+        }
+      });
+      return out.slice(-4);
+    }, shot.probe);
+    console.log('PROBE', JSON.stringify(info));
+  }
   if (shot.fullContent) {
     // The member shell scrolls inside <main>, so a plain screenshot only ever
     // captures one viewport. Let the page grow, then size the viewport to the

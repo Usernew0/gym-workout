@@ -227,6 +227,30 @@
 }
 
 /* Calm: one soft violet card, a white pill, and two paper pair cards under it. */
+/* Calm keeps no warm accents: the day chips, the RPE chips and the warm-up
+   panel take the same slate-violet family as everything else. These match the
+   utility class names directly, because the amber tokens are not the only
+   source of that colour on these controls. */
+[data-theme='calm'] :is([class*='bg-amber-500/'], [class*='bg-amber-950'], [class*='bg-orange-500/'], [class*='bg-orange-950']) {
+  background-color: #eef2f8;
+}
+
+[data-theme='calm'] :is([class*='border-amber-500/'], [class*='border-amber-400/'], [class*='border-orange-500/'], [class*='border-orange-400/']) {
+  border-color: #c9d4e8;
+}
+
+/* A filled warm button becomes calm's one accent fill, white label included:
+   the password button and the rest-timer keys both land here. */
+[data-theme='calm'] :is(.bg-amber-500, .bg-orange-500) {
+  background-color: #5b4be8 !important;
+  color: #ffffff !important;
+}
+
+[data-theme='calm'] .bg-amber-400 {
+  background-color: #6b5cf0 !important;
+  color: #ffffff !important;
+}
+
 [data-theme='calm'] .calm-hero {
   background-image: linear-gradient(135deg, #6b5cf0 0%, #8577f5 58%, #9a8bf7 100%);
   color: #ffffff;
@@ -370,12 +394,12 @@
   --color-emerald-100: #d9faf0;
   --color-emerald-950: #e6fbf4;
 
-  --color-amber-500: #e8a13a;
-  --color-amber-400: #d98f22;
-  --color-amber-300: #b8741a;
-  --color-amber-200: #f7e3c4;
-  --color-amber-100: #fdf3e4;
-  --color-amber-950: #fdf6ec;
+  --color-amber-500: #5f6a86;
+  --color-amber-400: #5a6480;
+  --color-amber-300: #4a5270;
+  --color-amber-200: #3d4663;
+  --color-amber-100: #e7ecf5;
+  --color-amber-950: #e9eef7;
 
   --color-rose-600: #e4486a;
   --color-rose-500: #ef5b7b;
@@ -1792,7 +1816,7 @@
    here, so their labels washed out. Deep tones of the same hue, inside cards
    only, so headers and hero panels keep their tints. */
 [data-theme='calm'] .gym-card :is([class*='text-amber-200'],[class*='text-amber-300']) {
-  color: #7c2d12 !important;
+  color: #3d4663 !important;
 }
 
 [data-theme='calm'] .gym-card :is([class*='text-sky-200'],[class*='text-sky-300']) {
@@ -1828,7 +1852,7 @@
 /* Calm: the pale tint rule has to reach chips that sit outside a card too, and
    the emerald action fill was too light for its navy label. */
 [data-theme='calm'] :is([class*='text-amber-200'],[class*='text-amber-300']) {
-  color: #7c2d12 !important;
+  color: #3d4663 !important;
 }
 
 [data-theme='calm'] :is([class*='text-sky-200'],[class*='text-sky-300']) {
