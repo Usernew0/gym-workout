@@ -2056,3 +2056,13 @@
   border: 2px solid #111111 !important;
   border-radius: 0 !important;
 }
+
+/* A disabled action on scoreboard still has to be read: paper, an ink rule and
+   dark grey type, not the app's grey slab with a lighter grey label. */
+[data-theme='scoreboard'] :is(button, a)[disabled] {
+  background-color: #ffffff !important;
+  background-image: none !important;
+  border: 2px solid #111111 !important;
+  color: #6a6a6a !important;
+  opacity: 1 !important;
+}
