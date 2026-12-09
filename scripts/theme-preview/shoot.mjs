@@ -58,6 +58,20 @@ for (const shot of spec) {
     if (!ok) console.log('EXPAND TARGET NOT FOUND', shot.expandRow);
     await new Promise((r) => setTimeout(r, 600));
   }
+  if (shot.click) {
+    const clicked = await page.evaluate((needle) => {
+      const els = [...document.querySelectorAll('button, a, [role="button"]')];
+      const el = els.find((x) => {
+        const t = ((x.getAttribute('aria-label') || '') + ' ' + (x.getAttribute('title') || '') + ' ' + (x.textContent || '')).trim();
+        return t.toLowerCase().includes(String(needle).toLowerCase());
+      });
+      if (!el) return false;
+      el.click();
+      return true;
+    }, shot.click);
+    console.log(clicked ? 'CLICKED ' + shot.click : 'CLICK NOT FOUND ' + shot.click);
+    await new Promise((r) => setTimeout(r, 600));
+  }
   if (shot.scrollTo) {
     await page.evaluate((needle) => {
       const scroller = document.querySelector('main');

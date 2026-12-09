@@ -764,7 +764,7 @@
   font-variant-numeric: tabular-nums;
   color: var(--mu);
 }
-.rd-chip.is-on .rd-chip-count { color: inherit; opacity: 0.75; }
+.rd-chip.is-on .rd-chip-count { color: inherit; opacity: 1; }
 
 /* compact button for toolbars */
 .rd-btn-sm {

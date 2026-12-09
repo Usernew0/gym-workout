@@ -4601,7 +4601,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 value={exerciseSearchQuery}
                 onChange={(e) => setExerciseSearchQuery(e.target.value)}
                 placeholder={t('sheet.searchPlaceholder')}
-                className="rd-field w-full h-10 pl-10 pr-9"
+                className="rd-field w-full h-10 pl-10 pr-9 text-ellipsis"
               />
               {exerciseSearchQuery && (
                 <button
@@ -4752,7 +4752,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   type="button"
                   onClick={() => setPlanToDelete(plan)}
                   aria-label={t('plan.delete')}
-                  className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl border border-white/10 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 cursor-pointer"
+                  className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl border border-white/10 text-neutral-400 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -7409,19 +7409,20 @@ export const GymApp: React.FC<GymAppProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="rounded-xl border border-white/10 bg-neutral-900/70 p-3.5">
             <div className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">{t('ui.latestWeight')}</div>
-            <div className="text-xl font-black text-white font-mono tabular-nums mt-1">
+            <div dir="ltr" className="text-xl font-black text-white font-mono tabular-nums mt-1">
               {latest ? `${latest.weight} ${bodyWeightChartUnit}` : '—'}
             </div>
           </div>
           <div className="rounded-xl border border-white/10 bg-neutral-900/70 p-3.5">
             <div className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">{t('plan.starting')}</div>
-            <div className="text-xl font-black text-neutral-200 font-mono tabular-nums mt-1">
+            <div dir="ltr" className="text-xl font-black text-neutral-200 font-mono tabular-nums mt-1">
               {first ? `${first.weight} ${bodyWeightChartUnit}` : '—'}
             </div>
           </div>
           <div className="rounded-xl border border-white/10 bg-neutral-900/70 p-3.5">
             <div className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">{t('ui.netChange')}</div>
             <div
+              dir="ltr"
               className={`text-xl font-black font-mono tabular-nums mt-1 ${
                 netChange === null ? 'text-neutral-500' : 'text-white'
               }`}
@@ -7431,7 +7432,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           </div>
           <div className="rounded-xl border border-white/10 bg-neutral-900/70 p-3.5">
             <div className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">{t('ui.rangeLogs')}</div>
-            <div className="text-sm font-bold text-white font-mono tabular-nums mt-1.5">
+            <div dir="ltr" className="text-sm font-bold text-white font-mono tabular-nums mt-1.5">
               {minVal !== null && maxVal !== null ? `${minVal}–${maxVal} ${bodyWeightChartUnit}` : 'No entries'}
             </div>
             <div className="text-[10px] text-neutral-500 mt-0.5">{chartData.length} check-in{chartData.length === 1 ? '' : 's'}</div>
@@ -8498,7 +8499,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           >
             <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
               <div className="flex items-center gap-2 min-w-0">
-                <Video className="w-4 h-4 text-red-500 shrink-0" />
+                <Video className="w-4 h-4 text-neutral-400 shrink-0" />
                 <h3 className="text-sm font-bold text-white truncate">{activeVideoModal.exerciseName}</h3>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -8569,9 +8570,8 @@ export const GymApp: React.FC<GymAppProps> = ({
             className="gym-card w-full max-w-md bg-neutral-900 border border-white/15 rounded-3xl p-6 shadow-2xl relative overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-red-500 to-rose-600" />
             <div className="flex items-center gap-3 mb-4">
-              <div className="p-3 rounded-2xl bg-red-500/10 border border-red-500/25 text-red-400">
+              <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-rose-400">
                 <ShieldAlert className="w-6 h-6" />
               </div>
               <div>
@@ -8597,7 +8597,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 type="button"
                 disabled={isDeletingPlan}
                 onClick={confirmDeletePlan}
-                className="px-4 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider bg-red-600 hover:bg-red-500 text-white shadow cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
+                className="px-4 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider bg-rose-600 hover:bg-rose-500 text-white shadow cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
               >
                 {isDeletingPlan ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                 Delete Permanently
@@ -8683,14 +8683,14 @@ const EmptyPlans: React.FC<{ onUpload: () => void }> = ({ onUpload }) => {
   const { t } = useLang();
   return (
     <div className="gym-card rounded-2xl border border-dashed border-white/15 bg-neutral-900/40 p-8 text-center">
-      <div className="mx-auto w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-400 mb-3">
+      <div className="mx-auto w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-neutral-300 mb-3">
         <Play className="w-6 h-6" />
       </div>
       <p className="text-sm font-bold text-white">{t('empty.noPlans')}</p>
       <p className="text-[12px] text-neutral-500 mt-1 mb-4">{t('empty.noPlansHint')}</p>
       <button
         onClick={onUpload}
-        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-red-600 to-red-500 text-white text-sm font-bold shadow-lg shadow-red-950/40 cursor-pointer"
+        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red-500 hover:bg-red-400 text-white text-sm font-bold cursor-pointer"
       >
         <Upload className="w-4 h-4" /> {t('empty.upload')}
       </button>
