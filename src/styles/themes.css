@@ -2189,3 +2189,10 @@
 [data-theme='poster'] .gym-band[data-band='blue'] :is([class*='border-amber-']) {
   border-color: #111111 !important;
 }
+
+/* The warm-up card's body is paper inside the band, but its empty-state line kept
+   the band's pale text colour and vanished. Text inside a paper surface in the
+   band is ink. */
+[data-theme='poster'] .gym-band[data-band='blue'] :is([class*='bg-amber-950'], [class*='bg-amber-900']) :is(p, span, div, bdi, svg) {
+  color: #111111 !important;
+}
