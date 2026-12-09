@@ -582,3 +582,69 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* Header: one flat bar on the page colour, an accent square, a condensed
+   wordmark, and hairline pills on the right. */
+.gym-header {
+  background-color: var(--bg) !important;
+  border-bottom-color: var(--line) !important;
+  backdrop-filter: none !important;
+}
+
+.gym-header > div {
+  height: 64px;
+  max-width: var(--maxw);
+  padding-inline: 24px;
+}
+
+.gym-header .bg-gradient-to-tr {
+  background-image: none !important;
+  background-color: var(--ac) !important;
+  color: var(--on) !important;
+  width: 34px;
+  height: 34px;
+  padding: 0 !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gym-header .tracking-tight {
+  font-family: "Barlow Condensed", "Cairo", sans-serif;
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--tx) !important;
+}
+
+.gym-header .tracking-\[0\.25em\] {
+  color: var(--mu) !important;
+}
+
+.gym-header button.rounded-xl,
+.gym-header button.rounded-full {
+  background-color: transparent !important;
+  border-color: var(--line) !important;
+  color: var(--tx) !important;
+  min-height: 40px;
+}
+
+.gym-header button.rounded-xl svg,
+.gym-header button.rounded-full svg {
+  color: var(--mu);
+}
+
+.gym-header button.rounded-xl:hover,
+.gym-header button.rounded-full:hover {
+  border-color: color-mix(in srgb, var(--ac) 45%, var(--line)) !important;
+}
+
+@media (max-width: 760px) {
+  .gym-header > div {
+    height: 56px;
+    padding-inline: 16px;
+  }
+}
