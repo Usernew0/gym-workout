@@ -7256,8 +7256,9 @@ export const GymApp: React.FC<GymAppProps> = ({
                 </span>
               </div>
               <div className="mt-2 flex items-center gap-3 flex-wrap">
-                {/* Volt counts the day in ticks above the card; a bar would say it twice. */}
-                {theme !== 'volt' && (
+                {/* Volt counts the day in ticks above the card, scoreboard under the
+                    count line; a bar would say it twice in both. */}
+                {theme !== 'volt' && theme !== 'scoreboard' && (
                 <div className="h-2 w-40 sm:w-56 rounded-full bg-neutral-800 overflow-hidden">
                   <div
                     className={`h-full transition-all duration-200 ${
@@ -7272,6 +7273,11 @@ export const GymApp: React.FC<GymAppProps> = ({
                   <span className="text-neutral-500">(<bdi dir="ltr">250</bdi> {t('water.ml')})</span>
                 </span>
               </div>
+              {theme === 'scoreboard' && (
+                <div className="mt-2">
+                  <WaterTicks count={waterGlasses} target={waterGoalSummary.targetGlasses} />
+                </div>
+              )}
               <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-neutral-400">
                 {waterGoalSummary.hasWeight ? (
                   <span className="inline-flex items-center gap-1.5 text-sky-200/90 bg-sky-950/40 border border-sky-500/25 rounded-lg px-2 py-0.5">

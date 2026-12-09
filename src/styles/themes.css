@@ -1567,6 +1567,31 @@
   color: #111111; font-size: 18px; line-height: 1; font-weight: 700;
 }
 [data-theme='scoreboard'] .th-water-cell-ink { background: #111111; color: #ffffff; }
+[data-theme='scoreboard'] .th-water-ticks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+[data-theme='scoreboard'] .th-water-tick {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #111111;
+  background: #ffffff;
+}
+
+[data-theme='scoreboard'] .th-water-tick.is-on {
+  background: #ff3d00;
+  border-color: #ff3d00;
+}
+
+[data-theme='scoreboard'] .th-water-tick-more {
+  font-size: 10px;
+  font-weight: 800;
+  color: #111111;
+}
+
 [data-theme='scoreboard'] .th-water-ruled-count { border: 2px solid #111111; padding: 2px 10px; }
 [data-theme='scoreboard'] .th-water-ruled-count .gym-num { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; color: #111111; }
 
