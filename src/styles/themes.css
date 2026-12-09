@@ -1274,6 +1274,22 @@
   font-variant-numeric: tabular-nums;
 }
 
+[data-theme='scoreboard'] .sb-day-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-top: 1px solid #dddddd;
+  background: #ffffff;
+  color: #111111;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
 [data-theme='scoreboard'] .sb-start {
   display: block;
   width: 100%;

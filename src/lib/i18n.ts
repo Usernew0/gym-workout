@@ -112,6 +112,7 @@ export const strings: Record<string, Entry> = {
   'dash.duration': { en: 'Duration', ar: 'المدة' },
   'dash.day': { en: 'Day', ar: 'اليوم' },
   'dash.thisWeek': { en: 'This week', ar: 'هذا الأسبوع' },
+  'dash.seeAll': { en: 'See all exercises', ar: 'شوف كل التمارين' },
   'session.start': { en: 'Start session', ar: 'بدء الجلسة' },
   'session.finish': { en: 'Finish session', ar: 'إنهاء الجلسة' },
   'session.min': { en: 'min', ar: 'دقيقة' },

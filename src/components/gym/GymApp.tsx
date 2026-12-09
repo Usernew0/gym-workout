@@ -4495,7 +4495,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     }, switchingPlan ? 120 : 60);
   };
 
-  const renderWorkoutsWorkspace = (showEmptyState = true, allowModify = true) => {
+  const renderWorkoutsWorkspace = (showEmptyState = true, allowModify = true, previewLimit?: number) => {
     if (myPlans.length === 0) {
       if (!showEmptyState) return null;
       return (
@@ -4540,6 +4540,10 @@ export const GymApp: React.FC<GymAppProps> = ({
             (e.notes || '').toLowerCase().includes(trimmedSearchQuery)
         )
       : dayFilteredExercises;
+
+    /* The dashboard shows the day's opening exercises only; the tab shows all
+       of them. One list, one toggle, two lengths. */
+    const listedExercises = previewLimit ? visibleExercises.slice(0, previewLimit) : visibleExercises;
 
     return (
       <div className="space-y-4">
@@ -6008,7 +6012,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               </div>
             </div>
           )}
-          {visibleExercises.map((ex, idx) => {
+          {listedExercises.map((ex, idx) => {
             const checked = doneIds.includes(ex.id);
             const isSuperset = !!ex.isSuperset;
             const { setsDisplay, repsDisplay } = getExerciseTargetDisplay(ex);
@@ -6845,6 +6849,16 @@ export const GymApp: React.FC<GymAppProps> = ({
               </div>
             );
           })}
+          {previewLimit && visibleExercises.length > previewLimit && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('workouts')}
+              className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/15 py-2.5 text-[12px] font-bold cursor-pointer"
+            >
+              {t('dash.seeAll')}
+              <span aria-hidden className="leading-none">{rtl ? '\u2190' : '\u2192'}</span>
+            </button>
+          )}
           {visibleExercises.length === 0 && (
             <p className="text-sm text-neutral-500 text-center py-6">{t('ui.noExercisesFilter')}</p>
           )}
@@ -6945,7 +6959,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         {myPlans.length === 0 ? (
           <EmptyPlans onUpload={() => setActiveTab('upload')} />
         ) : (
-          renderWorkoutsWorkspace(false, false)
+          renderWorkoutsWorkspace(false, false, 4)
         )}
       </div>
     </>
@@ -7475,7 +7489,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               {(activePlan.exercises || []).length}
             </span>
           </div>
-          {(activePlan.exercises || []).map((ex) => {
+          {(activePlan.exercises || []).slice(0, 4).map((ex) => {
             const done = (activePlan.progress?.[weekKey(selectedWeek - 1)] || []).includes(ex.id);
             return (
               <button
@@ -7505,7 +7519,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             onClick={() => setActiveTab('workouts')}
             className="mt-2 w-full text-center text-[11px] font-semibold text-neutral-400 hover:text-white py-1.5 cursor-pointer"
           >
-            {t('dash.openFull')}
+            {t('dash.seeAll')}
           </button>
         </div>
       ) : theme === 'scoreboard' && activePlan ? (
@@ -7525,7 +7539,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             </span>
           </div>
           <ul className="sb-day-list">
-            {(activePlan.exercises || []).map((ex) => {
+            {(activePlan.exercises || []).slice(0, 4).map((ex) => {
               const done = (activePlan.progress?.[weekKey(selectedWeek - 1)] || []).includes(ex.id);
               return (
                 <li key={ex.id}>
@@ -7545,6 +7559,12 @@ export const GymApp: React.FC<GymAppProps> = ({
               );
             })}
           </ul>
+          {(activePlan.exercises || []).length > 4 && (
+            <button type="button" onClick={() => setActiveTab('workouts')} className="sb-day-more">
+              {t('dash.seeAll')}
+              <span aria-hidden className="leading-none">{rtl ? '\u2190' : '\u2192'}</span>
+            </button>
+          )}
           <button type="button" onClick={() => setActiveTab('workouts')} className="sb-start">
             {t('dash.startToday')}
           </button>
