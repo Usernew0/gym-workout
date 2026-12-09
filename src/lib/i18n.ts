@@ -1109,6 +1109,57 @@ export const strings: Record<string, Entry> = {
   'fm.notes.hint': { en: 'Coaching cues, tempo, or rest instructions', ar: 'توجيهات المدرب أو التمبو أو تعليمات الراحة' },
   'fm.video.label': { en: 'Video URL', ar: 'رابط الفيديو' },
   'fm.video.hint': { en: 'Exercise demo link (YouTube, Vimeo, Drive, etc.)', ar: 'رابط شرح التمرين (يوتيوب، فيميو، درايف، إلخ)' },
+
+  // Cross-database copy: the hints behind the ? buttons. They explain only; nothing here changes behaviour.
+  'dbcopy.hintOpen': { en: 'What this does', ar: 'إيه اللي بيعمله ده' },
+  'dbcopy.hintAddTarget': {
+    en: 'The other database you copy to or from: Supabase or Firebase. The credentials you type are encrypted on the server and never shown again, only the last four characters of the key.',
+    ar: 'قاعدة البيانات التانية اللي هتنسخ عليها أو منها: Supabase أو Firebase. بيانات الاعتماد اللي بتكتبها بتتشفر على السيرفر ومش بتظهر تاني، بس آخر أربع حروف من المفتاح.',
+  },
+  'dbcopy.hintTargets': {
+    en: 'Refresh re-reads this list only. Dry run reads both databases and counts what would change; it writes nothing. Test connection only checks that the target answers. Existing documents: skip leaves documents that already exist in the target as they are; overwrite replaces them. That setting belongs to copies into a target and never affects restoring a snapshot.',
+    ar: 'تحديث بيقرأ القايمة دي بس. تجربة جافة بتقرأ القاعدتين وتحسب اللي هيتغير من غير ما تكتب حاجة. اختبار الاتصال بيتأكد بس إن الهدف بيرد. الملفات الموجودة: تخطي بيسيب الملفات اللي موجودة في الهدف زي ما هي، واستبدال بيستبدلها. الإعداد ده خاص بالنسخ على الهدف ومش بيأثر على استرجاع النسخ.',
+  },
+  'dbcopy.hintTest': {
+    en: 'Checks that the target answers with the saved credentials. Nothing is copied or changed.',
+    ar: 'بيتأكد إن الهدف بيرد بالبيانات المحفوظة. مفيش حاجة بتتنسخ أو بتتغير.',
+  },
+  'dbcopy.hintCopyToTarget': {
+    en: 'Writes this database into the target. This database is only read; nothing in it changes.',
+    ar: 'بيكتب قاعدة البيانات دي في الهدف. القاعدة دي بتتقرأ بس، ومفيش فيها حاجة بتتغير.',
+  },
+  'dbcopy.hintCopyBlocked': {
+    en: 'Copying from a target into this database stays off until the restore path has been tested, because it can overwrite live member data. When it runs, it takes a snapshot of the five tables first.',
+    ar: 'النسخ من الهدف على قاعدة البيانات دي مقفول لحد ما مسار الاسترجاع يتجرّب، لأنه ممكن يستبدل بيانات أعضاء حقيقية. ولما يشتغل بياخد نسخة احتياطية للجداول الخمسة الأول.',
+  },
+  'dbcopy.hintDeleteTarget': {
+    en: 'Removes the saved target and the encrypted credentials stored with it. Neither database is touched.',
+    ar: 'بيشيل الهدف المحفوظ وبيانات الاعتماد المشفّرة اللي معاه. مفيش أي قاعدة بيانات بتتأثر.',
+  },
+  'dbcopy.hintSnapshot': {
+    en: 'A snapshot is a full copy of seven groups: member accounts, profiles, admin settings, workout plans, the activity log, SEO settings and public settings. It is stored in this same database, in a separate group called dbCopySnapshots, and expires after 30 days. Taking it writes nothing to the live tables. Two clicks: the first arms the button, the second takes the copy.',
+    ar: 'النسخة الاحتياطية نسخة كاملة من سبع مجموعات: حسابات الأعضاء، البروفايلات، إعدادات الأدمن، خطط التمرين، سجل النشاط، إعدادات السيو، والإعدادات العامة. بتتخزن في نفس قاعدة البيانات دي، في مجموعة منفصلة اسمها dbCopySnapshots، وبتنتهي بعد ٣٠ يوم. وأخدها مش بيكتب حاجة في الجداول الحية. ضغطتين: الأولى بتسلّح الزرار والتانية بتاخد النسخة.',
+  },
+  'dbcopy.hintSafeOrder': {
+    en: 'Safe order: take a fresh snapshot of the current state first, then restore the old one, check the app, and only then delete old snapshots.',
+    ar: 'الترتيب الآمن: خد نسخة جديدة من الوضع الحالي الأول، بعدها استرجع القديمة، اتأكد من التطبيق، وبعدها بس احذف النسخ القديمة.',
+  },
+  'dbcopy.hintRestore': {
+    en: 'Restore writes the snapshot documents back over the same tables. Each document is replaced as a whole, so any field added after the snapshot is lost. Nothing is deleted: documents created after the snapshot stay where they are and are listed after the restore. There is no automatic undo, so take a fresh snapshot first.',
+    ar: 'الاسترجاع بيكتب ملفات النسخة فوق نفس الجداول. كل ملف بيتستبدل بالكامل، فأي حقل اتضاف بعد النسخة بيضيع. مفيش حاجة بتتحذف: أي ملف اتعمل بعد النسخة بيفضل مكانه وبيتعرض في قايمة بعد الاسترجاع. ومفيش تراجع تلقائي، فخد نسخة جديدة الأول.',
+  },
+  'dbcopy.hintDeleteSnapshot': {
+    en: 'Deletes the stored copy for good. The live tables are not touched, and the snapshot cannot be restored after this.',
+    ar: 'بيحذف النسخة المخزنة نهائيًا. الجداول الحية مش بتتأثر، والنسخة مش هينفع تترجع بعد كده.',
+  },
+  'dbcopy.hintCleanup': {
+    en: 'Deletes expired snapshots (older than 30 days) and finished or failed runs older than 7 days, for good. Live tables are not touched.',
+    ar: 'بيحذف نهائيًا النسخ المنتهية (أقدم من ٣٠ يوم) والتشغيلات اللي خلصت أو فشلت الأقدم من ٧ أيام. الجداول الحية مش بتتأثر.',
+  },
+  'dbcopy.hintDeleteRun': {
+    en: 'Removes this run record from the history only. No document in any table is touched.',
+    ar: 'بيشيل سجل التشغيل ده من السجل بس. مفيش أي ملف في أي جدول بيتأثر.',
+  },
 };
 
 export function readStoredLang(): Lang {

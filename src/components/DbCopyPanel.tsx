@@ -33,6 +33,36 @@ interface Props {
 const emptySupabase = { projectUrl: '', serviceRoleKey: '' };
 const emptyFirebase = { projectId: '', clientEmail: '', privateKey: '' };
 
+/**
+ * The "?" that opens a hint. The hint itself is not a floating bubble: it opens inside the card
+ * and pushes the controls down, so on a phone it can never cover a button or run off the screen.
+ * One hint is open at a time; Escape or the button again closes it. Explanations only.
+ */
+const HintButton: React.FC<{ open: boolean; label: string; onClick: () => void }> = ({ open, label, onClick }) => (
+  <button
+    type="button"
+    aria-label={label}
+    aria-expanded={open}
+    onClick={onClick}
+    className={`inline-flex h-5 w-5 shrink-0 cursor-help items-center justify-center rounded-full border text-[11px] font-bold leading-none transition-colors ${
+      open
+        ? 'border-indigo-400/70 bg-indigo-500/25 text-indigo-100'
+        : 'border-white/20 text-neutral-400 hover:border-indigo-400/50 hover:text-indigo-200'
+    }`}
+  >
+    {open ? '\u00d7' : '?'}
+  </button>
+);
+
+const HintPanel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div
+    role="note"
+    className="flex w-full max-w-3xl flex-col gap-2 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3 py-2.5 text-[11px] leading-relaxed text-indigo-50"
+  >
+    {children}
+  </div>
+);
+
 export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
   const { t, lang } = useLang();
   const trErr = (message: string) => translateServerMessage(lang, message);
@@ -58,6 +88,20 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
   const [confirmSnapshot, setConfirmSnapshot] = useState(false);
   const [armed, setArmed] = useState<string | null>(null);
   const [lastRestore, setLastRestore] = useState<any>(null);
+  const [openHint, setOpenHint] = useState<string | null>(null);
+
+  const toggleHint = useCallback((id: string) => {
+    setOpenHint((prev) => (prev === id ? null : id));
+  }, []);
+
+  useEffect(() => {
+    if (!openHint) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenHint(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [openHint]);
 
   const call = useCallback(async (action: string, body: any) => {
     const res = await authFetch(`/api/seo?action=${action}`, {
@@ -319,7 +363,11 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
   return (
     <div className="flex flex-col gap-4">
       <div className="rounded-2xl border border-white/10 bg-neutral-950/40 p-4 flex flex-col gap-3">
-        <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">{t('dbcopy.addTarget')}</div>
+        <div className="flex items-center gap-1.5">
+          <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">{t('dbcopy.addTarget')}</div>
+          <HintButton open={openHint === 'addTarget'} label={t('dbcopy.hintOpen')} onClick={() => toggleHint('addTarget')} />
+        </div>
+        {openHint === 'addTarget' && <HintPanel>{t('dbcopy.hintAddTarget')}</HintPanel>}
         <p className="text-[11px] text-neutral-500">
           {t('dbcopy.credsNote')}
         </p>
@@ -414,8 +462,11 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       </div>
 
       <div className="rounded-2xl border border-white/10 bg-neutral-950/40 p-4 flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">{t('dbcopy.savedTargets')}</div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">{t('dbcopy.savedTargets')}</div>
+            <HintButton open={openHint === 'targets'} label={t('dbcopy.hintOpen')} onClick={() => toggleHint('targets')} />
+          </div>
           <button type="button" onClick={refresh} className="text-[11px] text-neutral-400 hover:text-white cursor-pointer">
             {loading ? t('dbcopy.refreshing') : t('dbcopy.refresh')}
           </button>
@@ -437,6 +488,8 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
           </select>
         </div>
 
+        {openHint === 'targets' && <HintPanel>{t('dbcopy.hintTargets')}</HintPanel>}
+
         {targets.length === 0 && !loading && <div className="text-[11px] text-neutral-500">{t('dbcopy.noTargets')}</div>}
 
         {targets.map((target) => (
@@ -452,11 +505,12 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
                   : t('dbcopy.neverTested')}
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => handleTest(target)}
                 disabled={testingId === target.id}
+                title={t('dbcopy.hintTest')}
                 className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-sky-500/30 text-sky-300 hover:bg-sky-500/10 disabled:opacity-40 cursor-pointer"
               >
                 {testingId === target.id ? t('dbcopy.btnTesting') : t('dbcopy.btnTest')}
@@ -473,6 +527,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
                 type="button"
                 onClick={() => handleCopy(target, 'to_target')}
                 disabled={copying !== null}
+                title={t('dbcopy.hintCopyToTarget')}
                 className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 disabled:opacity-40 cursor-pointer"
               >
                 {copying === target.id ? t('dbcopy.btnCopying') : t('dbcopy.btnCopy')}
@@ -480,7 +535,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
               <button
                 type="button"
                 disabled
-                title="Blocked until restore-from-snapshot has been proven. Copying from the target into this database can overwrite live member data, so it stays off until the restore path is tested."
+                title={t('dbcopy.hintCopyBlocked')}
                 className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-white/10 text-neutral-500 opacity-50 cursor-not-allowed"
               >
                 {t('dbcopy.copyBlocked')}
@@ -488,6 +543,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
               <button
                 type="button"
                 onClick={() => handleDelete(target)}
+                title={t('dbcopy.hintDeleteTarget')}
                 className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-rose-900/30 text-rose-300 hover:bg-rose-950/30 cursor-pointer"
               >
                 {armed === `delete:${target.id}` ? t('dbcopy.confirmDelete') : t('dbcopy.btnDelete')}
@@ -545,8 +601,11 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       )}
 
       <div className="rounded-2xl border border-white/10 bg-neutral-950/40 p-4 flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">{t('dbcopy.snapshotsAndRuns')}</div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">{t('dbcopy.snapshotsAndRuns')}</div>
+            <HintButton open={openHint === 'snapshot'} label={t('dbcopy.hintOpen')} onClick={() => toggleHint('snapshot')} />
+          </div>
           <div className="flex items-center gap-3">
             <button type="button" onClick={refreshOps} className="text-[11px] text-neutral-400 hover:text-white cursor-pointer">
               {t('dbcopy.refresh')}
@@ -563,12 +622,21 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
               type="button"
               onClick={handleCleanup}
               disabled={cleaning}
+              title={t('dbcopy.hintCleanup')}
               className="text-[11px] text-rose-300 hover:text-rose-200 disabled:opacity-40 cursor-pointer"
             >
               {cleaning ? t('dbcopy.cleaning') : t('dbcopy.deleteExpired')}
             </button>
           </div>
         </div>
+
+        {openHint === 'snapshot' && (
+          <HintPanel>
+            <p>{t('dbcopy.hintSnapshot')}</p>
+            <p>{t('dbcopy.hintRestore')}</p>
+            <p className="text-indigo-200/80">{t('dbcopy.hintSafeOrder')}</p>
+          </HintPanel>
+        )}
 
         {lastRestore && (
           <div className="text-[11px] text-neutral-400">
@@ -602,6 +670,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
             <button
               type="button"
               onClick={() => handleDeleteSnapshot(s.snapshotId)}
+              title={t('dbcopy.hintDeleteSnapshot')}
               className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-rose-900/30 text-rose-300 hover:bg-rose-950/30 cursor-pointer"
             >
               {armed === `snapshot:${s.snapshotId}` ? t('dbcopy.confirmDeleteSnapshot') : t('dbcopy.deleteSnapshot')}
@@ -624,6 +693,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
             <button
               type="button"
               onClick={() => handleDeleteRun(r.id)}
+              title={t('dbcopy.hintDeleteRun')}
               className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-rose-900/30 text-rose-300 hover:bg-rose-950/30 cursor-pointer"
             >
               {armed === `run:${r.id}` ? t('dbcopy.confirmDeleteRun') : t('dbcopy.deleteRun')}

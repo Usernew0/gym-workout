@@ -52,7 +52,8 @@ same ruleset kept as the phase-2 record.
   rest timer, body-weight tracker, sheet upload, progress trends, profile.
 - **Admin panel**: member accounts, plan editor and sheet assignment, coach adherence,
   Telegram hub, database diagnostics, Supabase/SQL schema script, database copy panel
-  (targets, dry run, copy, snapshots, runs), SEO settings, security logs.
+  (targets, dry run, copy, snapshots, runs, and a `?` hint on each card that explains the
+  controls in Arabic and English), SEO settings, security logs.
 - **Language**: Arabic and English throughout, `src/lib/i18n.ts`, Arabic is RTL.
 
 ## Development
