@@ -6878,6 +6878,50 @@ export const GymApp: React.FC<GymAppProps> = ({
           <div className="absolute -right-8 -top-8 w-40 h-40 bg-red-600/20 rounded-full blur-3xl" />
         </div>
         <TodayBar theme={theme} label={t('dash.eyebrow')} />
+        {theme === 'volt' ? (
+          /* Volt reads as a training card: the numbers stand in a ruled column on
+             one side, the name and the completion figure own the other, and the
+             percentage is the biggest thing on the screen. */
+          <div className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
+            <div className="min-w-0 text-start">
+              <h1 className="text-2xl sm:text-3xl font-black text-white flex items-center gap-2">
+                <Flame className="w-7 h-7 text-red-500" /> {resolvedDisplayName}
+              </h1>
+              <p className="text-sm text-neutral-400 mt-1">{t('dash.hint')}</p>
+              {activePlan && (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {exportNotice && (
+                    <span className="text-[11px] font-mono text-emerald-300 inline-flex items-center gap-1">
+                      <Check className="w-3.5 h-3.5" /> {exportNotice}
+                    </span>
+                  )}
+                  {renderExportControl(activePlan, 'dashboard', 'hero')}
+                </div>
+              )}
+            </div>
+            <div className="flex items-end gap-4">
+              <dl className="flex flex-col gap-1.5 border-e border-white/15 pe-3 text-end">
+                {[
+                  { label: t('dash.plans'), value: stats.plans },
+                  { label: t('dash.exercises'), value: stats.totalExercises },
+                  { label: t('dash.weeks'), value: stats.totalWeeks },
+                ].map((row) => (
+                  <div key={row.label} className="flex items-baseline justify-end gap-2">
+                    <dt className="text-[10px] text-neutral-400">{row.label}</dt>
+                    <dd className="gym-num text-lg font-black text-white leading-none tabular-nums">{row.value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="text-end">
+                <div className="flex items-baseline justify-end gap-0.5" dir="ltr">
+                  <span className="gym-num text-5xl font-black text-white leading-none tabular-nums">{stats.pct}</span>
+                  <span className="gym-num text-xl font-black text-white leading-none">%</span>
+                </div>
+                <span className="text-[10px] text-neutral-400">{t('dash.done')}</span>
+              </div>
+            </div>
+          </div>
+        ) : (
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
           <div>
             {theme !== 'scoreboard' && theme !== 'poster' && (
@@ -6910,6 +6954,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             )}
           </div>
         </div>
+        )}
       </div>
 
       {/* WORKOUT HYDRATION / WATER INTAKE TRACKER + BODY-WEIGHT LITERS CALCULATION */}
