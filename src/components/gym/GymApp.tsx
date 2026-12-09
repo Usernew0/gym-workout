@@ -8427,20 +8427,18 @@ export const GymApp: React.FC<GymAppProps> = ({
           </div>
         </div>
 
-        {/* Desktop tabs */}
-        <nav className="hidden sm:block border-t border-white/5">
-          <div className="max-w-5xl mx-auto px-4 flex gap-1">
+        {/* Desktop tabs: text only, muted until active, accent underline. */}
+        <nav className="rd-tabs hidden sm:block">
+          <div className="rd-tabs-inner">
             {GYM_TABS.map((tab) => (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold uppercase tracking-wider border-b-2 transition-all cursor-pointer ${
-                  activeTab === tab.id
-                    ? 'border-red-500 text-red-400'
-                    : 'border-transparent text-neutral-500 hover:text-neutral-300'
-                }`}
+                aria-current={activeTab === tab.id ? 'page' : undefined}
+                className={`rd-tab${activeTab === tab.id ? ' is-on' : ''}`}
               >
-                <tab.icon className="w-4 h-4" /> {t(`nav.${tab.id}`)}
+                {t(`nav.${tab.id}`)}
               </button>
             ))}
           </div>

@@ -648,3 +648,50 @@
     padding-inline: 16px;
   }
 }
+
+/* Desktop tab nav: text tabs under the header, muted until active, then primary
+   text with the accent as a 2px underline. */
+.rd-tabs {
+  border-top: 1px solid var(--line);
+  background-color: var(--bg);
+}
+
+.rd-tabs-inner {
+  max-width: var(--maxw);
+  margin-inline: auto;
+  padding-inline: 24px;
+  display: flex;
+  gap: 28px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.rd-tabs-inner::-webkit-scrollbar {
+  display: none;
+}
+
+.rd-tab {
+  padding: 14px 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--mu);
+  font-family: "Inter", "Cairo", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rd-tab:hover {
+  color: var(--tx);
+}
+
+.rd-tab.is-on {
+  color: var(--tx);
+  border-bottom-color: var(--ac);
+}
+
+[dir="rtl"] .rd-tab {
+  letter-spacing: 0;
+}
