@@ -4552,8 +4552,8 @@ export const GymApp: React.FC<GymAppProps> = ({
         {/* CHOOSE WORKOUT TITLE PICKER */}
         <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-3 sm:p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-xs font-bold text-neutral-300 uppercase tracking-wider flex items-center gap-2">
-              <Dumbbell className="w-4 h-4 text-red-500" /> {t('sheet.workouts')} (<bdi dir="ltr">{myPlans.length}</bdi>)
+            <h2 className="rd-bar-label">
+              <Dumbbell className="w-3.5 h-3.5" /> {t('sheet.workouts')} <span dir="ltr" className="rd-bar-count">({myPlans.length})</span>
             </h2>
             <div className="flex items-center gap-2">
               <select
@@ -5737,8 +5737,8 @@ export const GymApp: React.FC<GymAppProps> = ({
             stopwatch.running && restTimerMode === 'stopwatch' ? 'w-auto min-w-12 px-2.5' : 'w-12'
           } ${
             setRestTimer?.running || stopwatch.running
-              ? 'bg-amber-500 text-black border-amber-300'
-              : 'bg-neutral-900 text-amber-300 border-amber-500/40 hover:bg-neutral-800'
+              ? 'bg-[var(--ac)] text-[var(--on)] border-transparent'
+              : 'bg-neutral-900 text-neutral-300 border-white/15 hover:bg-neutral-800'
           }`}
         >
           {setRestTimer && !setRestTimer.finished && restTimerMode === 'countdown' ? (
@@ -6867,12 +6867,12 @@ export const GymApp: React.FC<GymAppProps> = ({
                       type="checkbox"
                       checked={sessionEnabled}
                       onChange={(e) => toggleSessionNoteEnabled(plan, selectedWeek, selectedDayFilter, e.target.checked)}
-                      className="w-4 h-4 rounded accent-red-500 cursor-pointer shrink-0"
+                      className="w-4 h-4 rounded accent-[var(--ac)] cursor-pointer shrink-0"
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-red-500 shrink-0" />
-                        <h3 className="text-sm font-bold text-white">{t('ex.sessionNotes')}</h3>
+                        <FileText className="w-4 h-4 text-neutral-500 shrink-0" />
+                        <h3 className="text-[13px] font-bold text-white">{t('ex.sessionNotes')}</h3>
                       </div>
                       <p className="text-xs text-neutral-400 mt-0.5">
                         Week {selectedWeek} <span aria-hidden="true">·</span> {scopeLabel}
