@@ -1518,3 +1518,60 @@
   color: #111111 !important;
   opacity: 1 !important;
 }
+
+/* Volt water: a tick strip for the day, keys underneath. */
+[data-theme='volt'] .th-water-ticks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+}
+
+[data-theme='volt'] .th-water-tick {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1px solid #2e3524;
+  background: #15180f;
+}
+
+[data-theme='volt'] .th-water-tick.is-on {
+  background: #b9ec2e;
+  border-color: #b9ec2e;
+}
+
+[data-theme='volt'] .th-water-tick-more {
+  font-size: 10px;
+  color: #98a38c;
+  align-self: center;
+}
+
+[data-theme='volt'] .th-water-keys {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Volt water: the tick strip spans the card, the keys sit under it. */
+[data-theme='volt'] .th-water-ticks {
+  width: 100%;
+  justify-content: space-between;
+}
+
+/* Volt: the reset is a quiet text action, not a link. */
+[data-theme='volt'] .th-water-reset {
+  text-decoration: none;
+  font-size: 10px;
+  color: #98a38c;
+  white-space: nowrap;
+}
+
+/* Volt's start bar is lime, so its label is the shell's near-black; every other
+   theme keeps a paper label on its accent. */
+[data-theme='volt'] .volt-cta {
+  color: #0a0b09;
+}
+
+[data-theme='volt'] .th-water-reset {
+  color: #bfc8b2;
+}

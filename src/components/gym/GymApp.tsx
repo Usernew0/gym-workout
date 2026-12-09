@@ -2,7 +2,7 @@ import { apiChangePassword, authFetch } from '../../lib/authClient';
 import ProgressTrends from './ProgressTrends';
 import { useLang } from '../../lib/lang';
 import { THEME_IDS, THEME_META, useMemberTheme } from '../../lib/theme';
-import { StatGrid, ThemePicker, ThemedNav, TodayBar, WaterCounter } from './themed';
+import { StatGrid, ThemePicker, ThemedNav, TodayBar, WaterCounter, WaterTicks } from './themed';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import confetti from 'canvas-confetti';
@@ -6966,6 +6966,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         const pct = Math.min(100, Math.round((waterGlasses / Math.max(1, targetGlasses)) * 100));
         return (
       <div className="gym-card gym-band rounded-2xl border border-white/10 bg-neutral-900/75 backdrop-blur-sm p-4 sm:p-5 space-y-3" data-band="paper">
+        {theme === 'volt' && <WaterTicks count={waterGlasses} target={waterGoalSummary.targetGlasses} />}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3 min-w-0">
             <div className="p-2.5 rounded-xl bg-sky-500/15 border border-sky-500/25 text-sky-400 shrink-0">
@@ -6982,6 +6983,8 @@ export const GymApp: React.FC<GymAppProps> = ({
                 </span>
               </div>
               <div className="mt-2 flex items-center gap-3 flex-wrap">
+                {/* Volt counts the day in ticks above the card; a bar would say it twice. */}
+                {theme !== 'volt' && (
                 <div className="h-2 w-40 sm:w-56 rounded-full bg-neutral-800 overflow-hidden">
                   <div
                     className={`h-full transition-all duration-200 ${
@@ -6990,6 +6993,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     style={{ width: `${pct}%` }}
                   />
                 </div>
+                )}
                 <span className="text-xs font-mono tabular-nums text-sky-300 font-semibold">
                   <bdi dir="ltr">{waterGlasses} / {targetGlasses}</bdi> {t('water.glasses')}{' '}
                   <span className="text-neutral-500">(<bdi dir="ltr">250</bdi> {t('water.ml')})</span>
@@ -7143,6 +7147,33 @@ export const GymApp: React.FC<GymAppProps> = ({
       </div>
         );
       })()}
+
+      {theme === 'volt' && (
+        /* Volt puts the day's action before the plan: one full-width start, then
+           three ruled figures, and the sheet itself below them. */
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('workouts')}
+            className="volt-cta w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-red-600 px-4 py-4 text-base font-black text-white cursor-pointer"
+          >
+            <Play className="w-5 h-5" />
+            {t('dash.startToday')}
+          </button>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { label: t('dash.sets'), value: `${stats.done}/${stats.total}` },
+              { label: t('dash.weeks'), value: stats.totalWeeks },
+              { label: t('dash.done'), value: `${stats.pct}%` },
+            ].map((tile) => (
+              <div key={tile.label} className="rounded-xl border border-white/10 bg-neutral-900/70 px-3 py-2.5 text-center">
+                <div className="gym-num text-lg font-black text-white leading-none tabular-nums">{tile.value}</div>
+                <div className="text-[10px] text-neutral-400 mt-1">{tile.label}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {renderDashboardWorkouts()}
     </div>

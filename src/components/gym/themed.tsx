@@ -346,6 +346,22 @@ export function ThemePicker({
  * Handlers and state are the caller's, so the number is the same in every theme;
  * only the shape of the control changes.
  */
+/**
+ * Volt draws the day's water as a strip of ticks across the whole card: you can
+ * count what is left without reading a number, which is how the mockup has it.
+ */
+export function WaterTicks({ count, target }: { count: number; target: number }) {
+  const cells = Math.min(24, Math.max(1, target || 1));
+  return (
+    <div className="th-water-ticks" role="img" aria-label={`${count} / ${cells}`}>
+      {Array.from({ length: cells }).map((_, i) => (
+        <span key={i} className={`th-water-tick${i < count ? ' is-on' : ''}`} />
+      ))}
+      {target > 24 ? <span className="th-water-tick-more">+{target - 24}</span> : null}
+    </div>
+  );
+}
+
 export function WaterCounter({
   theme,
   count,
@@ -356,6 +372,7 @@ export function WaterCounter({
   canDecrease,
   canIncrease,
   labels,
+  target,
 }: {
   theme: ThemeId;
   count: number;
@@ -366,6 +383,8 @@ export function WaterCounter({
   canDecrease: boolean;
   canIncrease: boolean;
   labels: { decrease: string; increase: string; reset: string };
+  /** Glasses the day asks for, when the theme draws them as a tick strip. */
+  target?: number;
 }) {
   const reset = count > 0 && (
     <button type="button" onClick={onReset} aria-label={labels.reset} title={labels.reset} className="th-water-reset">
@@ -418,13 +437,15 @@ export function WaterCounter({
   if (theme === 'volt') {
     return (
       <div className="th-water th-water-compact">
-        <button type="button" onClick={onDecrease} disabled={!canDecrease} aria-label={labels.decrease} className="th-water-key">-</button>
-        <span className="th-water-compact-count">
-          <span className="gym-num">{count}</span>
-          <span className="th-water-unit">{unitLabel}</span>
-        </span>
-        <button type="button" onClick={onIncrease} disabled={!canIncrease} aria-label={labels.increase} className="th-water-key th-water-key-lime">+</button>
-        {reset}
+        <div className="th-water-keys">
+          <button type="button" onClick={onDecrease} disabled={!canDecrease} aria-label={labels.decrease} className="th-water-key">-</button>
+          <span className="th-water-compact-count">
+            <span className="gym-num">{count}</span>
+            <span className="th-water-unit">{unitLabel}</span>
+          </span>
+          <button type="button" onClick={onIncrease} disabled={!canIncrease} aria-label={labels.increase} className="th-water-key th-water-key-lime">+</button>
+          {reset}
+        </div>
       </div>
     );
   }
