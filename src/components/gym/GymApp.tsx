@@ -3677,8 +3677,8 @@ export const GymApp: React.FC<GymAppProps> = ({
           className={buttonClasses}
           title={
             hasTelegramUsername
-              ? 'Export workout plan as PDF or Excel (.xlsx), or send directly to Telegram Bot'
-              : 'Export workout plan as PDF or Excel (.xlsx)'
+              ? t('ui.exportAriaBot')
+              : t('ui.exportAria')
           }
         >
           {busy ? (
@@ -4101,7 +4101,7 @@ export const GymApp: React.FC<GymAppProps> = ({
       if (foundChatId) {
         setTgChatIdInput(foundChatId);
         if (foundHandle && !tgUsernameInput.trim()) setTgUsernameInput(foundHandle);
-        setTelegramFeedback({ type: 'success', text: `Detected Chat ID ${foundChatId}! Click Save Telegram Settings to lock it in.` });
+        setTelegramFeedback({ type: 'success', text: `Detected Chat ID ${foundChatId}! Click {t('prof.saveTelegram')} to lock it in.` });
       } else {
         setTelegramFeedback({
           type: 'error',
@@ -4509,7 +4509,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 onClick={() => setActiveTab('upload')}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold cursor-pointer"
               >
-                <Upload className="w-3.5 h-3.5" /> Upload
+                <Upload className="w-3.5 h-3.5" /> {t('ui.uploadAction')}
               </button>
             )}
           </div>
@@ -4568,7 +4568,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   onClick={() => setActiveTab('upload')}
                   className="rd-btn rd-btn-sm"
                 >
-                  <Upload className="w-3.5 h-3.5" /> Upload
+                  <Upload className="w-3.5 h-3.5" /> {t('ui.uploadAction')}
                 </button>
               )}
             </div>
@@ -4740,7 +4740,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   }`}
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
-                  <span className="whitespace-nowrap sm:hidden">{worksheetEditPlanId === plan.id ? 'Close' : 'Modify'}</span>
+                  <span className="whitespace-nowrap sm:hidden">{worksheetEditPlanId === plan.id ? 'Close' : t('ui.modifyAction')}</span>
                   <span className="hidden sm:inline">{worksheetEditPlanId === plan.id ? 'Close Editor' : 'Modify Worksheet'}</span>
                 </button>
               )}
@@ -6039,7 +6039,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                           ? 'text-fuchsia-400'
                           : 'text-red-500'
                       }`}
-                      title={checked ? 'Mark as not done' : 'Mark as done'}
+                      title={checked ? t('ui.markNotDone') : t('ui.markDone')}
                     >
                       {isCelebrating && (
                         <span
@@ -7494,7 +7494,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   max="600"
                   value={bodyWeightValueInput}
                   onChange={(e) => setBodyWeightValueInput(e.target.value)}
-                  placeholder="e.g. 78.5"
+                  placeholder={t('bw.weightPlaceholder')}
                   required
                   className="w-full h-10 bg-neutral-950 border border-white/15 focus:border-red-500/60 rounded-xl pl-3 pr-14 text-sm text-white font-mono tabular-nums outline-none"
                 />
@@ -7525,7 +7525,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 data-primary="true"
                 className="w-full h-10 px-4 rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-lg shadow-red-950/40 cursor-pointer"
               >
-                <Plus className="w-4 h-4" /> Log Weight
+                <Plus className="w-4 h-4" /> {t('bw.logWeight')}
               </button>
             </div>
           </div>
@@ -7535,7 +7535,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4 sm:p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-xs font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-red-500" /> Weight Trend ({bodyWeightChartUnit})
+              <TrendingUp className="w-4 h-4 text-red-500" /> {t('bw.weightTrend')} ({bodyWeightChartUnit})
             </h3>
             {chartData.length > 0 && (
               <span className="text-[11px] font-mono text-neutral-400">
@@ -7624,7 +7624,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                           setBodyWeightUnitInput(entry.unit);
                           setBodyWeightNoteInput(entry.note || '');
                         }}
-                        aria-label={`Edit weight entry for ${entry.date}`}
+                        aria-label={`{t('bw.editEntry')} ${entry.date}`}
                         className="p-1.5 text-neutral-400 hover:text-amber-300 rounded-lg hover:bg-white/5 cursor-pointer"
                         title={t('ex.loadToEdit')}
                       >
@@ -7633,7 +7633,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                       <button
                         type="button"
                         onClick={() => handleDeleteBodyWeight(entry.id)}
-                        aria-label={`Delete weight entry for ${entry.date}`}
+                        aria-label={`{t('bw.deleteEntry')} ${entry.date}`}
                         className="p-1.5 text-neutral-500 hover:text-red-400 rounded-lg hover:bg-red-500/10 cursor-pointer"
                         title={t('ex.deleteEntry')}
                       >
@@ -7731,7 +7731,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   )}
                 </div>
                 <p className="text-xs text-neutral-400 mt-1">
-                  Manage your display name, password, Telegram bot notifications, and account security.
+                  {t('prof.tagline')}
                 </p>
               </div>
             </div>
@@ -7742,7 +7742,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 onClick={onLogout}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-600/20 hover:bg-red-600/35 border border-red-500/30 text-xs font-bold text-red-200 cursor-pointer"
               >
-                <LogOut className="w-3.5 h-3.5" /> Sign Out
+                <LogOut className="w-3.5 h-3.5" /> {t('prof.signOut')}
               </button>
             </div>
           </div>
@@ -7828,7 +7828,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   required
                 />
                 <span className="text-[10px] text-neutral-500 block">
-                  Used to sign in. Your workout sheets, progress, and settings move automatically if changed.
+                  {t('prof.usernameHint')}
                 </span>
               </label>
 
@@ -7873,7 +7873,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               className="w-full py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-red-950/40"
             >
               {isSavingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-              Save Profile Changes
+              {t('prof.saveChanges')}
             </button>
           </form>
 
@@ -7983,7 +7983,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                className="rd-btn w-full disabled:opacity-50"
             >
               {isChangingPassword ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
-              Update Password
+              {t('prof.updatePassword')}
             </button>
           </form>
 
@@ -8010,7 +8010,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   ? 'Whitelisted 🟢'
                   : memberWhitelistStatus === 'paused'
                     ? 'Paused by Admin ⏸️'
-                    : 'Awaiting Admin Whitelist 🔒'}
+                    : t('prof.whitelistPending')}
               </span>
             </div>
 
@@ -8024,7 +8024,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 <span>
                   {memberWhitelistStatus === 'paused'
                     ? 'Your Telegram bot access is currently paused by the Admin. Contact your Coach/Admin to re-enable bot access.'
-                    : 'Save your @username here and ask your Admin to approve it.'}
+                    : t('prof.whitelistHint')}
                 </span>
               </div>
             )}
@@ -8062,7 +8062,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     onClick={handleAutoDetectTelegramChatId}
                     className="text-[11px] font-semibold text-white underline underline-offset-2 hover:text-neutral-300 disabled:opacity-40 cursor-pointer"
                   >
-                    {isDetectingTelegram ? 'Scanning bot...' : '⚡ Auto-Detect from Bot'}
+                    {isDetectingTelegram ? 'Scanning bot...' : t('prof.autoDetect')}
                   </button>
                 </div>
                 <input
@@ -8096,7 +8096,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                  className="rd-btn flex-1 disabled:opacity-50"
               >
                 {isSavingTelegram ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-                Save Telegram Settings
+                {t('prof.saveTelegram')}
               </button>
               <button
                 type="button"
@@ -8105,7 +8105,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 className="py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-40 border border-white/15 text-neutral-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 {isTestingTelegram ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                Send Test
+                {t('prof.sendTest')}
               </button>
             </div>
           </form>
@@ -8128,14 +8128,14 @@ export const GymApp: React.FC<GymAppProps> = ({
                     ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
                     : 'bg-neutral-800 border-white/10 text-neutral-400'
                 }`}>
-                  {is2FAEnabled ? 'Active' : 'Disabled'}
+                  {is2FAEnabled ? 'Active' : t('prof.twoFaDisabled')}
                 </span>
               </div>
 
               <p className="text-xs text-neutral-300 leading-relaxed">
                 {is2FAEnabled
                   ? `2FA is active on @${currentUser}. You have ${(matchedAccount?.twoFactorBackupCodes || []).length} emergency backup codes remaining.`
-                  : 'Add an extra layer of account protection using TOTP authenticator codes and single-use backup recovery codes.'}
+                  : t('prof.twoFaBody')}
               </p>
 
               <div className="rounded-xl bg-neutral-950/70 border border-white/10 p-3.5 grid grid-cols-3 gap-2 text-center">
@@ -8165,7 +8165,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               }`}
             >
               <ShieldCheck className="w-4 h-4 shrink-0" />
-              <span className="whitespace-nowrap text-[13px]">{is2FAEnabled ? 'Manage 2FA & Backup Codes' : 'Enable Two-Factor Authentication'}</span>
+              <span className="whitespace-nowrap text-[13px]">{is2FAEnabled ? 'Manage 2FA & Backup Codes' : t('prof.enableTwoFa')}</span>
             </button>
           </div>
 
@@ -8179,7 +8179,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold text-white">{t('profile.bgTitle')}</h3>
                   <p className="text-[11px] text-neutral-400">
-                    Customize the website background exclusively for <span className="text-neutral-200 font-mono">@{currentUser}</span>
+                    {t('prof.bgIntro')} <span className="text-neutral-200 font-mono">@{currentUser}</span>
                   </p>
                 </div>
               </div>
@@ -8245,7 +8245,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                      className="rd-btn disabled:opacity-50"
                   >
                     {isUploadingBg ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                    {userBgImageUrl ? 'Change Background Image' : 'Upload Background Image'}
+                    {userBgImageUrl ? 'Change Background Image' : t('prof.uploadBg')}
                   </button>
 
                   {userBgImageUrl && (
@@ -8264,7 +8264,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="uppercase tracking-wider text-neutral-400 font-semibold">
-                      Background Dim / Readability Overlay
+                      {t('prof.bgDim')}
                     </span>
                     <span className="font-mono text-fuchsia-300 font-bold">{userBgDimPercent}%</span>
                   </div>
@@ -8279,7 +8279,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     className="w-full accent-fuchsia-500 cursor-pointer"
                   />
                   <p className="text-[11px] text-neutral-500">
-                    Supports PNG, JPG, WEBP, or GIF. Automatically optimized for crisp display while keeping cards easy to read.
+                    {t('prof.bgFormats')}
                   </p>
                 </div>
               </div>
