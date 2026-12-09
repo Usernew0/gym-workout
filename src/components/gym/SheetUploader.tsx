@@ -1666,6 +1666,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
             <button
               type="button"
               onClick={() => applyUploadTargetMode('smart')}
+              data-selected={uploadTargetMode === 'smart' ? 'true' : undefined}
               className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors ${
                 uploadTargetMode === 'smart'
                   ? 'bg-emerald-600/85 text-white border-emerald-400'
@@ -1678,6 +1679,12 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
               <button
                 type="button"
                 onClick={() => applyUploadTargetMode('update_current')}
+                data-selected={
+                  uploadTargetMode === 'update_current' ||
+                  (selectedExistingPlan?.id === currentWorkoutPlan.id && uploadTargetMode !== 'create_new')
+                    ? 'true'
+                    : undefined
+                }
                 className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors truncate max-w-full ${
                   uploadTargetMode === 'update_current' || (selectedExistingPlan?.id === currentWorkoutPlan.id && uploadTargetMode !== 'create_new')
                     ? 'bg-emerald-600/85 text-white border-emerald-400'
@@ -1690,6 +1697,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
             <button
               type="button"
               onClick={() => applyUploadTargetMode('create_new')}
+              data-selected={uploadTargetMode === 'create_new' ? 'true' : undefined}
               className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors ${
                 uploadTargetMode === 'create_new'
                   ? 'bg-red-600/85 text-white border-red-400'

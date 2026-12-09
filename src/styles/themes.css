@@ -2066,3 +2066,86 @@
   color: #6a6a6a !important;
   opacity: 1 !important;
 }
+
+/* A selected option has to be visible at a glance, so it takes a filled state in
+   every theme instead of a heavier border. The upload mode buttons carry
+   data-selected; nothing else does yet. */
+[data-theme='scoreboard'] [data-selected='true'],
+[data-theme='scoreboard'] [data-selected='true'] :is(span, bdi, svg) {
+  background-color: #111111 !important;
+  background-image: none !important;
+  border-color: #111111 !important;
+  color: #ffffff !important;
+}
+
+[data-theme='calm'] [data-selected='true'],
+[data-theme='calm'] [data-selected='true'] :is(span, bdi, svg) {
+  background-color: #5b4be8 !important;
+  background-image: none !important;
+  border-color: #5b4be8 !important;
+  color: #ffffff !important;
+}
+
+[data-theme='volt'] [data-selected='true'],
+[data-theme='volt'] [data-selected='true'] :is(span, bdi, svg) {
+  background-color: #c9f84a !important;
+  background-image: none !important;
+  border-color: #c9f84a !important;
+  color: #0a0b09 !important;
+}
+
+[data-theme='poster'] [data-selected='true'],
+[data-theme='poster'] [data-selected='true'] :is(span, bdi, svg) {
+  background-color: #111111 !important;
+  background-image: none !important;
+  border-color: #111111 !important;
+  color: #f7f7f4 !important;
+}
+
+/* A form's primary action fills in every theme, so a primary button cannot be
+   left wearing the secondary treatment by accident. */
+[data-theme='scoreboard'] :is(form button[type='submit'], [data-primary='true']),
+[data-theme='scoreboard'] :is(form button[type='submit'], [data-primary='true']) :is(span, bdi, svg) {
+  background-color: #ff3d00 !important;
+  background-image: none !important;
+  border-color: #111111 !important;
+  color: #111111 !important;
+}
+
+[data-theme='calm'] :is(form button[type='submit'], [data-primary='true']),
+[data-theme='calm'] :is(form button[type='submit'], [data-primary='true']) :is(span, bdi, svg) {
+  background-color: #5b4be8 !important;
+  background-image: none !important;
+  border-color: #5b4be8 !important;
+  color: #ffffff !important;
+}
+
+[data-theme='volt'] :is(form button[type='submit'], [data-primary='true']),
+[data-theme='volt'] :is(form button[type='submit'], [data-primary='true']) :is(span, bdi, svg) {
+  background-color: #c9f84a !important;
+  background-image: none !important;
+  border-color: #c9f84a !important;
+  color: #0a0b09 !important;
+}
+
+[data-theme='poster'] :is(form button[type='submit'], [data-primary='true']),
+[data-theme='poster'] :is(form button[type='submit'], [data-primary='true']) :is(span, bdi, svg) {
+  background-color: #111111 !important;
+  background-image: none !important;
+  border-color: #111111 !important;
+  color: #f7f7f4 !important;
+}
+
+/* Poster's bands set one inherited text colour for the whole subtree, which beat
+   the filled-button label. A filled control keeps a paper label at any depth. */
+[data-theme='poster'] button[data-selected='true'],
+[data-theme='poster'] button[data-primary='true'],
+[data-theme='poster'] form button[type='submit'] {
+  color: #f7f7f4 !important;
+}
+
+[data-theme='poster'] button[data-selected='true'] :is(span, bdi, svg),
+[data-theme='poster'] button[data-primary='true'] :is(span, bdi, svg),
+[data-theme='poster'] form button[type='submit'] :is(span, bdi, svg) {
+  color: #f7f7f4 !important;
+}
