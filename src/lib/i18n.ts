@@ -103,6 +103,8 @@ export const strings: Record<string, Entry> = {
   'dash.todayList': { en: "Today's exercises", ar: 'تمارين اليوم' },
   'dash.openFull': { en: 'Open the full sheet', ar: 'افتح الجدول كامل' },
   'dash.sheetTitle': { en: 'Training sheet', ar: 'شيت التمرين' },
+  'dash.weekPlan': { en: "This week's plan", ar: 'خطة هذا الأسبوع' },
+  'dash.startShort': { en: 'Start the workout', ar: 'ابدأ التمرين' },
   'dash.exShort': { en: 'exercises', ar: 'تمارين' },
   'dash.wkShort': { en: 'weeks', ar: 'أسابيع' },
   'water.title': { en: 'Water Intake', ar: 'شرب الماء' },

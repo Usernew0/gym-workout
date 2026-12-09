@@ -6873,12 +6873,62 @@ export const GymApp: React.FC<GymAppProps> = ({
 
   const renderDashboard = () => (
     <div className="space-y-5">
-      <div className="gym-card gym-band rounded-2xl border border-red-500/20 bg-gradient-to-r from-red-950/50 via-neutral-900 to-neutral-900 p-5 sm:p-6 relative z-20" data-band="yellow">
-        <div className="absolute inset-0 rounded-2xl overflow-hidden pointer-events-none">
-          <div className="absolute -right-8 -top-8 w-40 h-40 bg-red-600/20 rounded-full blur-3xl" />
-        </div>
+      <div className={`${theme === 'calm' ? 'calm-hero-wrap' : 'gym-card gym-band rounded-2xl border border-red-500/20 bg-gradient-to-r from-red-950/50 via-neutral-900 to-neutral-900 p-5 sm:p-6'} relative z-20`} data-band="yellow">
+        {theme !== 'calm' && (
+          <div className="absolute inset-0 rounded-2xl overflow-hidden pointer-events-none">
+            <div className="absolute -right-8 -top-8 w-40 h-40 bg-red-600/20 rounded-full blur-3xl" />
+          </div>
+        )}
         <TodayBar theme={theme} label={t('dash.eyebrow')} />
-        {theme === 'volt' ? (
+        {theme === 'calm' ? (
+          /* Calm is one soft violet card: the ring carries the completion figure,
+             the plan owns the words, and a white pill is the only control. */
+          <div className="relative z-10">
+            <div className="calm-hero rounded-3xl p-5">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0 text-start">
+                  <span className="calm-eyebrow text-[11px] font-bold">{t('dash.weekPlan')}</span>
+                  <h1 className="mt-1 text-xl font-black leading-tight truncate">{activePlan ? activePlan.title : resolvedDisplayName}</h1>
+                  <p className="calm-meta mt-1 text-[12px]">
+                    {activePlan
+                      ? `${(activePlan.exercises || []).length} ${t('dash.exShort')} · ${Math.max(1, activePlan.weeks || 1)} ${t('dash.wkShort')}`
+                      : t('dash.hint')}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('workouts')}
+                    className="calm-cta mt-3 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold cursor-pointer"
+                  >
+                    {t('dash.startShort')}
+                    <span aria-hidden className="leading-none">{rtl ? '\u2190' : '\u2192'}</span>
+                  </button>
+                </div>
+                <div className="relative shrink-0">
+                  <svg width="86" height="86" viewBox="0 0 86 86" aria-hidden className="calm-ring">
+                    <circle cx="43" cy="43" r="35" fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="10" />
+                    <circle
+                      cx="43" cy="43" r="35" fill="none" stroke="#ffffff" strokeWidth="10" strokeLinecap="round"
+                      strokeDasharray={`${(Math.min(100, Math.max(0, stats.pct)) / 100) * 219.9} 219.9`}
+                      transform="rotate(-90 43 43)"
+                    />
+                  </svg>
+                  <span className="calm-ring-num absolute inset-0 grid place-items-center text-sm font-black tabular-nums" dir="ltr">{stats.pct}%</span>
+                </div>
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              {[
+                { label: t('dash.exercises'), value: stats.totalExercises },
+                { label: t('dash.weeks'), value: stats.totalWeeks },
+              ].map((pair) => (
+                <div key={pair.label} className="calm-pair rounded-2xl px-4 py-3 text-start">
+                  <div className="text-[11px] font-semibold">{pair.label}</div>
+                  <div className="gym-num mt-0.5 text-2xl font-black leading-none tabular-nums">{pair.value}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : theme === 'volt' ? (
           /* Volt reads as a training card: the numbers stand in a ruled column on
              one side, the name and the completion figure own the other, and the
              percentage is the biggest thing on the screen. */
