@@ -34,7 +34,7 @@ export const THEME_META: Record<ThemeId, {
   radius: number;
   dark: boolean;
 }> = {
-  volt: { en: 'Volt', ar: 'فولت', swatch: ['#0a0b09', '#15180f', '#c9f84a', '#f3f7ec'], radius: 14, dark: true },
+  volt: { en: 'Volt', ar: 'فولت', swatch: ['#12100E', '#1C1917', '#D98A4B', '#F3EFE9'], radius: 14, dark: true },
   calm: { en: 'Calm', ar: 'هدوء', swatch: ['#eaf0fa', '#ffffff', '#5b4be8', '#1b2340'], radius: 22, dark: false },
   scoreboard: { en: 'Scoreboard', ar: 'سكوربورد', swatch: ['#ffffff', '#ffffff', '#ff3d00', '#111111'], radius: 0, dark: false },
   poster: { en: 'Poster', ar: 'بوستر', swatch: ['#ffce00', '#ff2e7e', '#1b2be0', '#111111'], radius: 0, dark: false },

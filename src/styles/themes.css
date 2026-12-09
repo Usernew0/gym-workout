@@ -100,48 +100,50 @@
 [data-theme='volt'] {
   color-scheme: dark;
 
-  --app-bg: #0a0b09;
+  --app-bg: #12100E;
 
-  --color-white: #f3f7ec;
-  --color-black: #0a0b09;
+  --color-white: #F3EFE9;
+  --color-black: #12100E;
 
-  --color-neutral-950: #0a0b09;
-  --color-neutral-900: #15180f;
-  --color-neutral-800: #23281b;
-  --color-neutral-700: #2e3524;
-  --color-neutral-600: #4e5745;
-  --color-neutral-500: #9dab92;
-  --color-neutral-400: #98a38c;
-  --color-neutral-300: #bfc8b2;
-  --color-neutral-200: #dce2d3;
-  --color-neutral-100: #eff3e7;
+  --color-neutral-950: #12100E;
+  --color-neutral-900: #1C1917;
+  --color-neutral-800: #26221E;
+  --color-neutral-700: #2A2622;
+  --color-neutral-600: #7A736B;
+  --color-neutral-500: #9A9188;
+  --color-neutral-400: #A29A90;
+  --color-neutral-300: #B9B2A9;
+  --color-neutral-200: #DCD6CD;
+  --color-neutral-100: #F3EFE9;
 
   /* The one accent. Everything that was red becomes lime. */
-  --color-red-950: #1d2606;
-  --color-red-900: #2a3609;
-  --color-red-600: #b9ec2e;
-  --color-red-500: #c9f84a;
-  --color-red-400: #d8ff6e;
-  --color-red-300: #e6ff9c;
-  --color-red-200: #f1ffcb;
-  --color-red-100: #f8ffe6;
+  --color-red-950: #2A1E12;
+  --color-red-900: #33240F;
+  --color-red-600: #D98A4B;
+  --color-red-500: #D98A4B;
+  --color-red-400: #E09A5F;
+  --color-red-300: #E3A268;
+  --color-red-200: #EBB98B;
+  --color-red-100: #F3D3B6;
 
   /* Water rides on the accent too, as in the mockup. */
   --color-sky-950: #1b2408;
-  --color-sky-600: #b9ec2e;
-  --color-sky-500: #c9f84a;
-  --color-sky-400: #d8ff6e;
-  --color-sky-300: #e6ff9c;
-  --color-sky-200: #f1ffcb;
-  --color-sky-100: #f8ffe6;
+  --color-sky-600: #D98A4B;
+  --color-sky-500: #D98A4B;
+  --color-sky-400: #E09A5F;
+  --color-sky-300: #E3A268;
+  --color-sky-200: #EBB98B;
+  --color-sky-100: #F3D3B6;
 
-  --color-emerald-500: #4ade80;
-  --color-emerald-400: #6ee79b;
-  --color-emerald-300: #9cf0ba;
-  --color-emerald-200: #c3f7d4;
-  --color-emerald-100: #e6fcee;
-  --color-emerald-950: #0c2016;
-  --color-emerald-900: #10301f;
+  /* Success is a neutral in this palette: copper is the only accent, and the
+     sage is reserved for a second chart series. */
+  --color-emerald-500: #B9B2A9;
+  --color-emerald-400: #DCD6CD;
+  --color-emerald-300: #DCD6CD;
+  --color-emerald-200: #F3EFE9;
+  --color-emerald-100: #F3EFE9;
+  --color-emerald-950: #1C1917;
+  --color-emerald-900: #26221E;
 
   --color-amber-500: #e8c65a;
   --color-amber-400: #f0d47e;
@@ -160,19 +162,19 @@
   --color-rose-100: #ffecec;
   --color-rose-950: #2a0f0f;
 
-  --color-fuchsia-500: #c9f84a;
-  --color-fuchsia-400: #d8ff6e;
-  --color-fuchsia-300: #e6ff9c;
-  --color-fuchsia-200: #f1ffcb;
-  --color-fuchsia-100: #f8ffe6;
-  --color-fuchsia-950: #1d2606;
+  --color-fuchsia-500: #D98A4B;
+  --color-fuchsia-400: #E09A5F;
+  --color-fuchsia-300: #E3A268;
+  --color-fuchsia-200: #EBB98B;
+  --color-fuchsia-100: #F3D3B6;
+  --color-fuchsia-950: #2A1E12;
 
-  --color-indigo-500: #c9f84a;
-  --color-indigo-400: #d8ff6e;
-  --color-indigo-300: #e6ff9c;
-  --color-indigo-200: #f1ffcb;
-  --color-indigo-100: #f8ffe6;
-  --color-indigo-950: #1d2606;
+  --color-indigo-500: #D98A4B;
+  --color-indigo-400: #E09A5F;
+  --color-indigo-300: #E3A268;
+  --color-indigo-200: #EBB98B;
+  --color-indigo-100: #F3D3B6;
+  --color-indigo-950: #2A1E12;
 
   /* Shape: 14px cards. */
   --radius-md: 10px;
@@ -187,8 +189,8 @@
   --font-num: 'Oswald', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
   --font-body-stack: 'Plus Jakarta Sans', 'Cairo', ui-sans-serif, system-ui, sans-serif;
 
-  --accent: #c9f84a;
-  --on-accent: #0a0b09;
+  --accent: #D98A4B;
+  --on-accent: #12100E;
 }
 
 [data-theme='volt'] .gym-shell {
@@ -219,6 +221,12 @@
   background: var(--accent);
   opacity: 0.85;
   pointer-events: none;
+}
+
+/* Volt: the edge strip is decoration, so it takes the hairline, not the accent. */
+[data-theme='volt'] .gym-card::after {
+  background: #2A2622;
+  opacity: 1;
 }
 
 [dir='rtl'] [data-theme='volt'] .gym-card::after,
@@ -326,22 +334,22 @@
 /* Key numbers glow. */
 [data-theme='volt'] .gym-num {
   color: var(--color-white);
-  text-shadow: 0 0 28px rgba(201, 248, 74, 0.35);
+  text-shadow: 0 0 28px rgba(217, 138, 75, 0.35);
 }
 
 [data-theme='volt'] .gym-num-accent {
   color: var(--accent);
-  text-shadow: 0 0 32px rgba(201, 248, 74, 0.5);
+  text-shadow: 0 0 32px rgba(217, 138, 75, 0.5);
 }
 
 [data-theme='volt'] .gym-header {
-  background-color: rgba(10, 11, 9, 0.92);
-  border-bottom-color: rgba(201, 248, 74, 0.14);
+  background-color: rgba(18, 16, 14, 0.92);
+  border-bottom-color: rgba(217, 138, 75, 0.14);
 }
 
 [data-theme='volt'] .gym-nav {
-  background-color: rgba(10, 11, 9, 0.94);
-  border-top-color: rgba(201, 248, 74, 0.14);
+  background-color: rgba(18, 16, 14, 0.94);
+  border-top-color: rgba(217, 138, 75, 0.14);
 }
 
 /* =============================================================== 3. CALM ===
@@ -1533,8 +1541,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #15180f;
-  border-inline-start: 3px solid #c9f84a;
+  background: #1C1917;
+  border-inline-start: 3px solid #D98A4B;
   border-radius: 8px;
   padding: 4px 10px;
 }
@@ -1542,7 +1550,7 @@
 [data-theme='volt'] .th-row-icon {
   width: 13px;
   height: 13px;
-  color: #c9f84a;
+  color: #D98A4B;
   flex: none;
 }
 
@@ -1627,7 +1635,7 @@
 }
 [data-theme='volt'] .th-nav-compact-item.is-on { color: #eaffb0; }
 [data-theme='volt'] .th-nav-mark { position: absolute; top: 0; height: 2px; width: 58%; border-radius: 2px; background: transparent; }
-[data-theme='volt'] .th-nav-compact-item.is-on .th-nav-mark { background: #c9f84a; }
+[data-theme='volt'] .th-nav-compact-item.is-on .th-nav-mark { background: #D98A4B; }
 
 /* ====================================================== themed picker ==== */
 .th-pick-swatch { display: flex; width: 100%; height: 34px; overflow: hidden; border-radius: 6px; }
@@ -1660,10 +1668,10 @@
 
 [data-theme='volt'] .th-pick-rows { display: flex; flex-direction: column; gap: 4px; }
 [data-theme='volt'] .th-pick-row {
-  display: flex; align-items: center; gap: 8px; padding: 5px 8px; background: #15180f;
+  display: flex; align-items: center; gap: 8px; padding: 5px 8px; background: #1C1917;
   border: 0; border-inline-start: 3px solid #2a2f22; border-radius: 8px; text-align: start; color: #dfe7d5;
 }
-[data-theme='volt'] .th-pick-row.is-on { border-inline-start-color: #c9f84a; }
+[data-theme='volt'] .th-pick-row.is-on { border-inline-start-color: #D98A4B; }
 [data-theme='volt'] .th-pick-row .th-pick-swatch { width: 56px; height: 22px; flex: none; }
 [data-theme='volt'] .th-pick-name { flex: 1 1 auto; }
 
@@ -1679,9 +1687,9 @@
 
 [data-theme='volt'] .th-water-key {
   width: 30px; height: 30px; border-radius: 8px; border: 1px solid #2a2f22;
-  background: #15180f; color: #dfe7d5; font-size: 16px; line-height: 1;
+  background: #1C1917; color: #dfe7d5; font-size: 16px; line-height: 1;
 }
-[data-theme='volt'] .th-water-key-lime { background: #c9f84a; border-color: #c9f84a; color: #0a0b09; font-weight: 800; }
+[data-theme='volt'] .th-water-key-lime { background: #D98A4B; border-color: #D98A4B; color: #12100E; font-weight: 800; }
 [data-theme='volt'] .th-water-compact-count .gym-num { font-size: 20px; font-weight: 800; color: #eaffb0; }
 
 [data-theme='scoreboard'] .th-water-cell {
@@ -1970,18 +1978,18 @@
   width: 18px;
   height: 18px;
   border-radius: 4px;
-  border: 1px solid #2e3524;
-  background: #15180f;
+  border: 1px solid #2A2622;
+  background: #1C1917;
 }
 
 [data-theme='volt'] .th-water-tick.is-on {
-  background: #b9ec2e;
-  border-color: #b9ec2e;
+  background: #D98A4B;
+  border-color: #D98A4B;
 }
 
 [data-theme='volt'] .th-water-tick-more {
   font-size: 10px;
-  color: #98a38c;
+  color: #8A8279;
   align-self: center;
 }
 
@@ -2001,18 +2009,18 @@
 [data-theme='volt'] .th-water-reset {
   text-decoration: none;
   font-size: 10px;
-  color: #98a38c;
+  color: #8A8279;
   white-space: nowrap;
 }
 
 /* Volt's start bar is lime, so its label is the shell's near-black; every other
    theme keeps a paper label on its accent. */
 [data-theme='volt'] .volt-cta {
-  color: #0a0b09;
+  color: #12100E;
 }
 
 [data-theme='volt'] .th-water-reset {
-  color: #bfc8b2;
+  color: #B9B2A9;
 }
 
 /* Scoreboard: the two progress charts are drawn like the rest of the sheet -
@@ -2116,10 +2124,10 @@
 [data-theme='volt'] [data-selected='true'],
 [data-theme='volt'] [data-primary='true'],
 [data-theme='volt'] form button[type='submit'] {
-  background-color: #c9f84a !important;
+  background-color: #D98A4B !important;
   background-image: none !important;
-  border-color: #c9f84a !important;
-  --control-label: #0a0b09;
+  border-color: #D98A4B !important;
+  --control-label: #12100E;
 }
 
 [data-theme='volt'] :is(button, a)[disabled] {
@@ -2195,4 +2203,100 @@
    band is ink. */
 [data-theme='poster'] .gym-band[data-band='blue'] :is([class*='bg-amber-950'], [class*='bg-amber-900']) :is(p, span, div, bdi, svg) {
   color: #111111 !important;
+}
+
+/* Volt in copper. The layout, spacing, type scale and every component shape stay
+   exactly as they were; only colour moves. The accent is allowed on two things
+   per screen, the primary fill and the active nav item, so everything that used
+   to wear lime as colour is a neutral warm tone now. */
+[data-theme='volt'] :is(h1, h2, h3, .gym-display) {
+  color: #F3EFE9 !important;
+}
+
+[data-theme='volt'] :is([class*='text-red-'], [class*='text-sky-'], [class*='text-fuchsia-'], [class*='text-indigo-']) {
+  color: #8A8279 !important;
+}
+
+[data-theme='volt'] :is([class*='border-red-'], [class*='border-sky-'], [class*='border-fuchsia-'], [class*='border-indigo-']) {
+  border-color: #2A2622 !important;
+}
+
+[data-theme='volt'] :is([class*='bg-red-'], [class*='bg-sky-'], [class*='bg-fuchsia-'], [class*='bg-indigo-']):not(button):not(a) {
+  background-color: #1C1917 !important;
+  background-image: none !important;
+}
+
+/* The two places the accent is allowed. */
+[data-theme='volt'] [data-selected='true'],
+[data-theme='volt'] [data-primary='true'],
+[data-theme='volt'] form button[type='submit'],
+[data-theme='volt'] .volt-cta {
+  background-color: #D98A4B !important;
+  background-image: none !important;
+  border-color: #D98A4B !important;
+  --control-label: #12100E;
+}
+
+[data-theme='volt'] :is(button, a)[disabled] {
+  background-color: #1C1917 !important;
+  background-image: none !important;
+  border: 1px solid #2A2622 !important;
+  --control-label: #8A8279;
+}
+
+[data-theme='volt'] .th-nav-compact-item.is-on {
+  background: #D98A4B;
+  color: #12100E;
+}
+
+/* Charts stay inside the rule: the series is muted, the distinguished week is the
+   sage the palette allows for a second series, and nothing in a chart is copper. */
+[data-theme='volt'] .chart-bar { fill: #8A8279; }
+[data-theme='volt'] .chart-bar-peak { fill: #6E8B74; }
+[data-theme='volt'] .chart-line { stroke: #8A8279; }
+[data-theme='volt'] .chart-dot { fill: #1C1917; stroke: #8A8279; }
+[data-theme='volt'] .chart-dot-peak { fill: #6E8B74; stroke: #8A8279; }
+[data-theme='volt'] .chart-icon { color: #8A8279; }
+[data-theme='volt'] .recharts-cartesian-grid line { stroke: #2A2622; }
+[data-theme='volt'] :is(.recharts-cartesian-axis-line, .recharts-cartesian-axis-tick-line) { stroke: #2A2622; }
+[data-theme='volt'] .recharts-cartesian-axis-tick-value { fill: #8A8279; }
+
+/* The water unit is a 10px label on the card surface: it takes the lighter
+   secondary so it clears 4.5:1 rather than sitting at 2.9:1. */
+[data-theme='volt'] .th-water-unit {
+  color: #A29A90;
+}
+
+/* A secondary control that used to be lime-tinted is a surface control now: it
+   keeps the hairline rule and primary text instead of a copper wash. Primary
+   controls are excluded, so the accent stays on the fill and the nav only. */
+[data-theme='volt'] :is(button, a):is([class*='bg-red-'], [class*='bg-sky-'], [class*='bg-fuchsia-'], [class*='bg-indigo-']):not([data-primary='true']):not([data-selected='true']):not([aria-pressed='true']):not([type='submit']):not(.volt-cta) {
+  background-color: #1C1917 !important;
+  background-image: none !important;
+  border-color: #2A2622 !important;
+  color: #F3EFE9 !important;
+}
+
+[data-theme='volt'] .th-water-unit {
+  color: #A29A90;
+  opacity: 1;
+}
+
+/* Copper is the primary fill and the active nav item, nothing else. The small
+   action keys, the water ticks and the avatar chip take the secondary tone so the
+   accent stays a single note on the screen. */
+[data-theme='volt'] .th-water-key-lime {
+  background: #1C1917;
+  border-color: #2A2622;
+  color: #F3EFE9;
+}
+
+[data-theme='volt'] .th-water-tick.is-on {
+  background-color: #8A8279 !important;
+}
+
+[data-theme='volt'] .gym-header button.rounded-full {
+  background-color: #1C1917 !important;
+  color: #F3EFE9 !important;
+  border-color: #2A2622 !important;
 }
