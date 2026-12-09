@@ -831,6 +831,8 @@
 [data-theme='scoreboard'] :is(h1, h2, h3),
 [data-theme='calm'] :is(h1, h2, h3) {
   flex-shrink: 0;
+  min-width: max-content;
+  white-space: nowrap;
 }
 
 /* =============================================================== helpers === */
