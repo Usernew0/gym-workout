@@ -180,7 +180,7 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
 
       <div className="gym-card rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
         <h4 className="text-xs font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
-          <BarChart3 className="chart-icon w-3.5 h-3.5 text-red-500" /> {t('trends.weeklyVolume')} ({displayUnit})
+          <BarChart3 className="chart-icon w-3.5 h-3.5 text-neutral-500" /> {t('trends.weeklyVolume')} ({displayUnit})
         </h4>
         {loggedWeeks.length === 0 ? (
           emptyBox(t('trends.noSets'), t('trends.noSetsHint'))
@@ -214,7 +214,7 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
       <div className="gym-card rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-xs font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
-            <TrendingUp className="chart-icon w-3.5 h-3.5 text-red-500" /> {t('trends.topSetPerWeek')}
+            <TrendingUp className="chart-icon w-3.5 h-3.5 text-neutral-500" /> {t('trends.topSetPerWeek')}
           </h4>
           {exerciseOptions.length > 0 && (
             <label className="flex items-center gap-1.5">
@@ -279,7 +279,7 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
             <p className="text-xs text-neutral-400 font-mono">
               {activeExercise?.name}: {firstPoint.topSet} → {lastPoint.topSet} {displayUnit}
               {trendPoints.length > 1 && (
-                <span className={gain > 0 ? 'text-emerald-300' : gain < 0 ? 'text-red-300' : 'text-neutral-400'}>
+                <span className="text-white">
                   {' '}
                   ({gain > 0 ? '+' : ''}
                   {gain} {displayUnit})

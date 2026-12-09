@@ -7649,7 +7649,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
   const renderProgress = () => (
     <div className="space-y-4">
-      <h2 className="text-sm font-bold text-white uppercase tracking-wider">{t('progress.title')}</h2>
+      <h2 className="rd-bar-label">{t('progress.title')}</h2>
       {myPlans.length === 0 ? (
         <EmptyPlans onUpload={() => setActiveTab('upload')} />
       ) : (
@@ -7662,12 +7662,10 @@ export const GymApp: React.FC<GymAppProps> = ({
               <div key={plan.id} className={ruled ? 'sb-plan' : 'gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4'}>
                 <div className={ruled ? 'sb-plan-head' : 'flex items-center justify-between mb-2'}>
                   <span className={ruled ? 'sb-plan-title' : 'font-bold text-white text-[14px]'}>{plan.title}</span>
-                  <span className={ruled ? 'gym-num sb-plan-pct' : 'text-red-300 font-black text-sm'}><bdi dir="ltr">{c.pct}%</bdi></span>
+                  <span className={ruled ? 'gym-num sb-plan-pct' : 'text-white font-bold text-sm tabular-nums'}><bdi dir="ltr">{c.pct}%</bdi></span>
                 </div>
                 {!ruled && (
-                  <div className="h-2 rounded-full bg-neutral-800 overflow-hidden mb-3">
-                    <div className="h-full bg-gradient-to-r from-red-600 to-red-400" style={{ width: `${c.pct}%` }} />
-                  </div>
+                  <div className="rd-prog mb-3"><i style={{ width: `${c.pct}%` }} /></div>
                 )}
                 <div className={ruled ? 'sb-weeks' : 'flex flex-wrap gap-2'}>
                   {Array.from({ length: weeks }, (_, i) => i + 1).map((w) => {
@@ -7688,13 +7686,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     return (
                       <span
                         key={w}
-                        className={`text-[10px] font-bold rounded-lg px-2 py-1 border ${
-                          complete
-                            ? 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10'
-                            : wkDone > 0
-                              ? 'border-red-500/40 text-red-300 bg-red-500/10'
-                              : 'border-white/10 text-neutral-500'
-                        }`}
+                        className={`rd-chip${wkDone > 0 && !complete ? ' is-on' : ''}${complete ? ' is-ok' : ''}`}
                       >
                         {t('progress.week')} <bdi dir="ltr">{w}</bdi>
                         {complete ? ' ✓' : <> · <bdi dir="ltr">{wkDone}/{plan.exercises.length}</bdi></>}
