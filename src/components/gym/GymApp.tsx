@@ -7378,13 +7378,13 @@ export const GymApp: React.FC<GymAppProps> = ({
     return (
       <div className="space-y-5">
         {/* Hero Header */}
-        <div className="gym-card rounded-2xl border border-red-500/20 bg-gradient-to-r from-red-950/40 via-neutral-900 to-neutral-900 p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-red-500/15 border border-red-500/30 text-red-400">
-              <Scale className="w-6 h-6" />
+            <div className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-neutral-400">
+              <Scale className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg sm:text-xl font-black text-white">{t('trends.bodyTitle')}</h2>
+              <h2 className="text-[15px] font-bold text-white">{t('trends.bodyTitle')}</h2>
               <p className="text-xs text-neutral-400 mt-0.5">{t('trends.bodySubtitle')}</p>
             </div>
           </div>
@@ -7396,7 +7396,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 type="button"
                 onClick={() => setBodyWeightChartUnit(u)}
                 className={`px-3 py-1 rounded-lg text-xs font-bold uppercase cursor-pointer ${
-                  bodyWeightChartUnit === u ? 'bg-red-600 text-white shadow' : 'text-neutral-400 hover:text-white'
+                  bodyWeightChartUnit === u ? 'bg-white/12 text-white' : 'text-neutral-500 hover:text-white'
                 }`}
               >
                 {u}
@@ -7423,13 +7423,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             <div className="text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">{t('ui.netChange')}</div>
             <div
               className={`text-xl font-black font-mono tabular-nums mt-1 ${
-                netChange === null
-                  ? 'text-neutral-400'
-                  : netChange > 0
-                  ? 'text-amber-300'
-                  : netChange < 0
-                  ? 'text-emerald-300'
-                  : 'text-white'
+                netChange === null ? 'text-neutral-500' : 'text-white'
               }`}
             >
               {netChange === null ? '—' : `${netChange > 0 ? '+' : ''}${netChange} ${bodyWeightChartUnit}`}
@@ -7445,13 +7439,13 @@ export const GymApp: React.FC<GymAppProps> = ({
         </div>
 
         {/* Daily Hydration Target calculated from body weight */}
-        <div className="rounded-2xl border border-sky-500/25 bg-sky-950/20 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="rd-card rounded-2xl border border-white/10 bg-neutral-900/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-400 shrink-0">
+            <div className="p-2 rounded-xl bg-white/5 border border-white/10 text-neutral-400 shrink-0">
               <Droplets className="w-4 h-4" />
             </div>
             <div>
-              <div className="text-xs font-bold text-white">Daily Water Target (Based on Body Weight)</div>
+              <div className="text-[13px] font-bold text-white">Daily Water Target (Based on Body Weight)</div>
               <div className="text-[11px] text-neutral-400">
                 {waterGoalSummary.hasWeight
                   ? `${waterGoalSummary.weightDisplay} × 35 ml/kg = ${waterGoalSummary.targetLiters} L/day (${waterGoalSummary.targetGlasses} × 250ml glasses)`
@@ -7460,7 +7454,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-2 font-mono tabular-nums">
-            <span className="text-base font-black text-sky-300">{waterGoalSummary.targetLiters} L</span>
+            <span className="text-[15px] font-bold text-white">{waterGoalSummary.targetLiters} L</span>
             <span className="text-[11px] text-neutral-400">/ day</span>
           </div>
         </div>
