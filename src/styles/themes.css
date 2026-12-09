@@ -1170,6 +1170,193 @@
   color: #111111;
 }
 
+/* Day band: black day header, ruled exercise rows, one orange start bar. */
+[data-theme='scoreboard'] .sb-day {
+  border: 2px solid #111111;
+  background: #ffffff;
+  box-shadow: 4px 4px 0 #111111;
+}
+
+[data-theme='scoreboard'] .sb-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #111111;
+  color: #ffffff;
+  padding: 8px 12px;
+}
+
+[data-theme='scoreboard'] .sb-day-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+[data-theme='scoreboard'] .sb-day-dash {
+  margin: 0 6px;
+  opacity: 0.55;
+}
+
+[data-theme='scoreboard'] .sb-day-chip {
+  flex: none;
+  border: 2px solid #ffffff;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme='scoreboard'] .sb-day-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+[data-theme='scoreboard'] .sb-day-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border-top: 1px solid #dddddd;
+  background: #ffffff;
+  color: #111111;
+  text-align: start;
+  cursor: pointer;
+}
+
+[data-theme='scoreboard'] .sb-day-list li:first-child .sb-day-row {
+  border-top: 0;
+}
+
+[data-theme='scoreboard'] .sb-day-check {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #111111;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+[data-theme='scoreboard'] .sb-day-row.is-done .sb-day-check {
+  background: #111111;
+  color: #ffffff;
+}
+
+[data-theme='scoreboard'] .sb-day-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+[data-theme='scoreboard'] .sb-day-row.is-done .sb-day-name {
+  color: #666666;
+  text-decoration: line-through;
+}
+
+[data-theme='scoreboard'] .sb-day-sets {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: #4f4f4f;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme='scoreboard'] .sb-start {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-top: 2px solid #111111;
+  padding: 12px;
+  background: #ff3d00;
+  color: #111111;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* Week card: the sheet's totals, ruled, closed by the fill bar. */
+[data-theme='scoreboard'] .sb-week {
+  border: 2px solid #111111;
+  background: #ffffff;
+  padding: 10px 12px 12px;
+  box-shadow: 4px 4px 0 #111111;
+}
+
+[data-theme='scoreboard'] .sb-week-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+[data-theme='scoreboard'] .sb-week-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #111111;
+}
+
+[data-theme='scoreboard'] .sb-week-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: #4f4f4f;
+}
+
+[data-theme='scoreboard'] .sb-week-figs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+[data-theme='scoreboard'] .sb-week-figs.is-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+[data-theme='scoreboard'] .sb-week-fig {
+  text-align: center;
+}
+
+[data-theme='scoreboard'] .sb-week-label {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  color: #4f4f4f;
+}
+
+[data-theme='scoreboard'] .sb-week-value {
+  display: block;
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #111111;
+}
+
+[data-theme='scoreboard'] .sb-week-bar {
+  margin-top: 10px;
+  height: 10px;
+  border: 2px solid #111111;
+  background: #ffffff;
+}
+
+[data-theme='scoreboard'] .sb-week-bar > span {
+  display: block;
+  height: 100%;
+  background: #111111;
+}
+
 [data-theme='calm'] .th-big {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -110,6 +110,8 @@ export const strings: Record<string, Entry> = {
   'dash.setsDone': { en: 'sets completed', ar: 'مجموعة مكتملة' },
   'dash.setsLogged': { en: 'Sets logged', ar: 'مجموعات مسجّلة' },
   'dash.duration': { en: 'Duration', ar: 'المدة' },
+  'dash.day': { en: 'Day', ar: 'اليوم' },
+  'dash.thisWeek': { en: 'This week', ar: 'هذا الأسبوع' },
   'session.start': { en: 'Start session', ar: 'بدء الجلسة' },
   'session.finish': { en: 'Finish session', ar: 'إنهاء الجلسة' },
   'session.min': { en: 'min', ar: 'دقيقة' },

@@ -7508,9 +7508,84 @@ export const GymApp: React.FC<GymAppProps> = ({
             {t('dash.openFull')}
           </button>
         </div>
+      ) : theme === 'scoreboard' && activePlan ? (
+        /* Scoreboard runs the day as a ruled band: the black header names the day
+           and the sheet, the rows carry the sets, and the orange bar is the one
+           primary action. The rows are the same toggle the sheet uses, so the
+           dashboard still ticks exercises here. */
+        <div className="sb-day">
+          <div className="sb-day-head">
+            <span className="sb-day-chip">
+              <bdi dir="ltr">{(activePlan.exercises || []).length}</bdi> {t('dash.exShort')}
+            </span>
+            <span className="sb-day-title">
+              {t('dash.day')} <bdi dir="ltr">{selectedWeek}</bdi>
+              <span aria-hidden className="sb-day-dash">—</span>
+              {activePlan.title}
+            </span>
+          </div>
+          <ul className="sb-day-list">
+            {(activePlan.exercises || []).map((ex) => {
+              const done = (activePlan.progress?.[weekKey(selectedWeek - 1)] || []).includes(ex.id);
+              return (
+                <li key={ex.id}>
+                  <button
+                    type="button"
+                    onClick={() => toggleExercise(activePlan, selectedWeek - 1, ex.id)}
+                    aria-pressed={done}
+                    className={`sb-day-row${done ? ' is-done' : ''}`}
+                  >
+                    <span aria-hidden className="sb-day-check">{done ? '\u2713' : ''}</span>
+                    <span className="sb-day-name">{ex.name}</span>
+                    <span className="sb-day-sets" dir="ltr">
+                      {ex.sets && ex.reps ? `${ex.sets}×${ex.reps}` : ''}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <button type="button" onClick={() => setActiveTab('workouts')} className="sb-start">
+            {t('dash.startToday')}
+          </button>
+        </div>
       ) : (
         renderDashboardWorkouts()
       )}
+
+      {theme === 'scoreboard' && activePlan && (() => {
+        /* The week card closes the sheet: the same logged sets and volume the
+           progress screen reports, the last session's minutes, and the fill bar. */
+        const logged = planLoggedTotals(activePlan);
+        const volumeUnit = activePlan.defaultWeightUnit || 'kg';
+        const volume = volumeUnit === 'lbs'
+          ? Math.round(logged.volumeKg * 2.2046226218)
+          : Math.round(logged.volumeKg);
+        const figures = [
+          { label: t('dash.setsLogged'), value: logged.sets.toLocaleString() },
+          { label: t('trends.volume'), value: volume.toLocaleString() },
+          ...(lastMinutes !== null ? [{ label: t('dash.duration'), value: `${lastMinutes}` }] : []),
+        ];
+        return (
+          <div className="sb-week">
+            <div className="sb-week-head">
+              <span className="sb-week-sub">{stats.done} {t('dash.of')} {stats.total} {t('dash.setsDone')}</span>
+              <span className="sb-week-title">{t('dash.thisWeek')}</span>
+            </div>
+            <div className={`sb-week-figs${figures.length === 3 ? '' : ' is-two'}`}>
+              {figures.map((figure) => (
+                <div key={figure.label} className="sb-week-fig">
+                  <span className="sb-week-label">{figure.label}</span>
+                  <span className="gym-num sb-week-value" dir="ltr">{figure.value}</span>
+                </div>
+              ))}
+            </div>
+            <div className="sb-week-bar" aria-hidden>
+              <span style={{ width: `${Math.min(100, Math.max(0, stats.pct))}%` }} />
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 
