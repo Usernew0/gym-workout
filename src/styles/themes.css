@@ -572,7 +572,19 @@
   backdrop-filter: none;
 }
 
-[data-theme='scoreboard'] :is(.bg-red-600, .bg-red-500) {
+/* Orange is the live number and the one primary action. Every other filled
+   control is ink on paper. */
+[data-theme='scoreboard'] :is(.bg-red-600, .bg-red-500):not([data-primary='true']),
+[data-theme='scoreboard'] [class*='from-red-600']:not([data-primary='true']),
+[data-theme='scoreboard'] [class*='from-red-500']:not([data-primary='true']) {
+  background-color: #ffffff;
+  background-image: none;
+  color: #111111;
+  border: 2px solid #111111;
+  box-shadow: none;
+}
+
+[data-theme='scoreboard'] :is(.bg-red-600, .bg-red-500)[data-primary='true'] {
   color: #ffffff;
 }
 
@@ -817,10 +829,25 @@
   background-color: var(--band-yellow);
 }
 
-/* Primary actions are ink on paper or the band colour, never a soft pill. */
-[data-theme='poster'] :is(.bg-red-600, .bg-red-500) {
+/* One accent per band: a filled control on a band is paper with an ink rule. */
+[data-theme='poster'] :is(.bg-red-600, .bg-red-500),
+[data-theme='poster'] [class*='from-red-600'],
+[data-theme='poster'] [class*='from-red-500'] {
+  background-color: #ffffff;
+  background-image: none;
   color: #111111;
   border: 2px solid #111111;
+}
+
+/* A control turned to paper keeps its label readable. */
+[data-theme='poster'] :is(.bg-red-600, .bg-red-500, [class*='from-red-600'], [class*='from-red-500']) :is(span, div, svg, bdi) {
+  color: #111111;
+}
+
+/* The workouts block already carries its own ink surface; the band behind it
+   must not peek out under it as a coloured strip. */
+[data-theme='poster'] .gym-band[data-band='pink'] {
+  background-color: transparent;
 }
 
 /* ---------------------------------------------------- wider Arabic faces --
