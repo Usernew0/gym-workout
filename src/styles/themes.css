@@ -1472,3 +1472,9 @@
 [data-theme='calm'] :is(button, a):is([class*='from-emerald'],[class*='from-teal'],[class*='bg-teal'],[class*='bg-emerald']) :is(span, bdi, svg) {
   color: #ffffff !important;
 }
+
+/* A disabled control keeps full opacity: the 50% utility halved the contrast of
+   a label that was already the quiet one. */
+[data-theme='poster'] .gym-card :is(button, a)[disabled] {
+  opacity: 1 !important;
+}
