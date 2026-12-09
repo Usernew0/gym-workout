@@ -8716,7 +8716,11 @@ export const GymApp: React.FC<GymAppProps> = ({
             </div>
           )}
           {activeTab === 'dashboard' && renderDashboard()}
-          {activeTab === 'workouts' && renderWorkoutsWorkspace(true, true)}
+          {activeTab === 'workouts' && (
+            <div className={theme === 'poster' ? 'gym-band gym-band-screen' : ''} data-band={theme === 'poster' ? 'blue' : undefined}>
+              {renderWorkoutsWorkspace(true, true)}
+            </div>
+          )}
           {activeTab === 'weight' && renderBodyWeight()}
           {activeTab === 'upload' && (
             <div className={`space-y-4 ${theme === 'poster' ? 'gym-band gym-band-screen' : ''}`} data-band={theme === 'poster' ? 'blue' : undefined}>

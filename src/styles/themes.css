@@ -923,10 +923,14 @@
 }
 
 
+/* One band rule for every poster screen: the band fills the page and every piece
+   of content sits in a paper card with the ink rule and the offset shadow. */
 [data-theme='poster'] .gym-band[data-band='pink'] :is(.gym-card, .bg-black\/40, .bg-black\/50, .bg-neutral-900\/40, .bg-neutral-900\/70, .bg-neutral-900\/75, .bg-neutral-950\/70) {
-  background-color: transparent;
-  border-color: rgba(17, 17, 17, 0.25);
-  box-shadow: none;
+  background-color: #ffffff;
+  background-image: none;
+  border-color: #111111;
+  box-shadow: 4px 4px 0 #111111;
+  color: #111111;
 }
 
 [data-theme='poster'] .gym-band[data-band='pink'] :is(.text-white, .text-neutral-100, .text-neutral-200, .text-neutral-300, h1, h2, h3) {
@@ -1606,7 +1610,14 @@
   display: flex; flex-direction: column; align-items: center; gap: 2px;
   padding: 8px 2px; border: 0; background: #111111; color: #ffffff;
 }
-[data-theme='poster'] .th-nav-block.is-on { background: #ffce00; color: #111111; }
+[data-theme='poster'] .th-nav-block.is-on { background: var(--nav-band, #ffce00); color: var(--nav-band-ink, #111111); }
+
+/* The nav is chrome, not part of a band, so its active item borrows the colour of
+   the band on the screen behind it instead of holding a fixed yellow. */
+[data-theme='poster'] .gym-shell:has(main [data-band='blue']) { --nav-band: #1b2be0; --nav-band-ink: #ffffff; }
+[data-theme='poster'] .gym-shell:has(main [data-band='pink']) { --nav-band: #ff2e7e; --nav-band-ink: #111111; }
+[data-theme='poster'] .gym-shell:has(main [data-band='yellow']) { --nav-band: #ffce00; --nav-band-ink: #111111; }
+[data-theme='poster'] .gym-shell:has(main [data-band='ink']) { --nav-band: #111111; --nav-band-ink: #ffffff; }
 [data-theme='poster'] .th-nav-label { font-size: 10px; font-weight: 800; }
 
 [data-theme='volt'] .th-nav-compact { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: #0f120c; }
@@ -2156,4 +2167,25 @@
 
 [data-theme='poster'] main :is(button, a)[class*='bg-neutral-950']:not([data-selected='true']):not([data-primary='true']):not([aria-pressed='true']) :is(span, bdi, svg) {
   color: #111111 !important;
+}
+
+/* Poster: one accent per screen means the band colour is the only accent. The
+   amber day chips and target-RPE pills inside the band become ink outlines on
+   paper, so the yellow does not compete with the band. */
+[data-theme='poster'] .gym-band[data-band='blue'] :is([class*='bg-amber-500\/'], [class*='bg-amber-400\/'], [class*='bg-amber-950'], [class*='bg-amber-900']) {
+  background-color: #ffffff !important;
+  background-image: none !important;
+  border-color: #111111 !important;
+  color: #111111 !important;
+}
+
+[data-theme='poster'] .gym-band[data-band='blue'] :is([class*='bg-amber-500\/'], [class*='bg-amber-400\/'], [class*='bg-amber-950'], [class*='bg-amber-900']) :is(span, bdi, svg),
+[data-theme='poster'] .gym-band[data-band='blue'] :is([class*='text-amber-200'], [class*='text-amber-300'], [class*='text-amber-400'], [class*='text-amber-500']) {
+  color: #111111 !important;
+}
+
+/* The warm-up block kept an amber hairline around it, the last yellow on the
+   workout screen. In the band it is an ink rule like every other card. */
+[data-theme='poster'] .gym-band[data-band='blue'] :is([class*='border-amber-']) {
+  border-color: #111111 !important;
 }
