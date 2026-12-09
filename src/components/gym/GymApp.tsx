@@ -7175,7 +7175,54 @@ export const GymApp: React.FC<GymAppProps> = ({
         </div>
       )}
 
-      {renderDashboardWorkouts()}
+      {theme === 'volt' && activePlan ? (
+        /* Volt shows the day as a checkable list, not the editing workspace: the
+           tick here is the same toggle the sheet uses. */
+        <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/75 p-4">
+          <div className="flex items-center justify-between mb-1">
+            <h2 className="text-sm font-bold text-white">{t('dash.todayList')}</h2>
+            <span className="text-[11px] font-mono text-neutral-400 tabular-nums" dir="ltr">
+              {(activePlan.progress?.[weekKey(selectedWeek - 1)] || []).filter((id) => (activePlan.exercises || []).some((e) => e.id === id)).length}
+              {' / '}
+              {(activePlan.exercises || []).length}
+            </span>
+          </div>
+          {(activePlan.exercises || []).map((ex) => {
+            const done = (activePlan.progress?.[weekKey(selectedWeek - 1)] || []).includes(ex.id);
+            return (
+              <button
+                key={ex.id}
+                type="button"
+                onClick={() => toggleExercise(activePlan, selectedWeek - 1, ex.id)}
+                className="w-full flex items-center gap-3 py-2.5 border-t border-white/5 text-start cursor-pointer"
+              >
+                <span
+                  className={`w-5 h-5 shrink-0 rounded-md border inline-flex items-center justify-center ${
+                    done ? 'bg-red-600 border-red-600' : 'border-white/25'
+                  }`}
+                >
+                  {done && <Check className="w-3.5 h-3.5 text-black" />}
+                </span>
+                <span className={`flex-1 min-w-0 truncate text-sm ${done ? 'text-neutral-400 line-through' : 'text-white'}`}>
+                  {ex.name}
+                </span>
+                <span className="text-[11px] font-mono text-neutral-400 tabular-nums shrink-0" dir="ltr">
+                  {ex.sets && ex.reps ? `${ex.sets}×${ex.reps}` : ''}
+                </span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setActiveTab('workouts')}
+            className="mt-2 w-full text-center text-[11px] font-semibold text-neutral-400 hover:text-white py-1.5 cursor-pointer"
+          >
+            {t('dash.openFull')}
+          </button>
+        </div>
+      ) : (
+        renderDashboardWorkouts()
+      )}
     </div>
   );
 

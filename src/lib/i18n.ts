@@ -100,6 +100,8 @@ export const strings: Record<string, Entry> = {
   'dash.done': { en: 'Done', ar: 'المُنجز' },
   'dash.startToday': { en: "Start today's workout", ar: 'ابدأ تمرين اليوم' },
   'dash.sets': { en: 'Sets', ar: 'المجموعات' },
+  'dash.todayList': { en: "Today's exercises", ar: 'تمارين اليوم' },
+  'dash.openFull': { en: 'Open the full sheet', ar: 'افتح الجدول كامل' },
   'water.title': { en: 'Water Intake', ar: 'شرب الماء' },
   'water.reached': { en: 'Daily target reached!', ar: 'تم الوصول إلى هدف اليوم!' },
   'water.left': { en: 'L left', ar: 'لتر متبقٍ' },
