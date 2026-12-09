@@ -43,9 +43,37 @@ const MEMBER_WRITABLE_ACCOUNT_KEYS = [
   'waterIntake',
   'bodyWeightHistory',
   'restTimerPrefs',
+  'websiteBackground',
   'visibleTabs',
   'updatedAt',
 ];
+
+/**
+ * The per-user website background is a compressed image data URL that lives on the
+ * member's own account document. It is the only member-writable field that can carry
+ * a large blob, so it is validated here instead of being copied straight into the doc.
+ * The size cap matches MAX_BG_DATA_URL_CHARS in the member app.
+ */
+const BACKGROUND_DATA_URL = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const BACKGROUND_MAX_CHARS = 420_000;
+
+function sanitizeMemberBackground(
+  value: unknown
+): { imageUrl: string; dimPercent: number; updatedAt: string } | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  const imageUrl = typeof raw.imageUrl === 'string' ? raw.imageUrl : '';
+  if (imageUrl && (imageUrl.length > BACKGROUND_MAX_CHARS || !BACKGROUND_DATA_URL.test(imageUrl))) {
+    return null;
+  }
+  const dim = Number(raw.dimPercent);
+  const dimPercent = Number.isFinite(dim) ? Math.min(95, Math.max(20, Math.round(dim))) : 72;
+  const updatedAt =
+    typeof raw.updatedAt === 'string' && raw.updatedAt.trim()
+      ? raw.updatedAt.trim().slice(0, 40)
+      : new Date().toISOString();
+  return { imageUrl, dimPercent, updatedAt };
+}
 
 /** The member-safe subset of an adminSettings document, mirrored into publicSettings/app. */
 const PUBLIC_SETTING_KEYS = [
@@ -446,12 +474,32 @@ export default async function handler(req: any, res: any) {
       if (!isAdmin) {
         // A member may only touch their own document, and never the fields the
         // rules used to guard: role, password and the 2FA material.
-        if (username.toLowerCase() !== String((req as any).__claims?.u || '').toLowerCase()) {
+        const claimUsername = String((req as any).__claims?.u || '').trim().toLowerCase();
+        if (!claimUsername || username.toLowerCase() !== claimUsername) {
+          return res.status(403).json({ success: false, error: 'Forbidden' });
+        }
+        // The document id arrives from the client, so check the document it names is
+        // really this member's before writing anything into it.
+        const targetSnap = await db.collection('userAccounts').doc(accountId).get();
+        const targetUsername = targetSnap?.exists
+          ? String(targetSnap.data()?.username || '').trim().toLowerCase()
+          : '';
+        if (!targetUsername || targetUsername !== claimUsername) {
           return res.status(403).json({ success: false, error: 'Forbidden' });
         }
         const memberPayload: Record<string, unknown> = {};
         for (const key of MEMBER_WRITABLE_ACCOUNT_KEYS) {
           if (account[key] !== undefined) memberPayload[key] = account[key];
+        }
+        if (memberPayload.websiteBackground !== undefined) {
+          const background = sanitizeMemberBackground(memberPayload.websiteBackground);
+          if (!background) {
+            return res.status(400).json({
+              success: false,
+              error: 'That background image is not a valid PNG, JPG, WEBP or GIF.',
+            });
+          }
+          memberPayload.websiteBackground = background;
         }
         await db.collection('userAccounts').doc(accountId).set(memberPayload, { merge: true });
         return res.status(200).json({ success: true, id: accountId });

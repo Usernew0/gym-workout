@@ -41,6 +41,16 @@ export interface UserAccount {
     seconds?: number;
     sound?: string;
   };
+  /**
+   * This member's own website background: a compressed data URL plus its dim overlay.
+   * It lives on the member's account document because it is their data; adminSettings
+   * is admin-only, so a member write there is refused with "Forbidden".
+   */
+  websiteBackground?: {
+    imageUrl: string;
+    dimPercent: number;
+    updatedAt: string;
+  };
 }
 
 export interface AdminAccount {

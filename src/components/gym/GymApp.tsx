@@ -1116,6 +1116,10 @@ export const GymApp: React.FC<GymAppProps> = ({
   const [bgFeedback, setBgFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const bgFileInputRef = useRef<HTMLInputElement>(null);
   const bgDimSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The last background version that came back from the account document, so a live
+  // account update does not overwrite a newer local edit with the same value.
+  const appliedCloudBgRef = useRef<string>('');
+  const bgFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Rest timer dock: a floating icon opens the timer instead of a bar taking room in the sheet
   const [restTimerDockOpen, setRestTimerDockOpen] = useState(false);
@@ -1246,6 +1250,22 @@ export const GymApp: React.FC<GymAppProps> = ({
     setUserBgDimPercent(cloudDim);
     saveStoredUserBg(currentUser, cloudUrl, cloudDim);
   }, [adminSettings, currentUser]);
+
+  // A member's background comes back from their own account document, which is the only
+  // place they may read and write. Admin sessions still use the settings document above.
+  useEffect(() => {
+    const cloud = matchedAccount?.websiteBackground;
+    if (!cloud || typeof cloud.updatedAt !== 'string' || !cloud.updatedAt) return;
+    if (appliedCloudBgRef.current === cloud.updatedAt) return;
+    appliedCloudBgRef.current = cloud.updatedAt;
+
+    const cloudUrl = typeof cloud.imageUrl === 'string' ? cloud.imageUrl : '';
+    const rawDim = Number(cloud.dimPercent);
+    const cloudDim = Number.isFinite(rawDim) && rawDim >= 20 && rawDim <= 95 ? Math.round(rawDim) : 72;
+    setUserBgImageUrl(cloudUrl);
+    setUserBgDimPercent(cloudDim);
+    saveStoredUserBg(currentUser, cloudUrl, cloudDim);
+  }, [matchedAccount, currentUser]);
 
   // Hydrate persistent Water Reminder, Body Weight & Rest Timer prefs from Firestore UserAccount
   useEffect(() => {
@@ -3063,28 +3083,62 @@ export const GymApp: React.FC<GymAppProps> = ({
     }
   };
 
+  /**
+   * Saves this user's background image. A member's own account document is the only
+   * document they may write, so the image goes there through the server. Admin
+   * sessions have no member account and keep using their own settings document.
+   */
+  const persistUserBackground = async (imageUrl: string, dimPercent: number) => {
+    const updatedAt = new Date().toISOString();
+    const account = matchedAccountRef.current;
+    const isAdminSession = currentUser.trim().toLowerCase() === 'admin';
+    if (!isAdminSession) {
+      if (!account?.id) {
+        // The account document has not arrived yet: say so instead of writing to a
+        // settings document a member is not allowed to touch.
+        throw new Error(t('prof.bgSaveFailed'));
+      }
+      await saveUserAccountDoc({
+        ...account,
+        websiteBackground: { imageUrl, dimPercent, updatedAt },
+      } as UserAccount);
+      return;
+    }
+    await saveAdminSettingDoc({
+      id: getUserBgSettingId(currentUser),
+      username: currentUser,
+      imageUrl,
+      dimPercent,
+      updatedAt,
+    } as AdminSetting);
+  };
+
+  /** One feedback line at a time: a leftover timer from an earlier save must not clear it. */
+  const showBgFeedback = (type: 'success' | 'error', text: string, clearAfterMs?: number) => {
+    if (bgFeedbackTimerRef.current) clearTimeout(bgFeedbackTimerRef.current);
+    bgFeedbackTimerRef.current = null;
+    setBgFeedback({ type, text });
+    if (clearAfterMs) {
+      bgFeedbackTimerRef.current = setTimeout(() => setBgFeedback(null), clearAfterMs);
+    }
+  };
+
   const handleUploadBgFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setBgFeedback(null);
     if (!file.type.startsWith('image/')) {
-      setBgFeedback({ type: 'error', text: 'Please select an image file (PNG, JPG, WEBP, GIF).' });
+      showBgFeedback('error', t('prof.bgNotImage'));
       return;
     }
     setIsUploadingBg(true);
     try {
       const dataUrl = await compressBackgroundImageToDataUrl(file);
-      const bgSettingId = getUserBgSettingId(currentUser);
       const clampedDim = Math.min(95, Math.max(20, Math.round(userBgDimPercent)));
 
-      // Primary production persistence: Firestore adminSettings document (works across Vercel, Cloud Run & multi-device)
-      await saveAdminSettingDoc({
-        id: bgSettingId,
-        username: currentUser,
-        imageUrl: dataUrl,
-        dimPercent: clampedDim,
-        updatedAt: new Date().toISOString(),
-      } as AdminSetting);
+      // Saved on the member's own account document: the settings document is
+      // admin-only, and writing there is what answered a member's upload with "Forbidden".
+      await persistUserBackground(dataUrl, clampedDim);
 
       setUserBgImageUrl(dataUrl);
       setUserBgDimPercent(clampedDim);
@@ -3102,10 +3156,9 @@ export const GymApp: React.FC<GymAppProps> = ({
         }),
       }).catch(() => {});
 
-      setBgFeedback({ type: 'success', text: 'Your personal website background has been updated and synced!' });
-      setTimeout(() => setBgFeedback(null), 4000);
+      showBgFeedback('success', t('prof.bgSaved'), 4000);
     } catch (err: any) {
-      setBgFeedback({ type: 'error', text: err?.message || 'Failed to upload background image.' });
+      showBgFeedback('error', err?.message || t('prof.bgSaveFailed'));
     } finally {
       setIsUploadingBg(false);
       if (bgFileInputRef.current) bgFileInputRef.current.value = '';
@@ -3119,14 +3172,9 @@ export const GymApp: React.FC<GymAppProps> = ({
     if (bgDimSaveTimerRef.current) clearTimeout(bgDimSaveTimerRef.current);
     bgDimSaveTimerRef.current = setTimeout(() => {
       if (!userBgImageUrl) return;
-      const bgSettingId = getUserBgSettingId(currentUser);
-      saveAdminSettingDoc({
-        id: bgSettingId,
-        username: currentUser,
-        imageUrl: userBgImageUrl,
-        dimPercent: clamped,
-        updatedAt: new Date().toISOString(),
-      } as AdminSetting).catch(() => {});
+      persistUserBackground(userBgImageUrl, clamped).catch((err: any) => {
+        showBgFeedback('error', err?.message || t('prof.bgSaveFailed'));
+      });
       authFetch('/api/profile/background', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -3138,25 +3186,18 @@ export const GymApp: React.FC<GymAppProps> = ({
   const handleRemoveUserBg = async () => {
     setBgFeedback(null);
     setUserBgImageUrl('');
+    setUserBgDimPercent(72);
     saveStoredUserBg(currentUser, '', 72);
     try {
-      const bgSettingId = getUserBgSettingId(currentUser);
-      await saveAdminSettingDoc({
-        id: bgSettingId,
-        username: currentUser,
-        imageUrl: '',
-        dimPercent: 72,
-        updatedAt: new Date().toISOString(),
-      } as AdminSetting);
+      await persistUserBackground('', 72);
       authFetch(`/api/profile/background?username=${encodeURIComponent(currentUser)}`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: currentUser }),
       }).catch(() => {});
-      setBgFeedback({ type: 'success', text: 'Background reset to default dark theme.' });
-      setTimeout(() => setBgFeedback(null), 3500);
+      showBgFeedback('success', t('prof.bgRemoved'), 3500);
     } catch (err: any) {
-      setBgFeedback({ type: 'error', text: err?.message || 'Could not reset cloud background setting.' });
+      showBgFeedback('error', err?.message || t('prof.bgSaveFailed'));
     }
   };
 

@@ -274,6 +274,7 @@ const ALLOWED_FIRESTORE_USER_ACCOUNT_KEYS = new Set([
   'waterIntake',
   'bodyWeightHistory',
   'restTimerPrefs',
+  'websiteBackground',
   'twoFactorEnabled',
   'twoFactorSecret',
   'twoFactorBackupCodes',

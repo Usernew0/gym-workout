@@ -6,8 +6,16 @@ export * from './supabaseService';
 export * from '../../../src/lib/storageService';
 export function subscribeToUserAccounts(cb: any) { cb(previewAccounts); return () => {}; }
 export function subscribeToAdminSettings(cb: any) { cb(previewSettings); return () => {}; }
-export async function saveUserAccountDoc(u: any) { return u; }
-export async function saveAdminSettingDoc(s: any) { return s; }
+// The preview renders member screens, and production answers a member's write to
+// adminSettings with "Forbidden": that collection is admin-only on the server. Mirror
+// that here so the preview cannot pass a save the real app would fail.
+export async function saveUserAccountDoc(u: any) {
+  const w = globalThis as any;
+  w.__accountSaves = w.__accountSaves || [];
+  w.__accountSaves.push(u);
+  return u;
+}
+export async function saveAdminSettingDoc(_s: any) { throw new Error('Forbidden'); }
 export async function logActivity() { return undefined; }
 export async function getFirestoreUserAccounts() { return previewAccounts; }
 export async function getFirestoreActivityLogs() { return []; }

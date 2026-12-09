@@ -24,7 +24,7 @@ Firestore collections and their Supabase mirrors (`supabase_schema.sql`):
 
 | Table | Holds |
 | --- | --- |
-| `user_accounts` / `userAccounts` | Member accounts: username, password hash, role, gender, weight unit, 2FA, Telegram fields, water and body-weight history, rest-timer prefs, visible tabs |
+| `user_accounts` / `userAccounts` | Member accounts: username, password hash, role, gender, weight unit, 2FA, Telegram fields, water and body-weight history, rest-timer prefs, visible tabs, this member's website background (`websiteBackground`: compressed data URL plus dim percent) |
 | `profiles` | Display name per username, written by a trigger from `user_accounts` |
 | `admin_settings` / `adminSettings` | Panel password, security config (max attempts, lockout seconds, login lockout seconds), SEO settings, copy-target records, snapshot and run records |
 | `workout_plans` / `workoutPlans` | One plan per member: exercises with sets, reps, RPE/RIR, weight unit, week notes, logs, owner username |
@@ -42,7 +42,7 @@ same ruleset kept as the phase-2 record.
 - `/api/telegram/*` send, test, senders, webhook set/info/delete, commands sync
 - `/api/rest-timer/{schedule,cancel}`, `/api/water-intake/{sync,mark-sent}`
 - `/api/seo` SEO settings plus the HTML shell
-- `/api/profile/background` member background image
+- `/api/profile/background` member background image (local Express server only; the deployed app saves the image on the member's own `userAccounts` document through `/api/admin/account-save`)
 - `/api/health`
 
 ## Screens

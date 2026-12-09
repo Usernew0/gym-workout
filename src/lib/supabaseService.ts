@@ -43,7 +43,16 @@ export function mapFromDb<T>(record: any): T {
 export function mapToDb(obj: any): any {
   if (!obj) return obj;
   const result: any = {};
-  const transientKeys = ['isFromDatabase', 'is_from_database', 'isLocal', 'is_local'];
+  const transientKeys = [
+    'isFromDatabase',
+    'is_from_database',
+    'isLocal',
+    'is_local',
+    // A member's website background is Firestore-only: a compressed data URL would
+    // bloat the mirror rows and there is no user_accounts column for it.
+    'websiteBackground',
+    'website_background',
+  ];
   Object.keys(obj).forEach(key => {
     if (transientKeys.includes(key)) return;
     const snakeKey = key.replace(/([A-Z])/g, '_$1').toLowerCase();

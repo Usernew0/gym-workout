@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Per-user website background: the image is saved on the member's own `userAccounts` document (`websiteBackground`) instead of `adminSettings`, which is admin-only and answered a member's upload with `Forbidden`. The member branch of `/api/admin/account-save` validates the data URL, its size and the dim percent, and checks the target document belongs to the caller. The dim slider and Remove go through the same path, and the background hydrates from the account document on any device. The preview harness now mirrors the server's refusal (`scripts/theme-preview/mocks/syncService.ts`) and `scripts/theme-preview/bg-upload-proof.mjs` drives upload, dim and remove on the real Profile screen.
 - Arabic pass over the member and admin surfaces: labels, tooltips, login errors, sheet column hints, server error messages.
 - Sheet parser: Arabic plural headers (التمارين، التكرارات، الملاحظات) are recognized; an explicit Notes column now wins over a generic Rest/Tempo column.
 - Export round-trip: the app's own analytics, set-by-set log, summary and template sheets are skipped on import, so re-importing an exported file no longer adds junk exercises.
