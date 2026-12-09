@@ -1,0 +1,442 @@
+/* ============================================================================
+   Redesign v2: shared components.
+   Every value here reads the semantic tokens declared in themes.css, so the
+   theme picker changes the accent, the surfaces and the radii without any
+   component knowing which theme is on. Poster and Scoreboard set their own
+   radii to 0 and keep their flat paper look; the hero gradient is the one
+   place a mix of the accent into a card is allowed.
+   ========================================================================== */
+
+.rd-dash {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+/* Labels: 12px, letterspaced caps in Latin, plain in Arabic. */
+.rd-lbl {
+  font-family: "Inter", "Cairo", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--axt);
+}
+
+[dir="rtl"] .rd-lbl {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Hero card */
+.rd-hero {
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ac) 28%, var(--card)),
+    var(--card)
+  );
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-hero);
+  padding: var(--sp-hero);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* The full-art themes stay flat paper; a wash of their accent would read as a
+   gradient the design does not use. */
+[data-theme="scoreboard"] .rd-hero,
+[data-theme="poster"] .rd-hero {
+  background-image: none;
+}
+
+.rd-hero-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rd-hero-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rd-hero-title {
+  margin: 0;
+  font-family: "Barlow Condensed", "Cairo", Impact, sans-serif;
+  font-weight: 800;
+  font-size: 76px;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--tx);
+  overflow-wrap: anywhere;
+}
+
+[dir="rtl"] .rd-hero-title {
+  font-family: "Cairo", "Noto Sans Arabic", sans-serif;
+  font-size: 56px;
+  text-transform: none;
+}
+
+.rd-hero-meta {
+  margin: 0;
+  font-family: "Inter", "Cairo", sans-serif;
+  font-size: 15px;
+  color: var(--mu);
+}
+
+.rd-hero-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+/* Progress bar */
+.rd-prog {
+  height: 8px;
+  border-radius: 4px;
+  background-color: var(--line);
+  overflow: hidden;
+}
+
+.rd-prog > i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background-color: var(--ac);
+}
+
+.rd-hero-prog {
+  max-width: 420px;
+  width: 100%;
+}
+
+/* Buttons: pill, 44px floor. */
+.rd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 26px;
+  border: 1px solid var(--ac);
+  border-radius: var(--r-pill);
+  background-color: var(--ac);
+  color: var(--on);
+  font-family: "Inter", "Cairo", sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.rd-btn:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+.rd-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.rd-btn-o {
+  background-color: transparent;
+  border-color: var(--line);
+  color: var(--tx);
+}
+
+/* Stat tiles */
+.rd-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rd-tile {
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  padding: 16px 18px;
+  min-width: 0;
+}
+
+.rd-tile-label {
+  display: block;
+  font-family: "Inter", "Cairo", sans-serif;
+  font-size: 13px;
+  color: var(--mu);
+}
+
+.rd-tile-value {
+  display: block;
+  margin-top: 2px;
+  font-family: "Barlow Condensed", "Cairo", sans-serif;
+  font-weight: 800;
+  font-size: 36px;
+  line-height: 1.1;
+  color: var(--tx);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+[dir="rtl"] .rd-tile-value {
+  font-family: "Cairo", "Noto Sans Arabic", sans-serif;
+  font-size: 30px;
+}
+
+/* Card */
+.rd-card {
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  padding: var(--sp-card);
+  min-width: 0;
+}
+
+.rd-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rd-card-title {
+  margin: 0;
+  font-family: "Barlow Condensed", "Cairo", sans-serif;
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--tx);
+}
+
+[dir="rtl"] .rd-card-title {
+  font-family: "Cairo", "Noto Sans Arabic", sans-serif;
+  font-size: 18px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.rd-fig {
+  font-family: "Barlow Condensed", "Cairo", sans-serif;
+  font-weight: 800;
+  font-size: 20px;
+  color: var(--mu);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Exercise rows: one line, 44px floor, the check is the toggle. */
+.rd-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.rd-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--tx);
+  text-align: start;
+  cursor: pointer;
+}
+
+.rd-list > li:first-child .rd-row {
+  border-top: 0;
+}
+
+.rd-check {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  color: var(--on);
+}
+
+.rd-check.is-done {
+  background-color: var(--ac);
+  border-color: var(--ac);
+}
+
+.rd-name {
+  flex: 1;
+  min-width: 0;
+  font-family: "Inter", "Cairo", sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--tx);
+}
+
+.rd-name.is-done {
+  color: var(--mu);
+  text-decoration: line-through;
+}
+
+.rd-tag {
+  flex: none;
+  font-family: "Inter", "Cairo", sans-serif;
+  font-size: 13px;
+  color: var(--mu);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  padding: 3px 11px;
+  white-space: nowrap;
+}
+
+.rd-link {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--axt);
+  font-family: "Inter", "Cairo", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rd-notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "Inter", "Cairo", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ok);
+}
+
+/* Chips: 40px pill, outlined when off, accent fill when on. */
+.rd-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.rd-chip {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--mu);
+  font-family: "Inter", "Cairo", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rd-chip.is-on {
+  background-color: var(--ac);
+  border-color: var(--ac);
+  color: var(--on);
+}
+
+@media (max-width: 760px) {
+  .rd-hero {
+    padding: 24px;
+  }
+
+  .rd-hero-title {
+    font-size: 56px;
+  }
+
+  [dir="rtl"] .rd-hero-title {
+    font-size: 40px;
+  }
+
+  .rd-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rd-tile-value {
+    font-size: 30px;
+  }
+
+  .rd-btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* The water card keeps its own controls and its blue accent; only its shell
+   reads the tokens, so it sits in the same card as everything else and the
+   light variant does not leave a black card on a white page. */
+.rd-water {
+  background-color: var(--card);
+  border-color: var(--line);
+  color: var(--tx);
+}
+
+.rd-water .text-white,
+.rd-water h2,
+.rd-water h3 {
+  color: var(--tx);
+}
+
+.rd-water.rd-water .text-neutral-400,
+.rd-water.rd-water .text-neutral-500,
+.rd-water.rd-water [class*="text-neutral-6"] {
+  color: var(--mu);
+}
+
+.rd-water.rd-water .bg-neutral-800 {
+  background-color: var(--line);
+}
+
+.rd-water .border-white\/10,
+.rd-water .border-white\/15 {
+  border-color: var(--line);
+}
+
+/* Water card colours, in one place. The five themes have their own rules for
+   these utility classes; inside the redesign card the water figure stays blue,
+   the words stay legible, and the bar is the accent-free water blue. */
+.rd-water.rd-water :is([class*="text-white"]):not(button):not(a) {
+  color: var(--tx) !important;
+}
+
+.rd-water.rd-water :is([class*="text-sky-300"], [class*="text-sky-200"], [class*="text-lime-300"], [class*="text-lime-400"]):not(button):not(a) {
+  color: color-mix(in srgb, var(--water) 70%, var(--tx)) !important;
+}
+
+.rd-water.rd-water .bg-sky-500 {
+  background-color: var(--water) !important;
+}
+
+.rd-water.rd-water .bg-sky-500\/15 {
+  background-color: color-mix(in srgb, var(--water) 16%, transparent) !important;
+}
+
+.rd-water.rd-water .bg-sky-950\/40 {
+  background-color: color-mix(in srgb, var(--water) 12%, var(--card)) !important;
+}
+
+.rd-water.rd-water .border-sky-500\/25,
+.rd-water.rd-water .border-sky-500\/30 {
+  border-color: color-mix(in srgb, var(--water) 35%, transparent) !important;
+}
+
+/* The tick strip and the bar say the same thing; the card keeps the bar. */
+.rd-water .th-water-ticks {
+  display: none !important;
+}

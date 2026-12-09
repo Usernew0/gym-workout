@@ -15,6 +15,8 @@ const families = [
   { q: 'Noto+Sans+Arabic:wght@400..900', slug: 'noto-sans-arabic', subsets: ['arabic', 'latin'] },
   { q: 'Roboto+Mono:wght@400..700', slug: 'roboto-mono', subsets: ['latin'] },
   { q: 'Archivo+Black', slug: 'archivo-black', subsets: ['latin'] },
+  { q: 'Barlow+Condensed:wght@600;700;800', slug: 'barlow-condensed', subsets: ['latin'] },
+  { q: 'Inter:wght@400..600', slug: 'inter', subsets: ['latin'] },
 ];
 
 const out = [];

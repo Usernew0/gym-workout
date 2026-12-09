@@ -4,6 +4,8 @@
 @import "./styles/fonts.css";
 /* The five member themes: tokens, shape and the structural hooks. */
 @import "./styles/themes.css";
+/* Redesign v2 shared components (dashboard, pills, tiles). */
+@import "./styles/redesign.css";
 
 @theme {
   --font-serif: "Playfair Display", Georgia, serif;

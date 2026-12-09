@@ -911,6 +911,8 @@ export const GymApp: React.FC<GymAppProps> = ({
   const { theme, setTheme, adminDefault } = useMemberTheme(currentUser, adminSettings);
   const [selectedWeek, setSelectedWeek] = useState(1);
   const [selectedDayFilter, setSelectedDayFilter] = useState<string>('ALL');
+  /* Which day the dashboard hero is showing; the sheet's own day filter is the same value. */
+  const [dashboardDayPicker, setDashboardDayPicker] = useState(false);
   const [exerciseSearchQuery, setExerciseSearchQuery] = useState('');
   const [highlightedExerciseKey, setHighlightedExerciseKey] = useState<string | null>(null);
   const highlightClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -6952,284 +6954,148 @@ export const GymApp: React.FC<GymAppProps> = ({
     );
   };
 
-  const renderDashboardWorkouts = () => (
-    <>
-      {/* ACTIVE WORKOUT DIRECTLY IN DASHBOARD FOR EASY TRAINING (MODIFICATIONS HIDDEN — USE MY WORKOUTS TO EDIT) */}
-      <div className="gym-band" data-band="pink">
-        {myPlans.length === 0 ? (
-          <EmptyPlans onUpload={() => setActiveTab('upload')} />
-        ) : (
-          renderWorkoutsWorkspace(false, false, 4)
-        )}
-      </div>
-    </>
-  );
+  const renderDashboard = () => {
+    /* One dashboard for every theme: the layout is the same and the theme only
+       changes tokens, so the accent is the one thing that differs. Everything
+       below reads real plan and weight data; nothing here is invented. */
+    const planExercises = activePlan?.exercises || [];
+    const planDays: string[] = [];
+    planExercises.forEach((ex) => {
+      const day = ex.day?.trim();
+      if (day && !planDays.includes(day)) planDays.push(day);
+    });
+    const dayScoped = selectedDayFilter === 'ALL'
+      ? planExercises
+      : planExercises.filter((ex) => ex.day?.trim() === selectedDayFilter);
+    const weekDoneIds = activePlan ? (activePlan.progress?.[weekKey(selectedWeek - 1)] || []) : [];
+    const dayDone = dayScoped.filter((ex) => weekDoneIds.includes(ex.id)).length;
+    const dayPct = dayScoped.length > 0 ? Math.round((dayDone / dayScoped.length) * 100) : stats.pct;
+    const heroTitle = selectedDayFilter !== 'ALL'
+      ? selectedDayFilter
+      : (activePlan ? activePlan.title : resolvedDisplayName);
+    const heroDayIndex = planDays.indexOf(selectedDayFilter) + 1;
+    const logged = activePlan ? planLoggedTotals(activePlan) : { sets: 0, volumeKg: 0 };
+    const latestWeight = [...bodyWeightEntries].sort((a, b) => a.date.localeCompare(b.date)).slice(-1)[0];
 
-  const renderDashboard = () => (
-    <div className="space-y-5">
-      <div className={`${theme === 'calm' ? 'calm-hero-wrap' : 'gym-card gym-band rounded-2xl border border-red-500/20 bg-gradient-to-r from-red-950/50 via-neutral-900 to-neutral-900 p-5 sm:p-6'} relative z-20`} data-band="yellow">
-        {theme !== 'calm' && (
-          <div className="absolute inset-0 rounded-2xl overflow-hidden pointer-events-none">
-            <div className="absolute -right-8 -top-8 w-40 h-40 bg-red-600/20 rounded-full blur-3xl" />
-          </div>
-        )}
-        <TodayBar theme={theme} label={t('dash.eyebrow')} />
-        {theme === 'calm' ? (
-          /* Calm is one soft violet card: the ring carries the completion figure,
-             the plan owns the words, and a white pill is the only control. */
-          <div className="relative z-10">
-            <div className="calm-hero rounded-3xl p-5">
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0 text-start">
-                  <span className="calm-eyebrow text-[11px] font-bold">{t('dash.weekPlan')}</span>
-                  <h1 className="mt-1 text-xl font-black leading-tight truncate">{activePlan ? activePlan.title : resolvedDisplayName}</h1>
-                  <p className="calm-meta mt-1 text-[12px]">
-                    {activePlan
-                      ? `${(activePlan.exercises || []).length} ${t('dash.exShort')} · ${Math.max(1, activePlan.weeks || 1)} ${t('dash.wkShort')}`
-                      : t('dash.hint')}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('workouts')}
-                    className="calm-cta mt-3 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold cursor-pointer"
-                  >
-                    {t('dash.startShort')}
-                    <span aria-hidden className="leading-none">{rtl ? '\u2190' : '\u2192'}</span>
-                  </button>
-                </div>
-                <div className="relative shrink-0">
-                  <svg width="86" height="86" viewBox="0 0 86 86" aria-hidden className="calm-ring">
-                    <circle cx="43" cy="43" r="35" fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="10" />
-                    <circle
-                      cx="43" cy="43" r="35" fill="none" stroke="#ffffff" strokeWidth="10" strokeLinecap="round"
-                      strokeDasharray={`${(Math.min(100, Math.max(0, stats.pct)) / 100) * 219.9} 219.9`}
-                      transform="rotate(-90 43 43)"
-                    />
-                  </svg>
-                  <span className="calm-ring-num absolute inset-0 grid place-items-center text-sm font-black tabular-nums" dir="ltr">{stats.pct}%</span>
-                </div>
-              </div>
+    return (
+    <div className="rd-dash">
+      {/* The day, its progress, and the one action that starts it. */}
+      <div className="rd-hero">
+        <div className="rd-hero-head">
+          <span className="rd-lbl">{t('dash.todayWeek')} {selectedWeek}</span>
+          {activePlan && (
+            <div className="rd-hero-tools">
+              {exportNotice && (
+                <span className="rd-notice">
+                  <Check className="w-3.5 h-3.5" /> {exportNotice}
+                </span>
+              )}
+              {renderExportControl(activePlan, 'dashboard', 'hero')}
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              {[
-                { label: t('dash.exercises'), value: stats.totalExercises },
-                { label: t('dash.weeks'), value: stats.totalWeeks },
-              ].map((pair) => (
-                <div key={pair.label} className="calm-pair rounded-2xl px-4 py-3 text-start">
-                  <div className="text-[11px] font-semibold">{pair.label}</div>
-                  <div className="gym-num mt-0.5 text-2xl font-black leading-none tabular-nums">{pair.value}</div>
-                </div>
-              ))}
-            </div>
+          )}
+        </div>
+        <h1 className="rd-hero-title">{heroTitle}</h1>
+        <p className="rd-hero-meta">
+          {/* Each count and its noun are one string: in Arabic the number has to
+              sit inside the same run, or the bidi reorder puts it on the wrong
+              side of the word. */}
+          {selectedDayFilter !== 'ALL' && heroDayIndex > 0 && (
+            <>
+              <span>{`${t('dash.day')} ${heroDayIndex}`}</span>
+              <span aria-hidden> · </span>
+            </>
+          )}
+          <span>{`${dayScoped.length} ${t('dash.exShort')}`}</span>
+          <span aria-hidden> · </span>
+          <span>{`${dayDone} ${t('dash.done')}`}</span>
+          {openSession && (
+            <>
+              <span aria-hidden> · </span>
+              <span>{`${openSessionMinutes} ${t('session.min')}`}</span>
+            </>
+          )}
+        </p>
+        <div
+          className="rd-prog rd-hero-prog"
+          role="progressbar"
+          aria-valuenow={dayPct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={t('dash.planProgress')}
+        >
+          <i style={{ width: `${Math.min(100, Math.max(0, dayPct))}%` }} />
+        </div>
+        <div className="rd-hero-actions">
+          <button
+            type="button"
+            className="rd-btn"
+            disabled={!activePlan}
+            onClick={() => {
+              if (!openSession) void startSession();
+              setActiveTab('workouts');
+            }}
+          >
+            <Play className="w-4 h-4" />
+            {t('dash.startToday')}
+          </button>
+          <button
+            type="button"
+            className="rd-btn rd-btn-o"
+            aria-expanded={dashboardDayPicker}
+            onClick={() => setDashboardDayPicker((open) => !open)}
+          >
+            {t('dash.changeDay')}
+            <ChevronDown className="w-4 h-4" />
+          </button>
+          {openSession && (
+            <button type="button" className="rd-btn rd-btn-o" onClick={() => void finishSession()}>
+              <Check className="w-4 h-4" />
+              {t('session.finish')}
+            </button>
+          )}
+        </div>
+        {dashboardDayPicker && (
+          <div className="rd-chips">
             <button
               type="button"
-              onClick={() => setActiveTab('progress')}
-              className="calm-pair mt-3 flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3.5 text-start cursor-pointer"
+              className={`rd-chip${selectedDayFilter === 'ALL' ? ' is-on' : ''}`}
+              onClick={() => {
+                setSelectedDayFilter('ALL');
+                setDashboardDayPicker(false);
+              }}
             >
-              <span aria-hidden className="shrink-0 text-lg leading-none calm-muted">{rtl ? '\u2039' : '\u203a'}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold">{t('dash.planProgress')}</span>
-                <span className="calm-muted mt-0.5 block text-[11px]">
-                  {stats.done} {t('dash.of')} {stats.total} {t('dash.setsDone')}
-                </span>
-                <span className="calm-bar mt-2 block h-1.5 w-full overflow-hidden rounded-full">
-                  <span
-                    className="calm-bar-fill block h-full rounded-full"
-                    style={{ width: `${Math.min(100, Math.max(0, stats.pct))}%` }}
-                  />
-                </span>
-              </span>
-              <span className="calm-badge grid h-10 w-10 shrink-0 place-items-center rounded-full">
-                <Dumbbell className="h-4 w-4" />
-              </span>
+              {t('sheet.allDays')}
             </button>
-            {activePlan && (() => {
-              /* The mockup's three figures: volume and logged sets come from the
-                 same maths the progress screen uses, so the two never disagree. */
-              const logged = planLoggedTotals(activePlan);
-              const volumeUnit = activePlan.defaultWeightUnit || 'kg';
-              const volume = volumeUnit === 'lbs'
-                ? Math.round(logged.volumeKg * 2.2046226218)
-                : Math.round(logged.volumeKg);
-              const figures = [
-                { label: t('trends.volume'), value: volume.toLocaleString(), note: volumeUnit },
-                { label: t('dash.setsLogged'), value: logged.sets.toLocaleString(), note: '' },
-                ...(lastMinutes !== null
-                  ? [{ label: t('dash.duration'), value: `${lastMinutes}`, note: t('session.min') }]
-                  : []),
-              ];
-              return (
-                <div className={`mt-3 grid gap-2.5 ${figures.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-                  {figures.map((figure) => (
-                    <div key={figure.label} className="calm-pair rounded-2xl px-3 py-2.5 text-start">
-                      <div className="calm-muted text-[10px] font-semibold">{figure.label}</div>
-                      <div className="gym-num mt-0.5 text-lg font-black leading-none tabular-nums">
-                        <span dir="ltr">{figure.value}</span>
-                      </div>
-                      {figure.note && <div className="calm-muted mt-0.5 text-[9px]">{figure.note}</div>}
-                    </div>
-                  ))}
-                </div>
-              );
-            })()}
-            {(() => {
-              /* Last session comes from the newest log timestamp the plan carries,
-                 and the coach note is the plan's own instructions tab. Both are
-                 only rendered when the plan actually has them. */
-              let lastAt = 0;
-              Object.values(activePlan?.exerciseLogs || {}).forEach((byExercise) => {
-                Object.values(byExercise || {}).forEach((entry) => {
-                  const ts = entry?.updatedAt ? new Date(entry.updatedAt).getTime() : 0;
-                  if (ts > lastAt) lastAt = ts;
-                });
-              });
-              const note = (activePlan?.instructions || '').trim();
-              if (!lastAt && !note) return null;
-              return (
-                <>
-                  {lastAt > 0 && (
-                    <div className="calm-pair mt-3 flex items-center justify-between gap-3 rounded-2xl px-4 py-3">
-                      <span className="calm-done shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold">{t('dash.completed')}</span>
-                      <span className="flex min-w-0 flex-1 items-center justify-start gap-1.5">
-                        <span className="text-sm font-bold">{t('dash.lastSession')}</span>
-                        <span aria-hidden className="calm-muted text-[11px]">·</span>
-                        <span className="calm-muted text-[11px]"><bdi dir="ltr">{new Date(lastAt).toLocaleDateString()}</bdi></span>
-                      </span>
-                    </div>
-                  )}
-                  {note && (
-                    <div className="calm-pair mt-3 rounded-2xl px-4 py-3 text-start">
-                      <div className="text-sm font-bold">{t('dash.coachNote')}</div>
-                      <p className="calm-muted mt-1 whitespace-pre-line text-[11px] leading-relaxed">{note}</p>
-                    </div>
-                  )}
-                </>
-              );
-            })()}
+            {planDays.map((day) => (
+              <button
+                key={day}
+                type="button"
+                className={`rd-chip${selectedDayFilter === day ? ' is-on' : ''}`}
+                onClick={() => {
+                  setSelectedDayFilter(day);
+                  setDashboardDayPicker(false);
+                }}
+              >
+                {day}
+              </button>
+            ))}
           </div>
-        ) : theme === 'volt' ? (
-          /* Volt reads as a training card: the numbers stand in a ruled column on
-             one side, the name and the completion figure own the other, and the
-             percentage is the biggest thing on the screen. */
-          <div className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
-            <div className="min-w-0 text-start">
-              <h1 className="text-2xl sm:text-3xl font-black text-white flex items-center gap-2">
-                <Flame className="w-7 h-7 text-red-500" /> {resolvedDisplayName}
-              </h1>
-              <p className="text-sm text-neutral-400 mt-1">{t('dash.hint')}</p>
-              {activePlan && (
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {exportNotice && (
-                    <span className="text-[11px] font-mono text-emerald-300 inline-flex items-center gap-1">
-                      <Check className="w-3.5 h-3.5" /> {exportNotice}
-                    </span>
-                  )}
-                  {renderExportControl(activePlan, 'dashboard', 'hero')}
-                </div>
-              )}
-            </div>
-            <div className="flex items-end gap-4">
-              <dl className="flex flex-col gap-1.5 border-e border-white/15 pe-3 text-end">
-                {[
-                  { label: t('dash.plans'), value: stats.plans },
-                  { label: t('dash.exercises'), value: stats.totalExercises },
-                  { label: t('dash.weeks'), value: stats.totalWeeks },
-                ].map((row) => (
-                  <div key={row.label} className="flex items-baseline justify-end gap-2">
-                    <dt className="text-[10px] text-neutral-400">{row.label}</dt>
-                    <dd className="gym-num text-lg font-black text-white leading-none tabular-nums">{row.value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <div className="text-end">
-                <div className="flex items-baseline justify-end gap-0.5" dir="ltr">
-                  <span className="gym-num text-5xl font-black text-white leading-none tabular-nums">{stats.pct}</span>
-                  <span className="gym-num text-xl font-black text-white leading-none">%</span>
-                </div>
-                <span className="text-[10px] text-neutral-400">{t('dash.done')}</span>
-              </div>
-            </div>
-          </div>
-        ) : theme === 'scoreboard' ? (
-          /* Scoreboard puts the sheet on paper: a rule and a label, the sheet name
-             at display size, the live percentage in orange, then the four ruled
-             boxes across the full width. */
-          <div className="relative z-10">
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0 flex-1 text-start">
-                <h1 className="text-3xl sm:text-4xl font-black leading-tight">
-                  {activePlan ? activePlan.title : resolvedDisplayName}
-                </h1>
-                <p className="mt-1 text-[12px] font-semibold">
-                  {activePlan
-                    ? `${(activePlan.exercises || []).length} ${t('dash.exShort')} · ${Math.max(1, activePlan.weeks || 1)} ${t('dash.wkShort')}`
-                    : t('dash.hint')}
-                </p>
-              </div>
-              <div className="sb-live shrink-0 text-end">
-                <div className="gym-num text-4xl font-black leading-none tabular-nums" dir="ltr">{stats.pct}%</div>
-              </div>
-            </div>
-            <div className="mt-3">
-              <StatGrid
-                theme={theme}
-                items={[
-                  { label: t('dash.plans'), value: stats.plans, icon: Dumbbell },
-                  { label: t('dash.exercises'), value: stats.totalExercises, icon: ListChecks },
-                  { label: t('dash.weeks'), value: stats.totalWeeks, icon: CalendarDays },
-                  { label: t('dash.done'), value: `${stats.pct}%`, icon: Trophy },
-                ]}
-              />
-            </div>
-            {activePlan && (
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                {exportNotice && (
-                  <span className="text-[11px] font-mono text-emerald-300 inline-flex items-center gap-1">
-                    <Check className="w-3.5 h-3.5" /> {exportNotice}
-                  </span>
-                )}
-                {renderExportControl(activePlan, 'dashboard', 'hero')}
-              </div>
-            )}
-          </div>
-        ) : (
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            {theme !== 'poster' && (
-              <span className={`text-[11px] text-red-400 font-bold ${rtl ? '' : 'uppercase tracking-[0.2em]'}`}>{t('dash.eyebrow')}</span>
-            )}
-            <h1 className="text-2xl sm:text-3xl font-black text-white mt-1 flex items-center gap-2">
-              <Flame className="w-7 h-7 text-red-500" /> {resolvedDisplayName}
-            </h1>
-            <p className="text-sm text-neutral-400 mt-1">{t('dash.hint')}</p>
-          </div>
-          <div className="flex flex-col items-end gap-2.5">
-            <StatGrid
-              theme={theme}
-              items={[
-                { label: t('dash.plans'), value: stats.plans, icon: Dumbbell },
-                { label: t('dash.exercises'), value: stats.totalExercises, icon: ListChecks },
-                { label: t('dash.weeks'), value: stats.totalWeeks, icon: CalendarDays },
-                ...(theme === 'poster' && lastMinutes !== null
-                  ? [{ label: t('dash.duration'), value: `${lastMinutes}`, icon: Timer }]
-                  : [{ label: t('dash.done'), value: `${stats.pct}%`, icon: Trophy }]),
-              ]}
-            />
-            {activePlan && (
-              <div className="flex flex-wrap items-center gap-2">
-                {exportNotice && (
-                  <span className="text-[11px] font-mono text-emerald-300 inline-flex items-center gap-1">
-                    <Check className="w-3.5 h-3.5" /> {exportNotice}
-                  </span>
-                )}
-                {renderExportControl(activePlan, 'dashboard', 'hero')}
-              </div>
-            )}
-          </div>
-        </div>
         )}
       </div>
 
+      <div className="rd-tiles">
+        {[
+          { label: t('admin.col.planDone'), value: `${stats.pct}%` },
+          { label: t('dash.setsLogged'), value: logged.sets.toLocaleString() },
+          { label: t('dash.weeks'), value: `${selectedWeek} / ${Math.max(1, activePlan?.weeks || 1)}` },
+          { label: t('ui.latestWeight'), value: latestWeight ? `${latestWeight.weight} ${latestWeight.unit}` : '—' },
+        ].map((tile) => (
+          <div key={tile.label} className="rd-tile">
+            <span className="rd-tile-label">{tile.label}</span>
+            <span className="rd-tile-value" dir="ltr">{tile.value}</span>
+          </div>
+        ))}
+      </div>
       {/* WORKOUT HYDRATION / WATER INTAKE TRACKER + BODY-WEIGHT LITERS CALCULATION */}
       {(() => {
         const targetGlasses = waterGoalSummary.targetGlasses;
@@ -7238,7 +7104,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         const remainingLiters = Math.max(0, Number((targetLiters - consumedLiters).toFixed(2)));
         const pct = Math.min(100, Math.round((waterGlasses / Math.max(1, targetGlasses)) * 100));
         return (
-      <div className="gym-card gym-band rounded-2xl border border-white/10 bg-neutral-900/75 backdrop-blur-sm p-4 sm:p-5 space-y-3" data-band="paper">
+      <div className="rd-water gym-card gym-band rounded-2xl border border-white/10 bg-neutral-900/75 backdrop-blur-sm p-4 sm:p-5 space-y-3" data-band="paper">
         {theme === 'volt' && <WaterTicks count={waterGlasses} target={waterGoalSummary.targetGlasses} />}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3 min-w-0">
@@ -7258,7 +7124,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               <div className="mt-2 flex items-center gap-3 flex-wrap">
                 {/* Volt counts the day in ticks above the card, scoreboard under the
                     count line; a bar would say it twice in both. */}
-                {theme !== 'volt' && theme !== 'scoreboard' && (
+                {(
                 <div className="h-2 w-40 sm:w-56 rounded-full bg-neutral-800 overflow-hidden">
                   <div
                     className={`h-full transition-all duration-200 ${
@@ -7456,127 +7322,42 @@ export const GymApp: React.FC<GymAppProps> = ({
         );
       })()}
 
-      {theme === 'volt' && (
-        /* Volt puts the day's action before the plan: one full-width start, then
-           three ruled figures, and the sheet itself below them. */
-        <div className="space-y-3">
-          <button
-            type="button"
-            onClick={() => setActiveTab('workouts')}
-            className="volt-cta w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-red-600 px-4 py-4 text-base font-black text-white cursor-pointer"
-          >
-            <Play className="w-5 h-5" />
-            {t('dash.startToday')}
-          </button>
-          <div className={`grid gap-2 ${lastMinutes !== null ? 'grid-cols-3' : 'grid-cols-2'}`}>
-            {[
-              { label: t('dash.sets'), value: `${stats.done}/${stats.total}` },
-              { label: t('dash.weeks'), value: stats.totalWeeks },
-              ...(lastMinutes !== null ? [{ label: t('dash.duration'), value: `${lastMinutes}` }] : []),
-            ].map((tile) => (
-              <div key={tile.label} className="rounded-xl border border-white/10 bg-neutral-900/70 px-3 py-2.5 text-center">
-                <div className="gym-num text-lg font-black text-white leading-none tabular-nums">{tile.value}</div>
-                <div className="text-[10px] text-neutral-400 mt-1">{tile.label}</div>
-              </div>
-            ))}
+      {activePlan && (
+        <div className="rd-card">
+          <div className="rd-card-head">
+            <h2 className="rd-card-title">{t('dash.todayList')}</h2>
+            <span className="rd-fig" dir="ltr">{dayDone} / {dayScoped.length}</span>
           </div>
-        </div>
-      )}
-
-      {theme === 'volt' && activePlan ? (
-        /* Volt shows the day as a checkable list, not the editing workspace: the
-           tick here is the same toggle the sheet uses. */
-        <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/75 p-4">
-          <div className="flex items-center justify-between mb-1">
-            <h2 className="text-sm font-bold text-white">{t('dash.todayList')}</h2>
-            <span className="text-[11px] font-mono text-neutral-400 tabular-nums" dir="ltr">
-              {(activePlan.progress?.[weekKey(selectedWeek - 1)] || []).filter((id) => (activePlan.exercises || []).some((e) => e.id === id)).length}
-              {' / '}
-              {(activePlan.exercises || []).length}
-            </span>
-          </div>
-          {(activePlan.exercises || []).slice(0, 4).map((ex) => {
-            const done = (activePlan.progress?.[weekKey(selectedWeek - 1)] || []).includes(ex.id);
-            return (
-              <button
-                key={ex.id}
-                type="button"
-                onClick={() => toggleExercise(activePlan, selectedWeek - 1, ex.id)}
-                className="w-full flex items-center gap-3 py-2.5 border-t border-white/5 text-start cursor-pointer"
-              >
-                <span
-                  className={`w-5 h-5 shrink-0 rounded-md border inline-flex items-center justify-center ${
-                    done ? 'bg-red-600 border-red-600' : 'border-white/25'
-                  }`}
-                >
-                  {done && <Check className="w-3.5 h-3.5 text-black" />}
-                </span>
-                <span className={`flex-1 min-w-0 truncate text-sm ${done ? 'text-neutral-400 line-through' : 'text-white'}`}>
-                  {ex.name}
-                </span>
-                <span className="text-[11px] font-mono text-neutral-400 tabular-nums shrink-0" dir="ltr">
-                  {ex.sets && ex.reps ? `${ex.sets}×${ex.reps}` : ''}
-                </span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => setActiveTab('workouts')}
-            className="mt-2 w-full text-center text-[11px] font-semibold text-neutral-400 hover:text-white py-1.5 cursor-pointer"
-          >
-            {t('dash.seeAll')}
-          </button>
-        </div>
-      ) : theme === 'scoreboard' && activePlan ? (
-        /* Scoreboard runs the day as a ruled band: the black header names the day
-           and the sheet, the rows carry the sets, and the orange bar is the one
-           primary action. The rows are the same toggle the sheet uses, so the
-           dashboard still ticks exercises here. */
-        <div className="sb-day">
-          <div className="sb-day-head">
-            <span className="sb-day-title">
-              {t('dash.day')} <bdi dir="ltr">{selectedWeek}</bdi>
-              <span aria-hidden className="sb-day-dash">—</span>
-              {activePlan.title}
-            </span>
-            <span className="sb-day-chip">
-              <bdi dir="ltr">{(activePlan.exercises || []).length}</bdi> {t('dash.exShort')}
-            </span>
-          </div>
-          <ul className="sb-day-list">
-            {(activePlan.exercises || []).slice(0, 4).map((ex) => {
-              const done = (activePlan.progress?.[weekKey(selectedWeek - 1)] || []).includes(ex.id);
+          <ul className="rd-list">
+            {dayScoped.slice(0, 6).map((ex) => {
+              const done = weekDoneIds.includes(ex.id);
               return (
                 <li key={ex.id}>
                   <button
                     type="button"
                     onClick={() => toggleExercise(activePlan, selectedWeek - 1, ex.id)}
                     aria-pressed={done}
-                    className={`sb-day-row${done ? ' is-done' : ''}`}
+                    className="rd-row"
                   >
-                    <span aria-hidden className="sb-day-check">{done ? '\u2713' : ''}</span>
-                    <span className="sb-day-name">{ex.name}</span>
-                    <span className="sb-day-sets" dir="ltr">
-                      {ex.sets && ex.reps ? `${ex.sets}×${ex.reps}` : ''}
+                    <span className={`rd-check${done ? ' is-done' : ''}`} aria-hidden>
+                      {done && <Check className="w-4 h-4" />}
                     </span>
+                    <span className={`rd-name${done ? ' is-done' : ''}`}>{ex.name}</span>
+                    {ex.sets && ex.reps && (
+                      <span className="rd-tag" dir="ltr">{`${ex.sets}×${ex.reps}`}</span>
+                    )}
                   </button>
                 </li>
               );
             })}
           </ul>
-          {(activePlan.exercises || []).length > 4 && (
-            <button type="button" onClick={() => setActiveTab('workouts')} className="sb-day-more">
+          {dayScoped.length > 6 && (
+            <button type="button" className="rd-link" onClick={() => setActiveTab('workouts')}>
               {t('dash.seeAll')}
-              <span aria-hidden className="leading-none">{rtl ? '\u2190' : '\u2192'}</span>
+              <span aria-hidden>{rtl ? '\u2190' : '\u2192'}</span>
             </button>
           )}
-          <button type="button" onClick={() => setActiveTab('workouts')} className="sb-start">
-            {t('dash.startToday')}
-          </button>
         </div>
-      ) : (
-        renderDashboardWorkouts()
       )}
 
       {theme === 'scoreboard' && activePlan && (() => {
@@ -7613,7 +7394,8 @@ export const GymApp: React.FC<GymAppProps> = ({
         );
       })()}
     </div>
-  );
+    );
+  };
 
   const renderBodyWeight = () => {
     const toDisplayWeight = (w: number, u: WeightUnit): number => {

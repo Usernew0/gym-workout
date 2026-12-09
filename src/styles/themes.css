@@ -1690,7 +1690,7 @@
   background: #1C1917; color: #dfe7d5; font-size: 16px; line-height: 1;
 }
 [data-theme='volt'] .th-water-key-lime { background: #D98A4B; border-color: #D98A4B; color: #12100E; font-weight: 800; }
-[data-theme='volt'] .th-water-compact-count .gym-num { font-size: 20px; font-weight: 800; color: #eaffb0; }
+[data-theme='volt'] .th-water-compact-count .gym-num { font-size: 20px; font-weight: 800; color: #F3EFE9; }
 
 [data-theme='scoreboard'] .th-water-cell {
   width: 34px; height: 34px; border: 2px solid #111111; background: #ffffff;
@@ -2299,4 +2299,120 @@
   background-color: #1C1917 !important;
   color: #F3EFE9 !important;
   border-color: #2A2622 !important;
+}
+
+/* ===================================================== redesign v2 tokens ====
+   The brief's semantic layer. Every surface, line, text tone and accent in the
+   new UI reads from these, and the theme picker overrides them per theme. The
+   --color-* tokens above stay as they are: they carry the five shipped themes,
+   and nothing here changes a colour that already renders. */
+:root,
+[data-theme='current'] {
+  --bg: #0a0a0a;
+  --card: #141414;
+  --line: #262626;
+  --tx: #f5f5f5;
+  --mu: #a3a3a3;
+  --ac: #e11d2e;
+  --on: #ffffff;
+  --ok: #2fbf8a;
+  --water: #38bdf8;
+  --axt: color-mix(in srgb, var(--ac) 65%, var(--tx));
+  --r-card: 20px;
+  --r-hero: 24px;
+  --r-input: 12px;
+  --r-pill: 999px;
+  --sp-card: 22px;
+  --sp-hero: 34px;
+  --gap: 16px;
+  --maxw: 1120px;
+}
+
+[data-theme='volt'] {
+  --bg: #12100e;
+  --card: #1c1917;
+  --line: #2a2622;
+  --tx: #f3efe9;
+  --mu: #a29a90;
+  --ac: #d98a4b;
+  --on: #12100e;
+  --ok: #6e8b74;
+  --water: #38bdf8;
+  --axt: color-mix(in srgb, var(--ac) 65%, var(--tx));
+  --r-card: 14px;
+  --r-hero: 18px;
+}
+
+[data-theme='calm'] {
+  --bg: #eaf0fa;
+  --card: #ffffff;
+  --line: #dbe3f0;
+  --tx: #1b2340;
+  --mu: #5b6478;
+  --ac: #5b4be8;
+  --on: #ffffff;
+  --ok: #0f766e;
+  --water: #0369a1;
+  --axt: color-mix(in srgb, var(--ac) 65%, var(--tx));
+  --r-card: 22px;
+  --r-hero: 26px;
+}
+
+/* Scoreboard and Poster are full-art themes: their palette is ink on paper with
+   one accent, so the accent is a single token here, not the whole system. */
+[data-theme='scoreboard'] {
+  --bg: #ffffff;
+  --card: #ffffff;
+  --line: #111111;
+  --tx: #111111;
+  --mu: #4f4f4f;
+  --ac: #ff3d00;
+  --on: #111111;
+  --ok: #0f6b46;
+  --water: #111111;
+  --axt: color-mix(in srgb, var(--ac) 65%, var(--tx));
+  --r-card: 0px;
+  --r-hero: 0px;
+  --r-input: 0px;
+}
+
+[data-theme='poster'] {
+  --bg: #f7f7f4;
+  --card: #ffffff;
+  --line: #111111;
+  --tx: #111111;
+  --mu: #4f4f4f;
+  --ac: #ff2e7e;
+  --on: #111111;
+  --ok: #0f6b46;
+  --water: #1b2be0;
+  --axt: color-mix(in srgb, var(--ac) 65%, var(--tx));
+  --r-card: 0px;
+  --r-hero: 0px;
+  --r-input: 0px;
+}
+
+/* The light variant. The two dark themes flip their surfaces and text; the three
+   paper themes are already light and only need the flag. */
+:is([data-theme='current'], [data-theme='volt'])[data-mode='light'] {
+  --bg: #f6f6f4;
+  --card: #ffffff;
+  --line: #e3e3e0;
+  --tx: #111111;
+  --mu: #5c5c5c;
+  --on: #ffffff;
+  --ok: #147a58;
+  --water: #0369a1;
+}
+
+/* The done check on an exercise row is a state a lifter scans mid-set, so it is
+   the primary text colour, not a muted tone. The strikethrough stays. */
+[data-theme='volt'] .gym-done-box.gym-done-box {
+  background-color: #F3EFE9 !important;
+  background-image: none !important;
+  border-color: #F3EFE9 !important;
+}
+
+[data-theme='volt'] .gym-done-box svg {
+  color: #12100E !important;
 }
