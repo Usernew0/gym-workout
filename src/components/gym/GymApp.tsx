@@ -5163,28 +5163,25 @@ export const GymApp: React.FC<GymAppProps> = ({
           </div>
         )}
 
-        {/* WEEK SELECTOR & DAY FILTER */}
-        <div className="space-y-2.5">
+        {/* Week and day chips: a completed week takes the green outline with a
+            check, the current week and the chosen day take the accent fill. */}
+        <div className="space-y-3">
           {weeks > 1 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={`text-xs font-bold mr-1 ${rtl ? '' : 'uppercase tracking-wider'} text-neutral-500`}>{t('sheet.weekLabel')}</span>
+            <div className="rd-chips">
+              <span className="rd-chips-label">{t('sheet.weekLabel')}</span>
               {Array.from({ length: weeks }, (_, i) => i + 1).map((w) => {
                 const wkDone = (plan.progress?.[weekKey(w - 1)] || []).length;
                 const complete = plan.exercises.length > 0 && wkDone === plan.exercises.length;
                 return (
                   <button
                     key={w}
+                    type="button"
                     onClick={() => setSelectedWeek(w)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all inline-flex items-center gap-1.5 cursor-pointer ${
-                      selectedWeek === w
-                        ? 'bg-red-600 text-white border-red-400'
-                        : complete
-                        ? 'bg-emerald-600/20 text-emerald-100 border-emerald-400/50 hover:border-emerald-300/70'
-                        : 'bg-neutral-900 text-neutral-300 border-white/10 hover:border-red-500/40'
-                    }`}
+                    aria-pressed={selectedWeek === w}
+                    className={`rd-chip${selectedWeek === w ? ' is-on' : complete ? ' is-ok' : ''}`}
                   >
                     {t('sheet.weekN')} <bdi dir="ltr">{w}</bdi>
-                    {complete && <CheckCircle2 className="w-3.5 h-3.5" />}
+                    {complete && <Check className="w-3.5 h-3.5" />}
                   </button>
                 );
               })}
@@ -5192,34 +5189,27 @@ export const GymApp: React.FC<GymAppProps> = ({
           )}
 
           {activePlanDays.length > 1 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={`text-xs font-bold mr-1 ${rtl ? '' : 'uppercase tracking-wider'} text-amber-400`}>{t('sheet.dayLabel')}</span>
+            <div className="rd-chips">
+              <span className="rd-chips-label">{t('sheet.dayLabel')}</span>
               <button
                 type="button"
                 onClick={() => setSelectedDayFilter('ALL')}
-                className={`px-3 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                  selectedDayFilter === 'ALL'
-                    ? 'bg-amber-500/25 text-amber-200 border-amber-400/60'
-                    : 'bg-neutral-900 text-neutral-400 border-white/10 hover:text-white'
-                }`}
+                aria-pressed={selectedDayFilter === 'ALL'}
+                className={`rd-chip${selectedDayFilter === 'ALL' ? ' is-on' : ''}`}
               >
                 {t('sheet.allDays')} (<bdi dir="ltr">{plan.exercises.length}</bdi>)
               </button>
               {activePlanDays.map(dayName => {
                 const count = plan.exercises.filter(e => e.day?.trim() === dayName).length;
-                const active = selectedDayFilter === dayName;
                 return (
                   <button
                     key={dayName}
                     type="button"
                     onClick={() => setSelectedDayFilter(dayName)}
-                    className={`px-3 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                      active
-                        ? 'bg-amber-500/25 text-amber-200 border-amber-400/60'
-                        : 'bg-neutral-900 text-neutral-400 border-white/10 hover:text-white'
-                    }`}
+                    aria-pressed={selectedDayFilter === dayName}
+                    className={`rd-chip${selectedDayFilter === dayName ? ' is-on' : ''}`}
                   >
-                    {dayName} ({count})
+                    {dayName} (<bdi dir="ltr">{count}</bdi>)
                   </button>
                 );
               })}
@@ -5227,15 +5217,15 @@ export const GymApp: React.FC<GymAppProps> = ({
           )}
         </div>
 
-        {/* Week progress bar */}
+        {/* Week progress */}
         <div>
-          <div className="flex items-center justify-between text-xs text-neutral-400 mb-1">
-            <span>Week {selectedWeek} — {weekDone}/{plan.exercises.length} done</span>
-            <span className="text-red-300 font-bold">{weekPct}%</span>
+          <div className="rd-line-meta">
+            <span>
+              {t('sheet.weekN')} <bdi dir="ltr">{selectedWeek}</bdi> · <bdi dir="ltr">{weekDone}/{plan.exercises.length}</bdi> {t('dash.done')}
+            </span>
+            <span className="rd-fig" dir="ltr">{weekPct}%</span>
           </div>
-          <div className="h-2 rounded-full bg-neutral-800 overflow-hidden">
-            <div className="h-full bg-red-500" style={{ width: `${weekPct}%` }} />
-          </div>
+          <div className="rd-prog"><i style={{ width: `${weekPct}%` }} /></div>
         </div>
 
         {/* WARM-UP SECTION (TOP OF WORKOUT PLAN — SEPARATE WARM-UP SETS) */}
@@ -6035,7 +6025,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               : checked
               ? isSuperset
                 ? 'border-fuchsia-400/60 border-l-4 border-l-fuchsia-400 bg-fuchsia-950/35'
-                : 'border-red-500/40 bg-red-950/20'
+                : 'border-white/10 bg-neutral-900/70'
               : isSuperset
               ? 'border-fuchsia-500/60 border-l-4 border-l-fuchsia-400 bg-gradient-to-br from-fuchsia-950/35 via-purple-950/20 to-neutral-900/90 shadow-lg shadow-fuchsia-950/20'
               : 'border-white/10 bg-neutral-900/70';
@@ -6074,7 +6064,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                       )}
                     </button>
 
-                    <div className="min-w-0 flex-1 space-y-3">
+                    <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="inline-flex min-w-0 items-center gap-1.5">
                           <span className="text-xs font-mono text-neutral-500 shrink-0">#{idx + 1}</span>
@@ -6082,31 +6072,26 @@ export const GymApp: React.FC<GymAppProps> = ({
                             {ex.name}
                           </span>
                         </span>
+                        <span aria-hidden className="basis-full h-0 sm:hidden" />
                         {isSuperset && (
                           <span className="text-xs font-bold uppercase tracking-wider text-fuchsia-200 bg-fuchsia-500/25 border border-fuchsia-400/50 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
                             <Zap className="w-3 h-3 text-fuchsia-300" />
                             {t('sheet.superset')}{ex.supersetGroup && ex.supersetGroup.toUpperCase() !== 'SUPERSET' ? ` · ${ex.supersetGroup}` : ''}
                           </span>
                         )}
-                        {ex.day && (
-                          <span className="text-xs font-semibold text-amber-200 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full">
-                            {ex.day}
-                          </span>
+                        {ex.day && selectedDayFilter === 'ALL' && (
+                          <span className="rd-tag">{ex.day}</span>
                         )}
                         {(setsDisplay || repsDisplay) && (
-                          <span className="text-xs text-neutral-200 font-mono bg-white/5 border border-white/10 px-2 py-0.5 rounded-md">
-                            {t('sheet.target')}: {[setsDisplay && <span key="s"><bdi dir="ltr">{setsDisplay}</bdi> {t('sheet.setsWord')}</span>, repsDisplay && <span key="r"><bdi dir="ltr">{repsDisplay}</bdi> {t('sheet.repsWord')}</span>].filter(Boolean).map((node, i) => <span key={i}>{i > 0 ? ' × ' : ''}{node}</span>)}
+                          <span className="rd-tag" dir="ltr">
+                            {[setsDisplay, repsDisplay].filter(Boolean).join('\u00d7')}
                           </span>
                         )}
                         {showRpe && ex.targetRpe && (
-                          <span className="text-xs text-amber-200 font-mono font-semibold bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-md">
-                            {t('sheet.targetRpe')}: <bdi dir="ltr">{ex.targetRpe}</bdi>
-                          </span>
+                          <span className="rd-tag">RPE <bdi dir="ltr">{ex.targetRpe}</bdi></span>
                         )}
                         {ex.targetRir?.trim() && (
-                          <span className="text-xs text-sky-200 font-mono font-semibold bg-sky-500/15 border border-sky-500/30 px-2 py-0.5 rounded-md">
-                            {t('sheet.targetRir')}: <bdi dir="ltr">{ex.targetRir}</bdi>
-                          </span>
+                          <span className="rd-tag">RIR <bdi dir="ltr">{ex.targetRir}</bdi></span>
                         )}
                         {videoInfo && (
                           <button
@@ -6124,7 +6109,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                             className="text-xs font-semibold text-neutral-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2 py-0.5 inline-flex items-center gap-1 cursor-pointer"
                             title={t('ex.freeEdit')}
                           >
-                            <Pencil className="w-3 h-3" /> {isEditingThis ? 'Close' : 'Edit'}
+                            <Pencil className="w-3 h-3" /> <span className="hidden sm:inline">{isEditingThis ? 'Close' : 'Edit'}</span>
                           </button>
                         )}
                         {setSaveState === 'dirty' && (

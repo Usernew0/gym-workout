@@ -695,3 +695,43 @@
 [dir="rtl"] .rd-tab {
   letter-spacing: 0;
 }
+
+/* Chips with an inline label (Week / Day) and the completed state. */
+.rd-chips-label {
+  display: inline-flex;
+  align-items: center;
+  font-family: "Inter", "Cairo", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--mu);
+  margin-inline-end: 4px;
+}
+
+[dir="rtl"] .rd-chips-label {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.rd-chip.is-ok {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+}
+
+.rd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rd-line-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+  font-family: "Inter", "Cairo", sans-serif;
+  font-size: 13px;
+  color: var(--mu);
+}
