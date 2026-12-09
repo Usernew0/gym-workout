@@ -1226,7 +1226,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
       <div className="rounded-2xl border border-white/10 bg-neutral-900/60 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1 min-w-0">
           <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-200 flex items-center gap-1.5">
-            <FileSpreadsheet className="w-3.5 h-3.5 text-red-400 shrink-0" />
+            <FileSpreadsheet className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
             Standard Sheet Column Layout
           </div>
           <p className="text-[11px] text-neutral-400 leading-relaxed">
@@ -1247,7 +1247,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
           onClick={() => downloadStandardWorkoutTemplateExcel(weightUnit)}
           className="h-9 px-3.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold text-white inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
         >
-          <Download className="w-3.5 h-3.5 text-red-400" />
+          <Download className="w-3.5 h-3.5 text-neutral-400" />
           Download Standard Template (.xlsx)
         </button>
       </div>
@@ -1261,7 +1261,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
           const f = e.dataTransfer.files?.[0];
           if (f) handleFile(f);
         }}
-        className="gym-card cursor-pointer rounded-2xl border-2 border-dashed border-red-500/30 hover:border-red-500/70 bg-neutral-900/60 hover:bg-neutral-900 transition-all p-6 flex flex-col items-center justify-center text-center gap-2"
+        className="gym-card cursor-pointer rounded-2xl border border-dashed border-white/15 hover:border-white/30 bg-neutral-900/50 hover:bg-neutral-900/80 transition-all p-6 flex flex-col items-center justify-center text-center gap-2"
       >
         <input
           ref={inputRef}
@@ -1276,11 +1276,11 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
         {isParsing ? (
           <Loader2 className="w-7 h-7 text-red-500 animate-spin" />
         ) : (
-          <div className="p-3 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400">
+          <div className="p-3 rounded-2xl bg-white/5 border border-white/10 text-neutral-400">
             <Upload className="w-6 h-6" />
           </div>
         )}
-        <p className="text-sm font-semibold text-white">
+        <p className="text-[13px] font-semibold text-white">
           {isParsing ? 'Scanning all sheets, day headers & video URLs...' : 'Click or drop a workout sheet here'}
         </p>
         <p className="text-[11px] text-neutral-500 font-mono">Multi-sheet Excel (.xlsx/.xls) · CSV · PDF</p>
@@ -1438,8 +1438,8 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
               onClick={() => setActiveWorkoutIdx(idx)}
               className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
                 activeSheetIndex === idx
-                  ? 'bg-red-600 text-white border-red-400'
-                  : 'bg-neutral-950 text-neutral-300 border-white/10 hover:border-red-500/40'
+                  ? 'bg-white/12 text-white border-white/25'
+                  : 'bg-neutral-950 text-neutral-300 border-white/12 hover:border-white/25'
               }`}
             >
               {sheet.customTitle || sheet.name} ({sheet.exercises.length})
@@ -1616,8 +1616,8 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                 onClick={() => setWeightUnit(u)}
                 className={`px-3.5 py-1 rounded-lg text-xs font-bold uppercase transition-all cursor-pointer ${
                   weightUnit === u
-                    ? 'bg-red-600 text-white shadow'
-                    : 'text-neutral-400 hover:text-white'
+                    ? 'bg-white/12 text-white'
+                    : 'text-neutral-500 hover:text-white'
                 }`}
               >
                 {u}
@@ -1650,13 +1650,13 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
 
       {/* Save Destination: Auto-Match / Update Current Workout / Create New (preserving saved logs & history) */}
       {candidateExistingPlans.length > 0 && (
-        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/15 p-3.5 space-y-2.5">
+        <div className="rounded-2xl border border-white/10 bg-neutral-900/70 p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] uppercase tracking-wider text-emerald-300 font-bold">
+            <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-bold">
               Upload Mode — Auto-Update Current Workout or Create New
             </span>
             {autoMatchReason && selectedExistingPlan && (
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
+              <span className="text-[10px] px-2 py-0.5 rounded bg-white/5 text-neutral-300 border border-white/10">
                 {autoMatchReason}
               </span>
             )}
@@ -1669,8 +1669,8 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
               data-selected={uploadTargetMode === 'smart' ? 'true' : undefined}
               className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors ${
                 uploadTargetMode === 'smart'
-                  ? 'bg-emerald-600/85 text-white border-emerald-400'
-                  : 'bg-neutral-950 text-neutral-300 border-white/10 hover:border-emerald-500/40'
+                  ? 'bg-[var(--ac)] text-[var(--on)] border-transparent'
+                  : 'bg-neutral-950 text-neutral-300 border-white/12 hover:border-white/25'
               }`}
             >
               Auto-Match Uploaded Sheet
@@ -1687,8 +1687,8 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                 }
                 className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors truncate max-w-full ${
                   uploadTargetMode === 'update_current' || (selectedExistingPlan?.id === currentWorkoutPlan.id && uploadTargetMode !== 'create_new')
-                    ? 'bg-emerald-600/85 text-white border-emerald-400'
-                    : 'bg-neutral-950 text-neutral-300 border-white/10 hover:border-emerald-500/40'
+                    ? 'bg-[var(--ac)] text-[var(--on)] border-transparent'
+                    : 'bg-neutral-950 text-neutral-300 border-white/12 hover:border-white/25'
                 }`}
               >
                 Update Current: {currentWorkoutPlan.title}
@@ -1719,7 +1719,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                 selectTargetPlanToUpdate(val, 'Selected existing workout plan');
               }
             }}
-            className="w-full bg-neutral-950 border border-emerald-500/30 focus:border-emerald-400 rounded-xl px-3 py-2 text-xs font-semibold text-white outline-none"
+            className="w-full bg-neutral-950 border border-white/12 focus:border-white/30 rounded-xl px-3 py-2 text-xs font-semibold text-white outline-none"
           >
             <option value="">{t('sheet.createNew')}</option>
             {candidateExistingPlans.map((p) => (
