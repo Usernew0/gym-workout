@@ -38,6 +38,31 @@ const emptyBox = (text: string, hint: string) => (
  * top-set weight trend of a single exercise. Reads only what is already logged
  * (plan.exerciseLogs / plan.progress), so it works offline and adds no reads.
  */
+/**
+ * Total logged volume and logged set count for a plan, summed in kg the same way
+ * this screen does it. Exported so another screen can quote the same numbers
+ * instead of growing a second implementation that drifts.
+ */
+export function planLoggedTotals(plan: WorkoutPlan): { volumeKg: number; sets: number } {
+  const weeks = Math.max(1, plan.weeks || 1);
+  const displayUnit: WeightUnit = plan.defaultWeightUnit || 'kg';
+  let volumeKg = 0;
+  let sets = 0;
+  for (let i = 0; i < weeks; i += 1) {
+    const logs = plan.exerciseLogs?.[weekKey(i)] || {};
+    Object.values(logs).forEach((entry) => {
+      (entry?.setEntries || []).forEach((s) => {
+        const weight = num(s.weight);
+        const reps = num(s.reps);
+        if (weight <= 0 || reps <= 0) return;
+        volumeKg += toKg(weight, s.unit || displayUnit) * reps;
+        sets += 1;
+      });
+    });
+  }
+  return { volumeKg, sets };
+}
+
 export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
   const { t, rtl } = useLang();
   const weeks = Math.max(1, plan.weeks || 1);

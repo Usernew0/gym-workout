@@ -108,6 +108,7 @@ export const strings: Record<string, Entry> = {
   'dash.planProgress': { en: 'Plan progress', ar: 'تقدّم الخطة' },
   'dash.of': { en: 'of', ar: 'من' },
   'dash.setsDone': { en: 'sets completed', ar: 'مجموعة مكتملة' },
+  'dash.setsLogged': { en: 'Sets logged', ar: 'مجموعات مسجّلة' },
   'dash.exShort': { en: 'exercises', ar: 'تمارين' },
   'dash.wkShort': { en: 'weeks', ar: 'أسابيع' },
   'water.title': { en: 'Water Intake', ar: 'شرب الماء' },

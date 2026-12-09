@@ -1,5 +1,5 @@
 import { apiChangePassword, authFetch } from '../../lib/authClient';
-import ProgressTrends from './ProgressTrends';
+import ProgressTrends, { planLoggedTotals } from './ProgressTrends';
 import { useLang } from '../../lib/lang';
 import { THEME_IDS, THEME_META, useMemberTheme } from '../../lib/theme';
 import { StatGrid, ThemePicker, ThemedNav, TodayBar, WaterCounter, WaterTicks } from './themed';
@@ -6949,6 +6949,33 @@ export const GymApp: React.FC<GymAppProps> = ({
                 <Dumbbell className="h-4 w-4" />
               </span>
             </button>
+            {activePlan && (() => {
+              /* The mockup's three figures: volume and logged sets come from the
+                 same maths the progress screen uses, so the two never disagree. */
+              const logged = planLoggedTotals(activePlan);
+              const volumeUnit = activePlan.defaultWeightUnit || 'kg';
+              const volume = volumeUnit === 'lbs'
+                ? Math.round(logged.volumeKg * 2.2046226218)
+                : Math.round(logged.volumeKg);
+              const figures = [
+                { label: t('trends.volume'), value: volume.toLocaleString(), note: volumeUnit },
+                { label: t('dash.setsLogged'), value: logged.sets.toLocaleString(), note: '' },
+                { label: t('dash.done'), value: `${stats.pct}%`, note: '' },
+              ];
+              return (
+                <div className="mt-3 grid grid-cols-3 gap-2.5">
+                  {figures.map((figure) => (
+                    <div key={figure.label} className="calm-pair rounded-2xl px-3 py-2.5 text-start">
+                      <div className="calm-muted text-[10px] font-semibold">{figure.label}</div>
+                      <div className="gym-num mt-0.5 text-lg font-black leading-none tabular-nums">
+                        <span dir="ltr">{figure.value}</span>
+                      </div>
+                      {figure.note && <div className="calm-muted mt-0.5 text-[9px]">{figure.note}</div>}
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
         ) : theme === 'volt' ? (
           /* Volt reads as a training card: the numbers stand in a ruled column on
