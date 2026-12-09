@@ -85,3 +85,37 @@ Supabase service key, Telegram bot token, and `DB_COPY_KEY` for the copy panel.
   privileged key.
 - `window.confirm` is blocked for synthetic clicks in this panel; use the in-panel
   two-step confirmations.
+
+## Themes
+
+Members pick one of five looks in Profile; the admin panel sets the default for
+new members. The default is `volt`.
+
+| Theme | Look |
+| --- | --- |
+| `current` | The original console look, kept as the structural baseline |
+| `volt` | Near-black grey, lime accent, Kufi headings, condensed numbers, colour strip on each card |
+| `calm` | Light blue-grey gradient, translucent cards, indigo and mint, pill buttons, floating nav |
+| `scoreboard` | White paper, 2px ink rules, hard offset shadows, no radius, one orange accent |
+| `poster` | Full-bleed flat bands (yellow, blue, pink, ink), no cards, poster-scale numbers |
+
+How it works:
+
+- `src/lib/theme.tsx` decides the active theme and puts `data-theme` on `<html>`.
+  Resolution order: the theme saved on this device for that account
+  (`localStorage`, key `gym_theme_v1:<username>`), then the theme on the member's
+  settings doc (`userTheme_<slug>_<hash>`), then the admin default
+  (`adminSettings.defaultTheme`), then `volt`.
+- `src/styles/themes.css` paints every theme by redefining the Tailwind theme
+  variables (`--color-*`, `--radius-*`, fonts) scoped to `[data-theme='...']`, plus
+  a small set of component rules for what variables cannot express (scoreboard's
+  hard shadows, calm's floating nav, poster's bands). Markup is not duplicated per
+  theme; `current` defines no colours, so it cannot drift from the original.
+- Fonts are self-hosted woff2 in `public/fonts` (Arabic and Latin subsets, OFL
+  licence next to each family), declared in `src/styles/fonts.css`, preloaded for
+  the primary Arabic family. No Google Fonts request at runtime.
+- `data-primary="true"` marks the one primary action on a screen. Scoreboard paints
+  only that control and the live number in orange; poster keeps one accent per band.
+- `scripts/theme-preview/` is a dev-only screenshot harness: it mounts the member
+  screens against stub services so a theme can be shot in Arabic and English at
+  phone and desktop widths without a backend.

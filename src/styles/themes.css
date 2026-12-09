@@ -576,12 +576,21 @@
    control is ink on paper. */
 [data-theme='scoreboard'] :is(.bg-red-600, .bg-red-500):not([data-primary='true']),
 [data-theme='scoreboard'] [class*='from-red-600']:not([data-primary='true']),
-[data-theme='scoreboard'] [class*='from-red-500']:not([data-primary='true']) {
+[data-theme='scoreboard'] [class*='from-red-500']:not([data-primary='true']),
+[data-theme='scoreboard'] [class*='bg-red-600']:not([data-primary='true']),
+[data-theme='scoreboard'] [class*='bg-red-500']:not([data-primary='true']) {
   background-color: #ffffff;
   background-image: none;
   color: #111111;
   border: 2px solid #111111;
   box-shadow: none;
+}
+
+/* The tinted controls keep their own red label classes; a paper control needs
+   an ink label. */
+[data-theme='scoreboard'] [class*='bg-red-600']:not([data-primary='true']) :is(span, div, svg, bdi),
+[data-theme='scoreboard'] [class*='bg-red-500']:not([data-primary='true']) :is(span, div, svg, bdi) {
+  color: #111111;
 }
 
 [data-theme='scoreboard'] :is(.bg-red-600, .bg-red-500)[data-primary='true'] {
@@ -858,7 +867,9 @@
 /* One accent per band: a filled control on a band is paper with an ink rule. */
 [data-theme='poster'] :is(.bg-red-600, .bg-red-500),
 [data-theme='poster'] [class*='from-red-600'],
-[data-theme='poster'] [class*='from-red-500'] {
+[data-theme='poster'] [class*='from-red-500'],
+[data-theme='poster'] [class*='bg-red-600'],
+[data-theme='poster'] [class*='bg-red-500'] {
   background-color: #ffffff;
   background-image: none;
   color: #111111;
@@ -866,7 +877,7 @@
 }
 
 /* A control turned to paper keeps its label readable. */
-[data-theme='poster'] :is(.bg-red-600, .bg-red-500, [class*='from-red-600'], [class*='from-red-500']) :is(span, div, svg, bdi) {
+[data-theme='poster'] :is(.bg-red-600, .bg-red-500, [class*='from-red-600'], [class*='from-red-500'], [class*='bg-red-600'], [class*='bg-red-500']) :is(span, div, svg, bdi) {
   color: #111111;
 }
 
@@ -924,4 +935,27 @@
 
 [data-theme='poster'] .gym-tick[data-on='true'] {
   --tick-on: #ff2e7e;
+}
+
+/* ------------------------------------------------- calm soft controls ------
+   A 25% accent fill with a pale accent label reads as a disabled button on
+   the light card. Tint the surface, darken the label. */
+[data-theme='calm'] :is([class*='bg-red-600\/25'], [class*='bg-red-500\/25'], [class*='bg-red-600\/20'], [class*='bg-red-500\/20'], [class*='bg-red-600\/30']) {
+  background-color: #e4e1fd;
+  background-image: none;
+  color: #4a3cd6;
+  border-color: #c9c2fb;
+}
+
+[data-theme='calm'] :is([class*='bg-red-600\/25'], [class*='bg-red-500\/25'], [class*='bg-red-600\/20'], [class*='bg-red-500\/20'], [class*='bg-red-600\/30']) :is(span, div, svg, bdi) {
+  color: #4a3cd6;
+}
+
+/* An amber chip carried a pale amber label on a pale amber surface. */
+[data-theme='calm'] :is([class*='bg-amber-500\/'], [class*='bg-amber-400\/'], [class*='bg-amber-300\/']) {
+  color: #8a5a10;
+}
+
+[data-theme='calm'] :is([class*='bg-amber-500\/'], [class*='bg-amber-400\/'], [class*='bg-amber-300\/']) :is(span, div, svg, bdi) {
+  color: #8a5a10;
 }
