@@ -87,7 +87,8 @@ for (const shot of spec) {
       document.body.scrollHeight,
       (document.querySelector('main') || {}).scrollHeight || 0,
     )));
-    await page.setViewport({ width: shot.w, height: Math.min(h, 6000), deviceScaleFactor: 2 });
+    const hh = Number.isFinite(h) && h > 200 ? Math.min(h, 6000) : 1600;
+    await page.setViewport({ width: shot.w, height: hh, deviceScaleFactor: 2 });
     await new Promise((r) => setTimeout(r, 350));
   }
   const file = `/tmp/shots/${shot.name}.png`;

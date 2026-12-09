@@ -88,7 +88,9 @@ function contrastScan() {
       const cs = getComputedStyle(node);
       const bg = parse(cs.backgroundColor);
       const hasImage = cs.backgroundImage && cs.backgroundImage !== 'none';
-      if (hasImage) return { color: null, image: true, node };
+      // A gradient over an opaque base still tells us the painted colour; only
+      // an image with a transparent base is unmeasurable.
+      if (hasImage && (!bg || bg.a < 0.98)) return { color: null, image: true, node };
       if (bg && bg.a > 0.02) {
         stack.push(bg);
         if (bg.a >= 0.98) break;
@@ -157,7 +159,7 @@ for (const lang of LANGS) {
         const b = [...document.querySelectorAll('button')].find((x) => labels.includes((x.textContent || '').trim()));
         if (b) b.click();
       }, TABS[screen.tab]);
-      await new Promise((r) => setTimeout(r, 600));
+      await new Promise((r) => setTimeout(r, 1400));
     }
     if (screen.expandRow) {
       await page.evaluate((needle) => {
@@ -175,7 +177,18 @@ for (const lang of LANGS) {
     }
     for (const theme of THEMES) {
       await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
-      await new Promise((r) => setTimeout(r, 220));
+      // scroll the whole screen so lazily mounted panels exist before the scan
+      await page.evaluate(async () => {
+        const m = document.querySelector('main');
+        if (!m) return;
+        const step = Math.max(200, Math.floor(m.clientHeight * 0.8));
+        for (let y = 0; y < m.scrollHeight; y += step) {
+          m.scrollTo({ top: y, behavior: 'instant' });
+          await new Promise((r) => setTimeout(r, 60));
+        }
+        m.scrollTo({ top: 0, behavior: 'instant' });
+      });
+      await new Promise((r) => setTimeout(r, 400));
       const fails = await page.evaluate(contrastScan);
       results.push({ lang, screen: screen.name, theme, fails });
       console.log(`${lang} ${screen.name.padEnd(9)} ${theme.padEnd(10)} contrast failures: ${fails.length}`);
