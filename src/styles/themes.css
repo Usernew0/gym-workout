@@ -262,6 +262,11 @@
   box-shadow: 0 12px 26px -22px rgba(27, 35, 64, 0.55);
 }
 
+[data-theme='calm'] .calm-done {
+  background-color: #d7f2e4;
+  color: #0f6b4a;
+}
+
 [data-theme='calm'] .calm-muted {
   color: #5a6480;
 }

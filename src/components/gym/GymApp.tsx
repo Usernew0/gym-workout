@@ -6976,6 +6976,40 @@ export const GymApp: React.FC<GymAppProps> = ({
                 </div>
               );
             })()}
+            {(() => {
+              /* Last session comes from the newest log timestamp the plan carries,
+                 and the coach note is the plan's own instructions tab. Both are
+                 only rendered when the plan actually has them. */
+              let lastAt = 0;
+              Object.values(activePlan?.exerciseLogs || {}).forEach((byExercise) => {
+                Object.values(byExercise || {}).forEach((entry) => {
+                  const ts = entry?.updatedAt ? new Date(entry.updatedAt).getTime() : 0;
+                  if (ts > lastAt) lastAt = ts;
+                });
+              });
+              const note = (activePlan?.instructions || '').trim();
+              if (!lastAt && !note) return null;
+              return (
+                <>
+                  {lastAt > 0 && (
+                    <div className="calm-pair mt-3 flex items-center justify-between gap-3 rounded-2xl px-4 py-3">
+                      <span className="calm-done shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold">{t('dash.completed')}</span>
+                      <span className="flex min-w-0 flex-1 items-center justify-start gap-1.5">
+                        <span className="text-sm font-bold">{t('dash.lastSession')}</span>
+                        <span aria-hidden className="calm-muted text-[11px]">·</span>
+                        <span className="calm-muted text-[11px]"><bdi dir="ltr">{new Date(lastAt).toLocaleDateString()}</bdi></span>
+                      </span>
+                    </div>
+                  )}
+                  {note && (
+                    <div className="calm-pair mt-3 rounded-2xl px-4 py-3 text-start">
+                      <div className="text-sm font-bold">{t('dash.coachNote')}</div>
+                      <p className="calm-muted mt-1 whitespace-pre-line text-[11px] leading-relaxed">{note}</p>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
         ) : theme === 'volt' ? (
           /* Volt reads as a training card: the numbers stand in a ruled column on
