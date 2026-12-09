@@ -71,10 +71,16 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
  * How far a sticky header (edge "top") or a fixed bar (edge "bottom") reaches into
  * the visible region. Elements opt in with `data-kb-occluder="top" | "bottom"`, so
  * the hook never has to guess what is covering the field.
+ *
+ * `data-kb-occluder="bottom-keyboard"` counts only while the keyboard is open, for a
+ * floating control that sits over the content once it has been lifted above the
+ * keyboard but is out of the way when the keyboard is closed.
  */
 function occluderOverlap(edge: 'top' | 'bottom', regionTop: number, regionBottom: number): number {
+  const selectors = [`[data-kb-occluder="${edge}"]`];
+  if (readKeyboardInset() > 0) selectors.push(`[data-kb-occluder="${edge}-keyboard"]`);
   let overlap = 0;
-  document.querySelectorAll<HTMLElement>(`[data-kb-occluder="${edge}"]`).forEach((el) => {
+  document.querySelectorAll<HTMLElement>(selectors.join(', ')).forEach((el) => {
     const style = window.getComputedStyle(el);
     if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return;
     const rect = el.getBoundingClientRect();

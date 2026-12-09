@@ -5655,11 +5655,15 @@ export const GymApp: React.FC<GymAppProps> = ({
         })()}
 
         {/* REST TIMER: FLOATING ICON + DOCK (countdown and stopwatch) */}
+        {/* Floating: rides above the keyboard (--kb-inset) instead of hiding behind it, and the
+            focused field is kept clear of it while the keyboard is open. */}
         <button
           type="button"
           onClick={() => setRestTimerDockOpen(v => !v)}
           aria-expanded={restTimerDockOpen}
           aria-label={restTimerDockOpen ? 'Close the rest timer' : 'Open the rest timer'}
+          data-kb-occluder="bottom-keyboard"
+          style={{ bottom: 'calc(5rem + var(--kb-inset, 0px))' }}
           className={`fixed bottom-20 end-4 z-40 h-12 rounded-full border shadow-xl inline-flex items-center justify-center cursor-pointer transition-colors ${
             stopwatch.running && restTimerMode === 'stopwatch' ? 'w-auto min-w-12 px-2.5' : 'w-12'
           } ${
@@ -5678,7 +5682,10 @@ export const GymApp: React.FC<GymAppProps> = ({
         </button>
 
         {restTimerDockOpen && (
-        <div className="fixed inset-x-3 bottom-36 z-40 max-h-[70vh] overflow-y-auto rounded-2xl border border-amber-500/30 bg-neutral-950/97 backdrop-blur p-3 space-y-2.5 shadow-2xl">
+        <div
+          style={{ bottom: 'calc(9rem + var(--kb-inset, 0px))' }}
+          className="fixed inset-x-3 bottom-36 z-40 max-h-[70vh] overflow-y-auto rounded-2xl border border-amber-500/30 bg-neutral-950/97 backdrop-blur p-3 space-y-2.5 shadow-2xl"
+        >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1">
               <button
@@ -8354,7 +8361,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] sm:bottom-5 right-3 sm:right-5 left-3 sm:left-auto sm:w-96 z-[9990] rounded-2xl border border-emerald-400/50 bg-neutral-950/95 backdrop-blur-xl shadow-2xl shadow-black/75 p-3.5 flex items-start gap-3 animate-motivation-slide"
+          className="kb-lift-banner fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] sm:bottom-5 right-3 sm:right-5 left-3 sm:left-auto sm:w-96 z-[9990] rounded-2xl border border-emerald-400/50 bg-neutral-950/95 backdrop-blur-xl shadow-2xl shadow-black/75 p-3.5 flex items-start gap-3 animate-motivation-slide"
         >
           <div className="p-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 shrink-0">
             <Volume2 className="w-4 h-4" />

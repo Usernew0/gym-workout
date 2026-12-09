@@ -173,6 +173,14 @@ button, a, select { -webkit-tap-highlight-color: transparent; touch-action: mani
   padding-bottom: calc(var(--kb-inset, 0px) + 0px);
 }
 
+/* A phone-only floating banner (the "sets not saved" notice) sits on the same line as
+   the bottom nav, so it rides above the keyboard with it. Desktop keeps sm:bottom-5. */
+@media (max-width: 639px) {
+  .kb-lift-banner {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom) + var(--kb-inset, 0px));
+  }
+}
+
 /* Arabic text never takes Latin letter-spacing or uppercase styling, whatever
    Tailwind class it inherited. Latin-only text keeps both. */
 [lang="ar"] .uppercase,
