@@ -5990,9 +5990,11 @@ export const GymApp: React.FC<GymAppProps> = ({
 
                     <div className="min-w-0 flex-1 space-y-3">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="text-xs font-mono text-neutral-500">#{idx + 1}</span>
-                        <span className={`font-bold text-[15px] ${checked ? 'line-through opacity-75' : ''} ${isSuperset ? 'text-fuchsia-100' : 'text-white'}`}>
-                          {ex.name}
+                        <span className="inline-flex min-w-0 items-center gap-1.5">
+                          <span className="text-xs font-mono text-neutral-500 shrink-0">#{idx + 1}</span>
+                          <span className={`font-bold text-[15px] ${checked ? 'line-through opacity-75' : ''} ${isSuperset ? 'text-fuchsia-100' : 'text-white'}`}>
+                            {ex.name}
+                          </span>
                         </span>
                         {isSuperset && (
                           <span className="text-xs font-bold uppercase tracking-wider text-fuchsia-200 bg-fuchsia-500/25 border border-fuchsia-400/50 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
@@ -7457,7 +7459,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     const is2FAEnabled = !!matchedAccount?.twoFactorEnabled;
 
     return (
-      <div className={`space-y-5 ${theme === 'poster' ? 'gym-band' : ''}`} data-band={theme === 'poster' ? 'pink' : undefined}>
+      <div className={`space-y-5 ${theme === 'poster' ? 'gym-band gym-band-screen' : ''}`} data-band={theme === 'poster' ? 'pink' : undefined}>
         {/* Profile Header Card */}
         <div className="gym-card rounded-2xl border border-red-500/20 bg-gradient-to-r from-red-950/40 via-neutral-900 to-neutral-900 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -8189,7 +8191,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           {activeTab === 'workouts' && renderWorkoutsWorkspace(true, true)}
           {activeTab === 'weight' && renderBodyWeight()}
           {activeTab === 'upload' && (
-            <div className={`space-y-4 ${theme === 'poster' ? 'gym-band' : ''}`} data-band={theme === 'poster' ? 'blue' : undefined}>
+            <div className={`space-y-4 ${theme === 'poster' ? 'gym-band gym-band-screen' : ''}`} data-band={theme === 'poster' ? 'blue' : undefined}>
               <div>
                 <h2 className="text-lg font-black text-white">{t('plan.uploadSheet')}</h2>
                 <p className="text-[13px] text-neutral-400 mt-0.5">

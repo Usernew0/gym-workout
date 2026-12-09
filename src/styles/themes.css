@@ -104,7 +104,7 @@
   --color-neutral-800: #23281b;
   --color-neutral-700: #2e3524;
   --color-neutral-600: #4e5745;
-  --color-neutral-500: #6f7a63;
+  --color-neutral-500: #9dab92;
   --color-neutral-400: #98a38c;
   --color-neutral-300: #bfc8b2;
   --color-neutral-200: #dce2d3;
@@ -264,7 +264,7 @@
   --color-neutral-800: #dce4f2;
   --color-neutral-700: #c9d4e8;
   --color-neutral-600: #7a85a0;
-  --color-neutral-500: #6b7691;
+  --color-neutral-500: #5f6a86;
   --color-neutral-400: #5a6480;
   --color-neutral-300: #3d4663;
   --color-neutral-200: #2b3452;
@@ -279,7 +279,7 @@
   --color-red-950: #efedfe;
   --color-red-900: #e4e1fd;
 
-  --color-sky-600: #12b98c;
+  --color-sky-600: #0a7d5c;
   --color-sky-500: #2dd4a7;
   --color-sky-400: #10a87e;
   --color-sky-300: #0e8f6b;
@@ -287,7 +287,7 @@
   --color-sky-100: #d9faf0;
   --color-sky-950: #e6fbf4;
 
-  --color-emerald-600: #12b98c;
+  --color-emerald-600: #0a7d5c;
   --color-emerald-500: #2dd4a7;
   --color-emerald-400: #10a87e;
   --color-emerald-300: #0e8f6b;
@@ -574,6 +574,7 @@
 
 /* Orange is the live number and the one primary action. Every other filled
    control is ink on paper. */
+[data-theme='scoreboard'] :is(button, a):is([class*='bg-red-'], [class*='bg-sky-'], [class*='bg-emerald-'], [class*='bg-indigo-'], [class*='bg-fuchsia-'], [class*='bg-amber-'], [class*='bg-rose-'], [class*='bg-violet-'], [class*='bg-orange-']):not([data-primary='true']),
 [data-theme='scoreboard'] :is(.bg-red-600, .bg-red-500):not([data-primary='true']),
 [data-theme='scoreboard'] [class*='from-red-600']:not([data-primary='true']),
 [data-theme='scoreboard'] [class*='from-red-500']:not([data-primary='true']),
@@ -588,6 +589,7 @@
 
 /* The tinted controls keep their own red label classes; a paper control needs
    an ink label. */
+[data-theme='scoreboard'] :is(button, a):is([class*='bg-red-'], [class*='bg-sky-'], [class*='bg-emerald-'], [class*='bg-indigo-'], [class*='bg-fuchsia-'], [class*='bg-amber-'], [class*='bg-rose-'], [class*='bg-violet-'], [class*='bg-orange-']):not([data-primary='true']) :is(span, div, svg, bdi),
 [data-theme='scoreboard'] [class*='bg-red-600']:not([data-primary='true']) :is(span, div, svg, bdi),
 [data-theme='scoreboard'] [class*='bg-red-500']:not([data-primary='true']) :is(span, div, svg, bdi) {
   color: #111111;
@@ -756,6 +758,27 @@
   --band-fg: #111111;
 }
 
+/* One text colour per band, inherited by the whole subtree: a control that used
+   to carry its own foreground cannot keep a stale one. Ink surfaces and paper
+   controls re-assert their own colour further down this file. */
+[data-theme='poster'] .gym-band {
+  color: var(--band-fg, #111111);
+}
+
+[data-theme='poster'] .gym-band * {
+  color: inherit;
+}
+
+[data-theme='poster'] .gym-band :is(input, textarea, select) {
+  background-color: #ffffff;
+  color: #111111;
+  border-color: #111111;
+}
+
+[data-theme='poster'] .gym-band ::placeholder {
+  color: rgba(17, 17, 17, 0.55);
+}
+
 /* On the yellow hero band the stat tiles become the mockup's ink strip. */
 [data-theme='poster'] .gym-band[data-band='yellow'] :is(.bg-black\/40, .bg-black\/50, .bg-neutral-900\/70, .bg-neutral-900\/75) {
   background-color: var(--band-ink);
@@ -768,7 +791,7 @@
 }
 
 [data-theme='poster'] .gym-band[data-band='yellow'] :is(.bg-black\/40, .bg-black\/50, .bg-neutral-900\/70, .bg-neutral-900\/75) :is(.text-neutral-400, .text-neutral-500) {
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.86);
 }
 
 /* The pink band carries ink text on flat pink, with its surfaces showing through. */
@@ -779,9 +802,10 @@
 
 
 [data-theme='poster'] .gym-band[data-band='blue'] :is(.gym-card, .bg-black\/40, .bg-black\/50, .bg-neutral-900\/40, .bg-neutral-900\/70, .bg-neutral-900\/75, .bg-neutral-950\/70) {
-  background-color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.12);
   background-image: none;
-  color: #111111;
+  border-color: rgba(255, 255, 255, 0.55);
+  color: inherit;
 }
 [data-theme='poster'] .gym-band[data-band='pink'] :is(.gym-card, .bg-black\/40, .bg-black\/50, .bg-neutral-900\/40, .bg-neutral-900\/70, .bg-neutral-900\/75, .bg-neutral-950\/70) {
   background-color: transparent;
@@ -794,7 +818,7 @@
 }
 
 [data-theme='poster'] .gym-band[data-band='pink'] :is(.text-neutral-400, .text-neutral-500) {
-  color: rgba(17, 17, 17, 0.7);
+  color: rgba(17, 17, 17, 0.9);
 }
 
 /* Inside a dark band every muted tone has to lift to stay readable. */
@@ -871,6 +895,7 @@
 }
 
 /* One accent per band: a filled control on a band is paper with an ink rule. */
+[data-theme='poster'] :is(button, a):is([class*='bg-red-'], [class*='bg-sky-'], [class*='bg-emerald-'], [class*='bg-indigo-'], [class*='bg-fuchsia-'], [class*='bg-amber-'], [class*='bg-rose-'], [class*='bg-violet-'], [class*='bg-orange-']),
 [data-theme='poster'] :is(.bg-red-600, .bg-red-500),
 [data-theme='poster'] [class*='from-red-600'],
 [data-theme='poster'] [class*='from-red-500'],
@@ -1260,3 +1285,32 @@
 }
 [data-theme='poster'] .th-water-key-ink { background: #111111; color: #ffffff; }
 [data-theme='poster'] .th-water-poster-count .gym-num { font-size: 30px; font-weight: 800; color: #111111; }
+
+/* Poster: a red/pink label on a white surface is a contrast miss; on the bands
+   the inherited band colour already wins. */
+[data-theme='poster'] :is(.text-red-400, .text-red-300, .text-rose-400, .text-rose-300) {
+  color: #111111;
+}
+
+/* A screen that is itself a band needs its own breathing room: without it the
+   first heading is cut by the band's top edge and a long paragraph runs to the
+   edge. */
+[data-theme='poster'] .gym-band-screen {
+  padding: 14px 14px 18px;
+}
+
+/* Volt: two filled control families sat just under 4.5:1 behind the volt label
+   colour. Darkened here rather than in the palette, so nothing else shifts. */
+[data-theme='volt'] :is(.bg-emerald-500, .bg-emerald-600, .bg-emerald-700, .bg-teal-500, .bg-teal-600, .bg-teal-700) {
+  background-color: #026b47;
+}
+
+[data-theme='volt'] :is(.bg-fuchsia-600, .bg-fuchsia-500) {
+  background-color: #a800bc;
+}
+
+/* Volt: the same fill at 85% alpha (a tinted-class variant) needs the same
+   darkening, or the label lands at 4.24:1. */
+[data-theme='volt'] [class*='bg-emerald-600/'] {
+  background-color: #026b47;
+}
