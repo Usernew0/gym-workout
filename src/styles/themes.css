@@ -2142,3 +2142,18 @@
 :is([data-theme='scoreboard'], [data-theme='calm'], [data-theme='volt'], [data-theme='poster']) .gym-shell form button[type='submit'] :is(span, bdi, svg) {
   color: var(--control-label, inherit) !important;
 }
+
+/* Poster filled every bg-neutral-950 button in a card, which left the upload
+   mode row all ink and hid which mode was chosen. Only a selected, pressed or
+   primary control fills; the rest are paper with the ink rule. Scoped to main so
+   the nav keeps its own treatment. */
+[data-theme='poster'] main :is(button, a)[class*='bg-neutral-950']:not([data-selected='true']):not([data-primary='true']):not([aria-pressed='true']) {
+  background-color: #ffffff !important;
+  background-image: none !important;
+  border: 2px solid #111111 !important;
+  color: #111111 !important;
+}
+
+[data-theme='poster'] main :is(button, a)[class*='bg-neutral-950']:not([data-selected='true']):not([data-primary='true']):not([aria-pressed='true']) :is(span, bdi, svg) {
+  color: #111111 !important;
+}
