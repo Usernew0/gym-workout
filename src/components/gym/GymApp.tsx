@@ -7927,19 +7927,34 @@ export const GymApp: React.FC<GymAppProps> = ({
           {myPlans.map((plan) => {
             const c = planCompletion(plan);
             const weeks = Math.max(1, plan.weeks || 1);
+            const ruled = theme === 'scoreboard';
             return (
-              <div key={plan.id} className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-bold text-white text-[14px]">{plan.title}</span>
-                  <span className="text-red-300 font-black text-sm"><bdi dir="ltr">{c.pct}%</bdi></span>
+              <div key={plan.id} className={ruled ? 'sb-plan' : 'gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4'}>
+                <div className={ruled ? 'sb-plan-head' : 'flex items-center justify-between mb-2'}>
+                  <span className={ruled ? 'sb-plan-title' : 'font-bold text-white text-[14px]'}>{plan.title}</span>
+                  <span className={ruled ? 'gym-num sb-plan-pct' : 'text-red-300 font-black text-sm'}><bdi dir="ltr">{c.pct}%</bdi></span>
                 </div>
-                <div className="h-2 rounded-full bg-neutral-800 overflow-hidden mb-3">
-                  <div className="h-full bg-gradient-to-r from-red-600 to-red-400" style={{ width: `${c.pct}%` }} />
-                </div>
-                <div className="flex flex-wrap gap-2">
+                {!ruled && (
+                  <div className="h-2 rounded-full bg-neutral-800 overflow-hidden mb-3">
+                    <div className="h-full bg-gradient-to-r from-red-600 to-red-400" style={{ width: `${c.pct}%` }} />
+                  </div>
+                )}
+                <div className={ruled ? 'sb-weeks' : 'flex flex-wrap gap-2'}>
                   {Array.from({ length: weeks }, (_, i) => i + 1).map((w) => {
                     const wkDone = (plan.progress?.[weekKey(w - 1)] || []).length;
                     const complete = plan.exercises.length > 0 && wkDone === plan.exercises.length;
+                    if (ruled) {
+                      /* The mockup's week strip: one ruled cell per week, the week
+                         being trained filled in ink, the fraction in mono. */
+                      return (
+                        <span key={w} className={`sb-week-cell${w === selectedWeek ? ' is-current' : ''}`}>
+                          <span className="sb-week-cell-no"><bdi dir="ltr">{w}</bdi></span>
+                          <span className="sb-week-cell-fig">
+                            <bdi dir="ltr">{complete ? '\u2713' : `${wkDone}/${plan.exercises.length}`}</bdi>
+                          </span>
+                        </span>
+                      );
+                    }
                     return (
                       <span
                         key={w}

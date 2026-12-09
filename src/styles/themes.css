@@ -1304,6 +1304,84 @@
 }
 
 /* Week card: the sheet's totals, ruled, closed by the fill bar. */
+/* Progress: the sheet row with the live figure, then the ruled week strip. */
+[data-theme='scoreboard'] .sb-plan {
+  border: 2px solid #111111;
+  background: #ffffff;
+  padding: 12px;
+  box-shadow: 4px 4px 0 #111111;
+}
+
+[data-theme='scoreboard'] .sb-plan-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 2px solid #111111;
+  padding-bottom: 8px;
+}
+
+[data-theme='scoreboard'] .sb-plan-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 18px;
+  font-weight: 800;
+  color: #111111;
+}
+
+[data-theme='scoreboard'] .sb-plan-pct {
+  flex: none;
+  font-size: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #ff3d00;
+}
+
+[data-theme='scoreboard'] .sb-weeks {
+  display: flex;
+  flex-wrap: wrap;
+  border: 2px solid #111111;
+  border-top: 0;
+}
+
+[data-theme='scoreboard'] .sb-week-cell {
+  flex: 1 1 58px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-inline-start: 2px solid #111111;
+}
+
+[data-theme='scoreboard'] .sb-week-cell:first-child {
+  border-inline-start: 0;
+}
+
+[data-theme='scoreboard'] .sb-week-cell-no {
+  font-size: 11px;
+  font-weight: 800;
+  color: #111111;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme='scoreboard'] .sb-week-cell-fig {
+  font-size: 11px;
+  font-weight: 700;
+  color: #4f4f4f;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme='scoreboard'] .sb-week-cell.is-current {
+  background: #111111;
+}
+
+[data-theme='scoreboard'] .sb-week-cell.is-current :is(.sb-week-cell-no, .sb-week-cell-fig) {
+  color: #ffffff;
+}
+
 [data-theme='scoreboard'] .sb-week {
   border: 2px solid #111111;
   background: #ffffff;
