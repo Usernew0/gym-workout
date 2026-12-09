@@ -4566,7 +4566,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               {allowModify && (
                 <button
                   onClick={() => setActiveTab('upload')}
-                  className="h-9 px-3 inline-flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold cursor-pointer"
+                  className="rd-btn rd-btn-sm"
                 >
                   <Upload className="w-3.5 h-3.5" /> Upload
                 </button>
@@ -4581,16 +4581,10 @@ export const GymApp: React.FC<GymAppProps> = ({
                 <button
                   key={p.id}
                   onClick={() => openPlan(p.id)}
-                  className={`snap-start shrink-0 h-10 px-3.5 rounded-xl text-xs font-bold border inline-flex items-center gap-2 cursor-pointer ${
-                    sel
-                      ? 'bg-gradient-to-r from-red-600 to-red-500 text-white border-red-400 shadow-lg shadow-red-950/40'
-                      : 'bg-neutral-950/70 text-neutral-300 border-white/10'
-                  }`}
+                  className={`rd-chip snap-start shrink-0${sel ? ' is-on' : ''}`}
                 >
                   <span className="truncate max-w-[150px]">{p.title}</span>
-                  <span className={`text-xs font-mono px-1.5 py-0.5 rounded-md ${sel ? 'bg-black/25' : 'bg-white/5 text-neutral-400'}`}>
-                    {p.exercises.length}
-                  </span>
+                  <span className="rd-chip-count" dir="ltr">{p.exercises.length}</span>
                 </button>
               );
             })}
@@ -4607,7 +4601,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 value={exerciseSearchQuery}
                 onChange={(e) => setExerciseSearchQuery(e.target.value)}
                 placeholder={t('sheet.searchPlaceholder')}
-                className="w-full h-10 pl-10 pr-9 rounded-xl bg-neutral-950 border border-white/15 focus:border-red-500/60 focus:outline-none text-xs sm:text-sm text-white placeholder:text-neutral-500"
+                className="rd-field w-full h-10 pl-10 pr-9"
               />
               {exerciseSearchQuery && (
                 <button
@@ -4693,11 +4687,11 @@ export const GymApp: React.FC<GymAppProps> = ({
         <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4 sm:p-5">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-black text-white">{plan.title}</h2>
+              <h2 className="text-[15px] font-bold text-white">{plan.title}</h2>
               {plan.description && <p className="text-[13px] text-neutral-400 mt-1">{plan.description}</p>}
               <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-neutral-500">
-                <span className="inline-flex items-center gap-1"><Dumbbell className="w-3.5 h-3.5 text-red-500" /> <bdi dir="ltr">{plan.exercises.length}</bdi> {t('sheet.exercises')}</span>
-                <span className="inline-flex items-center gap-1"><CalendarDays className="w-3.5 h-3.5 text-red-500" /> {rtl ? <><bdi dir="ltr">{weeks}</bdi> {t('sheet.weeks')}</> : <>{weeks} week{weeks === 1 ? '' : 's'}</>}</span>
+                <span className="inline-flex items-center gap-1"><Dumbbell className="w-3.5 h-3.5 text-neutral-500" /> <bdi dir="ltr">{plan.exercises.length}</bdi> {t('sheet.exercises')}</span>
+                <span className="inline-flex items-center gap-1"><CalendarDays className="w-3.5 h-3.5 text-neutral-500" /> {rtl ? <><bdi dir="ltr">{weeks}</bdi> {t('sheet.weeks')}</> : <>{weeks} week{weeks === 1 ? '' : 's'}</>}</span>
                 {plan.exercises.some(e => e.isSuperset) && (
                   <span className="inline-flex items-center gap-1 text-fuchsia-300 bg-fuchsia-500/15 border border-fuchsia-400/30 rounded-full px-2 py-0.5 font-semibold text-xs">
                     <Zap className="w-3 h-3" /> {t('sheet.supersets')}
@@ -4722,7 +4716,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     type="button"
                     onClick={() => changePlanWeightUnit(plan, u)}
                     className={`h-8 px-2.5 rounded-lg text-xs font-bold uppercase transition-all cursor-pointer ${
-                      planUnit === u ? 'bg-red-600 text-white shadow' : 'text-neutral-400 hover:text-white'
+                      planUnit === u ? 'bg-white/12 text-white' : 'text-neutral-500 hover:text-white'
                     }`}
                   >
                     {u}
@@ -4741,13 +4735,11 @@ export const GymApp: React.FC<GymAppProps> = ({
                       startModifyWorksheet(plan);
                     }
                   }}
-                  className={`flex-1 sm:flex-none min-w-0 h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                    worksheetEditPlanId === plan.id
-                      ? 'bg-emerald-600 text-white border-emerald-400 shadow'
-                      : 'bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border-white/15 hover:border-emerald-500/50'
+                  className={`rd-btn rd-btn-o rd-btn-sm flex-1 sm:flex-none min-w-0${
+                    worksheetEditPlanId === plan.id ? ' is-on' : ''
                   }`}
                 >
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
                   <span className="whitespace-nowrap sm:hidden">{worksheetEditPlanId === plan.id ? 'Close' : 'Modify'}</span>
                   <span className="hidden sm:inline">{worksheetEditPlanId === plan.id ? 'Close Editor' : 'Modify Worksheet'}</span>
                 </button>
@@ -4778,11 +4770,9 @@ export const GymApp: React.FC<GymAppProps> = ({
           <div className="mt-4">
             <div className="flex items-center justify-between text-xs text-neutral-400 mb-1">
               <span>{t('sheet.overallProgress')}</span>
-              <span className="text-red-300 font-bold">{completion.pct}%</span>
+              <span className="text-white font-bold tabular-nums">{completion.pct}%</span>
             </div>
-            <div className="h-2 rounded-full bg-neutral-800 overflow-hidden">
-              <div className="h-full bg-gradient-to-r from-red-600 to-red-400" style={{ width: `${completion.pct}%` }} />
-            </div>
+            <div className="rd-prog"><i style={{ width: `${completion.pct}%` }} /></div>
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -4802,9 +4792,9 @@ export const GymApp: React.FC<GymAppProps> = ({
               <button
                 type="button"
                 onClick={startSession}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 border border-white/10 hover:border-red-500/40 px-3 py-2 text-xs font-bold text-neutral-200 cursor-pointer"
+                className="rd-btn rd-btn-o rd-btn-sm"
               >
-                <Play className="w-3.5 h-3.5 text-red-400" />
+                <Play className="w-3.5 h-3.5" />
                 {t('session.start')}
               </button>
             )}
