@@ -440,3 +440,22 @@
 .rd-water .th-water-ticks {
   display: none !important;
 }
+
+/* Export in the hero is a secondary control: the card already has one primary
+   action and two filled buttons read as two primaries. */
+.rd-export {
+  min-height: 40px;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--r-pill) !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  color: var(--tx) !important;
+}
+
+.rd-export:hover {
+  background-color: color-mix(in srgb, var(--tx) 8%, transparent) !important;
+}
+
+.rd-export svg {
+  color: var(--mu);
+}

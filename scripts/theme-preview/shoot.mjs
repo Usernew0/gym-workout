@@ -28,9 +28,6 @@ for (const shot of spec) {
   await page.goto('http://127.0.0.1:5199/scripts/theme-preview/index.html', { waitUntil: 'networkidle0' });
   await page.evaluate((t, l) => { localStorage.setItem('gym_theme_v1:instinct', t); localStorage.setItem('love_app_lang', l); }, shot.theme, shot.lang);
   await page.reload({ waitUntil: 'networkidle0' });
-  if (shot.mode) {
-    await page.evaluate((m) => { document.documentElement.dataset.mode = m; }, shot.mode);
-  }
   await new Promise(r => setTimeout(r, 700));
   if (shot.tab && shot.tab !== 'dashboard') {
     const ok = await page.evaluate((labels) => {

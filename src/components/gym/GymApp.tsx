@@ -3538,7 +3538,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     const isOpen = openExportMenu === menuId;
     const buttonClasses =
       variant === 'hero'
-        ? 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white text-xs font-bold shadow-lg shadow-red-950/50 transition-all cursor-pointer whitespace-nowrap shrink-0'
+        ? 'rd-export inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0'
         : variant === 'profile'
         ? 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-neutral-200 cursor-pointer whitespace-nowrap shrink-0'
         : 'h-9 px-2.5 sm:px-3 shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-bold border bg-red-600/20 hover:bg-red-600/35 text-red-200 border-red-500/35 cursor-pointer whitespace-nowrap';
@@ -7292,33 +7292,6 @@ export const GymApp: React.FC<GymAppProps> = ({
           </div>
         )}
       </div>
-        );
-      })()}
-
-      {theme === 'volt' && activePlan && (() => {
-        /* Volt names the sheet before it starts the day: the plan's number, what
-           is inside it, and one arrow that opens it. */
-        const planNo = String(Math.max(0, myPlans.findIndex((p) => p.id === activePlan.id)) + 1).padStart(2, '0');
-        const exerciseCount = activePlan.exercises?.length || 0;
-        const planWeeks = Math.max(1, activePlan.weeks || 1);
-        return (
-          <button
-            type="button"
-            onClick={() => setActiveTab('workouts')}
-            className="relative w-full overflow-hidden rounded-2xl border border-white/10 bg-neutral-900/70 ps-4 pe-4 py-3.5 flex items-center justify-between gap-3 text-start cursor-pointer"
-          >
-            <span aria-hidden className="absolute inset-y-3 end-0 w-1 rounded-s-full bg-red-600" />
-            <span className="flex min-w-0 items-center gap-3">
-              <span className="gym-num gym-num-accent text-3xl font-black leading-none tabular-nums" dir="ltr">{planNo}</span>
-              <span className="min-w-0">
-                <span className="block text-sm font-bold text-white">{t('dash.sheetTitle')}</span>
-                <span className="mt-0.5 block truncate text-[11px] text-neutral-400">
-                  {activePlan.title} · {exerciseCount} {t('dash.exShort')} · {planWeeks} {t('dash.wkShort')}
-                </span>
-              </span>
-            </span>
-            <span aria-hidden className="shrink-0 text-lg leading-none text-neutral-400">{rtl ? '\u2190' : '\u2192'}</span>
-          </button>
         );
       })()}
 

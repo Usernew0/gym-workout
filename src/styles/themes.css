@@ -1633,7 +1633,7 @@
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
   padding: 8px 2px 7px; border: 0; background: transparent; color: #8b9683;
 }
-[data-theme='volt'] .th-nav-compact-item.is-on { color: #eaffb0; }
+[data-theme='volt'] .th-nav-compact-item.is-on { color: #F3EFE9; }
 [data-theme='volt'] .th-nav-mark { position: absolute; top: 0; height: 2px; width: 58%; border-radius: 2px; background: transparent; }
 [data-theme='volt'] .th-nav-compact-item.is-on .th-nav-mark { background: #D98A4B; }
 
@@ -2245,8 +2245,12 @@
 }
 
 [data-theme='volt'] .th-nav-compact-item.is-on {
-  background: #D98A4B;
-  color: #12100E;
+  background: transparent;
+  color: #F3EFE9;
+}
+
+[data-theme='volt'] .th-nav-compact-item.is-on .th-nav-icon {
+  color: #D98A4B;
 }
 
 /* Charts stay inside the rule: the series is muted, the distinguished week is the
@@ -2390,19 +2394,6 @@
   --r-card: 0px;
   --r-hero: 0px;
   --r-input: 0px;
-}
-
-/* The light variant. The two dark themes flip their surfaces and text; the three
-   paper themes are already light and only need the flag. */
-:is([data-theme='current'], [data-theme='volt'])[data-mode='light'] {
-  --bg: #f6f6f4;
-  --card: #ffffff;
-  --line: #e3e3e0;
-  --tx: #111111;
-  --mu: #5c5c5c;
-  --on: #ffffff;
-  --ok: #147a58;
-  --water: #0369a1;
 }
 
 /* The done check on an exercise row is a state a lifter scans mid-set, so it is
