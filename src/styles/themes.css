@@ -2417,3 +2417,53 @@
 }
 [data-theme='scoreboard'] .rd-field.rd-field::placeholder { color: #6b6b6b; }
 [data-theme='scoreboard'] .rd-bar-label.rd-bar-label { color: #111111; }
+
+/* ---- Warning semantic -------------------------------------------------
+   Amber is the app's warning colour (pending / awaiting whitelist / form
+   warnings). Volt's copper accent sits close to a warm yellow, so volt gets
+   a yellower amber that cannot be mistaken for the accent. Poster paints
+   every warning as ink on a yellow paper surface. Classic, calm and
+   scoreboard keep the amber they had. */
+[data-theme='volt'] {
+  --color-amber-600: #d9a94a;
+  --color-amber-500: #e8c05a;
+  --color-amber-400: #f0cf78;
+  --color-amber-300: #f6df9c;
+  --color-amber-200: #fbeec4;
+  --color-amber-100: #fdf8e2;
+  --color-amber-950: #241f0a;
+  --color-amber-900: #2e280c;
+}
+
+[data-theme='poster'] :is(
+  [class*='bg-amber-500/'],
+  [class*='bg-amber-400/'],
+  [class*='bg-amber-300/'],
+  [class*='bg-amber-950/'],
+  [class*='bg-amber-900/'],
+  .bg-amber-500,
+  .bg-amber-400
+) {
+  background-color: #ffce00 !important;
+  background-image: none !important;
+}
+
+[data-theme='poster'] :is(
+  [class*='bg-amber-500/'],
+  [class*='bg-amber-400/'],
+  [class*='bg-amber-300/'],
+  [class*='bg-amber-950/'],
+  [class*='bg-amber-900/'],
+  .bg-amber-500,
+  .bg-amber-400
+) :is(span, div, svg, bdi, strong) {
+  color: #111111 !important;
+}
+
+[data-theme='poster'] :is([class*='border-amber-'], [class*='border-orange-']) {
+  border-color: #111111 !important;
+}
+
+[data-theme='poster'] :is([class*='text-amber-'], [class*='text-orange-']) {
+  color: #111111 !important;
+}
