@@ -2067,123 +2067,78 @@
   opacity: 1 !important;
 }
 
-/* A selected option has to be visible at a glance, so it takes a filled state in
-   every theme instead of a heavier border. The upload mode buttons carry
-   data-selected; nothing else does yet. */
+/* Selected options and primary actions fill, and a filled control publishes one
+   label colour in a custom property. A state only changes that property and the
+   fill, so no rule has to outrank another. */
 [data-theme='scoreboard'] [data-selected='true'],
-[data-theme='scoreboard'] [data-selected='true'] :is(span, bdi, svg) {
+[data-theme='scoreboard'] [data-primary='true'],
+[data-theme='scoreboard'] form button[type='submit'] {
   background-color: #111111 !important;
   background-image: none !important;
   border-color: #111111 !important;
-  color: #ffffff !important;
+  --control-label: #ffffff;
 }
 
-[data-theme='calm'] [data-selected='true'],
-[data-theme='calm'] [data-selected='true'] :is(span, bdi, svg) {
-  background-color: #5b4be8 !important;
-  background-image: none !important;
-  border-color: #5b4be8 !important;
-  color: #ffffff !important;
-}
-
-[data-theme='volt'] [data-selected='true'],
-[data-theme='volt'] [data-selected='true'] :is(span, bdi, svg) {
-  background-color: #c9f84a !important;
-  background-image: none !important;
-  border-color: #c9f84a !important;
-  color: #0a0b09 !important;
-}
-
-[data-theme='poster'] [data-selected='true'],
-[data-theme='poster'] [data-selected='true'] :is(span, bdi, svg) {
-  background-color: #111111 !important;
-  background-image: none !important;
-  border-color: #111111 !important;
-  color: #f7f7f4 !important;
-}
-
-/* A form's primary action fills in every theme, so a primary button cannot be
-   left wearing the secondary treatment by accident. */
-[data-theme='scoreboard'] :is(form button[type='submit'], [data-primary='true']),
-[data-theme='scoreboard'] :is(form button[type='submit'], [data-primary='true']) :is(span, bdi, svg) {
-  background-color: #ff3d00 !important;
-  background-image: none !important;
-  border-color: #111111 !important;
-  color: #111111 !important;
-}
-
-[data-theme='calm'] :is(form button[type='submit'], [data-primary='true']),
-[data-theme='calm'] :is(form button[type='submit'], [data-primary='true']) :is(span, bdi, svg) {
-  background-color: #5b4be8 !important;
-  background-image: none !important;
-  border-color: #5b4be8 !important;
-  color: #ffffff !important;
-}
-
-[data-theme='volt'] :is(form button[type='submit'], [data-primary='true']),
-[data-theme='volt'] :is(form button[type='submit'], [data-primary='true']) :is(span, bdi, svg) {
-  background-color: #c9f84a !important;
-  background-image: none !important;
-  border-color: #c9f84a !important;
-  color: #0a0b09 !important;
-}
-
-[data-theme='poster'] :is(form button[type='submit'], [data-primary='true']),
-[data-theme='poster'] :is(form button[type='submit'], [data-primary='true']) :is(span, bdi, svg) {
-  background-color: #111111 !important;
-  background-image: none !important;
-  border-color: #111111 !important;
-  color: #f7f7f4 !important;
-}
-
-/* Poster's bands set one inherited text colour for the whole subtree, which beat
-   the filled-button label. A filled control keeps a paper label at any depth. */
-[data-theme='poster'] button[data-selected='true'],
-[data-theme='poster'] button[data-primary='true'],
-[data-theme='poster'] form button[type='submit'] {
-  color: #f7f7f4 !important;
-}
-
-[data-theme='poster'] button[data-selected='true'] :is(span, bdi, svg),
-[data-theme='poster'] button[data-primary='true'] :is(span, bdi, svg),
-[data-theme='poster'] form button[type='submit'] :is(span, bdi, svg) {
-  color: #f7f7f4 !important;
-}
-
-/* Poster's card and band rules set one inherited colour for a whole subtree with
-   a specificity that beat the filled-control label. This is the same rule one
-   level up, so a filled control keeps a paper label in every poster surface. */
-[data-theme='poster'] .gym-shell :is(button[data-selected='true'], button[data-primary='true'], form button[type='submit']),
-[data-theme='poster'] .gym-shell :is(button[data-selected='true'], button[data-primary='true'], form button[type='submit']) :is(span, bdi, svg) {
-  color: #f7f7f4 !important;
-}
-
-/* A disabled control keeps its disabled treatment even when it sits in a primary
-   position: the filled rule must not make an unavailable action look available. */
-[data-theme='scoreboard'] .gym-shell :is(button, a)[disabled] {
+[data-theme='scoreboard'] :is(button, a)[disabled] {
   background-color: #ffffff !important;
   background-image: none !important;
   border: 2px solid #111111 !important;
-  color: #6a6a6a !important;
+  --control-label: #6a6a6a;
 }
 
-[data-theme='poster'] .gym-shell :is(button, a)[disabled] {
-  background-color: #e8e8e8 !important;
+[data-theme='calm'] [data-selected='true'],
+[data-theme='calm'] [data-primary='true'],
+[data-theme='calm'] form button[type='submit'] {
+  background-color: #5b4be8 !important;
   background-image: none !important;
-  border: 1px solid #111111 !important;
-  color: #5a5a5a !important;
+  border-color: #5b4be8 !important;
+  --control-label: #ffffff;
 }
 
-[data-theme='calm'] .gym-shell :is(button, a)[disabled] {
+[data-theme='calm'] :is(button, a)[disabled] {
   background-color: #e7ecf5 !important;
   background-image: none !important;
   border: 1px solid #c9d4e8 !important;
-  color: #5b6478 !important;
+  --control-label: #5b6478;
 }
 
-[data-theme='volt'] .gym-shell :is(button, a)[disabled] {
+[data-theme='volt'] [data-selected='true'],
+[data-theme='volt'] [data-primary='true'],
+[data-theme='volt'] form button[type='submit'] {
+  background-color: #c9f84a !important;
+  background-image: none !important;
+  border-color: #c9f84a !important;
+  --control-label: #0a0b09;
+}
+
+[data-theme='volt'] :is(button, a)[disabled] {
   background-color: #262b21 !important;
   background-image: none !important;
   border: 1px solid #47503c !important;
-  color: #9aa392 !important;
+  --control-label: #9aa392;
+}
+
+[data-theme='poster'] [data-selected='true'],
+[data-theme='poster'] [data-primary='true'],
+[data-theme='poster'] form button[type='submit'] {
+  background-color: #111111 !important;
+  background-image: none !important;
+  border-color: #111111 !important;
+  --control-label: #f7f7f4;
+}
+
+[data-theme='poster'] :is(button, a)[disabled] {
+  background-color: #e8e8e8 !important;
+  background-image: none !important;
+  border: 1px solid #111111 !important;
+  --control-label: #5a5a5a;
+}
+
+/* One reader. Whatever label colour the control published, that is the colour it
+   draws, at any depth inside it. */
+:is([data-theme='scoreboard'], [data-theme='calm'], [data-theme='volt'], [data-theme='poster']) .gym-shell :is(button, a):is([data-selected='true'], [data-primary='true'], [disabled]),
+:is([data-theme='scoreboard'], [data-theme='calm'], [data-theme='volt'], [data-theme='poster']) .gym-shell form button[type='submit'],
+:is([data-theme='scoreboard'], [data-theme='calm'], [data-theme='volt'], [data-theme='poster']) .gym-shell :is(button, a):is([data-selected='true'], [data-primary='true'], [disabled]) :is(span, bdi, svg),
+:is([data-theme='scoreboard'], [data-theme='calm'], [data-theme='volt'], [data-theme='poster']) .gym-shell form button[type='submit'] :is(span, bdi, svg) {
+  color: var(--control-label, inherit) !important;
 }
