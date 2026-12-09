@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
+  ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Cell,
 } from 'recharts';
 import { TrendingUp, BarChart3, Dumbbell } from 'lucide-react';
 import { WorkoutPlan, WeightUnit } from '../../types';
@@ -147,6 +147,14 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
   }, [activeExercise, plan, weeks, displayUnit]);
 
   const trendPoints = exerciseTrend.filter((p) => p.topSet !== null);
+  // The peak is the week that carried the most, so a flat theme can draw one bar
+  // and one dot in the accent colour without knowing any palette itself.
+  const peakVolumeIdx = weekly.reduce((best, w, i) => (w.volume > weekly[best].volume ? i : best), 0);
+  const peakTrendIdx = exerciseTrend.reduce(
+    (best, p, i) => (p.topSet !== null && p.topSet > (exerciseTrend[best]?.topSet ?? -1) ? i : best),
+    0,
+  );
+
   const firstPoint = trendPoints[0];
   const lastPoint = trendPoints[trendPoints.length - 1];
   const gain =
@@ -172,7 +180,7 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
 
       <div className="gym-card rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
         <h4 className="text-xs font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
-          <BarChart3 className="w-3.5 h-3.5 text-red-500" /> {t('trends.weeklyVolume')} ({displayUnit})
+          <BarChart3 className="chart-icon w-3.5 h-3.5 text-red-500" /> {t('trends.weeklyVolume')} ({displayUnit})
         </h4>
         {loggedWeeks.length === 0 ? (
           emptyBox(t('trends.noSets'), t('trends.noSetsHint'))
@@ -188,7 +196,15 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
                   formatter={(val: unknown) => [`${val} ${displayUnit}`, t('trends.volume')]}
                   labelFormatter={(label) => (rtl ? `${t('progress.week')} ${String(label).replace('W', '')}` : `Week ${String(label).replace('W', '')}`)}
                 />
-                <Bar dataKey="volume" fill="#ef4444" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="volume" fill="#ef4444" radius={[6, 6, 0, 0]}>
+                  {weekly.map((w, i) => (
+                    <Cell
+                      key={w.week}
+                      className={i === peakVolumeIdx ? 'chart-bar chart-bar-peak' : 'chart-bar'}
+                      fill="#ef4444"
+                    />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -198,7 +214,7 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
       <div className="gym-card rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-xs font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
-            <TrendingUp className="w-3.5 h-3.5 text-red-500" /> {t('trends.topSetPerWeek')}
+            <TrendingUp className="chart-icon w-3.5 h-3.5 text-red-500" /> {t('trends.topSetPerWeek')}
           </h4>
           {exerciseOptions.length > 0 && (
             <label className="flex items-center gap-1.5">
@@ -242,7 +258,19 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
                     stroke="#ef4444"
                     strokeWidth={2.5}
                     connectNulls
-                    dot={{ r: 4, fill: '#ef4444', strokeWidth: 2, stroke: '#171717' }}
+                    className="chart-line"
+                    dot={(props: { index?: number; cx?: number; cy?: number }) => (
+                      <circle
+                        key={`dot-${props.index}`}
+                        cx={props.cx}
+                        cy={props.cy}
+                        r={props.index === peakTrendIdx ? 5 : 4}
+                        className={props.index === peakTrendIdx ? 'chart-dot chart-dot-peak' : 'chart-dot'}
+                        fill="#ef4444"
+                        stroke="#171717"
+                        strokeWidth={2}
+                      />
+                    )}
                     activeDot={{ r: 6, fill: '#f87171', stroke: '#fff', strokeWidth: 2 }}
                   />
                 </LineChart>

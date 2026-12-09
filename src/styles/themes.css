@@ -1098,13 +1098,14 @@
   color: #4a3cd6;
 }
 
-/* An amber chip carried a pale amber label on a pale amber surface. */
+/* An amber chip (target RPE and friends) is calm's own tinted pill: a violet
+   label on the pale lavender surface, so no warm hue survives in the palette. */
 [data-theme='calm'] :is([class*='bg-amber-500\/'], [class*='bg-amber-400\/'], [class*='bg-amber-300\/']) {
-  color: #8a5a10;
+  color: #4a3cd6;
 }
 
 [data-theme='calm'] :is([class*='bg-amber-500\/'], [class*='bg-amber-400\/'], [class*='bg-amber-300\/']) :is(span, div, svg, bdi) {
-  color: #8a5a10;
+  color: #4a3cd6;
 }
 
 /* ==================================================== themed stat blocks ===
@@ -1827,8 +1828,11 @@
   color: #064e3b !important;
 }
 
+/* Calm has no red type: the volume figure, the start-session play and the
+   sheet icons all take the theme's one accent. Delete affordances stay neutral
+   until hover, so nothing destructive is left wearing the accent. */
 [data-theme='calm'] .gym-card :is([class*='text-red-400'],[class*='text-red-300'],[class*='text-rose-400'],[class*='text-rose-300']) {
-  color: #7f1d1d !important;
+  color: #4a3cd6 !important;
 }
 
 [data-theme='calm'] button[class*='bg-sky-600'],
@@ -1990,4 +1994,46 @@
 
 [data-theme='volt'] .th-water-reset {
   color: #bfc8b2;
+}
+
+/* Scoreboard: the two progress charts are drawn like the rest of the sheet -
+   ink rules and ink type on paper - and the week that carried the most is the
+   only thing in the accent colour. The class hooks live in ProgressTrends. */
+[data-theme='scoreboard'] .chart-bar {
+  fill: #111111;
+}
+
+[data-theme='scoreboard'] .chart-bar-peak {
+  fill: #ff3d00;
+}
+
+[data-theme='scoreboard'] .chart-line {
+  stroke: #111111;
+}
+
+[data-theme='scoreboard'] .chart-dot {
+  fill: #ffffff;
+  stroke: #111111;
+}
+
+[data-theme='scoreboard'] .chart-dot-peak {
+  fill: #ff3d00;
+  stroke: #111111;
+}
+
+[data-theme='scoreboard'] .chart-icon {
+  color: #111111;
+}
+
+[data-theme='scoreboard'] .recharts-cartesian-grid line {
+  stroke: #111111;
+  stroke-dasharray: 2 3;
+}
+
+[data-theme='scoreboard'] :is(.recharts-cartesian-axis-line, .recharts-cartesian-axis-tick-line) {
+  stroke: #111111;
+}
+
+[data-theme='scoreboard'] .recharts-cartesian-axis-tick-value {
+  fill: #111111;
 }
