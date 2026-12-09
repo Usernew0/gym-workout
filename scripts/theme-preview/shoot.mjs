@@ -68,8 +68,30 @@ for (const shot of spec) {
     }, shot.scrollTo);
     await new Promise((r) => setTimeout(r, 400));
   }
+  if (shot.fullContent) {
+    // The member shell scrolls inside <main>, so a plain screenshot only ever
+    // captures one viewport. Let the page grow, then size the viewport to the
+    // whole screen so the image is the entire screen, uncropped.
+    await page.evaluate(() => {
+      const m = document.querySelector('main');
+      if (!m) return;
+      m.style.overflow = 'visible';
+      m.style.height = 'auto';
+      m.style.maxHeight = 'none';
+      document.body.style.overflow = 'visible';
+      document.documentElement.style.overflow = 'visible';
+    });
+    await new Promise((r) => setTimeout(r, 250));
+    const h = await page.evaluate(() => Math.ceil(Math.max(
+      document.documentElement.scrollHeight,
+      document.body.scrollHeight,
+      (document.querySelector('main') || {}).scrollHeight || 0,
+    )));
+    await page.setViewport({ width: shot.w, height: Math.min(h, 6000), deviceScaleFactor: 2 });
+    await new Promise((r) => setTimeout(r, 350));
+  }
   const file = `/tmp/shots/${shot.name}.png`;
-  await page.screenshot({ path: file });
+  await page.screenshot({ path: file, fullPage: !!shot.fullPage });
   console.log('shot', file);
 }
 await browser.close();

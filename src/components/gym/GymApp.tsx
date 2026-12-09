@@ -2,6 +2,7 @@ import { apiChangePassword, authFetch } from '../../lib/authClient';
 import ProgressTrends from './ProgressTrends';
 import { useLang } from '../../lib/lang';
 import { THEME_IDS, THEME_META, useMemberTheme } from '../../lib/theme';
+import { StatGrid, TodayBar } from './themed';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import confetti from 'canvas-confetti';
@@ -6874,30 +6875,27 @@ export const GymApp: React.FC<GymAppProps> = ({
         <div className="absolute inset-0 rounded-2xl overflow-hidden pointer-events-none">
           <div className="absolute -right-8 -top-8 w-40 h-40 bg-red-600/20 rounded-full blur-3xl" />
         </div>
+        <TodayBar theme={theme} label={t('dash.eyebrow')} />
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span className={`text-[11px] text-red-400 font-bold ${rtl ? '' : 'uppercase tracking-[0.2em]'}`}>{t('dash.eyebrow')}</span>
+            {theme !== 'scoreboard' && theme !== 'poster' && (
+              <span className={`text-[11px] text-red-400 font-bold ${rtl ? '' : 'uppercase tracking-[0.2em]'}`}>{t('dash.eyebrow')}</span>
+            )}
             <h1 className="text-2xl sm:text-3xl font-black text-white mt-1 flex items-center gap-2">
               <Flame className="w-7 h-7 text-red-500" /> {resolvedDisplayName}
             </h1>
             <p className="text-sm text-neutral-400 mt-1">{t('dash.hint')}</p>
           </div>
           <div className="flex flex-col items-end gap-2.5">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {[
+            <StatGrid
+              theme={theme}
+              items={[
                 { label: t('dash.plans'), value: stats.plans, icon: Dumbbell },
                 { label: t('dash.exercises'), value: stats.totalExercises, icon: ListChecks },
                 { label: t('dash.weeks'), value: stats.totalWeeks, icon: CalendarDays },
                 { label: t('dash.done'), value: `${stats.pct}%`, icon: Trophy },
-              ].map((s) => (
-                <div key={s.label} className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 min-w-[78px]">
-                  <div className={`flex items-center gap-1.5 text-[10px] text-neutral-400 font-semibold ${rtl ? '' : 'uppercase tracking-wider'}`}>
-                    <s.icon className="w-3.5 h-3.5 text-red-500" /> {s.label}
-                  </div>
-                  <div className={`gym-num gym-num-md text-lg font-black text-white mt-0.5 ${String(s.value).endsWith('%') ? 'gym-num-accent' : ''}`}>{s.value}</div>
-                </div>
-              ))}
-            </div>
+              ]}
+            />
             {activePlan && (
               <div className="flex flex-wrap items-center gap-2">
                 {exportNotice && (
