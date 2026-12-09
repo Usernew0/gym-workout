@@ -165,6 +165,10 @@ export interface AdminSetting {
   twoFactorCreatedAt?: string;
   imageUrl?: string;
   dimPercent?: number;
+  /** Default member theme for the whole gym ('appTheme' settings doc). */
+  defaultTheme?: string;
+  /** A single member's chosen theme ('userTheme_<slug>_<hash>' settings doc). */
+  theme?: string;
   updatedAt?: string;
 }
 

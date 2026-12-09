@@ -26,7 +26,7 @@ const tooltipStyle = {
 };
 
 const emptyBox = (text: string, hint: string) => (
-  <div className="h-48 rounded-xl border border-dashed border-white/10 bg-neutral-950/50 flex flex-col items-center justify-center text-center p-4">
+  <div className="gym-card h-48 rounded-xl border border-dashed border-white/10 bg-neutral-950/50 flex flex-col items-center justify-center text-center p-4">
     <BarChart3 className="w-7 h-7 text-neutral-600 mb-2" />
     <p className="text-xs font-semibold text-neutral-300">{text}</p>
     <p className="text-xs text-neutral-500 mt-1">{hint}</p>
@@ -145,7 +145,7 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
         ))}
       </div>
 
-      <div className="rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
+      <div className="gym-card rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
         <h4 className="text-xs font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
           <BarChart3 className="w-3.5 h-3.5 text-red-500" /> {t('trends.weeklyVolume')} ({displayUnit})
         </h4>
@@ -170,7 +170,7 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
         )}
       </div>
 
-      <div className="rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
+      <div className="gym-card rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-xs font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
             <TrendingUp className="w-3.5 h-3.5 text-red-500" /> {t('trends.topSetPerWeek')}

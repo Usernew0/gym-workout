@@ -171,7 +171,7 @@ export default function CoachAdherence({
   const needsAttention = counts.behind + counts.inactive + counts.slipping;
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+    <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xs font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
           <Users className="w-4 h-4 text-red-500" /> {t('admin.adherence.title')}
@@ -220,7 +220,7 @@ export default function CoachAdherence({
       )}
 
       {sorted.length === 0 ? (
-        <div className="h-32 rounded-xl border border-dashed border-white/10 bg-neutral-950/50 flex flex-col items-center justify-center text-center p-4">
+        <div className="gym-card h-32 rounded-xl border border-dashed border-white/10 bg-neutral-950/50 flex flex-col items-center justify-center text-center p-4">
           <Users className="w-7 h-7 text-neutral-600 mb-2" />
           <p className="text-xs font-semibold text-neutral-300">{t('admin.adherence.noMembers')}</p>
         </div>

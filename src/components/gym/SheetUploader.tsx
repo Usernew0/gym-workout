@@ -1261,7 +1261,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
           const f = e.dataTransfer.files?.[0];
           if (f) handleFile(f);
         }}
-        className="cursor-pointer rounded-2xl border-2 border-dashed border-red-500/30 hover:border-red-500/70 bg-neutral-900/60 hover:bg-neutral-900 transition-all p-6 flex flex-col items-center justify-center text-center gap-2"
+        className="gym-card cursor-pointer rounded-2xl border-2 border-dashed border-red-500/30 hover:border-red-500/70 bg-neutral-900/60 hover:bg-neutral-900 transition-all p-6 flex flex-col items-center justify-center text-center gap-2"
       >
         <input
           ref={inputRef}
@@ -1307,7 +1307,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
 
       {/* MULTI-SHEET DETECTOR & ROLE SELECTOR */}
       {sheets.length > 0 && (
-        <div className="rounded-2xl border border-indigo-500/25 bg-neutral-950/80 p-4 space-y-3">
+        <div className="gym-card rounded-2xl border border-indigo-500/25 bg-neutral-950/80 p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h4 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
@@ -1329,7 +1329,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
               return (
                 <div
                   key={`${sheet.name}-${idx}`}
-                  className={`rounded-xl border p-3 transition-all flex flex-col gap-2.5 ${
+                  className={`gym-card rounded-xl border p-3 transition-all flex flex-col gap-2.5 ${
                     isSelectedForEdit
                       ? 'border-red-500/60 bg-red-950/20'
                       : isInfo
@@ -1772,7 +1772,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
       {/* UPLOADED SHEET COLUMNS & MISSING COLUMN ASSIGNMENT */}
       {isMultiSheetMode && activeSheet && activeSheetIndex >= 0 && (
         <div
-          className={`rounded-2xl border p-4 space-y-3 ${
+          className={`gym-card rounded-2xl border p-4 space-y-3 ${
             activeSheet.missingRequiredColumns.length > 0 || !activeSheet.headerMatched
               ? 'border-amber-500/45 bg-amber-950/15'
               : 'border-white/10 bg-neutral-900/60'
@@ -1828,7 +1828,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
 
           {/* Highlighted Missing Required Columns Quick-Assigner (always visible when any required column is missing) */}
           {activeSheet.missingRequiredColumns.length > 0 && (
-            <div className="rounded-xl border border-amber-500/30 bg-black/40 p-3 space-y-2.5">
+            <div className="gym-card rounded-xl border border-amber-500/30 bg-black/40 p-3 space-y-2.5">
               <div className="text-[11px] font-semibold text-amber-200 flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 {t('sheet.assignMissing')}
@@ -1871,7 +1871,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
 
           {/* Full Column Names & Mapping Panel */}
           {showColumnMapperPanel && (
-            <div className="rounded-xl border border-white/10 bg-black/45 p-3 space-y-3">
+            <div className="gym-card rounded-xl border border-white/10 bg-black/45 p-3 space-y-3">
               {/* Header row selector */}
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
                 <span className="text-[11px] text-neutral-300 font-semibold">

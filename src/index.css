@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Self-hosted webfonts (Arabic + Latin woff2, OFL). No Google Fonts at runtime. */
+@import "./styles/fonts.css";
+/* The five member themes: tokens, shape and the structural hooks. */
+@import "./styles/themes.css";
+
 @theme {
   --font-serif: "Playfair Display", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;

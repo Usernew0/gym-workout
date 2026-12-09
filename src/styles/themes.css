@@ -1,0 +1,816 @@
+/* ============================================================================
+   Member themes
+   ----------------------------------------------------------------------------
+   One structural baseline, five skins. The member shell carries data-theme on
+   <html> while it is mounted (see src/lib/theme.tsx), so every rule here is
+   scoped to a theme and nothing leaks into the admin panel.
+
+   Two layers do the work:
+
+   1. Palette + shape tokens. The member UI paints through Tailwind's theme
+      variables (--color-neutral-900, --color-white, --radius-2xl, ...), so a
+      theme block re-skins the whole app by redefining those variables. The
+      "current" theme defines nothing, which is why it still looks exactly like
+      it shipped.
+   2. Structural hooks (.gym-card, .gym-band, .gym-nav, .gym-num, .gym-header).
+      These carry what a palette swap cannot express: the card strip in volt,
+      the hard offset rule in scoreboard, the floating pill nav in calm and the
+      full-bleed bands in poster.
+
+   Direction: every hook uses logical properties (inset-inline-start) or a
+   [dir="rtl"] twin, so LTR and RTL both get the intended look.
+   ========================================================================== */
+
+/* ---------------------------------------------------------------- shared -- */
+
+.gym-shell {
+  background-color: var(--app-bg, #0a0a0a);
+  background-image: var(--app-bg-image, none);
+  background-attachment: fixed;
+}
+
+/* Numeric text: tabular figures everywhere so counters do not jitter, in the
+   face the active theme uses for numbers. */
+.gym-num {
+  font-family: var(--font-num, inherit);
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate;
+}
+
+.gym-num-lg {
+  font-size: 2.375rem; /* 38px */
+  line-height: 1;
+  font-weight: 800;
+}
+
+.gym-num-md {
+  font-size: 2.0625rem; /* 33px */
+  line-height: 1;
+  font-weight: 800;
+}
+
+/* 44px touch targets on phones. Applied to the controls that sit in the chrome
+   (header + nav), where a missed tap is most expensive. */
+@media (max-width: 639px) {
+  .gym-header button,
+  .gym-nav button {
+    min-height: 44px;
+  }
+}
+
+/* Arabic never takes Latin letter-spacing, whatever utility class it inherited
+   (index.css already zeroes [class*="tracking-"]; this covers inline styles). */
+[dir='rtl'] .gym-num {
+  letter-spacing: 0;
+}
+
+/* ============================================================ 1. CURRENT ===
+   The shipped look, kept as an option. Only the modest improvements below:
+   brighter secondary text, tabular figures, unified card spacing, 44px taps,
+   softer borders. No colour, shape or type change.
+   ========================================================================== */
+
+[data-theme='current'] {
+  --app-bg: #0a0a0a;
+  /* Secondary text was #a3a3a3 (neutral-400) on #0a0a0a = 7.4:1; one step up. */
+  --color-neutral-400: #b0b0b0;
+  --color-neutral-500: #8f8f8f;
+}
+
+[data-theme='current'] .gym-card {
+  /* Fewer visible borders: the divider does the grouping, not the outline. */
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+[data-theme='current'] .gym-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* =============================================================== 2. VOLT ===
+   Near-black grey, a single lime accent, Kufi headings, condensed numerals,
+   14px cards with a colour strip on the start edge, glowing key numbers.
+   ========================================================================== */
+
+[data-theme='volt'] {
+  color-scheme: dark;
+
+  --app-bg: #0a0b09;
+
+  --color-white: #f3f7ec;
+  --color-black: #0a0b09;
+
+  --color-neutral-950: #0a0b09;
+  --color-neutral-900: #15180f;
+  --color-neutral-800: #23281b;
+  --color-neutral-700: #2e3524;
+  --color-neutral-600: #4e5745;
+  --color-neutral-500: #6f7a63;
+  --color-neutral-400: #98a38c;
+  --color-neutral-300: #bfc8b2;
+  --color-neutral-200: #dce2d3;
+  --color-neutral-100: #eff3e7;
+
+  /* The one accent. Everything that was red becomes lime. */
+  --color-red-950: #1d2606;
+  --color-red-900: #2a3609;
+  --color-red-600: #b9ec2e;
+  --color-red-500: #c9f84a;
+  --color-red-400: #d8ff6e;
+  --color-red-300: #e6ff9c;
+  --color-red-200: #f1ffcb;
+  --color-red-100: #f8ffe6;
+
+  /* Water rides on the accent too, as in the mockup. */
+  --color-sky-950: #1b2408;
+  --color-sky-600: #b9ec2e;
+  --color-sky-500: #c9f84a;
+  --color-sky-400: #d8ff6e;
+  --color-sky-300: #e6ff9c;
+  --color-sky-200: #f1ffcb;
+  --color-sky-100: #f8ffe6;
+
+  --color-emerald-500: #4ade80;
+  --color-emerald-400: #6ee79b;
+  --color-emerald-300: #9cf0ba;
+  --color-emerald-200: #c3f7d4;
+  --color-emerald-100: #e6fcee;
+  --color-emerald-950: #0c2016;
+  --color-emerald-900: #10301f;
+
+  --color-amber-500: #e8c65a;
+  --color-amber-400: #f0d47e;
+  --color-amber-300: #f5e2a4;
+  --color-amber-200: #f9edc6;
+  --color-amber-100: #fdf7e4;
+  --color-amber-950: #241f08;
+  --color-amber-900: #2f2809;
+
+  /* Errors stay recognisably red: a lime error is not an error. */
+  --color-rose-500: #ff6b6b;
+  --color-rose-600: #f05252;
+  --color-rose-400: #ff8f8f;
+  --color-rose-300: #ffb3b3;
+  --color-rose-200: #ffd6d6;
+  --color-rose-100: #ffecec;
+  --color-rose-950: #2a0f0f;
+
+  --color-fuchsia-500: #c9f84a;
+  --color-fuchsia-400: #d8ff6e;
+  --color-fuchsia-300: #e6ff9c;
+  --color-fuchsia-200: #f1ffcb;
+  --color-fuchsia-100: #f8ffe6;
+  --color-fuchsia-950: #1d2606;
+
+  --color-indigo-500: #c9f84a;
+  --color-indigo-400: #d8ff6e;
+  --color-indigo-300: #e6ff9c;
+  --color-indigo-200: #f1ffcb;
+  --color-indigo-100: #f8ffe6;
+  --color-indigo-950: #1d2606;
+
+  /* Shape: 14px cards. */
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-2xl: 14px;
+  --radius-3xl: 18px;
+
+  /* Type: Kufi display, Cairo body, condensed numerals. */
+  --font-display: 'Reem Kufi', 'Cairo', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-num: 'Oswald', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-body-stack: 'Plus Jakarta Sans', 'Cairo', ui-sans-serif, system-ui, sans-serif;
+
+  --accent: #c9f84a;
+  --on-accent: #0a0b09;
+}
+
+[data-theme='volt'] .gym-shell {
+  font-family: var(--font-body-stack);
+}
+
+[data-theme='volt'] :is(h1, h2, h3, .gym-display) {
+  font-family: var(--font-display);
+  letter-spacing: 0;
+}
+
+[data-theme='volt'] .gym-card {
+  position: relative;
+  background-color: var(--color-neutral-900);
+  border: 1px solid rgba(243, 247, 236, 0.06);
+  border-radius: 14px;
+}
+
+/* The colour strip on the start edge of every card. */
+[data-theme='volt'] .gym-card::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+[dir='rtl'] [data-theme='volt'] .gym-card::after,
+[data-theme='volt'][dir='rtl'] .gym-card::after {
+  border-radius: 4px 0 0 4px;
+}
+
+/* Lime surfaces take ink text, never near-white. */
+[data-theme='volt'] :is(.bg-red-600, .bg-red-500, .bg-red-400, .bg-sky-600, .bg-sky-500) {
+  color: var(--on-accent);
+}
+
+/* Key numbers glow. */
+[data-theme='volt'] .gym-num {
+  color: var(--color-white);
+  text-shadow: 0 0 28px rgba(201, 248, 74, 0.35);
+}
+
+[data-theme='volt'] .gym-num-accent {
+  color: var(--accent);
+  text-shadow: 0 0 32px rgba(201, 248, 74, 0.5);
+}
+
+[data-theme='volt'] .gym-header {
+  background-color: rgba(10, 11, 9, 0.92);
+  border-bottom-color: rgba(201, 248, 74, 0.14);
+}
+
+[data-theme='volt'] .gym-nav {
+  background-color: rgba(10, 11, 9, 0.94);
+  border-top-color: rgba(201, 248, 74, 0.14);
+}
+
+/* =============================================================== 3. CALM ===
+   Light blue-grey gradient, translucent white cards at 20-24px, indigo plus
+   mint, pill buttons, a floating rounded nav, larger tap targets.
+   ========================================================================== */
+
+[data-theme='calm'] {
+  color-scheme: light;
+
+  --app-bg: #eaf0fa;
+  --app-bg-image: linear-gradient(165deg, #eef3fc 0%, #e7eefa 42%, #eef8f4 100%);
+
+  --color-white: #1b2340;
+  --color-black: #e9eff9;
+
+  --color-neutral-950: #fbfdff;
+  --color-neutral-900: #ffffff;
+  --color-neutral-800: #dce4f2;
+  --color-neutral-700: #c9d4e8;
+  --color-neutral-600: #7a85a0;
+  --color-neutral-500: #6b7691;
+  --color-neutral-400: #5a6480;
+  --color-neutral-300: #3d4663;
+  --color-neutral-200: #2b3452;
+  --color-neutral-100: #1b2340;
+
+  --color-red-600: #5b4be8;
+  --color-red-500: #6b5cf0;
+  --color-red-400: #8577f5;
+  --color-red-300: #5b4be8;
+  --color-red-200: #d6d1fd;
+  --color-red-100: #edebfe;
+  --color-red-950: #efedfe;
+  --color-red-900: #e4e1fd;
+
+  --color-sky-600: #12b98c;
+  --color-sky-500: #2dd4a7;
+  --color-sky-400: #10a87e;
+  --color-sky-300: #0e8f6b;
+  --color-sky-200: #a7f3dc;
+  --color-sky-100: #d9faf0;
+  --color-sky-950: #e6fbf4;
+
+  --color-emerald-600: #12b98c;
+  --color-emerald-500: #2dd4a7;
+  --color-emerald-400: #10a87e;
+  --color-emerald-300: #0e8f6b;
+  --color-emerald-200: #a7f3dc;
+  --color-emerald-100: #d9faf0;
+  --color-emerald-950: #e6fbf4;
+
+  --color-amber-500: #e8a13a;
+  --color-amber-400: #d98f22;
+  --color-amber-300: #b8741a;
+  --color-amber-200: #f7e3c4;
+  --color-amber-100: #fdf3e4;
+  --color-amber-950: #fdf6ec;
+
+  --color-rose-600: #e4486a;
+  --color-rose-500: #ef5b7b;
+  --color-rose-400: #d93a5c;
+  --color-rose-300: #c02c4c;
+  --color-rose-200: #ffd3dd;
+  --color-rose-100: #ffe9ef;
+  --color-rose-950: #fdeef2;
+
+  --color-fuchsia-600: #5b4be8;
+  --color-fuchsia-500: #6b5cf0;
+  --color-fuchsia-400: #8577f5;
+  --color-fuchsia-300: #5b4be8;
+  --color-fuchsia-200: #d6d1fd;
+  --color-fuchsia-100: #edebfe;
+  --color-fuchsia-950: #efedfe;
+
+  --color-indigo-600: #5b4be8;
+  --color-indigo-500: #6b5cf0;
+  --color-indigo-400: #8577f5;
+  --color-indigo-300: #5b4be8;
+  --color-indigo-200: #d6d1fd;
+  --color-indigo-100: #edebfe;
+  --color-indigo-950: #efedfe;
+
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+  --radius-3xl: 28px;
+
+  --font-display: 'Plus Jakarta Sans', 'Cairo', ui-sans-serif, system-ui, sans-serif;
+  --font-num: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-body-stack: 'Plus Jakarta Sans', 'Cairo', ui-sans-serif, system-ui, sans-serif;
+
+  --accent: #5b4be8;
+  --on-accent: #ffffff;
+}
+
+[data-theme='calm'] .gym-shell {
+  font-family: var(--font-body-stack);
+}
+
+[data-theme='calm'] .gym-card {
+  background-color: rgba(255, 255, 255, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  border-radius: 24px;
+  box-shadow: 0 18px 40px -24px rgba(31, 45, 90, 0.45);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+[data-theme='calm'] .gym-header {
+  background-color: rgba(255, 255, 255, 0.72);
+  border-bottom-color: rgba(255, 255, 255, 0.9);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+/* Floating pill nav. The nav is fixed to the viewport, so the inset is applied
+   on the bar itself rather than on a wrapper. */
+[data-theme='calm'] .gym-nav {
+  left: 12px;
+  right: 12px;
+  bottom: calc(10px + var(--kb-inset, 0px));
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 26px;
+  background-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 16px 34px -18px rgba(31, 45, 90, 0.5);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+[data-theme='calm'] .gym-nav button {
+  min-height: 52px;
+  border-radius: 18px;
+}
+
+/* Pill buttons. */
+[data-theme='calm'] :is(button, a)[class*='rounded-xl'],
+[data-theme='calm'] :is(button, a)[class*='rounded-lg'] {
+  border-radius: 999px;
+}
+
+/* Indigo surfaces keep white text; the ink palette would make them vanish. */
+[data-theme='calm'] :is(.bg-red-600, .bg-red-500, .bg-sky-600, .bg-sky-500, .bg-emerald-500, .bg-fuchsia-600, .bg-indigo-600) {
+  color: #ffffff;
+}
+
+/* Chips that used a black veil on dark backgrounds become a light veil. */
+[data-theme='calm'] :is(.bg-black\/30, .bg-black\/35, .bg-black\/40, .bg-black\/45, .bg-black\/50) {
+  background-color: rgba(27, 35, 64, 0.05);
+}
+
+[data-theme='calm'] :is(.text-black, .fill-black) {
+  color: #14161c;
+}
+
+[data-theme='calm'] .gym-num {
+  color: #1b2340;
+}
+
+[data-theme='calm'] .gym-num-accent {
+  color: var(--accent);
+}
+
+/* ========================================================== 4. SCOREBOARD ===
+   White paper, 2px black rules, hard 4px offset shadows, no radius, one
+   orange-red accent for the live number and the primary action, heavy Arabic,
+   mono tabular numerals.
+   ========================================================================== */
+
+[data-theme='scoreboard'] {
+  color-scheme: light;
+
+  --app-bg: #ffffff;
+
+  --color-white: #111111;
+  --color-black: #ffffff;
+
+  --color-neutral-950: #ffffff;
+  --color-neutral-900: #ffffff;
+  --color-neutral-800: #f2f2f2;
+  --color-neutral-700: #dddddd;
+  --color-neutral-600: #555555;
+  --color-neutral-500: #666666;
+  --color-neutral-400: #4f4f4f;
+  --color-neutral-300: #2a2a2a;
+  --color-neutral-200: #1a1a1a;
+  --color-neutral-100: #111111;
+
+  --color-red-600: #ff3d00;
+  --color-red-500: #ff3d00;
+  --color-red-400: #111111;
+  --color-red-300: #111111;
+  --color-red-200: #111111;
+  --color-red-100: #111111;
+  --color-red-950: #f4f4f4;
+  --color-red-900: #ededed;
+
+  --color-sky-600: #111111;
+  --color-sky-500: #111111;
+  --color-sky-400: #111111;
+  --color-sky-300: #2a2a2a;
+  --color-sky-200: #1a1a1a;
+  --color-sky-100: #111111;
+  --color-sky-950: #f5f5f5;
+
+  --color-emerald-600: #111111;
+  --color-emerald-500: #111111;
+  --color-emerald-400: #111111;
+  --color-emerald-300: #111111;
+  --color-emerald-200: #1a1a1a;
+  --color-emerald-100: #111111;
+  --color-emerald-950: #f5f5f5;
+
+  --color-amber-600: #111111;
+  --color-amber-500: #111111;
+  --color-amber-400: #111111;
+  --color-amber-300: #2a2a2a;
+  --color-amber-200: #1a1a1a;
+  --color-amber-100: #111111;
+  --color-amber-950: #f5f5f5;
+  --color-amber-900: #ededed;
+
+  --color-rose-600: #c62828;
+  --color-rose-500: #d32f2f;
+  --color-rose-400: #b71c1c;
+  --color-rose-300: #b71c1c;
+  --color-rose-200: #8e1414;
+  --color-rose-100: #8e1414;
+  --color-rose-950: #fdecec;
+
+  --color-fuchsia-600: #111111;
+  --color-fuchsia-500: #111111;
+  --color-fuchsia-400: #111111;
+  --color-fuchsia-300: #111111;
+  --color-fuchsia-200: #1a1a1a;
+  --color-fuchsia-100: #111111;
+  --color-fuchsia-950: #f5f5f5;
+
+  --color-indigo-600: #111111;
+  --color-indigo-500: #111111;
+  --color-indigo-400: #111111;
+  --color-indigo-300: #111111;
+  --color-indigo-200: #1a1a1a;
+  --color-indigo-100: #111111;
+  --color-indigo-950: #f5f5f5;
+
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+
+  --font-display: 'Noto Sans Arabic', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-num: 'Roboto Mono', ui-monospace, monospace;
+  --font-body-stack: 'Noto Sans Arabic', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+
+  --accent: #ff3d00;
+  --on-accent: #111111;
+}
+
+[data-theme='scoreboard'] .gym-shell {
+  font-family: var(--font-body-stack);
+}
+
+[data-theme='scoreboard'] :is(h1, h2, h3, .gym-display) {
+  font-family: var(--font-display);
+  font-weight: 900;
+}
+
+[data-theme='scoreboard'] .gym-card {
+  background-color: #ffffff;
+  border: 2px solid #111111;
+  border-radius: 0;
+  box-shadow: 4px 4px 0 #111111;
+}
+
+/* The offset shadow follows the reading direction. */
+[dir='rtl'] [data-theme='scoreboard'] .gym-card,
+[data-theme='scoreboard'][dir='rtl'] .gym-card {
+  box-shadow: -4px 4px 0 #111111;
+}
+
+/* Every hairline in the UI becomes a ruled line. */
+[data-theme='scoreboard'] [class*='border-white/'] {
+  border-color: #111111;
+}
+
+[data-theme='scoreboard'] [class*='border-red-'] {
+  border-color: #111111;
+}
+
+[data-theme='scoreboard'] .gym-num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+[data-theme='scoreboard'] .gym-num-accent {
+  color: var(--accent);
+}
+
+[data-theme='scoreboard'] .gym-header {
+  background-color: #ffffff;
+  border-bottom: 2px solid #111111;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+[data-theme='scoreboard'] .gym-nav {
+  background-color: #ffffff;
+  border-top: 2px solid #111111;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+[data-theme='scoreboard'] :is(.bg-red-600, .bg-red-500) {
+  color: #ffffff;
+}
+
+/* ============================================================= 5. POSTER ===
+   Full-bleed flat colour bands, no cards or shadows, Kufi display headings,
+   poster-scale numbers, tick bars instead of rings.
+   ========================================================================== */
+
+[data-theme='poster'] {
+  color-scheme: light;
+
+  --app-bg: #ffffff;
+
+  --color-white: #111111;
+  --color-black: #ffffff;
+
+  --color-neutral-950: #ffffff;
+  --color-neutral-900: #ffffff;
+  --color-neutral-800: #e6e6e6;
+  --color-neutral-700: #d2d2d2;
+  --color-neutral-600: #6b6b6b;
+  --color-neutral-500: #5a5a5a;
+  --color-neutral-400: #4a4a4a;
+  --color-neutral-300: #333333;
+  --color-neutral-200: #222222;
+  --color-neutral-100: #111111;
+
+  --color-red-600: #ff2e7e;
+  --color-red-500: #ff2e7e;
+  --color-red-400: #ff2e7e;
+  --color-red-300: #111111;
+  --color-red-200: #111111;
+  --color-red-100: #111111;
+  --color-red-950: #ffe9f1;
+  --color-red-900: #ffd9e7;
+
+  --color-amber-600: #ffce00;
+  --color-amber-500: #ffce00;
+  --color-amber-400: #ffce00;
+  --color-amber-300: #111111;
+  --color-amber-200: #111111;
+  --color-amber-100: #111111;
+  --color-amber-950: #fff7d6;
+  --color-amber-900: #fff0b8;
+
+  --color-sky-600: #1b2be0;
+  --color-sky-500: #1b2be0;
+  --color-sky-400: #1b2be0;
+  --color-sky-300: #1b2be0;
+  --color-sky-200: #111111;
+  --color-sky-100: #111111;
+  --color-sky-950: #e8eaff;
+
+  --color-emerald-600: #111111;
+  --color-emerald-500: #111111;
+  --color-emerald-400: #111111;
+  --color-emerald-300: #111111;
+  --color-emerald-200: #111111;
+  --color-emerald-100: #111111;
+  --color-emerald-950: #f0f0f0;
+
+  --color-rose-600: #111111;
+  --color-rose-500: #111111;
+  --color-rose-400: #111111;
+  --color-rose-300: #111111;
+  --color-rose-200: #111111;
+  --color-rose-100: #111111;
+  --color-rose-950: #f0f0f0;
+
+  --color-fuchsia-600: #ff2e7e;
+  --color-fuchsia-500: #ff2e7e;
+  --color-fuchsia-400: #ff2e7e;
+  --color-fuchsia-300: #111111;
+  --color-fuchsia-200: #111111;
+  --color-fuchsia-100: #111111;
+  --color-fuchsia-950: #ffe9f1;
+
+  --color-indigo-600: #1b2be0;
+  --color-indigo-500: #1b2be0;
+  --color-indigo-400: #1b2be0;
+  --color-indigo-300: #1b2be0;
+  --color-indigo-200: #111111;
+  --color-indigo-100: #111111;
+  --color-indigo-950: #e8eaff;
+
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+
+  --font-display: 'Reem Kufi', 'Noto Sans Arabic', 'Archivo Black', 'Plus Jakarta Sans', sans-serif;
+  --font-num: 'Archivo Black', 'Reem Kufi', 'Plus Jakarta Sans', sans-serif;
+  --font-body-stack: 'Plus Jakarta Sans', 'Noto Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+
+  --accent: #ff2e7e;
+  --on-accent: #111111;
+
+  --band-yellow: #ffce00;
+  --band-blue: #1b2be0;
+  --band-pink: #ff2e7e;
+  --band-ink: #111111;
+  --band-paper: #ffffff;
+}
+
+[data-theme='poster'] .gym-shell {
+  font-family: var(--font-body-stack);
+}
+
+[data-theme='poster'] :is(h1, h2, h3, .gym-display) {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/* No cards, no shadows: the band is the container. */
+[data-theme='poster'] .gym-card {
+  background-color: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+[data-theme='poster'] .gym-band {
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+  background-color: var(--band-bg, transparent);
+  color: var(--band-fg, #111111);
+}
+
+[data-theme='poster'] .gym-band[data-band='yellow'] {
+  --band-bg: var(--band-yellow);
+  --band-fg: #111111;
+}
+
+[data-theme='poster'] .gym-band[data-band='blue'] {
+  --band-bg: var(--band-blue);
+  --band-fg: #ffffff;
+}
+
+[data-theme='poster'] .gym-band[data-band='pink'] {
+  --band-bg: var(--band-pink);
+  --band-fg: #111111;
+}
+
+[data-theme='poster'] .gym-band[data-band='ink'] {
+  --band-bg: var(--band-ink);
+  --band-fg: #ffffff;
+}
+
+[data-theme='poster'] .gym-band[data-band='paper'] {
+  --band-bg: var(--band-paper);
+  --band-fg: #111111;
+}
+
+/* Inside a dark band every muted tone has to lift to stay readable. */
+[data-theme='poster'] .gym-band[data-band='ink'] :is(.text-neutral-400, .text-neutral-500, .text-neutral-300),
+[data-theme='poster'] .gym-band[data-band='blue'] :is(.text-neutral-400, .text-neutral-500, .text-neutral-300) {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+[data-theme='poster'] .gym-band[data-band='ink'] :is(.text-white, h1, h2, h3),
+[data-theme='poster'] .gym-band[data-band='blue'] :is(.text-white, h1, h2, h3) {
+  color: #ffffff;
+}
+
+[data-theme='poster'] .gym-num {
+  font-family: var(--font-num);
+  letter-spacing: -0.03em;
+  font-weight: 400;
+}
+
+[data-theme='poster'] .gym-header {
+  background-color: var(--band-blue);
+  border-bottom: 0;
+  color: #ffffff;
+}
+
+[data-theme='poster'] .gym-header :is(.text-white, .text-neutral-200, .text-neutral-300, h1, h2, h3) {
+  color: #ffffff;
+}
+
+[data-theme='poster'] .gym-header :is(.text-red-500, .text-red-400, .text-red-300) {
+  color: #ffce00;
+}
+
+[data-theme='poster'] .gym-nav {
+  background-color: var(--band-ink);
+  border-top: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+[data-theme='poster'] .gym-nav :is(.text-neutral-500, .text-neutral-400) {
+  color: rgba(255, 255, 255, 0.66);
+}
+
+[data-theme='poster'] .gym-nav :is(.text-red-300, .text-red-400) {
+  color: var(--band-yellow);
+}
+
+[data-theme='poster'] .gym-nav .bg-red-500 {
+  background-color: var(--band-yellow);
+}
+
+/* Primary actions are ink on paper or the band colour, never a soft pill. */
+[data-theme='poster'] :is(.bg-red-600, .bg-red-500) {
+  color: #111111;
+  border: 2px solid #111111;
+}
+
+/* =============================================================== helpers === */
+
+/* Tick bars: the poster theme replaces progress rings with a row of ticks.
+   Any element that opted into .gym-ticks gets the same look in every theme. */
+.gym-ticks {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.gym-tick {
+  height: 12px;
+  flex: 1 1 12px;
+  min-width: 10px;
+  border-radius: 2px;
+  background-color: var(--tick-empty, rgba(255, 255, 255, 0.12));
+}
+
+.gym-tick[data-on='true'] {
+  background-color: var(--tick-on, var(--accent, #ef4444));
+}
+
+[data-theme='calm'] .gym-tick {
+  --tick-empty: rgba(27, 35, 64, 0.1);
+}
+
+[data-theme='scoreboard'] .gym-tick {
+  --tick-empty: #ffffff;
+  --tick-on: #111111;
+  border: 2px solid #111111;
+}
+
+[data-theme='poster'] .gym-tick {
+  --tick-empty: rgba(17, 17, 17, 0.12);
+  --tick-on: var(--band-pink);
+  border-radius: 0;
+}
+
+[data-theme='poster'] .gym-tick[data-on='true'] {
+  --tick-on: #ff2e7e;
+}

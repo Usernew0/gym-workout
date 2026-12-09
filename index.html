@@ -35,20 +35,14 @@
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏋️</text></svg>" />
     <link rel="alternate icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏋️</text></svg>" />
 
-    <!-- Preconnect to Google Fonts origins for fast mobile resource discovery -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
-    <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
-    <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
-
-    <!-- Font stylesheet. Loaded as a plain stylesheet: the old media="print" trick
-         needed an inline onload handler, and an inline handler forces the whole app
-         to allow 'unsafe-inline' scripts in the Content-Security-Policy. -->
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" />
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <noscript>
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" />
-    </noscript>
+    <!-- Fonts are self-hosted (public/fonts, committed woff2, OFL licences kept
+         next to them), so there is no request to Google at runtime. The default
+         member theme (volt) preloads its Arabic body, its Kufi display face and
+         its condensed numeral face; every other face loads on demand with
+         font-display: swap. -->
+    <link rel="preload" href="/fonts/cairo-arabic-normal-400_700.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/reem-kufi-arabic-normal-400_700.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/plus-jakarta-sans-latin-normal-400_700.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <div id="root"></div>

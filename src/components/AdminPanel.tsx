@@ -10,10 +10,11 @@ import {
   CheckCircle2, XCircle, AlertTriangle, Bug, Terminal, Copy, FileCheck, ChevronDown, ChevronUp,
   Crown, Plus, Shield, DollarSign, Layers, Ticket, Tag, Percent,
   Compass, Navigation, ChevronRight, Wrench, Code, Cake, Timer, SlidersHorizontal, Send,
-  Music, Headphones, Volume2, VolumeX, Pause, ExternalLink, Dumbbell, Globe
+  Music, Headphones, Volume2, VolumeX, Pause, ExternalLink, Dumbbell, Globe, Palette
 } from 'lucide-react';
 import { authFetch } from '../lib/authClient';
 import { useLang } from '../lib/lang';
+import { DEFAULT_THEME, THEME_IDS, THEME_META, ThemeId, isThemeId } from '../lib/theme';
 import { formatDateTime } from '../lib/i18n';
 
 import imageCompression from 'browser-image-compression';
@@ -1635,6 +1636,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [showNewUserPassword, setShowNewUserPassword] = useState(false);
   const [showEditUserPassword, setShowEditUserPassword] = useState(false);
 
+  // Default member theme ("appTheme" settings doc). Volt until the gym changes it.
+  const [defaultMemberTheme, setDefaultMemberTheme] = useState<ThemeId>(DEFAULT_THEME);
+  const [hasLoadedThemeSettings, setHasLoadedThemeSettings] = useState(false);
+  const [themeSavedMsg, setThemeSavedMsg] = useState<string | null>(null);
+
   // Sync state when admin credentials load
   useEffect(() => {
     if (adminSettings.length > 0) {
@@ -1681,6 +1687,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       }
     }
   }, [adminSettings, hasLoadedSecuritySettings]);
+
+  // Sync the default member theme when settings load
+  useEffect(() => {
+    if (!hasLoadedThemeSettings && adminSettings.length > 0) {
+      const themeDoc = adminSettings.find(s => s.id === 'appTheme');
+      if (themeDoc) {
+        if (isThemeId(themeDoc.defaultTheme)) setDefaultMemberTheme(themeDoc.defaultTheme as ThemeId);
+        setHasLoadedThemeSettings(true);
+      }
+    }
+  }, [adminSettings, hasLoadedThemeSettings]);
 
   // Run initial website auto-test suite on load
   useEffect(() => {
@@ -2300,6 +2317,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       }
     }
     setTwoFactorModalAccount(null);
+  };
+
+  const handleSaveDefaultTheme = async () => {
+    setThemeSavedMsg(null);
+    try {
+      await saveAdminSettingDoc({
+        id: 'appTheme',
+        defaultTheme: defaultMemberTheme,
+        updatedAt: new Date().toISOString()
+      });
+      const currentAdmin = localStorage.getItem('love_app_username') || 'Admin';
+      await logActivity(
+        currentAdmin,
+        'admin_theme_updated',
+        `Default member theme set to "${defaultMemberTheme}"`
+      );
+      setThemeSavedMsg(t('theme.adminSaved'));
+      setTimeout(() => setThemeSavedMsg(null), 3000);
+    } catch (err) {
+      console.error('Saving the default theme failed:', err);
+      setThemeSavedMsg('Failed to save the default theme.');
+    }
   };
 
   const handleSaveSecuritySettings = async (e: React.FormEvent) => {
@@ -3295,6 +3334,68 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             />
           </div>
 
+
+          {/* DEFAULT MEMBER THEME */}
+          <div id="member_theme_section" className="bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="p-2.5 bg-indigo-500/15 border border-indigo-500/25 rounded-2xl text-indigo-400 shadow-inner">
+                <Palette className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-serif font-bold text-white tracking-wide">{t('theme.adminTitle')}</h2>
+                <p className="text-[11px] text-neutral-400 font-mono mt-0.5">{t('theme.adminSub')}</p>
+              </div>
+            </div>
+
+            <div role="radiogroup" aria-label={t('theme.adminTitle')} className="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              {THEME_IDS.map((id) => {
+                const meta = THEME_META[id];
+                const selected = defaultMemberTheme === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setDefaultMemberTheme(id)}
+                    className={`text-start rounded-2xl border p-2.5 cursor-pointer transition-all ${
+                      selected
+                        ? 'border-indigo-500/70 bg-indigo-500/10'
+                        : 'border-white/10 bg-neutral-950/60 hover:border-white/25'
+                    }`}
+                  >
+                    <span className="flex h-9 w-full overflow-hidden rounded-md border border-white/10" aria-hidden="true">
+                      <span className="flex-1" style={{ background: meta.swatch[0] }} />
+                      <span className="flex-1" style={{ background: meta.swatch[1] }} />
+                      <span className="flex-1" style={{ background: meta.swatch[2] }} />
+                      <span className="flex-1" style={{ background: meta.swatch[3] }} />
+                    </span>
+                    <span className="mt-1.5 flex items-center justify-between gap-1">
+                      <span className={`text-[11px] font-bold ${selected ? 'text-white' : 'text-neutral-300'}`}>
+                        {lang === 'ar' ? meta.ar : meta.en}
+                      </span>
+                      {selected && <Check className="w-3.5 h-3.5 text-indigo-400 shrink-0" />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={handleSaveDefaultTheme}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
+              >
+                {t('theme.adminTitle')}
+              </button>
+              {themeSavedMsg && (
+                <span className="text-[11px] font-mono text-emerald-300 inline-flex items-center gap-1">
+                  <CheckCircle className="w-3.5 h-3.5" /> {themeSavedMsg}
+                </span>
+              )}
+            </div>
+          </div>
 
           {/* SECURITY SETTINGS & WEBSITE FAVICON (SIDE-BY-SIDE GRID) */}
           <div id="security_favicon_section" className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full scroll-mt-24">

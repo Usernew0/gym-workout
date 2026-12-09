@@ -74,7 +74,7 @@ export function PlanExportControl({ plan, ownerName, t, lang = 'en' }: PlanExpor
           onClick={() => setOpen(false)}
         >
           <div
-            className="w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-2xl border border-neutral-700 bg-neutral-950 p-5 space-y-4"
+            className="gym-card w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-2xl border border-neutral-700 bg-neutral-950 p-5 space-y-4"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">

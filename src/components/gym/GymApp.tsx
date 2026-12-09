@@ -1,6 +1,7 @@
 import { apiChangePassword, authFetch } from '../../lib/authClient';
 import ProgressTrends from './ProgressTrends';
 import { useLang } from '../../lib/lang';
+import { THEME_IDS, THEME_META, useMemberTheme } from '../../lib/theme';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import confetti from 'canvas-confetti';
@@ -10,7 +11,7 @@ import {
   Trash2, Trophy, FileText, History, Check, X, ExternalLink,
   ChevronDown, ChevronUp, Plus, Minus, Zap, Pencil,
   FileSpreadsheet, Maximize2, ShieldCheck, Loader2, Download,
-  User, KeyRound, Eye, EyeOff, Send, ShieldAlert, AlertCircle, Bell,
+  User, KeyRound, Eye, EyeOff, Send, ShieldAlert, AlertCircle, Bell, Palette,
   Droplets, RotateCcw, Clock, Timer, Volume2, Scale, Image as ImageIcon, Layers, Search, CloudOff, Globe
 } from 'lucide-react';
 import {
@@ -893,6 +894,7 @@ export const GymApp: React.FC<GymAppProps> = ({
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const { t, lang, toggleLang } = useLang();
   const rtl = lang === 'ar';
+  const { theme, setTheme, adminDefault } = useMemberTheme(currentUser, adminSettings);
   const [selectedWeek, setSelectedWeek] = useState(1);
   const [selectedDayFilter, setSelectedDayFilter] = useState<string>('ALL');
   const [exerciseSearchQuery, setExerciseSearchQuery] = useState('');
@@ -4491,7 +4493,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     return (
       <div className="space-y-4">
         {/* CHOOSE WORKOUT TITLE PICKER */}
-        <div className="rounded-2xl border border-white/10 bg-neutral-900/70 p-3 sm:p-4 space-y-3">
+        <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-3 sm:p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-bold text-neutral-300 uppercase tracking-wider flex items-center gap-2">
               <Dumbbell className="w-4 h-4 text-red-500" /> {t('sheet.workouts')} (<bdi dir="ltr">{myPlans.length}</bdi>)
@@ -4539,7 +4541,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         </div>
 
         {/* CROSS-PLAN EXERCISE SEARCH BAR */}
-        <div className="rounded-2xl border border-white/10 bg-neutral-900/70 p-3 sm:p-4 space-y-2.5">
+        <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-3 sm:p-4 space-y-2.5">
           <div className="flex flex-col sm:flex-row sm:items-center gap-2">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -4631,7 +4633,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         </div>
 
         {/* ACTIVE WORKOUT HEADER SUMMARY + WEIGHT UNIT SELECTOR */}
-        <div className="rounded-2xl border border-white/10 bg-neutral-900/70 p-4 sm:p-5">
+        <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4 sm:p-5">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-black text-white">{plan.title}</h2>
@@ -4729,7 +4731,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
         {/* FULL WORKSHEET MODIFIER PANEL (PRESERVES SAVED DATA — MY WORKOUTS ONLY) */}
         {allowModify && worksheetEditPlanId === plan.id && worksheetDraft && (
-          <div className="rounded-2xl border border-emerald-500/35 bg-neutral-950/90 p-4 sm:p-5 space-y-4">
+          <div className="gym-card rounded-2xl border border-emerald-500/35 bg-neutral-950/90 p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
@@ -5196,7 +5198,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               {showWarmupSection && (
                 <div className="px-4 pb-4 pt-2 border-t border-amber-500/20 space-y-3">
                   {allowModify && showAddWarmupForm && (
-                    <div className="rounded-xl border border-amber-500/30 bg-neutral-950/80 p-3 space-y-2.5">
+                    <div className="gym-card rounded-xl border border-amber-500/30 bg-neutral-950/80 p-3 space-y-2.5">
                       <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                         <label className="flex flex-col gap-1 sm:col-span-5">
                           <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">{t('ex.warmupDrill')}</span>
@@ -5345,7 +5347,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                         return (
                           <div
                             key={wu.id}
-                            className={`rounded-xl border p-3 space-y-2.5 transition-colors ${
+                            className={`gym-card rounded-xl border p-3 space-y-2.5 transition-colors ${
                               wuDone
                                 ? 'border-amber-400/50 bg-amber-950/25'
                                 : 'border-white/10 bg-neutral-900/75'
@@ -5454,7 +5456,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                             </div>
 
                             {allowModify && isEditingWu && editWarmupDraft && (
-                              <div className="rounded-xl border border-amber-500/30 bg-black/50 p-3 space-y-2 text-xs">
+                              <div className="gym-card rounded-xl border border-amber-500/30 bg-black/50 p-3 space-y-2 text-xs">
                                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                                   <label className="flex flex-col gap-1 sm:col-span-5">
                                     <span className="text-xs uppercase text-neutral-400 font-semibold">{t('ex.warmup')}</span>
@@ -5900,7 +5902,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         {/* EXERCISES LIST */}
         <div className="space-y-3">
           {visibleExercises.length === 0 && trimmedSearchQuery && (
-            <div className="rounded-2xl border border-white/10 bg-neutral-900/60 p-5 text-center space-y-2">
+            <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/60 p-5 text-center space-y-2">
               <p className="text-xs sm:text-sm text-neutral-300">
                 No exercises in <strong className="text-white">{plan.title}</strong>
                 {selectedDayFilter !== 'ALL' ? ` (${selectedDayFilter})` : ''} match "<span className="text-red-300">{exerciseSearchQuery.trim()}</span>".
@@ -6082,7 +6084,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
                       {/* FREE INLINE EXERCISE MODIFIER (MY WORKOUTS ONLY) */}
                       {allowModify && isEditingThis && editDraft && (
-                        <div className="-ml-9 sm:ml-0 rounded-xl border border-amber-500/30 bg-black/50 p-3 space-y-2.5 text-xs">
+                        <div className="gym-card -ml-9 sm:ml-0 rounded-xl border border-amber-500/30 bg-black/50 p-3 space-y-2.5 text-xs">
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <label className="flex flex-col gap-1">
                               <span className="text-xs uppercase text-neutral-400 font-semibold">{t('ex.exerciseName')}</span>
@@ -6208,7 +6210,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                       )}
 
                       {/* SETS TABLE (Weight + Reps + RPE + Per-Set Rest Timer) */}
-                      <div className={`-ml-9 sm:ml-0 rounded-xl border p-3 space-y-2 ${isSuperset ? 'border-fuchsia-500/30 bg-black/45' : 'border-white/10 bg-neutral-950/60'}`}>
+                      <div className={`gym-card -ml-9 sm:ml-0 rounded-xl border p-3 space-y-2 ${isSuperset ? 'border-fuchsia-500/30 bg-black/45' : 'border-white/10 bg-neutral-950/60'}`}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">
                             Week {selectedWeek} Sets ({setEntries.length})
@@ -6784,7 +6786,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               sessionNoteValue.trim() !== (savedEntry?.notes || '').trim();
 
             return (
-              <div className="rounded-2xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+              <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="flex items-center gap-2.5 min-w-0 cursor-pointer select-none">
                     <input
@@ -6856,17 +6858,19 @@ export const GymApp: React.FC<GymAppProps> = ({
   const renderDashboardWorkouts = () => (
     <>
       {/* ACTIVE WORKOUT DIRECTLY IN DASHBOARD FOR EASY TRAINING (MODIFICATIONS HIDDEN — USE MY WORKOUTS TO EDIT) */}
-      {myPlans.length === 0 ? (
-        <EmptyPlans onUpload={() => setActiveTab('upload')} />
-      ) : (
-        renderWorkoutsWorkspace(false, false)
-      )}
+      <div className="gym-band" data-band="pink">
+        {myPlans.length === 0 ? (
+          <EmptyPlans onUpload={() => setActiveTab('upload')} />
+        ) : (
+          renderWorkoutsWorkspace(false, false)
+        )}
+      </div>
     </>
   );
 
   const renderDashboard = () => (
     <div className="space-y-5">
-      <div className="rounded-2xl border border-red-500/20 bg-gradient-to-r from-red-950/50 via-neutral-900 to-neutral-900 p-5 sm:p-6 relative z-20">
+      <div className="gym-card gym-band rounded-2xl border border-red-500/20 bg-gradient-to-r from-red-950/50 via-neutral-900 to-neutral-900 p-5 sm:p-6 relative z-20" data-band="yellow">
         <div className="absolute inset-0 rounded-2xl overflow-hidden pointer-events-none">
           <div className="absolute -right-8 -top-8 w-40 h-40 bg-red-600/20 rounded-full blur-3xl" />
         </div>
@@ -6890,7 +6894,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   <div className={`flex items-center gap-1.5 text-[10px] text-neutral-400 font-semibold ${rtl ? '' : 'uppercase tracking-wider'}`}>
                     <s.icon className="w-3.5 h-3.5 text-red-500" /> {s.label}
                   </div>
-                  <div className="text-lg font-black text-white mt-0.5">{s.value}</div>
+                  <div className={`gym-num gym-num-md text-lg font-black text-white mt-0.5 ${String(s.value).endsWith('%') ? 'gym-num-accent' : ''}`}>{s.value}</div>
                 </div>
               ))}
             </div>
@@ -6916,7 +6920,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         const remainingLiters = Math.max(0, Number((targetLiters - consumedLiters).toFixed(2)));
         const pct = Math.min(100, Math.round((waterGlasses / Math.max(1, targetGlasses)) * 100));
         return (
-      <div className="rounded-2xl border border-white/10 bg-neutral-900/75 backdrop-blur-sm p-4 sm:p-5 space-y-3">
+      <div className="gym-card gym-band rounded-2xl border border-white/10 bg-neutral-900/75 backdrop-blur-sm p-4 sm:p-5 space-y-3" data-band="paper">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3 min-w-0">
             <div className="p-2.5 rounded-xl bg-sky-500/15 border border-sky-500/25 text-sky-400 shrink-0">
@@ -6999,7 +7003,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               className="min-w-[74px] h-10 px-3 rounded-xl bg-neutral-950 border border-sky-500/30 flex items-center justify-center gap-1.5 font-mono tabular-nums"
               aria-live="polite"
             >
-              <span className="text-lg font-black text-white">{waterGlasses}</span>
+              <span className="gym-num text-lg font-black text-white">{waterGlasses}</span>
               <span className="text-[11px] text-neutral-400">{waterGlasses === 1 ? t('ui.glass') : t('ui.glasses')}</span>
             </div>
 
@@ -7153,7 +7157,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     return (
       <div className="space-y-5">
         {/* Hero Header */}
-        <div className="rounded-2xl border border-red-500/20 bg-gradient-to-r from-red-950/40 via-neutral-900 to-neutral-900 p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="gym-card rounded-2xl border border-red-500/20 bg-gradient-to-r from-red-950/40 via-neutral-900 to-neutral-900 p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-red-500/15 border border-red-500/30 text-red-400">
               <Scale className="w-6 h-6" />
@@ -7241,7 +7245,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         </div>
 
         {/* Daily Input Form */}
-        <form onSubmit={handleSaveBodyWeight} className="rounded-2xl border border-white/10 bg-neutral-900/70 p-4 sm:p-5 space-y-3">
+        <form onSubmit={handleSaveBodyWeight} className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-bold text-neutral-200 uppercase tracking-wider">{t('ui.logDailyWeight')}</h3>
             {bodyWeightNotice && (
@@ -7310,7 +7314,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         </form>
 
         {/* Trend Line Chart */}
-        <div className="rounded-2xl border border-white/10 bg-neutral-900/70 p-4 sm:p-5 space-y-3">
+        <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4 sm:p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-xs font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-red-500" /> Weight Trend ({bodyWeightChartUnit})
@@ -7323,7 +7327,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           </div>
 
           {chartData.length === 0 ? (
-            <div className="h-56 rounded-xl border border-dashed border-white/10 bg-neutral-950/50 flex flex-col items-center justify-center text-center p-4">
+            <div className="gym-card h-56 rounded-xl border border-dashed border-white/10 bg-neutral-950/50 flex flex-col items-center justify-center text-center p-4">
               <Scale className="w-8 h-8 text-neutral-600 mb-2" />
               <p className="text-xs font-semibold text-neutral-300">{t('ui.noWeightYet')}</p>
               <p className="text-[11px] text-neutral-500 mt-1">{t('trends.logHint')}</p>
@@ -7371,7 +7375,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
         {/* History List */}
         {bodyWeightEntries.length > 0 && (
-          <div className="rounded-2xl border border-white/10 bg-neutral-900/70 p-4 sm:p-5 space-y-2.5">
+          <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4 sm:p-5 space-y-2.5">
             <h3 className="text-xs font-bold text-neutral-200 uppercase tracking-wider">{t('trends.historyTitle')}</h3>
             <div className="space-y-1.5">
               {[...bodyWeightEntries]
@@ -7438,7 +7442,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             const c = planCompletion(plan);
             const weeks = Math.max(1, plan.weeks || 1);
             return (
-              <div key={plan.id} className="rounded-2xl border border-white/10 bg-neutral-900/70 p-4">
+              <div key={plan.id} className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4">
                 <div className="flex items-center justify-between mb-2">
                   <span className="font-bold text-white text-[14px]">{plan.title}</span>
                   <span className="text-red-300 font-black text-sm"><bdi dir="ltr">{c.pct}%</bdi></span>
@@ -7483,7 +7487,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     return (
       <div className="space-y-5">
         {/* Profile Header Card */}
-        <div className="rounded-2xl border border-red-500/20 bg-gradient-to-r from-red-950/40 via-neutral-900 to-neutral-900 p-5 sm:p-6">
+        <div className="gym-card rounded-2xl border border-red-500/20 bg-gradient-to-r from-red-950/40 via-neutral-900 to-neutral-900 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-red-600 to-rose-700 text-white font-black text-xl flex items-center justify-center shadow-lg shadow-red-950/50 uppercase">
@@ -7519,9 +7523,66 @@ export const GymApp: React.FC<GymAppProps> = ({
           </div>
         </div>
 
+        {/* Appearance — the member's theme */}
+        <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-5 space-y-3.5">
+          <div className="flex items-center gap-2.5 border-b border-white/10 pb-3">
+            <div className="p-2 rounded-xl bg-red-500/15 border border-red-500/25 text-red-400">
+              <Palette className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-white">{t('theme.title')}</h3>
+              <p className="text-[11px] text-neutral-400">{t('theme.sub')}</p>
+            </div>
+          </div>
+
+          <div role="radiogroup" aria-label={t('theme.title')} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+            {THEME_IDS.map((id) => {
+              const meta = THEME_META[id];
+              const selected = theme === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setTheme(id)}
+                  className={`text-start rounded-xl border p-2.5 cursor-pointer transition-colors ${
+                    selected
+                      ? 'border-red-500/70 bg-red-500/10'
+                      : 'border-white/10 bg-neutral-950/60 hover:border-white/25'
+                  }`}
+                >
+                  <span
+                    className="flex h-9 w-full overflow-hidden rounded-md border border-white/10"
+                    aria-hidden="true"
+                  >
+                    <span className="flex-1" style={{ background: meta.swatch[0] }} />
+                    <span className="flex-1" style={{ background: meta.swatch[1] }} />
+                    <span className="flex-1" style={{ background: meta.swatch[2] }} />
+                    <span className="flex-1" style={{ background: meta.swatch[3] }} />
+                  </span>
+                  <span className="mt-1.5 flex items-center justify-between gap-1">
+                    <span className={`text-[11px] font-bold ${selected ? 'text-white' : 'text-neutral-300'}`}>
+                      {lang === 'ar' ? meta.ar : meta.en}
+                    </span>
+                    {selected && <Check className="w-3.5 h-3.5 text-red-400 shrink-0" />}
+                  </span>
+                  {adminDefault === id && (
+                    <span className="mt-0.5 block text-[10px] text-neutral-500">{t('theme.gymDefault')}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="text-[11px] text-neutral-500">
+            {t('theme.saved')} <span className="font-mono">{lang === 'ar' ? THEME_META[adminDefault].ar : THEME_META[adminDefault].en}</span>
+          </p>
+        </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* 1. Profile Name & Preferences */}
-          <form onSubmit={handleSaveProfileDetails} className="rounded-2xl border border-white/10 bg-neutral-900/70 p-5 space-y-4">
+          <form onSubmit={handleSaveProfileDetails} className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-5 space-y-4">
             <div className="flex items-center gap-2.5 border-b border-white/10 pb-3">
               <div className="p-2 rounded-xl bg-red-500/15 border border-red-500/25 text-red-400">
                 <User className="w-4 h-4" />
@@ -7618,7 +7679,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           </form>
 
           {/* 2. Change Password (Old -> New -> Confirm New) */}
-          <form onSubmit={handleChangeOwnPassword} className="rounded-2xl border border-white/10 bg-neutral-900/70 p-5 space-y-4">
+          <form onSubmit={handleChangeOwnPassword} className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-5 space-y-4">
             <div className="flex items-center gap-2.5 border-b border-white/10 pb-3">
               <div className="p-2 rounded-xl bg-amber-500/15 border border-amber-500/25 text-amber-400">
                 <KeyRound className="w-4 h-4" />
@@ -7728,7 +7789,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           </form>
 
           {/* 3. Telegram Bot Integration & Notifications */}
-          <form onSubmit={handleSaveMemberTelegram} className="rounded-2xl border border-white/10 bg-neutral-900/70 p-5 space-y-4">
+          <form onSubmit={handleSaveMemberTelegram} className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-5 space-y-4">
             <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-xl bg-sky-500/15 border border-sky-500/25 text-sky-400">
@@ -7851,7 +7912,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           </form>
 
           {/* 4. Two-Factor Authentication & Security */}
-          <div className="rounded-2xl border border-white/10 bg-neutral-900/70 p-5 flex flex-col space-y-4">
+          <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-5 flex flex-col space-y-4">
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
                 <div className="flex items-center gap-2.5">
@@ -7909,7 +7970,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           </div>
 
           {/* 5. Custom Website Background Image (Isolated Per User) */}
-          <div className="lg:col-span-2 rounded-2xl border border-white/10 bg-neutral-900/70 p-5 space-y-4">
+          <div className="gym-card lg:col-span-2 rounded-2xl border border-white/10 bg-neutral-900/70 p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-xl bg-fuchsia-500/15 border border-fuchsia-500/25 text-fuchsia-400">
@@ -8033,7 +8094,7 @@ export const GymApp: React.FC<GymAppProps> = ({
   // inside <main> stays exactly the part you can see.
   return (
     <div
-      className="relative h-[100dvh] flex flex-col bg-black text-white overflow-hidden selection:bg-red-900 selection:text-red-100 font-sans"
+      className="gym-shell relative h-[100dvh] flex flex-col bg-black text-white overflow-hidden selection:bg-red-900 selection:text-red-100 font-sans"
       style={{ height: 'calc(100dvh - var(--kb-inset, 0px))' }}
     >
       {profileToast && (
@@ -8074,7 +8135,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         </div>
       )}
       {/* Header */}
-        <header data-kb-occluder="top" className="relative z-40 border-b border-red-500/20 bg-black/80 backdrop-blur-xl sticky top-0 shrink-0 pt-[env(safe-area-inset-top)]">
+        <header data-kb-occluder="top" className="gym-header relative z-40 border-b border-red-500/20 bg-black/80 backdrop-blur-xl sticky top-0 shrink-0 pt-[env(safe-area-inset-top)]">
         <div className="max-w-5xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
           <button onClick={() => setActiveTab('dashboard')} className="flex items-center gap-2.5 group cursor-pointer min-w-0">
             <div className="p-2 rounded-xl bg-gradient-to-tr from-red-700 to-red-500 text-white shadow-lg shadow-red-950/50 shrink-0">
@@ -8189,7 +8250,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   Upload a multi-sheet Excel, CSV, or PDF file. Supports combined &ldquo;Sets × Reps&rdquo; (e.g. 4 × 5–12), Day headers, Supersets, RPE/RIR columns, and auto-fetched video URLs.
                 </p>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-neutral-900/40 p-4">
+              <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/40 p-4">
                 <SheetUploader
                   mode="user"
                   currentUser={currentUser}
@@ -8215,7 +8276,7 @@ export const GymApp: React.FC<GymAppProps> = ({
       <nav
         data-kb-occluder="bottom"
         style={{ bottom: 'var(--kb-inset, 0px)' }}
-        className="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-black/85 backdrop-blur-xl border-t border-red-500/20 pb-[env(safe-area-inset-bottom)]"
+        className="gym-nav sm:hidden fixed bottom-0 inset-x-0 z-40 bg-black/85 backdrop-blur-xl border-t border-red-500/20 pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-6 px-1">
           {GYM_TABS.map((tab) => {
@@ -8315,7 +8376,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           onClick={() => !isDeletingPlan && setPlanToDelete(null)}
         >
           <div
-            className="w-full max-w-md bg-neutral-900 border border-white/15 rounded-3xl p-6 shadow-2xl relative overflow-hidden"
+            className="gym-card w-full max-w-md bg-neutral-900 border border-white/15 rounded-3xl p-6 shadow-2xl relative overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-red-500 to-rose-600" />
@@ -8431,7 +8492,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 const EmptyPlans: React.FC<{ onUpload: () => void }> = ({ onUpload }) => {
   const { t } = useLang();
   return (
-    <div className="rounded-2xl border border-dashed border-white/15 bg-neutral-900/40 p-8 text-center">
+    <div className="gym-card rounded-2xl border border-dashed border-white/15 bg-neutral-900/40 p-8 text-center">
       <div className="mx-auto w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-400 mb-3">
         <Play className="w-6 h-6" />
       </div>
