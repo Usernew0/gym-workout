@@ -1227,7 +1227,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
         <div className="space-y-1 min-w-0">
           <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-200 flex items-center gap-1.5">
             <FileSpreadsheet className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
-            Standard Sheet Column Layout
+            {t('sheet.layoutTitle')}
           </div>
           <p className="text-[11px] text-neutral-400 leading-relaxed">
             <strong className="text-white">{t('sheet.col')} 1:</strong> {t('ex.day')} ·{' '}
@@ -1248,7 +1248,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
           className="h-9 px-3.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold text-white inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
         >
           <Download className="w-3.5 h-3.5 text-neutral-400" />
-          Download Standard Template (.xlsx)
+          {t('sheet.downloadTemplate')}
         </button>
       </div>
 
@@ -1281,9 +1281,9 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
           </div>
         )}
         <p className="text-[13px] font-semibold text-white">
-          {isParsing ? 'Scanning all sheets, day headers & video URLs...' : 'Click or drop a workout sheet here'}
+          {isParsing ? t('sheet.scanning') : t('sheet.dropHere')}
         </p>
-        <p className="text-[11px] text-neutral-500 font-mono">Multi-sheet Excel (.xlsx/.xls) · CSV · PDF</p>
+        <p className="text-[11px] text-neutral-500 font-mono">{t('sheet.formats')}</p>
         {fileName && !isParsing && (
           <span className="inline-flex items-center gap-1.5 text-[11px] text-red-300 bg-red-500/10 border border-red-500/20 rounded-full px-2.5 py-1 mt-1">
             <FileSpreadsheet className="w-3 h-3" /> {fileName}
@@ -1577,7 +1577,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <label className="flex flex-col gap-1">
           <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">
-            {workoutSheets.length > 1 ? `Workout Title (${activeSheet?.name || 'Tab'})` : 'Workout Plan Title'}
+            {workoutSheets.length > 1 ? `${t('sheet.workoutTitleTab')} (${activeSheet?.name || 'Tab'})` : t('sheet.planTitle')}
           </span>
           <input
             value={displayedTitle}
@@ -1593,7 +1593,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">Repeat for (weeks)</span>
+          <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">{t('sheet.repeatWeeks')}</span>
           <div className="flex items-center gap-2">
             <input
               type="number"

@@ -240,10 +240,14 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
           <>
             <div className="w-full h-48">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={exerciseTrend} margin={{ top: 8, right: 12, left: -14, bottom: 0 }}>
+                <LineChart data={exerciseTrend} margin={{ top: 14, right: 12, left: -14, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#262626" />
                   <XAxis dataKey="week" stroke="#737373" tick={{ fill: '#a3a3a3', fontSize: 11 }} />
-                  <YAxis stroke="#737373" domain={['auto', 'auto']} tick={{ fill: '#a3a3a3', fontSize: 11 }} />
+                  <YAxis
+                    stroke="#737373"
+                    domain={[(min: number) => Math.floor(min * 0.94), (max: number) => Math.ceil(max * 1.08)]}
+                    tick={{ fill: '#a3a3a3', fontSize: 11 }}
+                  />
                   <Tooltip
                     contentStyle={tooltipStyle}
                     formatter={(val: unknown, _name, item: any) => [
@@ -259,18 +263,25 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
                     strokeWidth={2.5}
                     connectNulls
                     className="chart-line"
-                    dot={(props: { index?: number; cx?: number; cy?: number }) => (
-                      <circle
-                        key={`dot-${props.index}`}
-                        cx={props.cx}
-                        cy={props.cy}
-                        r={props.index === peakTrendIdx ? 5 : 4}
-                        className={props.index === peakTrendIdx ? 'chart-dot chart-dot-peak' : 'chart-dot'}
-                        fill="#ef4444"
-                        stroke="#171717"
-                        strokeWidth={2}
-                      />
-                    )}
+                    dot={(props: { index?: number; cx?: number; cy?: number; payload?: { topSet?: number | null } }) => {
+                      /* A week with no logged top set has no point: recharts still
+                         calls the dot renderer for it and hands back cy 0, which
+                         painted a sliver above the plot. Draw nothing instead. */
+                      const value = props.payload?.topSet;
+                      if (value === null || value === undefined) return <g key={`dot-${props.index}`} />;
+                      return (
+                        <circle
+                          key={`dot-${props.index}`}
+                          cx={props.cx}
+                          cy={props.cy}
+                          r={props.index === peakTrendIdx ? 5 : 4}
+                          className={props.index === peakTrendIdx ? 'chart-dot chart-dot-peak' : 'chart-dot'}
+                          fill="#ef4444"
+                          stroke="#171717"
+                          strokeWidth={2}
+                        />
+                      );
+                    }}
                     activeDot={{ r: 6, fill: '#f87171', stroke: '#fff', strokeWidth: 2 }}
                   />
                 </LineChart>
