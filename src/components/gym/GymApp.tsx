@@ -621,6 +621,62 @@ function planCompletion(plan: WorkoutPlan): { done: number; total: number; pct: 
   return { done, total, pct };
 }
 
+/* The week the member last trained in: the highest week that carries any work,
+   whether that is a completed exercise, a logged set or a started session. 0
+   means the plan has not been touched, so the dashboard keeps saying week 1. */
+function lastUsedWeekOf(plan?: WorkoutPlan | null): number {
+  if (!plan) return 0;
+  const weeks = Math.max(1, plan.weeks || 1);
+  let last = 0;
+  for (let w = 1; w <= weeks; w++) {
+    const key = weekKey(w - 1);
+    const done = (plan.progress?.[key] || []).length > 0;
+    const logs = plan.exerciseLogs?.[key] || {};
+    const logged = Object.keys(logs).some((id) => entryHasLoggedData(logs[id]));
+    const session = (plan.sessions || []).some((s) => s.weekKey === key);
+    if (done || logged || session) last = w;
+  }
+  return last;
+}
+
+/* The day to train next, taken from the plan's own day order rather than a fixed
+   slot: the day after the last one that has work in it. A day that is only half
+   done comes back as itself, and a finished week moves on to the next week's
+   first day (a finished last week starts the plan over). */
+function nextDayOf(
+  plan: WorkoutPlan | null | undefined,
+  week: number
+): { day: string; index: number; week: number } | null {
+  if (!plan) return null;
+  const days: string[] = [];
+  (plan.exercises || []).forEach((ex) => {
+    const day = ex.day?.trim();
+    if (day && !days.includes(day)) days.push(day);
+  });
+  if (days.length === 0) return null;
+  const weeks = Math.max(1, plan.weeks || 1);
+  const current = Math.min(Math.max(1, week), weeks);
+  const doneIds = plan.progress?.[weekKey(current - 1)] || [];
+  const exercises = plan.exercises || [];
+  let lastTouched = -1;
+  days.forEach((day, i) => {
+    if (exercises.some((ex) => ex.day?.trim() === day && doneIds.includes(ex.id))) lastTouched = i;
+  });
+  if (lastTouched < 0) return { day: days[0], index: 0, week: current };
+  const lastDay = days[lastTouched];
+  const lastDayFinished = exercises
+    .filter((ex) => ex.day?.trim() === lastDay)
+    .every((ex) => doneIds.includes(ex.id));
+  if (!lastDayFinished) return { day: lastDay, index: lastTouched, week: current };
+  if (lastTouched + 1 < days.length) return { day: days[lastTouched + 1], index: lastTouched + 1, week: current };
+  return { day: days[0], index: 0, week: current < weeks ? current + 1 : 1 };
+}
+
+/* "Day 2 - Limbs A" is a sheet label; the hero prints the movement day on its own. */
+function dayNameOnly(day: string): string {
+  return day.replace(/^\s*day\s*\d+\s*[-–—:·]\s*/i, '').trim() || day;
+}
+
 function getExerciseTargetDisplay(ex: WorkoutExercise): { setsDisplay: string; repsDisplay: string } {
   const split = splitSetsAndReps(ex.sets);
   if (split) {
@@ -1559,6 +1615,13 @@ export const GymApp: React.FC<GymAppProps> = ({
     return Array.from(seen);
   }, [activePlan]);
 
+  /* Opening a plan lands on the week the member last trained in. Week 1 is the
+     fallback for a plan nobody has logged anything in yet. */
+  useEffect(() => {
+    if (!activePlan) return;
+    setSelectedWeek(lastUsedWeekOf(activePlan) || 1);
+  }, [activePlan?.id]);
+
   const stats = useMemo(() => {
     const totalExercises = myPlans.reduce((sum, p) => sum + (p.exercises?.length || 0), 0);
     const totalWeeks = myPlans.reduce((sum, p) => sum + Math.max(1, p.weeks || 1), 0);
@@ -1592,11 +1655,14 @@ export const GymApp: React.FC<GymAppProps> = ({
   const openSessionMinutes = openSession
     ? Math.max(0, Math.round((sessionClock - new Date(openSession.startedAt).getTime()) / 60000))
     : 0;
-  const startSession = async () => {
+  /* weekOverride lets the dashboard start the session for the week it is showing,
+     which can be a week ahead of the tab's own selection. */
+  const startSession = async (weekOverride?: number) => {
     if (!activePlan || openSession) return;
+    const sessionWeek = Math.max(1, Math.round(weekOverride ?? selectedWeek));
     const next = [
       ...(activePlan.sessions || []),
-      { id: `sess-${Date.now()}`, weekKey: weekKey(selectedWeek - 1), startedAt: new Date().toISOString() },
+      { id: `sess-${Date.now()}`, weekKey: weekKey(sessionWeek - 1), startedAt: new Date().toISOString() },
     ];
     try {
       await patchWorkoutPlanFields(activePlan.id, { sessions: next });
@@ -4489,7 +4555,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
   const openPlan = (id: string) => {
     setSelectedPlanId(id);
-    setSelectedWeek(1);
+    setSelectedWeek(lastUsedWeekOf(myPlans.find((p) => p.id === id)) || 1);
     setSelectedDayFilter('ALL');
     setEditingExerciseId(null);
     setEditDraft(null);
@@ -4567,7 +4633,6 @@ export const GymApp: React.FC<GymAppProps> = ({
     const weekDone = doneIds.length;
     const weekPct = plan.exercises.length > 0 ? Math.round((weekDone / plan.exercises.length) * 100) : 0;
     const showRpe = planHasRpeColumn(plan);
-    const showRir = planHasRirColumn(plan);
     const trimmedSearchQuery = exerciseSearchQuery.trim().toLowerCase();
 
     const dayFilteredExercises =
@@ -4832,7 +4897,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             ) : (
               <button
                 type="button"
-                onClick={startSession}
+                onClick={() => void startSession()}
                 className="rd-btn rd-btn-sm"
               >
                 <Play className="w-3.5 h-3.5" />
@@ -6008,7 +6073,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         )}
 
         {/* EXERCISES LIST */}
-        <div className="space-y-3">
+        <div className="space-y-3 rd-ex-list">
           {visibleExercises.length === 0 && trimmedSearchQuery && (
             <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/60 p-5 text-center space-y-2">
               <p className="text-xs sm:text-sm text-neutral-300">
@@ -6066,7 +6131,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 key={ex.id}
                 id={`exercise-card-${plan.id}-${ex.id}`}
                 data-ex-key={exDKey}
-                className={`rounded-2xl border p-4 transition-all ${cardClasses}`}
+                className={`rd-ex-card rounded-2xl border p-3 sm:p-4 transition-all ${cardClasses}`}
               >
                 <div className="flex flex-col sm:flex-row items-start gap-4">
                   {/* Left: Checkbox + Details + Editable Target + Sets */}
@@ -6175,6 +6240,10 @@ export const GymApp: React.FC<GymAppProps> = ({
                       </div>
 
                       {isExerciseOpen(ex.id) && (<>
+                      {/* The expanded body uses the whole card, not the column left
+                          beside the done-checkbox, so the set row has the width it
+                          needs on a phone. */}
+                      <div className="rd-ex-body space-y-2">
                       {isCelebrating && justCompletedMotivation && (
                         <div className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-100 animate-motivation-slide">
                           <Trophy className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -6315,7 +6384,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                       )}
 
                       {/* SETS TABLE (Weight + Reps + RPE + Per-Set Rest Timer) */}
-                      <div className={`gym-card rounded-xl border p-3 space-y-2 ${isSuperset ? 'border-fuchsia-500/30 bg-black/45' : 'border-white/10 bg-neutral-950/60'}`}>
+                      <div className={`gym-card rd-set-card rounded-xl border p-2.5 sm:p-3 space-y-2 ${isSuperset ? 'border-fuchsia-500/30 bg-black/45' : 'border-white/10 bg-neutral-950/60'}`}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">
                             Week {selectedWeek} Sets ({setEntries.length})
@@ -6357,27 +6426,30 @@ export const GymApp: React.FC<GymAppProps> = ({
                         </div>
 
                         {(() => {
-                          const hasSheetRirDisplay =
-                            (showRir || Boolean(ex.targetRir?.trim())) &&
-                            (Boolean(ex.targetRir?.trim()) || setEntries.some(s => (s.rir || '').trim() !== ''));
+                          /* The per-set RIR column only earns its width when the
+                             sheet actually gives a different RIR per set. When it
+                             only repeats the exercise target, the "RIR 1-2" chip
+                             in the card head already says it, and the column used
+                             to squeeze the weight and reps fields on a phone. */
+                          const hasSheetRirDisplay = setEntries.some(s => (s.rir || '').trim() !== '');
                           return (
                             <>
                               {/* column labels, phones only */}
                               <div
                                 className={`grid ${
                                   showRpe && hasSheetRirDisplay
-                                    ? 'grid-cols-[24px_minmax(0,1.2fr)_minmax(0,0.75fr)_minmax(0,0.6fr)_minmax(0,0.55fr)_auto]'
+                                    ? 'grid-cols-[20px_minmax(0,1fr)_44px_40px_40px_auto]'
                                     : showRpe || hasSheetRirDisplay
-                                    ? 'grid-cols-[26px_minmax(0,1.35fr)_minmax(0,0.8fr)_minmax(0,0.65fr)_auto]'
-                                    : 'grid-cols-[28px_minmax(0,1.4fr)_minmax(0,0.9fr)_auto]'
-                                } gap-1 sm:hidden text-xs text-neutral-500 font-mono px-0.5 ${rtl ? '' : 'uppercase tracking-wider'}`}
+                                    ? 'grid-cols-[20px_minmax(0,1fr)_46px_42px_auto]'
+                                    : 'grid-cols-[20px_minmax(0,1fr)_52px_auto]'
+                                } gap-1 sm:hidden text-[10px] text-neutral-500 font-mono px-0.5 ${rtl ? '' : 'uppercase tracking-wider'}`}
                               >
-                                <span className="text-center">{t('sheet.set')}</span>
-                                <span>{t('sheet.weight')}</span>
-                                <span>{t('sheet.reps')}</span>
-                                {showRpe && <span>RPE</span>}
-                                {hasSheetRirDisplay && <span>RIR</span>}
-                                <span className="text-center">{t('sheet.rest')}</span>
+                                <span className="text-center">{'#'}</span>
+                                <span className="ps-1 truncate">{t('sheet.weight')}</span>
+                                <span className="truncate">{t('ex.reps')}</span>
+                                {showRpe && <span className="truncate">RPE</span>}
+                                {hasSheetRirDisplay && <span className="truncate">RIR</span>}
+                                <span className="text-center truncate">{t('sheet.rest')}</span>
                               </div>
 
                               <div className="space-y-1.5">
@@ -6390,12 +6462,16 @@ export const GymApp: React.FC<GymAppProps> = ({
                                   const isTimerDone = isThisTimer && !!setRestTimer?.finished;
                                   const sheetRirDisplay = (setRow.rir || '').trim() || (ex.targetRir || '').trim();
 
+                                  /* Phone columns are sized to their content (a set
+                                     number, two or three characters of RIR) and the
+                                     weight field takes whatever is left, so no cell
+                                     has to clip its own value. */
                                   const rowGridClasses =
                                     showRpe && hasSheetRirDisplay
-                                      ? 'grid-cols-[24px_minmax(0,1.2fr)_minmax(0,0.75fr)_minmax(0,0.6fr)_minmax(0,0.55fr)_auto] sm:grid-cols-[60px_140px_100px_84px_76px_auto]'
+                                      ? 'grid-cols-[20px_minmax(0,1fr)_44px_40px_40px_auto] sm:grid-cols-[60px_140px_100px_84px_76px_auto]'
                                       : showRpe || hasSheetRirDisplay
-                                      ? 'grid-cols-[26px_minmax(0,1.35fr)_minmax(0,0.8fr)_minmax(0,0.65fr)_auto] sm:grid-cols-[64px_150px_115px_88px_auto]'
-                                      : 'grid-cols-[28px_minmax(0,1.4fr)_minmax(0,0.9fr)_auto] sm:grid-cols-[64px_165px_125px_auto]';
+                                      ? 'grid-cols-[20px_minmax(0,1fr)_46px_42px_auto] sm:grid-cols-[64px_150px_115px_88px_auto]'
+                                      : 'grid-cols-[20px_minmax(0,1fr)_52px_auto] sm:grid-cols-[64px_165px_125px_auto]';
 
                                   return (
                                     <div
@@ -6491,14 +6567,14 @@ export const GymApp: React.FC<GymAppProps> = ({
                                         <div
                                           title={sheetRirDisplay ? `Sheet RIR: ${sheetRirDisplay}` : 'No RIR value on this set'}
                                           aria-label={`Set ${sIdx + 1} Sheet RIR`}
-                                          className={`h-11 sm:h-auto sm:py-1.5 px-2 rounded-lg border font-mono text-xs flex items-center justify-center sm:justify-between gap-1 select-text ${
+                                          className={`h-11 sm:h-auto sm:py-1.5 px-1 sm:px-2 rounded-lg border font-mono text-xs flex items-center justify-center sm:justify-between gap-1 select-text ${
                                             sheetRirDisplay
                                               ? 'bg-sky-950/35 border-sky-500/30 text-sky-200'
                                               : 'bg-neutral-900/40 border-white/10 text-neutral-600'
                                           }`}
                                         >
                                           <span className="hidden sm:inline text-xs uppercase text-sky-400/80">RIR</span>
-                                          <span className="truncate font-semibold">{sheetRirDisplay || '—'}</span>
+                                          <span className="whitespace-nowrap font-semibold">{sheetRirDisplay || '—'}</span>
                                         </div>
                                       )}
 
@@ -6723,6 +6799,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                           </div>
                         );
                       })()}
+                      </div>
                       </>)}
                       </div>  
                    </div>
@@ -6980,16 +7057,28 @@ export const GymApp: React.FC<GymAppProps> = ({
       const day = ex.day?.trim();
       if (day && !planDays.includes(day)) planDays.push(day);
     });
-    const dayScoped = selectedDayFilter === 'ALL'
-      ? planExercises
-      : planExercises.filter((ex) => ex.day?.trim() === selectedDayFilter);
-    const weekDoneIds = activePlan ? (activePlan.progress?.[weekKey(selectedWeek - 1)] || []) : [];
+    /* The hero points at the day the member is about to train: the day he picked,
+       or the day the plan's own order puts next after the last day he finished.
+       The week is the last week he actually used, not week 1. */
+    const lastUsed = lastUsedWeekOf(activePlan);
+    const nextDay = nextDayOf(activePlan, lastUsed || selectedWeek);
+    const heroDay = selectedDayFilter !== 'ALL' ? selectedDayFilter : (nextDay?.day || '');
+    const heroWeek = selectedDayFilter !== 'ALL' ? selectedWeek : (nextDay?.week || selectedWeek);
+    const dayScoped = heroDay
+      ? planExercises.filter((ex) => ex.day?.trim() === heroDay)
+      : planExercises;
+    const weekDoneIds = activePlan ? (activePlan.progress?.[weekKey(heroWeek - 1)] || []) : [];
     const dayDone = dayScoped.filter((ex) => weekDoneIds.includes(ex.id)).length;
     const dayPct = dayScoped.length > 0 ? Math.round((dayDone / dayScoped.length) * 100) : stats.pct;
-    const heroTitle = selectedDayFilter !== 'ALL'
-      ? selectedDayFilter
+    const heroTitle = heroDay
+      ? dayNameOnly(heroDay)
       : (activePlan ? activePlan.title : resolvedDisplayName);
-    const heroDayIndex = planDays.indexOf(selectedDayFilter) + 1;
+    const heroDayIndex = heroDay ? planDays.indexOf(heroDay) + 1 : 0;
+    const heroWeekLabel = lastUsed === 0
+      ? `${t('dash.todayWeek')} ${selectedWeek}`
+      : heroWeek === lastUsed
+      ? `${t('dash.lastWeek')} ${lastUsed}`
+      : `${t('dash.nextWeek')} ${heroWeek}`;
     const logged = activePlan ? planLoggedTotals(activePlan) : { sets: 0, volumeKg: 0 };
     const latestWeight = [...bodyWeightEntries].sort((a, b) => a.date.localeCompare(b.date)).slice(-1)[0];
 
@@ -6998,7 +7087,7 @@ export const GymApp: React.FC<GymAppProps> = ({
       {/* The day, its progress, and the one action that starts it. */}
       <div className="rd-hero">
         <div className="rd-hero-head">
-          <span className="rd-lbl">{t('dash.todayWeek')} {selectedWeek}</span>
+          <span className="rd-lbl">{heroWeekLabel}</span>
           {activePlan && (
             <div className="rd-hero-tools">
               {exportNotice && (
@@ -7015,8 +7104,14 @@ export const GymApp: React.FC<GymAppProps> = ({
           {/* Each count and its noun are one string: in Arabic the number has to
               sit inside the same run, or the bidi reorder puts it on the wrong
               side of the word. */}
-          {selectedDayFilter !== 'ALL' && heroDayIndex > 0 && (
+          {heroDayIndex > 0 && (
             <>
+              {activePlan && (
+                <>
+                  <span>{activePlan.title}</span>
+                  <span aria-hidden> · </span>
+                </>
+              )}
               <span>{`${t('dash.day')} ${heroDayIndex}`}</span>
               <span aria-hidden> · </span>
             </>
@@ -7047,7 +7142,9 @@ export const GymApp: React.FC<GymAppProps> = ({
             className="rd-btn"
             disabled={!activePlan}
             onClick={() => {
-              if (!openSession) void startSession();
+              if (heroDay && heroDay !== selectedDayFilter) setSelectedDayFilter(heroDay);
+              if (heroWeek !== selectedWeek) setSelectedWeek(heroWeek);
+              if (!openSession) void startSession(heroWeek);
               setActiveTab('workouts');
             }}
           >
@@ -7330,7 +7427,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 <li key={ex.id}>
                   <button
                     type="button"
-                    onClick={() => toggleExercise(activePlan, selectedWeek - 1, ex.id)}
+                    onClick={() => toggleExercise(activePlan, heroWeek - 1, ex.id)}
                     aria-pressed={done}
                     className="rd-row"
                   >
@@ -7346,7 +7443,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               );
             })}
           </ul>
-          {dayScoped.length > 6 && (
+          {(dayScoped.length > 6 || (Boolean(heroDay) && planExercises.length > dayScoped.length)) && (
             <button type="button" className="rd-link" onClick={() => setActiveTab('workouts')}>
               {t('dash.seeAll')}
               <span aria-hidden>{rtl ? '\u2190' : '\u2192'}</span>

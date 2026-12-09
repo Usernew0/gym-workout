@@ -793,3 +793,33 @@
 }
 .rd-bar-label svg { color: var(--mu); opacity: 0.85; }
 .rd-bar-count { font-variant-numeric: tabular-nums; }
+
+/* ----------------------------------------------------------------------------
+   Set-logging cards on a phone.
+   The member's own words: the card should be full width so it reads clearly.
+   At a 12px page gutter plus two layers of card padding the set row had about
+   300px for five fields, so the RIR cell clipped its own value. Running the
+   card edge to edge buys that row back about 30px, and the card keeps its own
+   padding so no text ever sits against the screen. The gutter and the rounded
+   corners come back from 640px up, where there is room for them.
+   -------------------------------------------------------------------------- */
+@media (max-width: 639px) {
+  .rd-ex-list {
+    /* -1 * the shell's px-3 gutter */
+    margin-inline: -12px;
+  }
+  .rd-ex-list .rd-ex-card {
+    border-radius: 0;
+    border-inline-width: 0;
+  }
+  /* The expanded body starts at the card's own padding instead of sitting beside
+     the done-checkbox: those 36px (24px check + 12px gap) are the width the set
+     row was missing. */
+  .rd-ex-list .rd-ex-body {
+    margin-inline-start: -36px;
+  }
+  /* A superset card carries its accent on the left edge; keep that bar. */
+  .rd-ex-list .rd-ex-card.border-l-4 {
+    border-left-width: 4px;
+  }
+}

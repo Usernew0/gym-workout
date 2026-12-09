@@ -59,6 +59,17 @@ same ruleset kept as the phase-2 record.
   `--kb-inset` and scrolls the focused field above it, clear of the sticky header and the
   bottom nav (`data-kb-occluder`). The member shell shortens by that inset; the login page
   reserves it as bottom padding. Works the same in Arabic RTL.
+- **Dashboard hero**: opens on the week the member last trained in (highest week
+  with a completed exercise, a logged set or a session; week 1 for a fresh plan) and
+  points at the day the plan's own order puts next after the last day he finished, so
+  finishing Torso A lands on Limbs A. A day that is only half done comes back as
+  itself; a finished last day moves to the next week's first day. The week comes from
+  `lastUsedWeekOf()`, the day from `nextDayOf()` in `src/components/gym/GymApp.tsx`.
+- **Set logging card on a phone**: the card runs the full width of the screen and its
+  expanded body starts at the card's own padding instead of beside the done-checkbox,
+  so the set row has the width it needs. The per-set RIR column only appears when the
+  sheet carries a different RIR per set; when it only repeats the exercise target, the
+  `RIR` chip in the card head says it and the column stays out of the row.
 - **Set logging**: weight and reps of a set are written together by
   `src/lib/setSaveQueue.ts`: one debounced write per exercise, flushed on blur, on leaving
   the exercise/tab/week and when the app is hidden. The exercise card shows Not saved yet /
