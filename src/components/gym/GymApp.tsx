@@ -7515,13 +7515,13 @@ export const GymApp: React.FC<GymAppProps> = ({
            dashboard still ticks exercises here. */
         <div className="sb-day">
           <div className="sb-day-head">
-            <span className="sb-day-chip">
-              <bdi dir="ltr">{(activePlan.exercises || []).length}</bdi> {t('dash.exShort')}
-            </span>
             <span className="sb-day-title">
               {t('dash.day')} <bdi dir="ltr">{selectedWeek}</bdi>
               <span aria-hidden className="sb-day-dash">—</span>
               {activePlan.title}
+            </span>
+            <span className="sb-day-chip">
+              <bdi dir="ltr">{(activePlan.exercises || []).length}</bdi> {t('dash.exShort')}
             </span>
           </div>
           <ul className="sb-day-list">
