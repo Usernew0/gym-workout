@@ -2,7 +2,7 @@ import { apiChangePassword, authFetch } from '../../lib/authClient';
 import ProgressTrends from './ProgressTrends';
 import { useLang } from '../../lib/lang';
 import { THEME_IDS, THEME_META, useMemberTheme } from '../../lib/theme';
-import { StatGrid, ThemePicker, ThemedNav, TodayBar } from './themed';
+import { StatGrid, ThemePicker, ThemedNav, TodayBar, WaterCounter } from './themed';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import confetti from 'canvas-confetti';
@@ -6986,48 +6986,21 @@ export const GymApp: React.FC<GymAppProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 self-start sm:self-center shrink-0">
-            <button
-              type="button"
-              onClick={() => adjustWaterGlasses(-1)}
-              disabled={waterGlasses <= 0}
-              aria-label={t('water.decreaseAria')}
-              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:opacity-35 border border-white/20 text-neutral-100 cursor-pointer transition-colors"
-            >
-              <Minus className="w-4 h-4" />
-            </button>
-
-            <div
-              className="min-w-[74px] h-10 px-3 rounded-xl bg-neutral-950 border border-sky-500/30 flex items-center justify-center gap-1.5 font-mono tabular-nums"
-              aria-live="polite"
-            >
-              <span className="gym-num text-lg font-black text-white">{waterGlasses}</span>
-              <span className="text-[11px] text-neutral-400">{waterGlasses === 1 ? t('ui.glass') : t('ui.glasses')}</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => adjustWaterGlasses(1)}
-              disabled={waterGlasses >= 40}
-              aria-label={t('water.increaseAria')}
-              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-35 border border-sky-400/50 text-white cursor-pointer transition-colors shadow"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-
-            {waterGlasses > 0 && (
-              <button
-                type="button"
-                onClick={resetWaterGlasses}
-                aria-label={t('water.resetTitle')}
-                title={t('water.resetTitle')}
-                className="h-10 px-2.5 inline-flex items-center justify-center gap-1 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-neutral-400 hover:text-white cursor-pointer transition-colors"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{t('water.reset')}</span>
-              </button>
-            )}
-          </div>
+          <WaterCounter
+            theme={theme}
+            count={waterGlasses}
+            unitLabel={waterGlasses === 1 ? t('ui.glass') : t('ui.glasses')}
+            onDecrease={() => adjustWaterGlasses(-1)}
+            onIncrease={() => adjustWaterGlasses(1)}
+            onReset={resetWaterGlasses}
+            canDecrease={waterGlasses > 0}
+            canIncrease={waterGlasses < 40}
+            labels={{
+              decrease: t('water.decreaseAria'),
+              increase: t('water.increaseAria'),
+              reset: t('water.resetTitle'),
+            }}
+          />
         </div>
 
         {/* Telegram Water Intake Alert Controls (only shown when member has a Telegram username) */}
@@ -7484,7 +7457,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     const is2FAEnabled = !!matchedAccount?.twoFactorEnabled;
 
     return (
-      <div className="space-y-5">
+      <div className={`space-y-5 ${theme === 'poster' ? 'gym-band' : ''}`} data-band={theme === 'poster' ? 'pink' : undefined}>
         {/* Profile Header Card */}
         <div className="gym-card rounded-2xl border border-red-500/20 bg-gradient-to-r from-red-950/40 via-neutral-900 to-neutral-900 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -8216,7 +8189,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           {activeTab === 'workouts' && renderWorkoutsWorkspace(true, true)}
           {activeTab === 'weight' && renderBodyWeight()}
           {activeTab === 'upload' && (
-            <div className="space-y-4">
+            <div className={`space-y-4 ${theme === 'poster' ? 'gym-band' : ''}`} data-band={theme === 'poster' ? 'blue' : undefined}>
               <div>
                 <h2 className="text-lg font-black text-white">{t('plan.uploadSheet')}</h2>
                 <p className="text-[13px] text-neutral-400 mt-0.5">

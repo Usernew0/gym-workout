@@ -777,6 +777,12 @@
   color: #111111;
 }
 
+
+[data-theme='poster'] .gym-band[data-band='blue'] :is(.gym-card, .bg-black\/40, .bg-black\/50, .bg-neutral-900\/40, .bg-neutral-900\/70, .bg-neutral-900\/75, .bg-neutral-950\/70) {
+  background-color: #ffffff;
+  background-image: none;
+  color: #111111;
+}
 [data-theme='poster'] .gym-band[data-band='pink'] :is(.gym-card, .bg-black\/40, .bg-black\/50, .bg-neutral-900\/40, .bg-neutral-900\/70, .bg-neutral-900\/75, .bg-neutral-950\/70) {
   background-color: transparent;
   border-color: rgba(17, 17, 17, 0.25);
@@ -1215,3 +1221,42 @@
 [data-theme='volt'] .th-pick-row.is-on { border-inline-start-color: #c9f84a; }
 [data-theme='volt'] .th-pick-row .th-pick-swatch { width: 56px; height: 22px; flex: none; }
 [data-theme='volt'] .th-pick-name { flex: 1 1 auto; }
+
+/* ======================================================== themed water ==== */
+.th-water { display: flex; align-items: center; gap: 8px; }
+.th-water-unit { font-size: 10px; opacity: 0.7; }
+.th-water-reset { font-size: 10px; font-weight: 700; background: transparent; border: 0; text-decoration: underline; opacity: 0.7; }
+
+[data-theme='volt'] .th-water-compact-count,
+[data-theme='scoreboard'] .th-water-ruled-count,
+[data-theme='calm'] .th-water-calm-count,
+[data-theme='poster'] .th-water-poster-count { display: inline-flex; align-items: baseline; gap: 4px; }
+
+[data-theme='volt'] .th-water-key {
+  width: 30px; height: 30px; border-radius: 8px; border: 1px solid #2a2f22;
+  background: #15180f; color: #dfe7d5; font-size: 16px; line-height: 1;
+}
+[data-theme='volt'] .th-water-key-lime { background: #c9f84a; border-color: #c9f84a; color: #0a0b09; font-weight: 800; }
+[data-theme='volt'] .th-water-compact-count .gym-num { font-size: 20px; font-weight: 800; color: #eaffb0; }
+
+[data-theme='scoreboard'] .th-water-cell {
+  width: 34px; height: 34px; border: 2px solid #111111; background: #ffffff;
+  color: #111111; font-size: 18px; line-height: 1; font-weight: 700;
+}
+[data-theme='scoreboard'] .th-water-cell-ink { background: #111111; color: #ffffff; }
+[data-theme='scoreboard'] .th-water-ruled-count { border: 2px solid #111111; padding: 2px 10px; }
+[data-theme='scoreboard'] .th-water-ruled-count .gym-num { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; color: #111111; }
+
+[data-theme='calm'] .th-water-round {
+  width: 42px; height: 42px; border-radius: 999px; border: 0; background: #eef0fb;
+  color: #4a3cd6; font-size: 18px; line-height: 1; font-weight: 700;
+}
+[data-theme='calm'] .th-water-round-on { background: #5b4be8; color: #ffffff; }
+[data-theme='calm'] .th-water-calm-count .gym-num { font-size: 26px; font-weight: 800; color: #1b2340; }
+
+[data-theme='poster'] .th-water-key {
+  width: 34px; height: 34px; border: 2px solid #111111; background: #ffffff;
+  color: #111111; font-size: 18px; line-height: 1; font-weight: 800;
+}
+[data-theme='poster'] .th-water-key-ink { background: #111111; color: #ffffff; }
+[data-theme='poster'] .th-water-poster-count .gym-num { font-size: 30px; font-weight: 800; color: #111111; }

@@ -5,6 +5,7 @@
  * theme's mockup calls for, so the data layer and the page composition stay
  * single-source: one call site, five shapes.
  */
+import { Minus, Plus, RotateCcw } from 'lucide-react';
 import type { ThemeId } from '../../lib/theme';
 
 export type StatItem = {
@@ -335,6 +336,135 @@ export function ThemePicker({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * The water counter: minus, the glass count, plus, and the reset.
+ *
+ * Handlers and state are the caller's, so the number is the same in every theme;
+ * only the shape of the control changes.
+ */
+export function WaterCounter({
+  theme,
+  count,
+  unitLabel,
+  onDecrease,
+  onIncrease,
+  onReset,
+  canDecrease,
+  canIncrease,
+  labels,
+}: {
+  theme: ThemeId;
+  count: number;
+  unitLabel: string;
+  onDecrease: () => void;
+  onIncrease: () => void;
+  onReset: () => void;
+  canDecrease: boolean;
+  canIncrease: boolean;
+  labels: { decrease: string; increase: string; reset: string };
+}) {
+  const reset = count > 0 && (
+    <button type="button" onClick={onReset} aria-label={labels.reset} title={labels.reset} className="th-water-reset">
+      {labels.reset}
+    </button>
+  );
+
+  if (theme === 'poster') {
+    return (
+      <div className="th-water th-water-poster">
+        <button type="button" onClick={onDecrease} disabled={!canDecrease} aria-label={labels.decrease} className="th-water-key">-</button>
+        <span className="th-water-poster-count">
+          <span className="gym-num">{count}</span>
+          <span className="th-water-unit">{unitLabel}</span>
+        </span>
+        <button type="button" onClick={onIncrease} disabled={!canIncrease} aria-label={labels.increase} className="th-water-key th-water-key-ink">+</button>
+        {reset}
+      </div>
+    );
+  }
+
+  if (theme === 'scoreboard') {
+    return (
+      <div className="th-water th-water-ruled">
+        <button type="button" onClick={onDecrease} disabled={!canDecrease} aria-label={labels.decrease} className="th-water-cell">-</button>
+        <span className="th-water-ruled-count">
+          <span className="gym-num">{count}</span>
+          <span className="th-water-unit">{unitLabel}</span>
+        </span>
+        <button type="button" onClick={onIncrease} disabled={!canIncrease} aria-label={labels.increase} className="th-water-cell th-water-cell-ink">+</button>
+        {reset}
+      </div>
+    );
+  }
+
+  if (theme === 'calm') {
+    return (
+      <div className="th-water th-water-calm">
+        <button type="button" onClick={onDecrease} disabled={!canDecrease} aria-label={labels.decrease} className="th-water-round">-</button>
+        <span className="th-water-calm-count">
+          <span className="gym-num">{count}</span>
+          <span className="th-water-unit">{unitLabel}</span>
+        </span>
+        <button type="button" onClick={onIncrease} disabled={!canIncrease} aria-label={labels.increase} className="th-water-round th-water-round-on">+</button>
+        {reset}
+      </div>
+    );
+  }
+
+  if (theme === 'volt') {
+    return (
+      <div className="th-water th-water-compact">
+        <button type="button" onClick={onDecrease} disabled={!canDecrease} aria-label={labels.decrease} className="th-water-key">-</button>
+        <span className="th-water-compact-count">
+          <span className="gym-num">{count}</span>
+          <span className="th-water-unit">{unitLabel}</span>
+        </span>
+        <button type="button" onClick={onIncrease} disabled={!canIncrease} aria-label={labels.increase} className="th-water-key th-water-key-lime">+</button>
+        {reset}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-2.5 self-start sm:self-center shrink-0">
+      <button
+        type="button"
+        onClick={onDecrease}
+        disabled={!canDecrease}
+        aria-label={labels.decrease}
+        className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:opacity-35 border border-white/20 text-neutral-100 cursor-pointer transition-colors"
+      >
+        <Minus className="w-4 h-4" />
+      </button>
+      <div className="min-w-[74px] h-10 px-3 rounded-xl bg-neutral-950 border border-sky-500/30 flex items-center justify-center gap-1.5 font-mono tabular-nums" aria-live="polite">
+        <span className="gym-num text-lg font-black text-white">{count}</span>
+        <span className="text-[11px] text-neutral-400">{unitLabel}</span>
+      </div>
+      <button
+        type="button"
+        onClick={onIncrease}
+        disabled={!canIncrease}
+        aria-label={labels.increase}
+        className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-35 border border-sky-400/50 text-white cursor-pointer transition-colors shadow"
+      >
+        <Plus className="w-4 h-4" />
+      </button>
+      {count > 0 && (
+        <button
+          type="button"
+          onClick={onReset}
+          aria-label={labels.reset}
+          title={labels.reset}
+          className="h-10 px-2.5 inline-flex items-center justify-center gap-1 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-neutral-400 hover:text-white cursor-pointer transition-colors"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">{labels.reset}</span>
+        </button>
+      )}
     </div>
   );
 }
