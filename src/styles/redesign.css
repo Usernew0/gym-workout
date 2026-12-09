@@ -441,21 +441,144 @@
   display: none !important;
 }
 
-/* Export in the hero is a secondary control: the card already has one primary
-   action and two filled buttons read as two primaries. */
-.rd-export {
-  min-height: 40px;
-  border: 1px solid var(--line) !important;
-  border-radius: var(--r-pill) !important;
-  background-color: transparent !important;
-  background-image: none !important;
-  color: var(--tx) !important;
+
+/* Water card: the mock's row. The count is one line of text between two round
+   keys, and the target maths and the bot reminder sit behind disclosures. */
+.rd-water-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.rd-export:hover {
-  background-color: color-mix(in srgb, var(--tx) 8%, transparent) !important;
-}
-
-.rd-export svg {
+.rd-water-fig {
+  font-family: "Inter", "Cairo", sans-serif;
+  font-size: 15px;
+  font-weight: 600;
   color: var(--mu);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rd-water-prog {
+  margin: 12px 0 14px;
+}
+
+.rd-water-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rd-round {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background-color: transparent;
+  color: var(--tx);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.rd-round:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.rd-round-blue {
+  background-color: var(--water);
+  border-color: var(--water);
+  color: #06121c;
+  font-weight: 700;
+}
+
+.rd-water-count {
+  font-family: "Inter", "Cairo", sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--tx);
+  text-align: center;
+}
+
+.rd-water-count-fig {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.rd-water-of {
+  color: var(--mu);
+  font-weight: 500;
+}
+
+.rd-more {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.rd-more > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-family: "Inter", "Cairo", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mu);
+}
+
+.rd-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.rd-more > summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid var(--mu);
+  border-bottom: 2px solid var(--mu);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+
+.rd-more[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+[dir="rtl"] .rd-more > summary::before {
+  transform: rotate(135deg);
+}
+
+[dir="rtl"] .rd-more[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.rd-more-body {
+  padding: 10px 0 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rd-more-link {
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mu);
+  font-family: "Inter", "Cairo", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
 }

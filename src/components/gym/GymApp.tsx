@@ -3538,7 +3538,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     const isOpen = openExportMenu === menuId;
     const buttonClasses =
       variant === 'hero'
-        ? 'rd-export inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0'
+        ? 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white text-xs font-bold shadow-lg shadow-red-950/50 transition-all cursor-pointer whitespace-nowrap shrink-0'
         : variant === 'profile'
         ? 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-neutral-200 cursor-pointer whitespace-nowrap shrink-0'
         : 'h-9 px-2.5 sm:px-3 shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-bold border bg-red-600/20 hover:bg-red-600/35 text-red-200 border-red-500/35 cursor-pointer whitespace-nowrap';
@@ -7104,106 +7104,111 @@ export const GymApp: React.FC<GymAppProps> = ({
         const remainingLiters = Math.max(0, Number((targetLiters - consumedLiters).toFixed(2)));
         const pct = Math.min(100, Math.round((waterGlasses / Math.max(1, targetGlasses)) * 100));
         return (
-      <div className="rd-water gym-card gym-band rounded-2xl border border-white/10 bg-neutral-900/75 backdrop-blur-sm p-4 sm:p-5 space-y-3" data-band="paper">
-        {theme === 'volt' && <WaterTicks count={waterGlasses} target={waterGoalSummary.targetGlasses} />}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="p-2.5 rounded-xl bg-sky-500/15 border border-sky-500/25 text-sky-400 shrink-0">
-              <Droplets className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm font-bold text-white">{t('water.title')}</h2>
-                <span className="text-xs font-mono font-bold text-sky-300 bg-sky-500/15 border border-sky-500/25 px-2 py-0.5 rounded-md tabular-nums">
-                  <bdi dir="ltr">{consumedLiters} / {targetLiters} L</bdi>
-                </span>
-                <span className="text-xs text-neutral-400">
-                  {waterGlasses >= targetGlasses ? t('water.reached') : <><bdi dir="ltr">{remainingLiters}</bdi> {t('water.left')}</>}
-                </span>
-              </div>
-              <div className="mt-2 flex items-center gap-3 flex-wrap">
-                {/* Volt counts the day in ticks above the card, scoreboard under the
-                    count line; a bar would say it twice in both. */}
-                {(
-                <div className="h-2 w-40 sm:w-56 rounded-full bg-neutral-800 overflow-hidden">
-                  <div
-                    className={`h-full transition-all duration-200 ${
-                      waterGlasses >= targetGlasses ? 'bg-emerald-500' : 'bg-sky-500'
-                    }`}
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-                )}
-                <span className="text-xs font-mono tabular-nums text-sky-300 font-semibold">
-                  <bdi dir="ltr">{waterGlasses} / {targetGlasses}</bdi> {t('water.glasses')}{' '}
-                  <span className="text-neutral-500">(<bdi dir="ltr">250</bdi> {t('water.ml')})</span>
-                </span>
-              </div>
-              {theme === 'scoreboard' && (
-                <div className="mt-2">
-                  <WaterTicks count={waterGlasses} target={waterGoalSummary.targetGlasses} />
-                </div>
-              )}
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-neutral-400">
-                {waterGoalSummary.hasWeight ? (
-                  <span className="inline-flex items-center gap-1.5 text-sky-200/90 bg-sky-950/40 border border-sky-500/25 rounded-lg px-2 py-0.5">
-                    <Scale className="w-3 h-3 text-sky-400" />
-                    <span dir={rtl ? 'rtl' : 'ltr'} className="water-formula">
-                      {t('water.calc')} (<bdi dir="ltr">{waterGoalSummary.weightDisplay} × 35 {rtl ? 'مل/كجم' : 'ml/kg'}</bdi> = <strong className="text-white"><bdi dir="ltr">{targetLiters} L</bdi>{t('water.perDay')}</strong>)
-                    </span>
-                  </span>
-                ) : (
-                  <form onSubmit={handleQuickWaterWeightSave} className="inline-flex flex-wrap items-center gap-1.5">
-                    <span className="text-neutral-400">{t('water.enterWeight')}</span>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min="20"
-                      max="400"
-                      value={quickWaterWeightInput}
-                      onChange={(e) => setQuickWaterWeightInput(e.target.value)}
-                      placeholder="e.g. 75"
-                      className="w-20 h-7 bg-neutral-950 border border-white/15 focus:border-sky-500/60 rounded-lg px-2 text-xs text-white font-mono outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setQuickWaterWeightUnit(u => (u === 'kg' ? 'lbs' : 'kg'))}
-                      className="h-7 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold uppercase text-neutral-200 cursor-pointer"
-                    >
-                      {quickWaterWeightUnit}
-                    </button>
-                    <button
-                      type="submit"
-                      className="h-7 px-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold cursor-pointer"
-                    >
-                      {t('water.calculate')}
-                    </button>
-                  </form>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <WaterCounter
-            theme={theme}
-            count={waterGlasses}
-            unitLabel={waterGlasses === 1 ? t('ui.glass') : t('ui.glasses')}
-            onDecrease={() => adjustWaterGlasses(-1)}
-            onIncrease={() => adjustWaterGlasses(1)}
-            onReset={resetWaterGlasses}
-            canDecrease={waterGlasses > 0}
-            canIncrease={waterGlasses < 40}
-            labels={{
-              decrease: t('water.decreaseAria'),
-              increase: t('water.increaseAria'),
-              reset: t('water.resetTitle'),
-            }}
-          />
+      <div className="rd-water rd-card" data-band="paper">
+        <div className="rd-water-head">
+          <h2 className="rd-card-title">{t('water.title')}</h2>
+          <span className="rd-water-fig" dir="ltr">{consumedLiters} / {targetLiters} L</span>
         </div>
+        <div
+          className="rd-prog rd-water-prog"
+          role="progressbar"
+          aria-valuenow={pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={t('water.title')}
+        >
+          <i style={{ width: `${pct}%`, backgroundColor: waterGlasses >= targetGlasses ? 'var(--ok)' : 'var(--water)' }} />
+        </div>
+        <div className="rd-water-row">
+          <button
+            type="button"
+            onClick={() => adjustWaterGlasses(-1)}
+            disabled={waterGlasses === 0}
+            aria-label={t('water.decreaseAria')}
+            className="rd-round"
+          >
+            <span aria-hidden>&minus;</span>
+          </button>
+          <span className="rd-water-count">
+            <bdi className="rd-water-count-fig">{waterGlasses}</bdi> {t('water.glasses')}
+            <span className="rd-water-of"> {t('dash.of')} <bdi>{targetGlasses}</bdi></span>
+          </span>
+          <button
+            type="button"
+            onClick={() => adjustWaterGlasses(1)}
+            disabled={waterGlasses >= 40}
+            aria-label={t('water.increaseAria')}
+            className="rd-round rd-round-blue"
+          >
+            <span aria-hidden>+</span>
+          </button>
+        </div>
+
+        {/* The target maths and the reset stay one tap away instead of sitting in
+            the row and competing with the count. */}
+        <details className="rd-more">
+          <summary>{t('water.calc')}</summary>
+          <div className="rd-more-body">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {waterGoalSummary.hasWeight ? (
+                <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--mu)' }}>
+                  <Scale className="w-3 h-3" style={{ color: 'var(--water)' }} />
+                  <span dir={rtl ? 'rtl' : 'ltr'} className="water-formula">
+                    {t('water.calc')} (<bdi dir="ltr">{waterGoalSummary.weightDisplay} × 35 {rtl ? 'مل/كجم' : 'ml/kg'}</bdi> = <strong style={{ color: 'var(--tx)' }}><bdi dir="ltr">{targetLiters} L</bdi>{t('water.perDay')}</strong>)
+                  </span>
+                </span>
+              ) : (
+                <form onSubmit={handleQuickWaterWeightSave} className="inline-flex flex-wrap items-center gap-1.5">
+                  <span style={{ color: 'var(--mu)' }}>{t('water.enterWeight')}</span>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="20"
+                    max="400"
+                    value={quickWaterWeightInput}
+                    onChange={(e) => setQuickWaterWeightInput(e.target.value)}
+                    placeholder="e.g. 75"
+                    className="w-20 h-8 rounded-lg px-2 text-xs outline-none"
+                    style={{ backgroundColor: 'var(--bg)', border: '1px solid var(--line)', color: 'var(--tx)' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setQuickWaterWeightUnit(u => (u === 'kg' ? 'lbs' : 'kg'))}
+                    className="h-8 px-2 rounded-lg text-[10px] font-bold uppercase cursor-pointer"
+                    style={{ backgroundColor: 'var(--line)', color: 'var(--tx)' }}
+                  >
+                    {quickWaterWeightUnit}
+                  </button>
+                  <button
+                    type="submit"
+                    className="h-8 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer"
+                    style={{ backgroundColor: 'var(--water)', color: '#06121c' }}
+                  >
+                    {t('water.calculate')}
+                  </button>
+                </form>
+              )}
+              <span style={{ color: 'var(--mu)' }}>
+                {waterGlasses >= targetGlasses
+                  ? t('water.reached')
+                  : <><bdi dir="ltr">{remainingLiters}</bdi> {t('water.left')}</>}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={resetWaterGlasses}
+              className="rd-more-link"
+            >
+              {t('water.resetTitle')}
+            </button>
+          </div>
+        </details>
 
         {/* Telegram Water Intake Alert Controls (only shown when member has a Telegram username) */}
         {hasTelegramUsername && (
-          <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <details className="rd-more">
+            <summary>{t('water.botReminder')}</summary>
+            <div className="rd-more-body flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
@@ -7290,6 +7295,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               </button>
             </div>
           </div>
+          </details>
         )}
       </div>
         );
