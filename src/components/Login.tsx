@@ -259,13 +259,16 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
   const handleVerifyBackupCode = (code: string) => verifySecondFactor(code, 'backup');
 
   return (
-    <main id="login_container" className="min-h-screen min-h-[100dvh] w-full flex items-center justify-center bg-neutral-950 text-white relative px-4 overflow-hidden">
+    <main
+      id="login_container"
+      className="min-h-screen min-h-[100dvh] w-full flex items-start sm:items-center justify-center bg-neutral-950 text-white relative px-4 py-6 overflow-x-hidden overflow-y-auto kb-safe-bottom"
+    >
       
       {/* ATMOSPHERIC BACKGROUND BLOBS */}
       <div className="absolute top-[-200px] left-[-200px] w-[600px] h-[600px] bg-red-600/10 rounded-full blur-[150px] pointer-events-none z-0"></div>
       <div className="absolute bottom-[-200px] right-[-200px] w-[600px] h-[600px] bg-red-800/10 rounded-full blur-[150px] pointer-events-none z-0"></div>
 
-      <div className="relative z-10 w-full max-w-md">
+      <div className="relative z-10 w-full max-w-md my-auto">
         
         {/* LOGO AND BRANDING */}
         <div className="text-center mb-8">

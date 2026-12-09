@@ -1160,6 +1160,11 @@ export const strings: Record<string, Entry> = {
     en: 'Removes this run record from the history only. No document in any table is touched.',
     ar: 'بيشيل سجل التشغيل ده من السجل بس. مفيش أي ملف في أي جدول بيتأثر.',
   },
+
+  // Set logging: the state of what you just typed (weight and reps save together)
+  'ex.save.dirty': { en: 'Not saved yet', ar: 'لسه متسجلش' },
+  'ex.save.saving': { en: 'Saving…', ar: 'بيتسجل…' },
+  'ex.save.saved': { en: 'Saved', ar: 'اتسجل' },
 };
 
 export function readStoredLang(): Lang {

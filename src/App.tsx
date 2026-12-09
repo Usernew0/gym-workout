@@ -5,6 +5,7 @@ import { Login } from './components/Login';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { IdleWarning } from './components/IdleWarning';
 import { useIdleLogout } from './hooks/useIdleLogout';
+import { useMobileKeyboard } from './hooks/useMobileKeyboard';
 import { useLang } from './lib/lang';
 
 import { UserAccount, AdminSetting } from './types';
@@ -338,6 +339,9 @@ export default function App() {
     minutes: autoLogoutMinutes,
     onExpire: handleIdleExpire,
   });
+
+  // Keeps the field being typed in visible above the phone keyboard, on every screen.
+  useMobileKeyboard();
 
   if (!isLoggedIn) {
     if (!sessionChecked) return <ViewLoadingFallback />;

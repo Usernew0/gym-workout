@@ -56,6 +56,7 @@ import {
 } from '../../lib/sheetParser';
 import { exportWorkoutPlanToPdf, exportWorkoutPlanToPdfBuffer, exportAllWorkoutPlansToPdf } from '../../lib/workoutPdfExport';
 import { exportWorkoutPlanToExcel, exportWorkoutPlanToExcelBuffer, exportAllWorkoutPlansToExcel } from '../../lib/workoutExcelExport';
+import { SetSaveQueue, SaveState } from '../../lib/setSaveQueue';
 import { TwoFactorSetupModal } from '../TwoFactorSetupModal';
 import { SheetUploader } from './SheetUploader';
 
@@ -1041,7 +1042,14 @@ export const GymApp: React.FC<GymAppProps> = ({
   // Auto-complete exercise celebration animation state & manual check/uncheck override tracking
   const manuallyUncheckedRef = useRef<Set<string>>(new Set());
   const manuallyCheckedRef = useRef<Set<string>>(new Set());
-  const autoSaveTimerRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  // Set-log autosave. One debounced, serialized write per exercise, so weight and
+  // reps of the same set always leave together and nothing typed is dropped.
+  const draftSetsRef = useRef<Record<string, SetLogEntry[]>>({});
+  const setQueueRef = useRef<SetSaveQueue | null>(null);
+  const commitSetsRef = useRef<(key: string) => Promise<void>>(async () => {});
+  const exerciseContextRef = useRef<Record<string, { planId: string; wk: number; ex: WorkoutExercise }>>({});
+  const planByIdRef = useRef<Record<string, WorkoutPlan>>({});
+  const [setSaveStates, setSetSaveStates] = useState<Record<string, SaveState>>({});
   const celebrationClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [justCompletedExKey, setJustCompletedExKey] = useState<string | null>(null);
   const [justCompletedMotivation, setJustCompletedMotivation] = useState<string | null>(null);
@@ -1612,8 +1620,9 @@ export const GymApp: React.FC<GymAppProps> = ({
       let changed = false;
       const next = { ...prev };
       Object.keys(next).forEach(k => {
-        if (k.startsWith(prefix) && !autoSaveTimerRef.current[k]) {
+        if (k.startsWith(prefix) && !setQueueRef.current?.isPending(k)) {
           delete next[k];
+          delete draftSetsRef.current[k];
           changed = true;
         }
       });
@@ -1676,12 +1685,54 @@ export const GymApp: React.FC<GymAppProps> = ({
   useEffect(() => {
     return () => {
       if (celebrationClearTimerRef.current) clearTimeout(celebrationClearTimerRef.current);
-      Object.values(autoSaveTimerRef.current).forEach(clearTimeout);
+    };
+  }, []);
+
+  // Keep the queue's source of truth aligned with the rendered drafts.
+  useEffect(() => {
+    draftSetsRef.current = draftSets;
+  }, [draftSets]);
+
+  // The queue commits through a ref, so it always sees the current plan and drafts
+  // instead of the ones captured when it was created.
+  useEffect(() => {
+    commitSetsRef.current = commitExerciseSetsByKey;
+  });
+
+  useEffect(() => {
+    const queue = new SetSaveQueue({
+      delayMs: 800,
+      commit: (key) => commitSetsRef.current(key),
+      onStateChange: (key, state) => {
+        setSetSaveStates(prev => (prev[key] === state ? prev : { ...prev, [key]: state }));
+      },
+    });
+    setQueueRef.current = queue;
+    return () => {
+      queue.dispose();
+      if (setQueueRef.current === queue) setQueueRef.current = null;
     };
   }, []);
 
   const areExerciseInputsComplete = (entries: SetLogEntry[]) =>
     entries.length > 0 && entries.every(s => (s.weight || '').trim() !== '' && (s.reps || '').trim() !== '');
+
+  /** Latest draft for an exercise, read from the ref so a rapid keystroke never sees a stale copy. */
+  const readDraftEntries = (plan: WorkoutPlan, wk: number, ex: WorkoutExercise): SetLogEntry[] => {
+    const dKey = draftKey(plan.id, wk, ex.id);
+    return draftSetsRef.current[dKey] ?? getCurrentSetEntries(plan, wk, ex);
+  };
+
+  const writeDraftEntries = (dKey: string, entries: SetLogEntry[]) => {
+    draftSetsRef.current = { ...draftSetsRef.current, [dKey]: entries };
+    setDraftSets(prev => ({ ...prev, [dKey]: entries }));
+  };
+
+  /** Remembers which plan/week/exercise a draft key belongs to, so the queue can commit it later. */
+  const rememberExerciseContext = (dKey: string, plan: WorkoutPlan, wk: number, ex: WorkoutExercise) => {
+    exerciseContextRef.current[dKey] = { planId: plan.id, wk, ex };
+    planByIdRef.current[plan.id] = plan;
+  };
 
   const updateSetField = (
     plan: WorkoutPlan,
@@ -1696,30 +1747,19 @@ export const GymApp: React.FC<GymAppProps> = ({
       manuallyUncheckedRef.current.delete(dKey);
       manuallyCheckedRef.current.delete(dKey);
     }
-    const current = getCurrentSetEntries(plan, wk, ex);
+    const current = readDraftEntries(plan, wk, ex);
     const updated = current.map((s, idx) =>
       idx === setIdx ? { ...s, setNumber: idx + 1, [field]: value } : s
     );
-    setDraftSets(prev => ({ ...prev, [dKey]: updated }));
-    if (autoSaveTimerRef.current[dKey]) {
-      clearTimeout(autoSaveTimerRef.current[dKey]);
-      delete autoSaveTimerRef.current[dKey];
-    }
+    writeDraftEntries(dKey, updated);
+    rememberExerciseContext(dKey, plan, wk, ex);
+    // Every field of the set is written together, so a unit tap writes straight away
+    // and typing waits for the pause (see SetSaveQueue).
     if (field === 'unit') {
-      saveExerciseSets(plan, wk, ex, updated);
+      void setQueueRef.current?.flush(dKey);
       return;
     }
-    const wKey = weekKey(wk - 1);
-    const wasCompleted = (plan.progress?.[wKey] || []).includes(ex.id);
-    const allComplete = areExerciseInputsComplete(updated);
-    // Auto-commit cleanly when all inputs are filled (triggers check + motivation animation)
-    // OR when inputs return incomplete on an already-checked card (triggers auto-uncheck)
-    if (allComplete || (wasCompleted && !allComplete)) {
-      autoSaveTimerRef.current[dKey] = setTimeout(() => {
-        delete autoSaveTimerRef.current[dKey];
-        saveExerciseSets(plan, wk, ex, updated);
-      }, 650);
-    }
+    setQueueRef.current?.markDirty(dKey);
   };
 
   const adjustSetCount = (plan: WorkoutPlan, wk: number, ex: WorkoutExercise, delta: 1 | -1) => {
@@ -1738,8 +1778,9 @@ export const GymApp: React.FC<GymAppProps> = ({
     } else {
       return;
     }
-    setDraftSets(prev => ({ ...prev, [dKey]: next }));
-    saveExerciseSets(plan, wk, ex, next);
+    writeDraftEntries(dKey, next);
+    rememberExerciseContext(dKey, plan, wk, ex);
+    void setQueueRef.current?.flush(dKey);
   };
 
   const changePlanWeightUnit = async (plan: WorkoutPlan, unit: WeightUnit) => {
@@ -1755,6 +1796,7 @@ export const GymApp: React.FC<GymAppProps> = ({
       Object.keys(updated).forEach(k => {
         if (k.startsWith(`${plan.id}__`)) {
           updated[k] = updated[k].map(s => ({ ...s, unit }));
+          draftSetsRef.current[k] = updated[k];
         }
       });
       return updated;
@@ -1767,22 +1809,21 @@ export const GymApp: React.FC<GymAppProps> = ({
     }
   };
 
-  const saveExerciseSets = async (
-    plan: WorkoutPlan,
-    wk: number,
-    ex: WorkoutExercise,
-    overrideEntries?: SetLogEntry[]
-  ) => {
-    if (!isOwnPlan(plan)) return;
-    const dKey = draftKey(plan.id, wk, ex.id);
-    if (autoSaveTimerRef.current[dKey]) {
-      clearTimeout(autoSaveTimerRef.current[dKey]);
-      delete autoSaveTimerRef.current[dKey];
-    }
+  /**
+   * The single writer for one exercise's sets. Called by the autosave queue with the
+   * draft key; reads the newest draft and the newest plan from refs, so a write that
+   * lands late still carries what was actually typed.
+   */
+  const commitExerciseSetsByKey = async (dKey: string): Promise<void> => {
+    const context = exerciseContextRef.current[dKey];
+    if (!context) return;
+    const { planId, wk, ex } = context;
+    const plan = planByIdRef.current[planId];
+    if (!plan || !isOwnPlan(plan)) return;
 
     const wKey = weekKey(wk - 1);
     const planUnit: WeightUnit = plan.defaultWeightUnit || 'kg';
-    const rawEntries = overrideEntries || getCurrentSetEntries(plan, wk, ex);
+    const rawEntries = draftSetsRef.current[dKey] ?? getCurrentSetEntries(plan, wk, ex);
     const cleanedEntries: SetLogEntry[] = rawEntries.map((s, idx) => ({
       setNumber: idx + 1,
       weight: (s.weight || '').trim(),
@@ -1864,13 +1905,10 @@ export const GymApp: React.FC<GymAppProps> = ({
       setSaveFailure(null);
       const offlineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
       if (offlineNow) {
-        setSavedNoticeId(null);
         setQueuedNoticeId(ex.id);
         setTimeout(() => setQueuedNoticeId(prev => (prev === ex.id ? null : prev)), 4000);
       } else {
         setQueuedNoticeId(null);
-        setSavedNoticeId(ex.id);
-        setTimeout(() => setSavedNoticeId(prev => (prev === ex.id ? null : prev)), 2000);
       }
       if (shouldAutoCheck) {
         triggerExerciseCompleteCelebration(dKey);
@@ -1879,15 +1917,71 @@ export const GymApp: React.FC<GymAppProps> = ({
       }
     } catch (err) {
       console.warn('Failed to save exercise sets:', err);
-      setSavedNoticeId(null);
       setQueuedNoticeId(null);
       setSaveFailure({
         message: `Your sets for ${ex.name || 'this exercise'} were not saved.`,
         retry: () => {
-          void saveExerciseSets(plan, wk, ex, cleanedEntries);
+          void setQueueRef.current?.flush(dKey);
         },
       });
+      throw err;
     }
+  };
+
+  /**
+   * Save this exercise's sets now (blur, the Save button, adding or removing a set).
+   * Anything still waiting on the debounce is written immediately.
+   */
+  const saveExerciseSets = (
+    plan: WorkoutPlan,
+    wk: number,
+    ex: WorkoutExercise,
+    overrideEntries?: SetLogEntry[]
+  ): Promise<void> => {
+    const dKey = draftKey(plan.id, wk, ex.id);
+    rememberExerciseContext(dKey, plan, wk, ex);
+    if (overrideEntries) writeDraftEntries(dKey, overrideEntries);
+    return setQueueRef.current?.flush(dKey) ?? Promise.resolve();
+  };
+
+  /** Leaving the exercise, the tab or the week writes whatever is still pending. */
+  const flushPendingSetSaves = () => {
+    void setQueueRef.current?.flushAll();
+  };
+
+  // Switching tab, week or plan counts as leaving the exercise.
+  useEffect(() => {
+    flushPendingSetSaves();
+  }, [activeTab, selectedWeek, activePlan?.id]);
+
+  // Closing the app or switching away from it: give the pending write its best chance.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushPendingSetSaves();
+    };
+    window.addEventListener('pagehide', flushPendingSetSaves);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flushPendingSetSaves);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
+  /**
+   * Leaving a set field writes it. Tapping the next field of the same exercise is not
+   * leaving: phones report no related target, so the check runs one task later.
+   */
+  const handleSetFieldBlur = (
+    plan: WorkoutPlan,
+    wk: number,
+    ex: WorkoutExercise,
+    card: HTMLElement | null
+  ) => {
+    setTimeout(() => {
+      const active = document.activeElement as HTMLElement | null;
+      if (card && active && card.contains(active)) return;
+      void saveExerciseSets(plan, wk, ex);
+    }, 0);
   };
 
   // --- PER-EXERCISE WEEKLY NOTE CHECKITEM & PERSISTENCE ---
@@ -5832,9 +5926,9 @@ export const GymApp: React.FC<GymAppProps> = ({
             const prevWeekData = findPreviousWeekSets(plan, selectedWeek, ex, myPlans);
             const weeklyHistory = buildWeeklyHistory(plan, ex, myPlans);
             const videoInfo = getVideoThumbnailInfo(ex.videoUrl);
-            const isSavedRecently = savedNoticeId === ex.id;
-            const isEditingThis = editingExerciseId === ex.id && editDraft !== null;
             const exDKey = draftKey(plan.id, selectedWeek, ex.id);
+            const isEditingThis = editingExerciseId === ex.id && editDraft !== null;
+            const setSaveState = setSaveStates[exDKey] || 'idle';
             const isCelebrating = justCompletedExKey === exDKey;
             const isJumpHighlighted = highlightedExerciseKey === `${plan.id}__${ex.id}`;
 
@@ -5854,6 +5948,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               <div
                 key={ex.id}
                 id={`exercise-card-${plan.id}-${ex.id}`}
+                data-ex-key={exDKey}
                 className={`rounded-2xl border p-4 transition-all ${cardClasses}`}
               >
                 <div className="flex flex-col sm:flex-row items-start gap-4">
@@ -5934,9 +6029,19 @@ export const GymApp: React.FC<GymAppProps> = ({
                             <Pencil className="w-3 h-3" /> {isEditingThis ? 'Close' : 'Edit'}
                           </button>
                         )}
-                        {isSavedRecently && (
+                        {setSaveState === 'dirty' && (
+                          <span className="text-xs font-mono text-amber-200 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                            <Clock className="w-3 h-3" /> {t('ex.save.dirty')}
+                          </span>
+                        )}
+                        {setSaveState === 'saving' && (
+                          <span className="text-xs font-mono text-neutral-200 bg-white/10 border border-white/20 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                            <Loader2 className="w-3 h-3 animate-spin" /> {t('ex.save.saving')}
+                          </span>
+                        )}
+                        {setSaveState === 'saved' && (
                           <span className="text-xs font-mono text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                            <Check className="w-3 h-3" /> Saved
+                            <Check className="w-3 h-3" /> {t('ex.save.saved')}
                           </span>
                         )}
                         {queuedNoticeId === ex.id && (
@@ -6202,7 +6307,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                           inputMode="decimal"
                                           value={setRow.weight}
                                           onChange={(e) => updateSetField(plan, selectedWeek, ex, sIdx, 'weight', e.target.value)}
-                                          onBlur={() => saveExerciseSets(plan, selectedWeek, ex)}
+                                          onBlur={(e) => handleSetFieldBlur(plan, selectedWeek, ex, (e.currentTarget as HTMLElement).closest('[data-ex-key]'))}
                                           onKeyDown={(e) => {
                                             if (e.key === 'Enter') {
                                               e.preventDefault();
@@ -6231,7 +6336,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                           inputMode="numeric"
                                           value={setRow.reps}
                                           onChange={(e) => updateSetField(plan, selectedWeek, ex, sIdx, 'reps', e.target.value)}
-                                          onBlur={() => saveExerciseSets(plan, selectedWeek, ex)}
+                                          onBlur={(e) => handleSetFieldBlur(plan, selectedWeek, ex, (e.currentTarget as HTMLElement).closest('[data-ex-key]'))}
                                           onKeyDown={(e) => {
                                             if (e.key === 'Enter') {
                                               e.preventDefault();
@@ -6253,7 +6358,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                             inputMode="decimal"
                                             value={setRow.rpe || ''}
                                             onChange={(e) => updateSetField(plan, selectedWeek, ex, sIdx, 'rpe', e.target.value)}
-                                            onBlur={() => saveExerciseSets(plan, selectedWeek, ex)}
+                                            onBlur={(e) => handleSetFieldBlur(plan, selectedWeek, ex, (e.currentTarget as HTMLElement).closest('[data-ex-key]'))}
                                             onKeyDown={(e) => {
                                               if (e.key === 'Enter') {
                                                 e.preventDefault();
@@ -7917,8 +8022,13 @@ export const GymApp: React.FC<GymAppProps> = ({
     );
   };
 
+  // The shell shortens by the keyboard height (--kb-inset), so the screen that scrolls
+  // inside <main> stays exactly the part you can see.
   return (
-    <div className="relative h-[100dvh] flex flex-col bg-black text-white overflow-hidden selection:bg-red-900 selection:text-red-100 font-sans">
+    <div
+      className="relative h-[100dvh] flex flex-col bg-black text-white overflow-hidden selection:bg-red-900 selection:text-red-100 font-sans"
+      style={{ height: 'calc(100dvh - var(--kb-inset, 0px))' }}
+    >
       {profileToast && (
         <div
           role="alert"
@@ -7957,7 +8067,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         </div>
       )}
       {/* Header */}
-        <header className="relative z-40 border-b border-red-500/20 bg-black/80 backdrop-blur-xl sticky top-0 shrink-0 pt-[env(safe-area-inset-top)]">
+        <header data-kb-occluder="top" className="relative z-40 border-b border-red-500/20 bg-black/80 backdrop-blur-xl sticky top-0 shrink-0 pt-[env(safe-area-inset-top)]">
         <div className="max-w-5xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
           <button onClick={() => setActiveTab('dashboard')} className="flex items-center gap-2.5 group cursor-pointer min-w-0">
             <div className="p-2 rounded-xl bg-gradient-to-tr from-red-700 to-red-500 text-white shadow-lg shadow-red-950/50 shrink-0">
@@ -8095,7 +8205,11 @@ export const GymApp: React.FC<GymAppProps> = ({
       </main>
 
       {/* Mobile bottom nav */}
-      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-black/85 backdrop-blur-xl border-t border-red-500/20 pb-[env(safe-area-inset-bottom)]">
+      <nav
+        data-kb-occluder="bottom"
+        style={{ bottom: 'var(--kb-inset, 0px)' }}
+        className="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-black/85 backdrop-blur-xl border-t border-red-500/20 pb-[env(safe-area-inset-bottom)]"
+      >
         <div className="grid grid-cols-6 px-1">
           {GYM_TABS.map((tab) => {
             const active = activeTab === tab.id;

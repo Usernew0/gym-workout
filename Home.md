@@ -55,6 +55,14 @@ same ruleset kept as the phase-2 record.
   (targets, dry run, copy, snapshots, runs, and a `?` hint on each card that explains the
   controls in Arabic and English), SEO settings, security logs.
 - **Language**: Arabic and English throughout, `src/lib/i18n.ts`, Arabic is RTL.
+- **Phone keyboard**: `src/hooks/useMobileKeyboard.ts` publishes the keyboard height as
+  `--kb-inset` and scrolls the focused field above it, clear of the sticky header and the
+  bottom nav (`data-kb-occluder`). The member shell shortens by that inset; the login page
+  reserves it as bottom padding. Works the same in Arabic RTL.
+- **Set logging**: weight and reps of a set are written together by
+  `src/lib/setSaveQueue.ts`: one debounced write per exercise, flushed on blur, on leaving
+  the exercise/tab/week and when the app is hidden. The exercise card shows Not saved yet /
+  Saving / Saved. Proof: `npx tsx scripts/autosave-proof.ts`.
 
 ## Development
 
