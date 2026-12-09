@@ -1653,7 +1653,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
         <div className="rounded-2xl border border-white/10 bg-neutral-900/70 p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-bold">
-              Upload Mode — Auto-Update Current Workout or Create New
+              {t('sheet.uploadModeHeading')}
             </span>
             {autoMatchReason && selectedExistingPlan && (
               <span className="text-[10px] px-2 py-0.5 rounded bg-white/5 text-neutral-300 border border-white/10">
@@ -1673,7 +1673,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                   : 'bg-neutral-950 text-neutral-300 border-white/12 hover:border-white/25'
               }`}
             >
-              Auto-Match Uploaded Sheet
+              {t('sheet.modeAuto')}
             </button>
             {currentWorkoutPlan && (
               <button
@@ -1691,7 +1691,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                     : 'bg-neutral-950 text-neutral-300 border-white/12 hover:border-white/25'
                 }`}
               >
-                Update Current: {currentWorkoutPlan.title}
+                {t('sheet.modeUpdateCurrent')}: {currentWorkoutPlan.title}
               </button>
             )}
             <button
@@ -1704,7 +1704,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                   : 'bg-neutral-950 text-neutral-300 border-white/10 hover:border-red-500/40'
               }`}
             >
-              Create as New Plan
+              {t('sheet.modeCreateNew')}
             </button>
           </div>
 
@@ -1716,7 +1716,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                 applyUploadTargetMode('create_new');
               } else {
                 setUploadTargetMode('update_current');
-                selectTargetPlanToUpdate(val, 'Selected existing workout plan');
+                selectTargetPlanToUpdate(val, t('sheet.selectedPlan'));
               }
             }}
             className="w-full bg-neutral-950 border border-white/12 focus:border-white/30 rounded-xl px-3 py-2 text-xs font-semibold text-white outline-none"
@@ -1767,7 +1767,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
       )}
 
       <label className="flex flex-col gap-1">
-        <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">Description (optional)</span>
+        <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">{t('sheet.descriptionOptional')}</span>
         <textarea
           value={description}
           onChange={(e) => setDescription(e.target.value)}
@@ -1893,7 +1893,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                   }}
                   className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1 text-xs text-white outline-none"
                 >
-                  <option value="-1">No Header Row (Start from Row 1)</option>
+                  <option value="-1">{t('sheet.noHeaderRow')}</option>
                   {activeSheet.rawRows.slice(0, 12).map((rowCells, rIdx) => {
                     const preview = rowCells.filter(Boolean).slice(0, 4).join(' | ');
                     return (
@@ -2147,7 +2147,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                   <th className="px-2 py-2 font-semibold w-40">{t('ex.dayHeader')}</th>
                   <th className="px-2 py-2 font-semibold w-24">{t('ex.type')}</th>
                   <th className="px-2 py-2 font-semibold">{t('ui.exercise')}</th>
-                  <th className="px-2 py-2 font-semibold w-24">Sets (Auto)</th>
+                  <th className="px-2 py-2 font-semibold w-24">{t('sheet.setsAuto')}</th>
                   <th className="px-2 py-2 font-semibold w-24">{t('ui.repsRange')}</th>
                   {showRpeCol && <th className="px-2 py-2 font-semibold w-20 text-amber-300">RPE</th>}
                   {showRirCol && <th className="px-2 py-2 font-semibold w-20 text-sky-300">RIR</th>}
@@ -2155,7 +2155,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                     <th className="px-2 py-2 font-semibold w-52 text-indigo-300">{t('ui.prefilled')}</th>
                   )}
                   <th className="px-2 py-2 font-semibold">{t('ex.notes')}</th>
-                  <th className="px-2 py-2 font-semibold w-64">Video URL (Auto)</th>
+                  <th className="px-2 py-2 font-semibold w-64">{t('sheet.videoAuto')}</th>
                   <th className="px-2 py-2 w-20"></th>
                 </tr>
               </thead>
@@ -2188,7 +2188,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                             onChange={(e) => updateRow(idx, 'day', e.target.value)}
                             className="w-full bg-neutral-900 border border-white/10 focus:border-amber-500/50 rounded-lg px-2 py-1.5 text-[11px] text-amber-200 outline-none"
                           >
-                            <option value="">(Unassigned)</option>
+                            <option value="">{t('sheet.unassigned')}</option>
                             {activeSheet?.detectedDays.map(d => (
                               <option key={d} value={d}>{d}</option>
                             ))}
@@ -2404,7 +2404,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
           onClick={addRow}
           className="text-[12px] font-semibold text-neutral-400 hover:text-white inline-flex items-center gap-1.5 cursor-pointer"
         >
-          <Plus className="w-4 h-4" /> Or add exercises row by row
+          <Plus className="w-4 h-4" /> {t('sheet.addRowsManually')}
         </button>
       )}
 
@@ -2418,14 +2418,14 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
         >
           {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
           {selectedExistingPlan
-            ? 'Update Worksheet (Keep Saved Data)'
+            ? t('sheet.updateWorksheetKeep')
             : mode === 'admin'
             ? totalWorkoutsToSave > 1
-              ? `Assign ${totalWorkoutsToSave} Workout Plans`
-              : 'Assign workout plan'
+              ? t('sheet.assignPlans').replace('{n}', String(totalWorkoutsToSave))
+              : t('sheet.assignPlan')
             : totalWorkoutsToSave > 1
-              ? `Save ${totalWorkoutsToSave} Workout Plans`
-              : 'Save my workout plan'}
+              ? t('sheet.savePlans').replace('{n}', String(totalWorkoutsToSave))
+              : t('sheet.saveMyPlan')}
         </button>
         {onCancel && (
           <button
