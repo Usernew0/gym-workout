@@ -2407,3 +2407,13 @@
 [data-theme='volt'] .gym-done-box svg {
   color: #12100E !important;
 }
+
+/* Scoreboard: fields and search sit on paper, so they take ink rules, not the
+   dark chrome the other themes use. */
+[data-theme='scoreboard'] .rd-field.rd-field {
+  background-color: #ffffff;
+  color: #111111;
+  border-color: #111111;
+}
+[data-theme='scoreboard'] .rd-field.rd-field::placeholder { color: #6b6b6b; }
+[data-theme='scoreboard'] .rd-bar-label.rd-bar-label { color: #111111; }
