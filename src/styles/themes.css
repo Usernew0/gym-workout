@@ -519,6 +519,18 @@
   border: 2px solid #111111;
   border-radius: 0;
   box-shadow: 4px 4px 0 #111111;
+  /* Paper: the baseline's tinted gradients are not part of this theme. */
+  background-image: none;
+}
+
+[data-theme='scoreboard'] .gym-band {
+  background-image: none;
+  border-radius: 0;
+}
+
+[data-theme='scoreboard'] .gym-header [class*='bg-gradient'] {
+  background-image: none;
+  background-color: #111111;
 }
 
 /* The offset shadow follows the reading direction. */
@@ -689,7 +701,13 @@
   border: 0;
   box-shadow: none;
   background-color: var(--band-bg, transparent);
+  /* A band is one flat colour: kill the baseline gradient and its blur orbs. */
+  background-image: none;
   color: var(--band-fg, #111111);
+}
+
+[data-theme='poster'] .gym-band > :is(div, span)[class*='absolute'] {
+  display: none;
 }
 
 [data-theme='poster'] .gym-band[data-band='yellow'] {
@@ -715,6 +733,21 @@
 [data-theme='poster'] .gym-band[data-band='paper'] {
   --band-bg: var(--band-paper);
   --band-fg: #111111;
+}
+
+/* The stat tiles that sat on a dark card become the mockup's ink strip. */
+[data-theme='poster'] .gym-band :is(.bg-black\/40, .bg-black\/50, .bg-neutral-900\/70, .bg-neutral-900\/75) {
+  background-color: var(--band-ink);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+[data-theme='poster'] .gym-band :is(.bg-black\/40, .bg-black\/50, .bg-neutral-900\/70, .bg-neutral-900\/75) :is(.text-white, .text-neutral-200, .text-neutral-300) {
+  color: #ffffff;
+}
+
+[data-theme='poster'] .gym-band :is(.bg-black\/40, .bg-black\/50, .bg-neutral-900\/70, .bg-neutral-900\/75) :is(.text-neutral-400, .text-neutral-500) {
+  color: rgba(255, 255, 255, 0.72);
 }
 
 /* Inside a dark band every muted tone has to lift to stay readable. */
@@ -748,6 +781,23 @@
   color: #ffce00;
 }
 
+/* The header's own controls sit on the blue band: no white boxes, white marks. */
+[data-theme='poster'] .gym-header :is(.bg-neutral-900, .bg-neutral-950, .bg-white\/5) {
+  background-color: transparent;
+  border-color: transparent;
+  color: #ffffff;
+}
+
+[data-theme='poster'] .gym-header :is(.text-red-400, .text-red-300, .text-red-500) {
+  color: #ffffff;
+}
+
+[data-theme='poster'] .gym-header .from-red-700,
+[data-theme='poster'] .gym-header [class*='bg-gradient'] {
+  background-image: none;
+  background-color: #111111;
+}
+
 [data-theme='poster'] .gym-nav {
   background-color: var(--band-ink);
   border-top: 0;
@@ -771,6 +821,16 @@
 [data-theme='poster'] :is(.bg-red-600, .bg-red-500) {
   color: #111111;
   border: 2px solid #111111;
+}
+
+/* ---------------------------------------------------- wider Arabic faces --
+   Cairo and Noto Sans Arabic run wider than the shipped Latin stack, so a
+   heading inside a tight flex row was shrinking below its text and sliding
+   under the chip beside it. A heading never shrinks; the row wraps instead. */
+[data-theme='poster'] :is(h1, h2, h3),
+[data-theme='scoreboard'] :is(h1, h2, h3),
+[data-theme='calm'] :is(h1, h2, h3) {
+  flex-shrink: 0;
 }
 
 /* =============================================================== helpers === */
