@@ -495,7 +495,7 @@
 .rd-round-blue {
   background-color: var(--water);
   border-color: var(--water);
-  color: #06121c;
+  color: var(--on-water, #06121c);
   font-weight: 700;
 }
 

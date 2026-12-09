@@ -2321,6 +2321,7 @@
   --on: #ffffff;
   --ok: #2fbf8a;
   --water: #38bdf8;
+  --on-water: #06121c;
   --axt: color-mix(in srgb, var(--ac) 65%, var(--tx));
   --r-card: 20px;
   --r-hero: 24px;
@@ -2342,6 +2343,7 @@
   --on: #12100e;
   --ok: #6e8b74;
   --water: #38bdf8;
+  --on-water: #06121c;
   --axt: color-mix(in srgb, var(--ac) 65%, var(--tx));
   --r-card: 14px;
   --r-hero: 18px;
@@ -2357,6 +2359,7 @@
   --on: #ffffff;
   --ok: #0f766e;
   --water: #0369a1;
+  --on-water: #ffffff;
   --axt: color-mix(in srgb, var(--ac) 65%, var(--tx));
   --r-card: 22px;
   --r-hero: 26px;
@@ -2374,6 +2377,7 @@
   --on: #111111;
   --ok: #0f6b46;
   --water: #111111;
+  --on-water: #ffffff;
   --axt: color-mix(in srgb, var(--ac) 65%, var(--tx));
   --r-card: 0px;
   --r-hero: 0px;
@@ -2390,6 +2394,7 @@
   --on: #111111;
   --ok: #0f6b46;
   --water: #1b2be0;
+  --on-water: #ffffff;
   --axt: color-mix(in srgb, var(--ac) 65%, var(--tx));
   --r-card: 0px;
   --r-hero: 0px;
