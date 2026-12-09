@@ -175,8 +175,9 @@
   --radius-2xl: 14px;
   --radius-3xl: 18px;
 
-  /* Type: Kufi display, Cairo body, condensed numerals. */
-  --font-display: 'Reem Kufi', 'Cairo', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  /* Type: heavy grotesque display, Cairo for Arabic, condensed numerals. Reem
+     Kufi shears flat and reads clipped below ~20px, so it is not the display face. */
+  --font-display: 'Archivo Black', 'Cairo', 'Noto Sans Arabic', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
   --font-num: 'Oswald', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
   --font-body-stack: 'Plus Jakarta Sans', 'Cairo', ui-sans-serif, system-ui, sans-serif;
 

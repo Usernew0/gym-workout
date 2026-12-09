@@ -7148,6 +7148,33 @@ export const GymApp: React.FC<GymAppProps> = ({
         );
       })()}
 
+      {theme === 'volt' && activePlan && (() => {
+        /* Volt names the sheet before it starts the day: the plan's number, what
+           is inside it, and one arrow that opens it. */
+        const planNo = String(Math.max(0, myPlans.findIndex((p) => p.id === activePlan.id)) + 1).padStart(2, '0');
+        const exerciseCount = activePlan.exercises?.length || 0;
+        const planWeeks = Math.max(1, activePlan.weeks || 1);
+        return (
+          <button
+            type="button"
+            onClick={() => setActiveTab('workouts')}
+            className="relative w-full overflow-hidden rounded-2xl border border-white/10 bg-neutral-900/70 ps-4 pe-4 py-3.5 flex items-center justify-between gap-3 text-start cursor-pointer"
+          >
+            <span aria-hidden className="absolute inset-y-3 end-0 w-1 rounded-s-full bg-red-600" />
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="gym-num gym-num-accent text-3xl font-black leading-none tabular-nums" dir="ltr">{planNo}</span>
+              <span className="min-w-0">
+                <span className="block text-sm font-bold text-white">{t('dash.sheetTitle')}</span>
+                <span className="mt-0.5 block truncate text-[11px] text-neutral-400">
+                  {activePlan.title} · {exerciseCount} {t('dash.exShort')} · {planWeeks} {t('dash.wkShort')}
+                </span>
+              </span>
+            </span>
+            <span aria-hidden className="shrink-0 text-lg leading-none text-neutral-400">{rtl ? '\u2190' : '\u2192'}</span>
+          </button>
+        );
+      })()}
+
       {theme === 'volt' && (
         /* Volt puts the day's action before the plan: one full-width start, then
            three ruled figures, and the sheet itself below them. */
