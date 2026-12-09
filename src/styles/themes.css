@@ -2149,3 +2149,41 @@
 [data-theme='poster'] form button[type='submit'] :is(span, bdi, svg) {
   color: #f7f7f4 !important;
 }
+
+/* Poster's card and band rules set one inherited colour for a whole subtree with
+   a specificity that beat the filled-control label. This is the same rule one
+   level up, so a filled control keeps a paper label in every poster surface. */
+[data-theme='poster'] .gym-shell :is(button[data-selected='true'], button[data-primary='true'], form button[type='submit']),
+[data-theme='poster'] .gym-shell :is(button[data-selected='true'], button[data-primary='true'], form button[type='submit']) :is(span, bdi, svg) {
+  color: #f7f7f4 !important;
+}
+
+/* A disabled control keeps its disabled treatment even when it sits in a primary
+   position: the filled rule must not make an unavailable action look available. */
+[data-theme='scoreboard'] .gym-shell :is(button, a)[disabled] {
+  background-color: #ffffff !important;
+  background-image: none !important;
+  border: 2px solid #111111 !important;
+  color: #6a6a6a !important;
+}
+
+[data-theme='poster'] .gym-shell :is(button, a)[disabled] {
+  background-color: #e8e8e8 !important;
+  background-image: none !important;
+  border: 1px solid #111111 !important;
+  color: #5a5a5a !important;
+}
+
+[data-theme='calm'] .gym-shell :is(button, a)[disabled] {
+  background-color: #e7ecf5 !important;
+  background-image: none !important;
+  border: 1px solid #c9d4e8 !important;
+  color: #5b6478 !important;
+}
+
+[data-theme='volt'] .gym-shell :is(button, a)[disabled] {
+  background-color: #262b21 !important;
+  background-image: none !important;
+  border: 1px solid #47503c !important;
+  color: #9aa392 !important;
+}
