@@ -1478,3 +1478,43 @@
 [data-theme='poster'] .gym-card :is(button, a)[disabled] {
   opacity: 1 !important;
 }
+
+/* Scoreboard: the primary action is the theme's orange with an ink label, and a
+   disabled one is paper with the ink rule, at full opacity so it stays legible. */
+[data-theme='scoreboard'] [data-primary='true'] {
+  background-color: #ff3d00;
+  background-image: none;
+  border: 2px solid #111111;
+  color: #111111;
+  box-shadow: none;
+}
+
+[data-theme='scoreboard'] [data-primary='true'] :is(span, svg, bdi) {
+  color: #111111;
+}
+
+[data-theme='scoreboard'] [data-primary='true'][disabled] {
+  background-color: #f4f4f4;
+  background-image: none;
+  border: 2px solid #111111;
+  color: #5a5a5a;
+  opacity: 1;
+}
+
+[data-theme='scoreboard'] [data-primary='true'][disabled] :is(span, svg, bdi) {
+  color: #5a5a5a;
+}
+
+/* A disabled action still has to be read. The 40% utility faded every theme's
+   disabled label below 3:1; keep the affordance in the cursor and the fill, not
+   in a label nobody can read. */
+.gym-shell button[disabled],
+.gym-shell a[aria-disabled='true'] {
+  opacity: 1 !important;
+}
+
+/* Poster: a completed exercise is struck through, not faded into the band. */
+[data-theme='poster'] .gym-band .line-through {
+  color: #111111 !important;
+  opacity: 1 !important;
+}

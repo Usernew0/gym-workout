@@ -114,14 +114,21 @@ function contrastScan() {
     if (cs.visibility === 'hidden' || cs.display === 'none' || parseFloat(cs.opacity) < 0.15) continue;
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) continue;
-    // WCAG exempts disabled controls from contrast requirements.
-    const ctrl = el.closest('button, a, input, select, textarea');
-    if (ctrl && (ctrl.disabled || ctrl.getAttribute('aria-disabled') === 'true')) continue;
+    // WCAG exempts disabled controls, but a person still has to read the action
+    // they are about to unlock, so a disabled label is measured like any other.
     const fgRaw = parse(cs.color);
     if (!fgRaw) continue;
     const bgInfo = paintedBackground(el);
     if (!bgInfo.color) continue; // gradient or image: skip, not comparable
-    const fg = fgRaw.a < 0.98 ? blend(fgRaw, bgInfo.color) : fgRaw;
+    // An ancestor's opacity fades the label into its own surface, which the
+    // element's own computed opacity never shows.
+    let ancestorOpacity = 1;
+    for (let n = el; n && n !== document.documentElement; n = n.parentElement) {
+      const o = parseFloat(getComputedStyle(n).opacity);
+      if (Number.isFinite(o)) ancestorOpacity *= o;
+    }
+    let fg = fgRaw.a < 0.98 ? blend(fgRaw, bgInfo.color) : fgRaw;
+    if (ancestorOpacity < 0.99) fg = blend({ ...fg, a: ancestorOpacity }, bgInfo.color);
     const cr = ratio(fg, bgInfo.color);
     const size = parseFloat(cs.fontSize);
     const bold = parseInt(cs.fontWeight, 10) >= 700;
