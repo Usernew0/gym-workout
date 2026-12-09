@@ -887,12 +887,20 @@
    Cairo and Noto Sans Arabic run wider than the shipped Latin stack, so a
    heading inside a tight flex row was shrinking below its text and sliding
    under the chip beside it. A heading never shrinks; the row wraps instead. */
-[data-theme='poster'] :is(h1, h2, h3),
-[data-theme='scoreboard'] :is(h1, h2, h3),
-[data-theme='calm'] :is(h1, h2, h3) {
+/* Arabic only: the Latin heading stack is narrower, so an English heading can
+   wrap inside the card instead of running past its edge. */
+[dir='rtl'] [data-theme='poster'] :is(h1, h2, h3),
+[dir='rtl'] [data-theme='scoreboard'] :is(h1, h2, h3),
+[dir='rtl'] [data-theme='calm'] :is(h1, h2, h3) {
   flex-shrink: 0;
   min-width: max-content;
   white-space: nowrap;
+}
+
+[data-theme='poster'] :is(h1, h2, h3),
+[data-theme='scoreboard'] :is(h1, h2, h3),
+[data-theme='calm'] :is(h1, h2, h3) {
+  overflow-wrap: anywhere;
 }
 
 /* =============================================================== helpers === */
