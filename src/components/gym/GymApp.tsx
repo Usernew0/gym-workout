@@ -82,6 +82,19 @@ const GYM_TABS: { id: GymTab; label: string;  short: string; icon: React.Compone
 ];
 
 const weekKey = (weekIdx: number) => `w${weekIdx + 1}`;
+
+/** Minutes of the most recent completed session, from real timestamps only.
+ *  A plan with no finished session returns null, so callers render nothing. */
+const lastSessionMinutes = (plan?: WorkoutPlan | null): number | null => {
+  const finished = (plan?.sessions || []).filter((s) => s.startedAt && s.endedAt);
+  if (finished.length === 0) return null;
+  const latest = finished.reduce((a, b) =>
+    new Date(b.endedAt as string).getTime() > new Date(a.endedAt as string).getTime() ? b : a
+  );
+  const ms = new Date(latest.endedAt as string).getTime() - new Date(latest.startedAt).getTime();
+  if (!Number.isFinite(ms) || ms <= 0) return null;
+  return Math.max(1, Math.round(ms / 60000));
+};
 const SESSION_NOTE_KEY_PREFIX = '__session_note__';
 const WATER_DAILY_GOAL = 8;
 const WATER_REMINDER_PRESETS = [5, 10, 15, 30, 45, 60, 90] as const;
@@ -1543,6 +1556,43 @@ export const GymApp: React.FC<GymAppProps> = ({
       pct: total > 0 ? Math.round((done / total) * 100) : 0,
     };
   }, [myPlans]);
+
+  /* Sessions: a real start and a real end, written from the clock at the moment
+     the member begins and finishes. Duration is the difference, never an estimate. */
+  const openSession = activePlan ? (activePlan.sessions || []).find((s) => !s.endedAt) : undefined;
+  const lastMinutes = lastSessionMinutes(activePlan);
+  const [sessionClock, setSessionClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (!openSession) return;
+    const timer = window.setInterval(() => setSessionClock(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, [openSession?.id]);
+  const openSessionMinutes = openSession
+    ? Math.max(0, Math.round((sessionClock - new Date(openSession.startedAt).getTime()) / 60000))
+    : 0;
+  const startSession = async () => {
+    if (!activePlan || openSession) return;
+    const next = [
+      ...(activePlan.sessions || []),
+      { id: `sess-${Date.now()}`, weekKey: weekKey(selectedWeek - 1), startedAt: new Date().toISOString() },
+    ];
+    try {
+      await patchWorkoutPlanFields(activePlan.id, { sessions: next });
+    } catch {
+      /* the save banner already surfaces write failures */
+    }
+  };
+  const finishSession = async () => {
+    if (!activePlan || !openSession) return;
+    const next = (activePlan.sessions || []).map((s) =>
+      s.id === openSession.id ? { ...s, endedAt: new Date().toISOString() } : s
+    );
+    try {
+      await patchWorkoutPlanFields(activePlan.id, { sessions: next });
+    } catch {
+      /* as above */
+    }
+  };
 
   const globalExerciseSearchResults = useMemo(() => {
     const q = exerciseSearchQuery.trim().toLowerCase();
@@ -4728,6 +4778,36 @@ export const GymApp: React.FC<GymAppProps> = ({
               <div className="h-full bg-gradient-to-r from-red-600 to-red-400" style={{ width: `${completion.pct}%` }} />
             </div>
           </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {openSession ? (
+              <button
+                type="button"
+                onClick={finishSession}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-500 px-3 py-2 text-xs font-bold text-white cursor-pointer"
+              >
+                <Check className="w-3.5 h-3.5" />
+                {t('session.finish')}
+                <span className="font-mono font-bold tabular-nums">
+                  <bdi dir="ltr">{openSessionMinutes}</bdi> {t('session.min')}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={startSession}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 border border-white/10 hover:border-red-500/40 px-3 py-2 text-xs font-bold text-neutral-200 cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5 text-red-400" />
+                {t('session.start')}
+              </button>
+            )}
+            {lastMinutes !== null && (
+              <span className="text-[11px] font-semibold text-neutral-400">
+                {t('dash.duration')}: <bdi dir="ltr">{lastMinutes}</bdi> {t('session.min')}
+              </span>
+            )}
+          </div>
         </div>
 
         {/* FULL WORKSHEET MODIFIER PANEL (PRESERVES SAVED DATA — MY WORKOUTS ONLY) */}
@@ -6960,10 +7040,12 @@ export const GymApp: React.FC<GymAppProps> = ({
               const figures = [
                 { label: t('trends.volume'), value: volume.toLocaleString(), note: volumeUnit },
                 { label: t('dash.setsLogged'), value: logged.sets.toLocaleString(), note: '' },
-                { label: t('dash.done'), value: `${stats.pct}%`, note: '' },
+                ...(lastMinutes !== null
+                  ? [{ label: t('dash.duration'), value: `${lastMinutes}`, note: t('session.min') }]
+                  : []),
               ];
               return (
-                <div className="mt-3 grid grid-cols-3 gap-2.5">
+                <div className={`mt-3 grid gap-2.5 ${figures.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
                   {figures.map((figure) => (
                     <div key={figure.label} className="calm-pair rounded-2xl px-3 py-2.5 text-start">
                       <div className="calm-muted text-[10px] font-semibold">{figure.label}</div>
@@ -7114,7 +7196,9 @@ export const GymApp: React.FC<GymAppProps> = ({
                 { label: t('dash.plans'), value: stats.plans, icon: Dumbbell },
                 { label: t('dash.exercises'), value: stats.totalExercises, icon: ListChecks },
                 { label: t('dash.weeks'), value: stats.totalWeeks, icon: CalendarDays },
-                { label: t('dash.done'), value: `${stats.pct}%`, icon: Trophy },
+                ...(theme === 'poster' && lastMinutes !== null
+                  ? [{ label: t('dash.duration'), value: `${lastMinutes}`, icon: Timer }]
+                  : [{ label: t('dash.done'), value: `${stats.pct}%`, icon: Trophy }]),
               ]}
             />
             {activePlan && (
@@ -7364,11 +7448,11 @@ export const GymApp: React.FC<GymAppProps> = ({
             <Play className="w-5 h-5" />
             {t('dash.startToday')}
           </button>
-          <div className="grid grid-cols-3 gap-2">
+          <div className={`grid gap-2 ${lastMinutes !== null ? 'grid-cols-3' : 'grid-cols-2'}`}>
             {[
               { label: t('dash.sets'), value: `${stats.done}/${stats.total}` },
               { label: t('dash.weeks'), value: stats.totalWeeks },
-              { label: t('dash.done'), value: `${stats.pct}%` },
+              ...(lastMinutes !== null ? [{ label: t('dash.duration'), value: `${lastMinutes}` }] : []),
             ].map((tile) => (
               <div key={tile.label} className="rounded-xl border border-white/10 bg-neutral-900/70 px-3 py-2.5 text-center">
                 <div className="gym-num text-lg font-black text-white leading-none tabular-nums">{tile.value}</div>

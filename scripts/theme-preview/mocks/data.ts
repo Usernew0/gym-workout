@@ -89,6 +89,16 @@ export const previewPlans: WorkoutPlan[] = [
     createdAt: dayKey(30),
     updatedAt: new Date().toISOString(),
     progress: { w0: ['ex1'], w1: ['ex1'] },
+    // One finished session so the duration figure has a real pair of timestamps.
+    sessions: [
+      {
+        id: 'sess-preview-1',
+        weekKey: 'w1',
+        startedAt: new Date(today.getTime() - 3 * 3_600_000).toISOString(),
+        endedAt: new Date(today.getTime() - 3 * 3_600_000 + 62 * 60_000).toISOString(),
+
+      },
+    ],
     exerciseLogs: {
       w1: SAMPLE_LOGS,
       w0: {

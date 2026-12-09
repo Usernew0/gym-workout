@@ -238,6 +238,13 @@ export interface WarmupLogEntry {
   updatedAt?: string;
 }
 
+export interface WorkoutSession {
+  id: string;
+  weekKey: string;
+  startedAt: string;   // ISO, written when the member starts the session
+  endedAt?: string;    // ISO, written when the member finishes it
+}
+
 export interface WorkoutPlan {
   id: string;
   ownerUsername: string;         // The gym member this plan belongs to (data isolation key)
@@ -256,6 +263,7 @@ export interface WorkoutPlan {
   createdBy: string;             // Username that created/uploaded the plan
   assignedByAdmin?: boolean;     // true when an admin uploaded & assigned the plan
   progress?: { [weekKey: string]: string[] }; // weekKey (e.g. "w1") -> completed exercise IDs
+  sessions?: WorkoutSession[];     // Real start/end pairs; duration is their difference only
   exerciseLogs?: { [weekKey: string]: { [exerciseId: string]: ExerciseLogEntry } }; // Logged sets, weights (kg/lbs), reps, RPE, RIR & notes per week/exercise
   previousLogs?: { [exerciseId: string]: ExerciseLogEntry }; // Last recorded performance snapshot before current edit
   createdAt: string;
