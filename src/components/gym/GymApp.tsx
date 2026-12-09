@@ -2,7 +2,7 @@ import { apiChangePassword, authFetch } from '../../lib/authClient';
 import ProgressTrends from './ProgressTrends';
 import { useLang } from '../../lib/lang';
 import { THEME_IDS, THEME_META, useMemberTheme } from '../../lib/theme';
-import { StatGrid, TodayBar } from './themed';
+import { StatGrid, ThemePicker, ThemedNav, TodayBar } from './themed';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import confetti from 'canvas-confetti';
@@ -7534,45 +7534,18 @@ export const GymApp: React.FC<GymAppProps> = ({
             </div>
           </div>
 
-          <div role="radiogroup" aria-label={t('theme.title')} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-            {THEME_IDS.map((id) => {
-              const meta = THEME_META[id];
-              const selected = theme === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => setTheme(id)}
-                  className={`text-start rounded-xl border p-2.5 cursor-pointer transition-colors ${
-                    selected
-                      ? 'border-red-500/70 bg-red-500/10'
-                      : 'border-white/10 bg-neutral-950/60 hover:border-white/25'
-                  }`}
-                >
-                  <span
-                    className="flex h-9 w-full overflow-hidden rounded-md border border-white/10"
-                    aria-hidden="true"
-                  >
-                    <span className="flex-1" style={{ background: meta.swatch[0] }} />
-                    <span className="flex-1" style={{ background: meta.swatch[1] }} />
-                    <span className="flex-1" style={{ background: meta.swatch[2] }} />
-                    <span className="flex-1" style={{ background: meta.swatch[3] }} />
-                  </span>
-                  <span className="mt-1.5 flex items-center justify-between gap-1">
-                    <span className={`text-[11px] font-bold ${selected ? 'text-white' : 'text-neutral-300'}`}>
-                      {lang === 'ar' ? meta.ar : meta.en}
-                    </span>
-                    {selected && <Check className="w-3.5 h-3.5 text-red-400 shrink-0" />}
-                  </span>
-                  {adminDefault === id && (
-                    <span className="mt-0.5 block text-[10px] text-neutral-500">{t('theme.gymDefault')}</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          <ThemePicker
+            theme={theme}
+            selected={theme}
+            adminDefault={adminDefault}
+            onSelect={(id) => setTheme(id)}
+            labels={{ gymDefault: t('theme.gymDefault') }}
+            options={THEME_IDS.map((id) => ({
+              id,
+              name: lang === 'ar' ? THEME_META[id].ar : THEME_META[id].en,
+              swatch: THEME_META[id].swatch,
+            }))}
+          />
 
           <p className="text-[11px] text-neutral-500">
             {t('theme.saved')} <span className="font-mono">{lang === 'ar' ? THEME_META[adminDefault].ar : THEME_META[adminDefault].en}</span>
@@ -8278,22 +8251,12 @@ export const GymApp: React.FC<GymAppProps> = ({
         style={{ bottom: 'var(--kb-inset, 0px)' }}
         className="gym-nav sm:hidden fixed bottom-0 inset-x-0 z-40 bg-black/85 backdrop-blur-xl border-t border-red-500/20 pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-6 px-1">
-          {GYM_TABS.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className="relative flex flex-col items-center gap-0.5 pt-2.5 pb-1.5 text-xs font-bold tracking-wide active:scale-95 transition-transform cursor-pointer"
-              >
-                {active && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-red-500" />}
-                <tab.icon className={`w-5 h-5 ${active ? 'text-red-400' : 'text-neutral-500'}`} />
-                <span className={active ? 'text-red-300' : 'text-neutral-500'}>{t(`nav.${tab.id}`)}</span>
-              </button>
-            );
-          })}
-        </div>
+        <ThemedNav
+          theme={theme}
+          active={activeTab}
+          onSelect={(id) => setActiveTab(id as GymTab)}
+          items={GYM_TABS.map((tab) => ({ id: tab.id, label: t(`nav.${tab.id}`), icon: tab.icon }))}
+        />
       </nav>
 
       {/* Video Player / Preview Modal */}
