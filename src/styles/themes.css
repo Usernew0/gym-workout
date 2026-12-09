@@ -630,6 +630,14 @@
 [data-theme='scoreboard'] .gym-header [class*='bg-gradient'] {
   background-image: none;
   background-color: #111111;
+  border-radius: 0;
+}
+
+/* The header's logo mark is a gradient tile with a white dumbbell. Flattening
+   the gradient to ink left the glyph ink on ink, so the mark read as a blank
+   black block. The glyph goes to paper and the mark stays a solid ink square. */
+[data-theme='scoreboard'] .gym-header [class*='bg-gradient'] :is(svg, span, div) {
+  color: #ffffff !important;
 }
 
 /* The offset shadow follows the reading direction. */
@@ -2036,4 +2044,15 @@
 
 [data-theme='scoreboard'] .recharts-cartesian-axis-tick-value {
   fill: #111111;
+}
+
+/* Scoreboard's header avatar is a brutalist square, but it was filling the
+   square with ink while the initial was ink too, so the letter vanished. Paper
+   square, ink rule, ink letter. */
+[data-theme='scoreboard'] .gym-header button.rounded-full {
+  background-color: #ffffff !important;
+  background-image: none !important;
+  color: #111111 !important;
+  border: 2px solid #111111 !important;
+  border-radius: 0 !important;
 }
