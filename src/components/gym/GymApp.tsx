@@ -5235,26 +5235,26 @@ export const GymApp: React.FC<GymAppProps> = ({
           const warmupDoneCount = warmupList.filter(wu => Boolean(plan.warmupLogs?.[wKey]?.[wu.id]?.completed)).length;
 
           return (
-            <div className="rounded-2xl border border-amber-500/30 bg-amber-950/10 overflow-hidden">
+            <div className="rounded-2xl border border-white/10 bg-neutral-900/70 overflow-hidden">
               <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => setShowWarmupSection(v => !v)}
                   className="flex items-center gap-2 text-left cursor-pointer min-w-0"
                 >
-                  <Flame className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span className={`text-xs font-bold text-amber-200 ${rtl ? '' : 'uppercase tracking-wider'}`}>
+                  <Flame className="w-4 h-4 text-neutral-400 shrink-0" />
+                  <span className={`text-xs font-bold text-white ${rtl ? '' : 'uppercase tracking-wider'}`}>
                     {t('sheet.warmup')} (<bdi dir="ltr">{warmupList.length}</bdi>)
                   </span>
                   {warmupList.length > 0 && (
-                    <span className="text-xs font-mono tabular-nums text-amber-300/90">
+                    <span className="text-xs tabular-nums text-neutral-400">
                       <bdi dir="ltr">{warmupDoneCount}/{warmupList.length}</bdi> {t('sheet.doneWord')} · {t('sheet.weekN')} <bdi dir="ltr">{selectedWeek}</bdi>
                     </span>
                   )}
                   {showWarmupSection ? (
-                    <ChevronUp className="w-4 h-4 text-amber-400" />
+                    <ChevronUp className="w-4 h-4 text-neutral-500" />
                   ) : (
-                    <ChevronDown className="w-4 h-4 text-amber-400" />
+                    <ChevronDown className="w-4 h-4 text-neutral-500" />
                   )}
                 </button>
 
@@ -5265,7 +5265,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                       setShowWarmupSection(true);
                       setShowAddWarmupForm(v => !v);
                     }}
-                    className="h-8 px-2.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                    className="h-8 px-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-neutral-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                   >
                     <Plus className="w-3.5 h-3.5" /> {t('sheet.addWarmup')}
                   </button>
@@ -5273,7 +5273,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               </div>
 
               {showWarmupSection && (
-                <div className="px-4 pb-4 pt-2 border-t border-amber-500/20 space-y-3">
+                <div className="px-4 pb-4 pt-2 border-t border-white/10 space-y-3">
                   {allowModify && showAddWarmupForm && (
                     <div className="gym-card rounded-xl border border-amber-500/30 bg-neutral-950/80 p-3 space-y-2.5">
                       <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
@@ -5403,7 +5403,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   )}
 
                   {warmupList.length === 0 ? (
-                    <p className="text-xs text-neutral-400">
+                    <p className="rd-note">
                       {t('sheet.noWarmup')}
                     </p>
                   ) : (

@@ -735,3 +735,12 @@
   font-size: 13px;
   color: var(--mu);
 }
+
+/* small muted note inside a card */
+.rd-note {
+  font-family: "Inter", "Cairo", sans-serif;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--mu);
+  margin: 0;
+}
