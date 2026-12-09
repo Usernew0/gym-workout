@@ -7054,10 +7054,52 @@ export const GymApp: React.FC<GymAppProps> = ({
               </div>
             </div>
           </div>
+        ) : theme === 'scoreboard' ? (
+          /* Scoreboard puts the sheet on paper: a rule and a label, the sheet name
+             at display size, the live percentage in orange, then the four ruled
+             boxes across the full width. */
+          <div className="relative z-10">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0 flex-1 text-start">
+                <h1 className="text-3xl sm:text-4xl font-black leading-tight">
+                  {activePlan ? activePlan.title : resolvedDisplayName}
+                </h1>
+                <p className="mt-1 text-[12px] font-semibold">
+                  {activePlan
+                    ? `${(activePlan.exercises || []).length} ${t('dash.exShort')} · ${Math.max(1, activePlan.weeks || 1)} ${t('dash.wkShort')}`
+                    : t('dash.hint')}
+                </p>
+              </div>
+              <div className="sb-live shrink-0 text-end">
+                <div className="gym-num text-4xl font-black leading-none tabular-nums" dir="ltr">{stats.pct}%</div>
+              </div>
+            </div>
+            <div className="mt-3">
+              <StatGrid
+                theme={theme}
+                items={[
+                  { label: t('dash.plans'), value: stats.plans, icon: Dumbbell },
+                  { label: t('dash.exercises'), value: stats.totalExercises, icon: ListChecks },
+                  { label: t('dash.weeks'), value: stats.totalWeeks, icon: CalendarDays },
+                  { label: t('dash.done'), value: `${stats.pct}%`, icon: Trophy },
+                ]}
+              />
+            </div>
+            {activePlan && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {exportNotice && (
+                  <span className="text-[11px] font-mono text-emerald-300 inline-flex items-center gap-1">
+                    <Check className="w-3.5 h-3.5" /> {exportNotice}
+                  </span>
+                )}
+                {renderExportControl(activePlan, 'dashboard', 'hero')}
+              </div>
+            )}
+          </div>
         ) : (
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
           <div>
-            {theme !== 'scoreboard' && theme !== 'poster' && (
+            {theme !== 'poster' && (
               <span className={`text-[11px] text-red-400 font-bold ${rtl ? '' : 'uppercase tracking-[0.2em]'}`}>{t('dash.eyebrow')}</span>
             )}
             <h1 className="text-2xl sm:text-3xl font-black text-white mt-1 flex items-center gap-2">
@@ -7136,7 +7178,9 @@ export const GymApp: React.FC<GymAppProps> = ({
                 {waterGoalSummary.hasWeight ? (
                   <span className="inline-flex items-center gap-1.5 text-sky-200/90 bg-sky-950/40 border border-sky-500/25 rounded-lg px-2 py-0.5">
                     <Scale className="w-3 h-3 text-sky-400" />
-                    {t('water.calc')} (<bdi dir="ltr">{waterGoalSummary.weightDisplay} × 35 {rtl ? 'مل/كجم' : 'ml/kg'}</bdi> = <strong className="text-white"><bdi dir="ltr">{targetLiters} L</bdi>{t('water.perDay')}</strong>)
+                    <span dir={rtl ? 'rtl' : 'ltr'} className="water-formula">
+                      {t('water.calc')} (<bdi dir="ltr">{waterGoalSummary.weightDisplay} × 35 {rtl ? 'مل/كجم' : 'ml/kg'}</bdi> = <strong className="text-white"><bdi dir="ltr">{targetLiters} L</bdi>{t('water.perDay')}</strong>)
+                    </span>
                   </span>
                 ) : (
                   <form onSubmit={handleQuickWaterWeightSave} className="inline-flex flex-wrap items-center gap-1.5">

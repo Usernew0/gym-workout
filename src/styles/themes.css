@@ -49,6 +49,12 @@
   font-weight: 800;
 }
 
+/* The water formula is one bidi unit: its brackets stay attached to the words
+   they belong to instead of drifting to the start of a wrapped line in RTL. */
+.water-formula {
+  unicode-bidi: isolate;
+}
+
 /* 44px touch targets on phones. Applied to the controls that sit in the chrome
    (header + nav), where a missed tap is most expensive. */
 @media (max-width: 639px) {
@@ -1114,6 +1120,17 @@
   line-height: 1.05;
   font-weight: 800;
   color: #ffffff;
+}
+
+[data-theme='scoreboard'] .sb-rule {
+  display: inline-block;
+  width: 26px;
+  height: 4px;
+  background: var(--accent);
+}
+
+[data-theme='scoreboard'] .sb-live {
+  color: var(--accent);
 }
 
 [data-theme='scoreboard'] .th-boxes {
