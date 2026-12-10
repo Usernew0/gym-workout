@@ -36,14 +36,21 @@ same ruleset kept as the phase-2 record.
 
 ## API
 
-- `POST /api/auth/{login,verify-2fa,change-password,password-reset-request}`, `GET /api/auth/session`
-- `/api/supabase` read and write proxy (server holds the service key)
+- `POST /api/auth/{login,verify-2fa,2fa-setup,change-password,logout-all,password-reset-request}`, `GET|POST /api/auth/session`
+- `/api/supabase` read and write proxy (server holds the service key). An anonymous
+  `GET ?action=status` answers `{ configured: boolean }` only; every other call needs a
+  signed-in token
 - `/api/admin/{account-save,account-delete,account-list,settings/save,settings/delete}` (a member may only call `account-save` for their own document, and only with the member-writable fields: profile, Telegram, water, body weight, rest timer, background, visible tabs, theme)
 - `/api/telegram/*` send, test, senders, webhook set/info/delete, commands sync
-- `/api/rest-timer/{schedule,cancel}`, `/api/water-intake/{sync,mark-sent}`
-- `/api/seo` SEO settings plus the HTML shell
-- `/api/profile/background` member background image (local Express server only; the deployed app saves the image on the member's own `userAccounts` document through `/api/admin/account-save`)
+- `/api/rest-timer/{schedule,cancel}`
+- `/api/seo` SEO settings plus the HTML shell, and the admin/member actions behind
+  `?action=`: `activity-log-create` (a member may only append entries under their own
+  username), `activity-log-list` (admin), plus the existing account and settings actions
 - `/api/health`
+
+Removed: `/api/water-intake/{sync,mark-sent}`, `/api/upload-audio` and
+`/api/profile/background`. Nothing in the app called them; water intake is saved
+through the account document and the background image through `/api/admin/account-save`.
 
 ## Screens
 
@@ -149,3 +156,33 @@ How it works:
 - `scripts/theme-preview/` is a dev-only screenshot harness: it mounts the member
   screens against stub services so a theme can be shot in Arabic and English at
   phone and desktop widths without a backend.
+
+## Security
+
+- **Sessions.** The token carries the account's token version (`tv`) next to
+  `{ u, role }`. Every authenticated request compares it with the stored version
+  (`server/accountStore.ts` → `readAccountSecurity`, cached 20s). Changing a password,
+  an admin disabling an account, or "sign out everywhere" (`/api/auth/logout-all`)
+  bumps the version, so tokens issued before it stop working immediately. The 7-day
+  renewal window is unchanged.
+- **Login throttling.** Failed attempts are counted in the database
+  (`server/loginThrottle.ts`), keyed by normalized username and by client IP over a
+  sliding 15-minute window, so a restart no longer clears them. The Telegram
+  wrong-password alert still fires, at most once per account per 15 minutes.
+- **Secrets.** 2FA secrets, backup-code hashes and the password hash live in the
+  `user_secrets` table (see `supabase_rls_migration.sql`) once that migration has been
+  applied; until then `server/secretStore.ts` reads and writes the legacy
+  `user_accounts` fields. The server never returns a secret to the browser, and never
+  writes one into the member-readable account document.
+- **Activity log.** Written and read only through the server (`server/activityLog.ts`
+  over Supabase, with the Firestore mirror), so entries can't be forged from the
+  browser: `firestore.rules` sets `activityLogs` create to false.
+- **Telegram chat.** `server/telegramChat.ts` resolves the chat from the caller's own
+  linked account for members; a `chatId` in the request body is honoured only for an
+  admin, and an empty allowlist denies everyone.
+- **Rate limits.** `server/apiRateLimit.ts` keeps one limiter with buckets: auth 30 per
+  5 min per identity, data 240, Telegram 90, admin 120.
+- **Usernames.** Compared by equality on a normalized column; `%` and `_` are escaped
+  before any `ilike`.
+- The captured Telegram sender cache is written to `.data/telegram_senders.json`
+  (gitignored), not into `public/`.

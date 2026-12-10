@@ -12,7 +12,7 @@ import {
   Compass, Navigation, ChevronRight, Wrench, Code, Cake, Timer, SlidersHorizontal, Send,
   Music, Headphones, Volume2, VolumeX, Pause, ExternalLink, Dumbbell, Globe, Palette
 } from 'lucide-react';
-import { authFetch } from '../lib/authClient';
+import { apiTwoFactorSetup, authFetch } from '../lib/authClient';
 import { useLang } from '../lib/lang';
 import { DEFAULT_THEME, THEME_IDS, THEME_META, ThemeId, isThemeId } from '../lib/theme';
 import { formatDateTime } from '../lib/i18n';
@@ -1236,6 +1236,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
   const [isSectionMenuOpen, setIsSectionMenuOpen] = useState<boolean>(false);
+  /** Phone-width control sheet: every header action lives here below md. */
+  const [isAdminMenuOpen, setIsAdminMenuOpen] = useState<boolean>(false);
   const [isFloatingNavMinimized, setIsFloatingNavMinimized] = useState<boolean>(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState<boolean>(false);
 
@@ -1359,6 +1361,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     enabled: boolean;
     secret: string;
     backupCodes: string[];
+    /** Unused recovery codes left, when the codes themselves stay server-side. */
+    remainingBackupCodes?: number;
   } | null>(null);
 
   // Database Connection Health & Table Diagnostics Hooks
@@ -2243,8 +2247,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       id: user.id,
       username: user.username,
       enabled: !!user.twoFactorEnabled,
-      secret: user.twoFactorSecret || '',
-      backupCodes: user.twoFactorBackupCodes || []
+      // Member 2FA material is server-side only; the panel never receives it.
+      secret: '',
+      backupCodes: [],
+      remainingBackupCodes: user.twoFactorBackupCodesRemaining
     });
   };
 
@@ -2270,14 +2276,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     } else {
       const targetUser = userAccounts.find(u => u.id === twoFactorModalAccount.id || u.username.toLowerCase() === twoFactorModalAccount.username.toLowerCase());
       if (targetUser) {
-        const updatedUser: UserAccount = {
-          ...targetUser,
-          twoFactorEnabled: true,
-          twoFactorSecret: newSecret,
-          twoFactorBackupCodes: newBackupCodes,
-          twoFactorCreatedAt: new Date().toISOString()
-        };
-        await saveUserAccountDoc(updatedUser);
+        // The secret is stored server-side; the panel keeps only what it just generated
+        // so the admin can hand the member the QR and the recovery codes once.
+        const res = await apiTwoFactorSetup({
+          enabled: true,
+          username: targetUser.username,
+          secret: newSecret,
+          backupCodes: newBackupCodes
+        });
+        if (!res.success) throw new Error(res.error || 'Could not enable 2FA.');
         await logActivity(currentAdmin, 'security_2fa_enabled', `Activated Two-Factor Authentication (TOTP RFC 6238) for user "${targetUser.username}".`);
         setTwoFactorModalAccount(prev => prev ? { ...prev, enabled: true, secret: newSecret, backupCodes: newBackupCodes } : null);
       }
@@ -2305,14 +2312,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     } else {
       const targetUser = userAccounts.find(u => u.id === twoFactorModalAccount.id || u.username.toLowerCase() === twoFactorModalAccount.username.toLowerCase());
       if (targetUser) {
-        const updatedUser: UserAccount = {
-          ...targetUser,
-          twoFactorEnabled: false,
-          twoFactorSecret: '',
-          twoFactorBackupCodes: [],
-          twoFactorCreatedAt: ''
-        };
-        await saveUserAccountDoc(updatedUser);
+        const res = await apiTwoFactorSetup({ enabled: false, username: targetUser.username });
+        if (!res.success) throw new Error(res.error || 'Could not disable 2FA.');
         await logActivity(currentAdmin, 'security_2fa_disabled', `Disabled Two-Factor Authentication for user "${targetUser.username}".`);
       }
     }
@@ -2432,25 +2433,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
       {/* HEADER (PERMANENTLY FIXED ON SCROLL) */}
       <header className="fixed top-0 left-0 right-0 z-50 border-b border-white/10 bg-neutral-950/95 backdrop-blur-2xl px-4 py-3 sm:px-6 shadow-2xl">
-        <div className="max-w-[1600px] mx-auto flex flex-wrap justify-between items-center gap-3">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400">
-              <Dumbbell className="w-5 h-5" />
+        <div className="max-w-[1600px] mx-auto flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <div className="p-2 sm:p-2.5 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 shrink-0">
+              <Dumbbell className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <div>
-              <h1 className="font-serif text-xl font-bold tracking-tight text-white flex items-center gap-2">
+            <div className="min-w-0">
+              <h1 className="font-serif text-base sm:text-xl font-bold tracking-tight text-white flex items-center gap-2 whitespace-nowrap">
                 Gym Workout
-                <span className="px-2 py-0.5 rounded-full text-[10px] uppercase font-mono tracking-wider bg-red-500/20 text-red-300 border border-red-500/25">
+                <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] uppercase font-mono tracking-wider bg-red-500/20 text-red-300 border border-red-500/25">
                   {t('admin.badge.admin')}
                 </span>
               </h1>
-              <p className="text-[10px] text-neutral-400 font-mono tracking-widest uppercase mt-0.5">
+              <p className="hidden sm:block text-[10px] text-neutral-400 font-mono tracking-widest uppercase mt-0.5">
                 {t('admin.subtitle')}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <div className="hidden md:flex items-center gap-2.5">
             {/* INTEGRATED SECTION INDEX DROPDOWN */}
             <div className="relative">
               <button
@@ -2571,8 +2573,116 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <LogOut className="w-3.5 h-3.5" />
               <span>{t('admin.lock')}</span>
             </button>
+            </div>
+
+            {/* PHONE WIDTH: one control opens every header action, so nothing can sit off-screen */}
+            <button
+              type="button"
+              onClick={() => setIsAdminMenuOpen((open) => !open)}
+              aria-expanded={isAdminMenuOpen}
+              aria-controls="admin_phone_menu"
+              aria-label={t('admin.menu')}
+              className="md:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/15 bg-neutral-900 text-xs font-semibold text-neutral-200 cursor-pointer shadow-sm"
+            >
+              {isAdminMenuOpen ? <X className="w-4 h-4" /> : <SlidersHorizontal className="w-4 h-4" />}
+              <span className="sr-only">{t('admin.menu')}</span>
+            </button>
           </div>
         </div>
+
+        <AnimatePresence>
+          {isAdminMenuOpen && (
+            <motion.div
+              id="admin_phone_menu"
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              className="md:hidden mt-2 max-w-[1600px] mx-auto rounded-2xl border border-white/15 bg-neutral-950/98 backdrop-blur-2xl p-2 shadow-2xl max-h-[70vh] overflow-y-auto"
+            >
+              <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-1.5">
+                <p className="px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-indigo-300">
+                  {t('admin.sectionIndex')}
+                </p>
+                <div className="max-h-52 overflow-y-auto space-y-0.5 scrollbar-thin scrollbar-thumb-white/10">
+                  {SECTION_LIST.map((sec, idx) => {
+                    const SecIcon = sec.icon;
+                    return (
+                      <button
+                        key={`phone-sec-${sec.id}-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          setIsAdminMenuOpen(false);
+                          const el = document.getElementById(sec.id);
+                          if (el) {
+                            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            setActiveSectionId(sec.id);
+                          }
+                        }}
+                        className={`w-full flex items-center gap-2 px-2 py-2 rounded-lg text-[11px] cursor-pointer ${
+                          activeSectionId === sec.id
+                            ? 'bg-indigo-500/25 text-white font-semibold'
+                            : 'text-neutral-300 hover:bg-white/5'
+                        }`}
+                      >
+                        <SecIcon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate text-start">{sec.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAdminMenuOpen(false);
+                  void handleSyncAllSupabaseData();
+                }}
+                disabled={isSyncingAllData || isSyncing}
+                className="w-full mt-1 flex items-center gap-2 px-3 py-3 rounded-xl text-xs font-semibold text-teal-200 hover:bg-teal-500/10 disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw className={`w-4 h-4 text-teal-300 ${isSyncingAllData || isSyncing ? 'animate-spin' : ''}`} />
+                <span>{isSyncingAllData ? t('admin.syncingAll') : t('admin.syncAll')}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAdminMenuOpen(false);
+                  setShowSqlSetupModal(true);
+                }}
+                className="w-full flex items-center gap-2 px-3 py-3 rounded-xl text-xs font-semibold text-indigo-200 hover:bg-indigo-500/10 cursor-pointer"
+              >
+                <Code className="w-4 h-4 text-indigo-300" />
+                <span>{t('admin.fixDb')}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAdminMenuOpen(false);
+                  toggleLang();
+                }}
+                className="w-full flex items-center gap-2 px-3 py-3 rounded-xl text-xs font-semibold text-neutral-200 hover:bg-white/5 cursor-pointer"
+              >
+                <Globe className="w-4 h-4 text-neutral-400" />
+                <span>{lang === 'ar' ? 'English' : 'العربية'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAdminMenuOpen(false);
+                  onLogout();
+                }}
+                className="w-full flex items-center gap-2 px-3 py-3 rounded-xl text-xs font-semibold text-rose-300 hover:bg-rose-950/30 cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>{t('admin.lock')}</span>
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
 
       {/* MAIN CONTAINER */}
@@ -6599,6 +6709,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             isAlreadyEnabled={twoFactorModalAccount.enabled}
             currentSecret={twoFactorModalAccount.secret}
             currentBackupCodes={twoFactorModalAccount.backupCodes}
+            remainingBackupCodes={twoFactorModalAccount.remainingBackupCodes}
             onSave2FA={handleSave2FA}
             onDisable2FA={handleDisable2FA}
           />

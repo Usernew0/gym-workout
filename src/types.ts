@@ -21,6 +21,11 @@ export interface UserAccount {
   twoFactorEnabled?: boolean;
   twoFactorSecret?: string;
   twoFactorBackupCodes?: string[];
+  /**
+   * How many unused recovery codes the account has left. The codes themselves live in
+   * the server-side secret store, so the document only carries the count.
+   */
+  twoFactorBackupCodesRemaining?: number;
   twoFactorCreatedAt?: string;
   telegramUsername?: string;
   telegramChatId?: string;
@@ -70,6 +75,11 @@ export interface AdminAccount {
   twoFactorEnabled?: boolean;
   twoFactorSecret?: string;
   twoFactorBackupCodes?: string[];
+  /**
+   * How many unused recovery codes the account has left. The codes themselves live in
+   * the server-side secret store, so the document only carries the count.
+   */
+  twoFactorBackupCodesRemaining?: number;
   twoFactorCreatedAt?: string;
 }
 
@@ -178,6 +188,11 @@ export interface AdminSetting {
   twoFactorEnabled?: boolean;
   twoFactorSecret?: string;
   twoFactorBackupCodes?: string[];
+  /**
+   * How many unused recovery codes the account has left. The codes themselves live in
+   * the server-side secret store, so the document only carries the count.
+   */
+  twoFactorBackupCodesRemaining?: number;
   twoFactorCreatedAt?: string;
   imageUrl?: string;
   dimPercent?: number;

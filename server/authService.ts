@@ -14,7 +14,10 @@ import {
 } from './security.js';
 import {
   AuthData,
+  bumpAccountTokenVersion,
   createBootstrapAdmin,
+  deleteUserAccountFields,
+  readAccountSecurity,
   readAuthData,
   writeAdminAccountFields,
   writeLegacyAdminFields,
@@ -22,6 +25,15 @@ import {
 } from './accountStore.js';
 import { getFirebaseAdmin } from './firestoreAdmin.js';
 import { verifyAndConsumeBackupCode, verifyTOTP } from '../src/lib/totp.js';
+import {
+  claimFailureAlert,
+  claimFailureLog,
+  clearLoginFailures,
+  getThrottleState,
+  recordLoginFailure,
+} from './loginThrottle.js';
+import { loadUserSecret, saveUserSecret } from './secretStore.js';
+import { writeActivityLog } from './activityLog.js';
 
 type Result = { status: number; json: any };
 type Src = 'adminAccount' | 'legacyAdmin' | 'userAccount';
@@ -89,19 +101,61 @@ function findBySub(data: AuthData, src: Src, sub: string): Found | null {
   return u ? fromUser(u) : null;
 }
 
+/**
+ * The password hash and 2FA material live in `user_secrets` (service-role only) once
+ * that table exists. Until the owner runs the migration the same values are still on
+ * the account document, so this falls back to them and login keeps working.
+ */
+async function withStoredSecret(f: Found): Promise<Found> {
+  const secret = await loadUserSecret(f.id || f.docId, f.username).catch(() => null);
+  if (!secret) return f;
+  return {
+    ...f,
+    password: secret.passwordHash || f.password,
+    twoFactorEnabled: secret.twoFactorEnabled,
+    twoFactorSecret: secret.twoFactorSecret || (secret.twoFactorEnabled ? f.twoFactorSecret : ''),
+    backupCodes: secret.backupCodes.length ? secret.backupCodes : f.backupCodes,
+  };
+}
+
+async function findWithSecret(data: AuthData, input: string): Promise<Found | null> {
+  const found = findByLogin(data, input);
+  return found ? withStoredSecret(found) : null;
+}
+
+async function findSubWithSecret(data: AuthData, src: Src, sub: string): Promise<Found | null> {
+  const found = findBySub(data, src, sub);
+  return found ? withStoredSecret(found) : null;
+}
+
+/** The account's current token version, or 0 when it cannot be read. */
+async function currentTokenVersion(f: Found): Promise<number> {
+  const security = await readAccountSecurity(f.src, f.id);
+  return security?.tokenVersion ?? 0;
+}
+
 async function persistRehash(f: Found, plain: string): Promise<void> {
   try {
     const hash = await hashPasswordScrypt(plain);
-    if (f.src === 'userAccount') await writeUserAccountFields(f.docId, { password: hash });
-    else if (f.src === 'legacyAdmin') await writeLegacyAdminFields({ password: hash });
+    if (f.src === 'userAccount') {
+      const stored = await saveUserSecret(f.id, f.username, { passwordHash: hash });
+      if (!stored) await writeUserAccountFields(f.docId, { password: hash });
+    } else if (f.src === 'legacyAdmin') await writeLegacyAdminFields({ password: hash });
     else await writeAdminAccountFields(f.id, { password: hash });
   } catch (err) {
     publicError(err); // login must still succeed if the upgrade write fails
   }
 }
 
-async function issue(f: Found): Promise<Record<string, any>> {
-  const token = signToken({ typ: 'session', sub: f.id, u: f.username, role: f.role, src: f.src });
+async function issue(f: Found, tokenVersion?: number): Promise<Record<string, any>> {
+  const token = signToken({
+    typ: 'session',
+    sub: f.id,
+    u: f.username,
+    role: f.role,
+    src: f.src,
+    tv: Number(tokenVersion) || 0,
+  });
   const out: Record<string, any> = { success: true, token, username: f.username, role: f.role, id: f.id, accountDocId: f.docId };
   try {
     const admin = await getFirebaseAdmin();
@@ -149,53 +203,9 @@ async function securityAlert(data: AuthData | null, username: string, action: st
 }
 
 // ---------- login throttle ----------
-// The client already counts failed attempts in localStorage, which anyone can clear.
-// This is the server-side floor: a sliding 15-minute window per account and per IP.
-const LOGIN_WINDOW_MS = 15 * 60 * 1000;
-const LOGIN_MAX_FAILURES_PER_ACCOUNT = 10;
-const LOGIN_MAX_FAILURES_PER_IP = 30;
-const THROTTLE_MAX_KEYS = 5000;
-
-/** key -> timestamps of failures inside the current window */
-const loginFailures = new Map<string, number[]>();
-
-function pruneFailures(key: string, now: number): number[] {
-  const kept = (loginFailures.get(key) || []).filter((at) => now - at < LOGIN_WINDOW_MS);
-  if (kept.length) loginFailures.set(key, kept);
-  else loginFailures.delete(key);
-  return kept;
-}
-
-function recordLoginFailure(key: string, now: number) {
-  const kept = pruneFailures(key, now);
-  kept.push(now);
-  loginFailures.set(key, kept);
-  if (loginFailures.size > THROTTLE_MAX_KEYS) {
-    for (const [k, v] of loginFailures) {
-      if (!v.length || now - v[v.length - 1] >= LOGIN_WINDOW_MS) loginFailures.delete(k);
-      if (loginFailures.size <= THROTTLE_MAX_KEYS) break;
-    }
-  }
-}
-
-function clearLoginFailures(...keys: string[]) {
-  keys.forEach((key) => loginFailures.delete(key));
-}
-
-function loginThrottleState(accountKey: string, ipKey: string, now: number) {
-  const account = pruneFailures(accountKey, now);
-  const ip = pruneFailures(ipKey, now);
-  const accountBlocked = account.length >= LOGIN_MAX_FAILURES_PER_ACCOUNT;
-  const ipBlocked = ip.length >= LOGIN_MAX_FAILURES_PER_IP;
-  if (!accountBlocked && !ipBlocked) return null;
-  const relevant = accountBlocked ? account : ip;
-  const oldest = relevant[0] || now;
-  return {
-    scope: accountBlocked ? ('account' as const) : ('ip' as const),
-    retryAfterSeconds: Math.max(1, Math.ceil((LOGIN_WINDOW_MS - (now - oldest)) / 1000)),
-  };
-}
-
+// The counters live in Firestore (server/loginThrottle.ts) so they survive a cold
+// start and are shared by every serverless instance. The policy is unchanged: a
+// sliding 15-minute window per account and per IP.
 const NOT_CONFIGURED: Result = {
   status: 503,
   json: { success: false, error: 'Server auth is not configured (SESSION_SECRET missing).' },
@@ -215,7 +225,7 @@ export async function handleLogin(body: any, context: { ip?: string } = {}): Pro
   const ip = String(context.ip || 'unknown').slice(0, 64);
   const accountKey = `acct:${input}`;
   const ipKey = `ip:${ip}`;
-  const throttled = loginThrottleState(accountKey, ipKey, now);
+  const throttled = await getThrottleState(accountKey, ipKey, now);
   if (throttled) {
     return {
       status: 429,
@@ -230,7 +240,7 @@ export async function handleLogin(body: any, context: { ip?: string } = {}): Pro
 
   try {
     const data = await readAuthData();
-    let found = findByLogin(data, input);
+    let found = await findWithSecret(data, input);
 
     // First-run bootstrap: only when NO admin exists anywhere and the owner set the env var.
     const bootstrapPw = process.env.ADMIN_BOOTSTRAP_PASSWORD || '';
@@ -247,8 +257,8 @@ export async function handleLogin(body: any, context: { ip?: string } = {}): Pro
         };
         await createBootstrapAdmin(account);
         found = fromAdminAccount(account);
-        clearLoginFailures(accountKey, ipKey);
-        return { status: 200, json: await issue(found) };
+        await clearLoginFailures(accountKey, ipKey, now);
+        return { status: 200, json: await issue(found, 0) };
       }
     }
 
@@ -257,9 +267,20 @@ export async function handleLogin(body: any, context: { ip?: string } = {}): Pro
       : (await verifyStoredPassword(password, 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'), { ok: false, needsRehash: false });
 
     if (!found || !check.ok) {
-      recordLoginFailure(accountKey, now);
-      recordLoginFailure(ipKey, now);
-      await securityAlert(data, username, 'security_failed_login', 'Failed login password attempt.');
+      await recordLoginFailure(accountKey, ipKey, now);
+      // One bot alert per account per 15 minutes, so a password-spray cannot be
+      // turned into a notification flood against the account holder.
+      if (await claimFailureAlert(accountKey, now)) {
+        await securityAlert(data, username, 'security_failed_login', 'Failed login password attempt.');
+      }
+      // Same idea for the audit trail: one entry per account per 5 minutes.
+      if (await claimFailureLog(accountKey, now)) {
+        await writeActivityLog({
+          username,
+          action: 'security_failed_login',
+          details: `Failed login password attempt. IP: ${ip}`,
+        });
+      }
       return BAD_CREDS;
     }
 
@@ -270,13 +291,13 @@ export async function handleLogin(body: any, context: { ip?: string } = {}): Pro
         { typ: '2fa', sub: found.id, u: found.username, role: found.role, src: found.src },
         CHALLENGE_TTL_SECONDS
       );
-      clearLoginFailures(accountKey, ipKey);
+      await clearLoginFailures(accountKey, ipKey, now);
       return { status: 200, json: { success: true, requires2FA: true, challenge, username: found.username } };
     }
 
-    clearLoginFailures(accountKey, ipKey);
+    await clearLoginFailures(accountKey, ipKey, now);
     await securityAlert(data, found.username, 'security_login_success', 'Login succeeded.');
-    const out = await issue(found);
+    const out = await issue(found, await currentTokenVersion(found));
     if (found.role === 'admin' && password === KNOWN_DEFAULT_ADMIN_PASSWORD) out.defaultPassword = true;
     return { status: 200, json: out };
   } catch (err) {
@@ -296,7 +317,7 @@ export async function handleVerify2FA(body: any): Promise<Result> {
 
   try {
     const data = await readAuthData();
-    const found = findBySub(data, claims.src, claims.sub);
+    const found = await findSubWithSecret(data, claims.src, claims.sub);
     if (!found || !found.twoFactorEnabled || !found.twoFactorSecret) {
       return { status: 401, json: { success: false, error: 'Verification expired. Sign in again.' } };
     }
@@ -316,12 +337,17 @@ export async function handleVerify2FA(body: any): Promise<Result> {
       let burned = false;
       const fields = { twoFactorBackupCodes: r.remainingCodes };
       try {
-        burned =
-          found.src === 'userAccount'
-            ? await writeUserAccountFields(found.docId, fields)
-            : found.src === 'legacyAdmin'
-            ? await writeLegacyAdminFields(fields)
-            : await writeAdminAccountFields(found.id, fields);
+        if (found.src === 'userAccount') {
+          burned = await saveUserSecret(found.id, found.username, { backupCodes: r.remainingCodes });
+        }
+        if (!burned) {
+          burned =
+            found.src === 'userAccount'
+              ? await writeUserAccountFields(found.docId, fields)
+              : found.src === 'legacyAdmin'
+              ? await writeLegacyAdminFields(fields)
+              : await writeAdminAccountFields(found.id, fields);
+        }
       } catch (err) {
         publicError(err);
       }
@@ -335,7 +361,7 @@ export async function handleVerify2FA(body: any): Promise<Result> {
     }
 
     await securityAlert(data, found.username, 'security_2fa_success', '2FA verification succeeded.');
-    return { status: 200, json: await issue(found) };
+    return { status: 200, json: await issue(found, await currentTokenVersion(found)) };
   } catch (err) {
     publicError(err);
     return { status: 500, json: { success: false, error: 'Verification failed. Try again.' } };
@@ -349,13 +375,20 @@ export async function handleSession(token: string | null, body?: any): Promise<R
   if (!claims) return { status: 401, json: { success: false, error: 'Unauthorized' } };
   try {
     const data = await readAuthData();
-    const found = findBySub(data, claims.src, claims.sub);
+    const found = await findSubWithSecret(data, claims.src, claims.sub);
     if (!found) return { status: 401, json: { success: false, error: 'Unauthorized' } };
+
+    // A token issued before the last password change (or "log out everywhere") is dead.
+    const security = await readAccountSecurity(claims.src, claims.sub);
+    if (security && (!security.exists || security.disabled || (Number(claims.tv) || 0) < security.tokenVersion)) {
+      return { status: 401, json: { success: false, error: 'Your session has ended. Sign in again.' } };
+    }
+
     const requested = body?.username ? norm(body.username) : null;
     if (requested && norm(found.username) !== requested) {
       return { status: 409, json: { success: false, error: 'Username does not match the account.' } };
     }
-    return { status: 200, json: await issue(found) };
+    return { status: 200, json: await issue(found, security?.tokenVersion ?? 0) };
   } catch (err) {
     publicError(err);
     return { status: 500, json: { success: false, error: 'Session check failed.' } };
@@ -379,7 +412,7 @@ export async function handleCheckPassword(token: string | null, body: any): Prom
   }
   try {
     const data = await readAuthData();
-    const found = findByLogin(data, norm(username));
+    const found = await findWithSecret(data, norm(username));
     if (!found) return { status: 200, json: { success: true, valid: false } };
     const check = await verifyStoredPassword(password, found.password);
     if (check.ok && check.needsRehash) await persistRehash(found, password);
@@ -425,8 +458,9 @@ export async function handleChangePassword(token: string | null, body: any): Pro
     const hash = await hashPasswordScrypt(newPassword);
     const changedAt = new Date().toISOString();
     if (found.src === 'userAccount') {
+      const stored = await saveUserSecret(found.id, found.username, { passwordHash: hash });
       await writeUserAccountFields(found.docId, {
-        password: hash,
+        ...(stored ? {} : { password: hash }),
         passwordChangedAt: changedAt,
         // A member who just set their own password has no open reset request.
         passwordResetRequestedAt: null,
@@ -437,8 +471,12 @@ export async function handleChangePassword(token: string | null, body: any): Pro
       await writeAdminAccountFields(found.id, { password: hash });
     }
 
+    // Every session issued before this moment stops working; the caller gets a new one.
+    const version = await bumpAccountTokenVersion(found.src, found.id);
+    const fresh = await issue(found, version ?? (Number(claims.tv) || 0) + 1);
+
     await securityAlert(data, found.username, 'security_password_changed', 'Password changed by the account holder.');
-    return { status: 200, json: { success: true, message: 'Password changed.' } };
+    return { status: 200, json: { success: true, message: 'Password changed.', ...fresh } };
   } catch (err) {
     publicError(err);
     return { status: 500, json: { success: false, error: 'Could not change the password. Try again.' } };
@@ -494,5 +532,128 @@ export async function handlePasswordResetRequest(body: any, context: { ip?: stri
   } catch (err) {
     publicError(err); // never leak whether the account exists
     return accepted;
+  }
+}
+
+/**
+ * Enables or disables two-factor authentication for the caller (or, for an admin, for
+ * another member). The secret itself is never returned by any endpoint: it is written
+ * to `user_secrets`, and the member's account document only keeps the on/off flag and
+ * a count of unused recovery codes.
+ *
+ * A member proving their own secret must send a current code, so a half-finished
+ * enrolment cannot lock them out. An admin enrolling a member cannot produce that
+ * code (it is on the member's phone), so the code is optional for the admin path and
+ * the member proves it on their next sign-in.
+ */
+export async function handle2FASetup(token: string | null, body: any): Promise<Result> {
+  if (!isAuthConfigured()) return NOT_CONFIGURED;
+  const claims = verifyToken(token, 'session');
+  if (!claims) return { status: 401, json: { success: false, error: 'Unauthorized' } };
+
+  const isAdmin = claims.role === 'admin';
+  const requestedUsername = String(body?.username || '').trim();
+  if (requestedUsername && !isAdmin && norm(requestedUsername) !== norm(claims.u)) {
+    return { status: 403, json: { success: false, error: 'Forbidden' } };
+  }
+
+  const enable = body?.enabled !== false;
+  const secret = String(body?.secret || '').trim();
+  const code = String(body?.code || '').trim();
+  const backupCodes = Array.isArray(body?.backupCodes)
+    ? body.backupCodes.map((c: any) => String(c)).filter(Boolean).slice(0, 20)
+    : [];
+
+  try {
+    const data = await readAuthData();
+    const found = requestedUsername
+      ? await findWithSecret(data, norm(requestedUsername))
+      : await findSubWithSecret(data, claims.src, claims.sub);
+    if (!found) return { status: 404, json: { success: false, error: 'Account not found.' } };
+    if (found.src !== 'userAccount') {
+      return { status: 400, json: { success: false, error: 'Two-factor settings for admin logins live in the admin panel.' } };
+    }
+
+    const isSelf = norm(found.username) === norm(claims.u);
+    if (enable) {
+      if (secret.length < 16) {
+        return { status: 400, json: { success: false, error: 'A TOTP secret is required.' } };
+      }
+      if (isSelf) {
+        if (!code) return { status: 400, json: { success: false, error: 'Enter the 6-digit code from your app.' } };
+        const check = await verifyTOTP(code, secret, 1);
+        if (!check.valid) {
+          return { status: 400, json: { success: false, error: 'That code did not match. Check your app and try again.' } };
+        }
+      }
+    }
+
+    const stored = await saveUserSecret(found.id, found.username, {
+      twoFactorEnabled: enable,
+      twoFactorSecret: enable ? secret : '',
+      backupCodes: enable ? backupCodes : [],
+    });
+
+    // The member document keeps only non-secret state, so a stolen session cannot
+    // read the TOTP secret out of it.
+    const accountFields: Record<string, any> = {
+      twoFactorEnabled: enable,
+      twoFactorCreatedAt: enable ? new Date().toISOString() : '',
+      twoFactorBackupCodesRemaining: enable ? backupCodes.length : 0,
+      ...(stored ? {} : { twoFactorSecret: enable ? secret : '', twoFactorBackupCodes: enable ? backupCodes : [] }),
+    };
+    await writeUserAccountFields(found.docId, accountFields);
+    if (stored) {
+      // Drop the legacy copies from the member-readable document.
+      await deleteUserAccountFields(found.docId, ['twoFactorSecret', 'twoFactorBackupCodes']);
+    }
+
+    await writeActivityLog({
+      username: found.username,
+      action: enable ? 'security_2fa_enabled' : 'security_2fa_disabled',
+      details: enable
+        ? `Two-factor authentication enabled${isSelf ? '' : ` by ${claims.u}`}.`
+        : `Two-factor authentication disabled${isSelf ? '' : ` by ${claims.u}`}.`,
+    });
+
+    return {
+      status: 200,
+      json: {
+        success: true,
+        enabled: enable,
+        backupCodesRemaining: enable ? backupCodes.length : 0,
+        // Tells the panel whether the secret is really in the protected store.
+        secretStored: stored,
+      },
+    };
+  } catch (err) {
+    publicError(err);
+    return { status: 500, json: { success: false, error: 'Could not update two-factor authentication.' } };
+  }
+}
+
+/**
+ * Signs out every session for the account, on every device, by moving the token
+ * version past the one every existing token carries. The caller's own token dies too,
+ * so the client clears it and shows the login screen.
+ */
+export async function handleLogoutAll(token: string | null): Promise<Result> {
+  if (!isAuthConfigured()) return NOT_CONFIGURED;
+  const claims = verifyToken(token, 'session');
+  if (!claims) return { status: 401, json: { success: false, error: 'Unauthorized' } };
+  try {
+    const version = await bumpAccountTokenVersion(claims.src, claims.sub);
+    if (version === null) {
+      return { status: 503, json: { success: false, error: 'Could not end the sessions. Try again.' } };
+    }
+    await writeActivityLog({
+      username: claims.u,
+      action: 'logout_all',
+      details: 'Signed out of every device.',
+    });
+    return { status: 200, json: { success: true, tokenVersion: version } };
+  } catch (err) {
+    publicError(err);
+    return { status: 500, json: { success: false, error: 'Could not end the sessions. Try again.' } };
   }
 }

@@ -111,53 +111,55 @@ export function sanitizeForFirestore<T>(obj: T): T {
 // ==========================================
 
 export function subscribeToFirestoreActivityLogs(callback: (data: UserActivityLog[]) => void) {
-  const logsQuery = query(collection(db, 'activityLogs'), orderBy('timestamp', 'desc'), limit(200));
-
-  return onSnapshot(logsQuery, (snapshot) => {
-    const list: UserActivityLog[] = [];
-    snapshot.forEach((doc) => {
-      list.push(doc.data() as UserActivityLog);
-    });
-    callback(list);
-  }, (error) => {
-    console.warn("Firestore activityLogs subscription info:", error.message);
-  });
+  let cancelled = false;
+  getFirestoreActivityLogs()
+    .then((logs) => {
+      if (!cancelled) callback(logs);
+    })
+    .catch(() => {});
+  return () => {
+    cancelled = true;
+  };
 }
 
-export async function saveActivityLogDoc(log: UserActivityLog) {
+/**
+ * The audit trail is written by the server. The browser used to call setDoc on
+ * `activityLogs` with no Firestore session, so every write failed with
+ * permission-denied and the entry was lost. One server call now decides the author:
+ * a member always writes under their own username, an admin may name one.
+ */
+export async function saveActivityLogDoc(log: UserActivityLog): Promise<boolean> {
   try {
-    const docRef = doc(db, 'activityLogs', log.id);
-    const existing = await getDoc(docRef);
-    if (existing.exists()) {
-      // activityLogs are append-only / immutable in firestore.rules (allow update: if false)
-      return;
-    }
-    await setDoc(docRef, sanitizeForFirestore(log));
-  } catch (err) {
-    console.warn("Firestore activityLog save error:", err);
+    const res = await authFetch('/api/seo?action=activity-log-create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: log.username,
+        action: log.action,
+        details: log.details,
+      }),
+    });
+    return res.ok;
+  } catch {
+    // An audit entry that cannot be written must not break the action it describes.
+    return false;
   }
 }
 
 export async function saveFirestoreActivityLogDocStrict(log: UserActivityLog): Promise<'created' | 'skipped'> {
-  const docRef = doc(db, 'activityLogs', log.id);
-  const existing = await getDoc(docRef);
-  if (existing.exists()) {
-    return 'skipped';
-  }
-  await setDoc(docRef, sanitizeForFirestore(log));
-  return 'created';
+  const saved = await saveActivityLogDoc(log);
+  return saved ? 'created' : 'skipped';
 }
 
+/** Admin-only. Members get an empty list, because the trail holds everyone's activity. */
 export async function getFirestoreActivityLogs(): Promise<UserActivityLog[]> {
   try {
-    const snapshot = await getDocs(collection(db, 'activityLogs'));
-    const list: UserActivityLog[] = [];
-    snapshot.forEach((d) => {
-      list.push(d.data() as UserActivityLog);
-    });
-    return list;
-  } catch (err) {
-    console.warn("Failed to fetch Firestore activityLogs:", err);
+    const res = await authFetch('/api/seo?action=activity-log-list&limit=200');
+    if (!res.ok) return [];
+    const body = await res.json().catch(() => null);
+    const rows = Array.isArray(body?.logs) ? body.logs : [];
+    return rows as UserActivityLog[];
+  } catch {
     return [];
   }
 }
@@ -248,16 +250,22 @@ export async function verifyFirestoreConnection(): Promise<{
 // REAL-TIME FIRESTORE USER ACCOUNTS
 // ==========================================
 
+/**
+ * Account documents come from the server now: an admin receives every account, a
+ * member receives only their own. The browser cannot read the collection any more
+ * (the published rules refuse it), so a direct Firestore listener only produced a
+ * permission-denied warning and an empty list.
+ */
 export function subscribeToFirestoreUserAccounts(callback: (data: UserAccount[]) => void) {
-  return onSnapshot(collection(db, 'userAccounts'), (snapshot) => {
-    const list: UserAccount[] = [];
-    snapshot.forEach((doc) => {
-      list.push(doc.data() as UserAccount);
-    });
-    callback(list);
-  }, (error) => {
-    console.warn("Firestore userAccounts subscription info:", error.message);
-  });
+  let cancelled = false;
+  getFirestoreUserAccounts()
+    .then((accounts) => {
+      if (!cancelled) callback(accounts);
+    })
+    .catch(() => {});
+  return () => {
+    cancelled = true;
+  };
 }
 
 const ALLOWED_FIRESTORE_USER_ACCOUNT_KEYS = new Set([
@@ -278,6 +286,7 @@ const ALLOWED_FIRESTORE_USER_ACCOUNT_KEYS = new Set([
   'twoFactorEnabled',
   'twoFactorSecret',
   'twoFactorBackupCodes',
+  'twoFactorBackupCodesRemaining',
   'twoFactorCreatedAt',
   'visibleTabs',
   'createdAt',
@@ -586,12 +595,11 @@ export function subscribeToFirestoreOwnUserAccount(
 
 export async function getFirestoreUserAccounts(): Promise<UserAccount[]> {
   try {
-    const snapshot = await getDocs(collection(db, 'userAccounts'));
-    const list: UserAccount[] = [];
-    snapshot.forEach(d => list.push(d.data() as UserAccount));
-    return list;
-  } catch (err) {
-    console.warn("Failed to fetch Firestore userAccounts:", err);
+    const res = await authFetch('/api/admin/account-list');
+    if (!res.ok) return [];
+    const body = await res.json().catch(() => null);
+    return Array.isArray(body?.accounts) ? (body.accounts as UserAccount[]) : [];
+  } catch {
     return [];
   }
 }

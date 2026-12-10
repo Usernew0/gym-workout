@@ -13,7 +13,6 @@ import {
   UserActivityLog
 } from '../types.js';
 import {
-  subscribeToFirestoreActivityLogs,
   saveActivityLogDoc,
   getFirestoreActivityLogs,
   subscribeToFirestoreUserAccounts,
@@ -726,10 +725,19 @@ export function subscribeToActivityLogs(callback: (data: UserActivityLog[]) => v
   callback([]);
   activityLogListeners.push(callback);
 
-  const unsubscribeFirestore = subscribeToFirestoreActivityLogs((fLogs) => {
-    firestoreLogs = fLogs;
-    emitCombinedLogs();
-  });
+  // The trail is read from the server (admin token), not from a Firestore listener:
+  // the browser has no Firestore session, so the listener only errored.
+  let cancelled = false;
+  getFirestoreActivityLogs()
+    .then((fLogs) => {
+      if (cancelled) return;
+      firestoreLogs = fLogs;
+      emitCombinedLogs();
+    })
+    .catch(() => {});
+  const unsubscribeFirestore = () => {
+    cancelled = true;
+  };
 
   let unsubscribeSupabase = () => {};
   if (isSupabaseConfigured && supabase) {

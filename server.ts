@@ -20,10 +20,9 @@ import {
   resolveEffectiveUserWaterIntake,
   resolveTelegramAccess,
   sendTelegramDocument,
-  upsertServerWaterIntakeOverride,
 } from './server/telegramBotEngine';
 import { handleSupabaseProxyAction } from './server/supabaseProxy';
-import { handleChangePassword, handleCheckPassword, handleLogin, handlePasswordResetRequest, handleSession, handleVerify2FA } from './server/authService';
+import { handle2FASetup, handleChangePassword, handleCheckPassword, handleLogin, handleLogoutAll, handlePasswordResetRequest, handleSession, handleVerify2FA } from './server/authService';
 import {
   AuthClaims,
   canActAs,
@@ -34,6 +33,7 @@ import {
   verifyToken,
 } from './server/security';
 import { guardTelegramWebhook } from './server/telegramWebhookGuard';
+import { resolveTelegramChat } from './server/telegramChat.js';
 import { deriveTelegramWebhookSecret } from './src/lib/telegramWebhookSecret';
 
 const app = express();
@@ -77,6 +77,14 @@ async function startServer() {
   });
   app.post('/api/auth/change-password', async (req, res) => {
     const r = await handleChangePassword(getBearerToken(req), req.body || {});
+    return res.status(r.status).json(r.json);
+  });
+  app.post('/api/auth/2fa-setup', async (req, res) => {
+    const r = await handle2FASetup(getBearerToken(req), req.body || {});
+    return res.status(r.status).json(r.json);
+  });
+  app.post('/api/auth/logout-all', async (req, res) => {
+    const r = await handleLogoutAll(getBearerToken(req));
     return res.status(r.status).json(r.json);
   });
   app.post('/api/auth/password-reset-request', async (req, res) => {
@@ -212,7 +220,10 @@ async function startServer() {
     return '';
   }
 
-  const sendersCachePath = path.join(projectRoot, 'public', 'telegram_senders.json');
+  // Outside public/: this file holds chat ids, usernames and message text, and a file
+  // under public/ is served to anyone who asks for it.
+  const sendersCacheDir = path.join(projectRoot, '.data');
+  const sendersCachePath = path.join(sendersCacheDir, 'telegram_senders.json');
   try {
     if (fs.existsSync(sendersCachePath)) {
       const raw = fs.readFileSync(sendersCachePath, 'utf-8');
@@ -241,8 +252,7 @@ async function startServer() {
       capturedTelegramSenders = capturedTelegramSenders.slice(0, 100);
     }
     try {
-      const pubDir = path.join(projectRoot, 'public');
-      if (!fs.existsSync(pubDir)) fs.mkdirSync(pubDir, { recursive: true });
+      if (!fs.existsSync(sendersCacheDir)) fs.mkdirSync(sendersCacheDir, { recursive: true });
       fs.writeFileSync(sendersCachePath, JSON.stringify(capturedTelegramSenders, null, 2));
     } catch (err) {
       // ignore
@@ -481,72 +491,7 @@ async function startServer() {
   }, 15_000);
 
   // Live Water Intake Sync & Alert Coordination Endpoints
-  app.post('/api/water-intake/sync', guardUser, (req, res) => {
-    try {
-      const {
-        username,
-        date,
-        glasses,
-        goalGlasses,
-        targetLiters,
-        updatedAt,
-        timezoneOffsetMinutes,
-        reminderEnabled,
-        reminderIntervalMinutes,
-      } = req.body || {};
-      const uname = String(username || '').trim();
-      if (!uname || !date) {
-        return res.status(400).json({ success: false, error: 'Missing username or date' });
-      }
-      if (!canActAs((req as any).auth, uname)) {
-        return res.status(403).json({ success: false, error: 'Forbidden' });
-      }
-      const cleanGlasses = Math.max(0, Math.min(40, Math.floor(Number(glasses) || 0)));
-      const parsedGoal = Number(goalGlasses);
-      const parsedLiters = Number(targetLiters);
-      upsertServerWaterIntakeOverride(uname, {
-        date: String(date),
-        glasses: cleanGlasses,
-        ...(Number.isFinite(parsedGoal) && parsedGoal >= 4 && parsedGoal <= 40
-          ? { goalGlasses: Math.round(parsedGoal) }
-          : {}),
-        ...(Number.isFinite(parsedLiters) && parsedLiters >= 0.5 && parsedLiters <= 10
-          ? { targetLiters: Number(parsedLiters.toFixed(2)) }
-          : {}),
-        updatedAt: typeof updatedAt === 'string' && updatedAt ? updatedAt : new Date().toISOString(),
-        ...(typeof timezoneOffsetMinutes === 'number' && Number.isFinite(timezoneOffsetMinutes)
-          ? { timezoneOffsetMinutes }
-          : {}),
-        ...(typeof reminderEnabled === 'boolean' ? { reminderEnabled } : {}),
-        ...(typeof reminderIntervalMinutes === 'number' && Number.isFinite(reminderIntervalMinutes)
-          ? { reminderIntervalMinutes: Math.min(1440, Math.max(1, Math.round(reminderIntervalMinutes))) }
-          : {}),
-      });
-      saveBotState();
-      return res.json({ success: true, glasses: cleanGlasses });
-    } catch (err: any) {
-      return res.status(500).json({ success: false, error: publicError(err, 'Failed to sync water intake') });
-    }
-  });
 
-  app.post('/api/water-intake/mark-sent', guardUser, (req, res) => {
-    try {
-      const { username, sentAtMs } = req.body || {};
-      const userKey = String(username || '').trim().toLowerCase();
-      if (!userKey) {
-        return res.status(400).json({ success: false, error: 'Missing username' });
-      }
-      if (!canActAs((req as any).auth, userKey)) {
-        return res.status(403).json({ success: false, error: 'Forbidden' });
-      }
-      const ts = Number(sentAtMs);
-      lastWaterReminderSentAt[userKey] = Number.isFinite(ts) && ts > 0 ? ts : Date.now();
-      saveBotState();
-      return res.json({ success: true });
-    } catch (err: any) {
-      return res.status(500).json({ success: false, error: publicError(err, 'Failed to record water alert timestamp') });
-    }
-  });
 
   // Server-Side Rest Timer Schedule / Cancel (ensures Telegram push fires even if website is closed)
   const scheduledRestTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -634,7 +579,15 @@ async function startServer() {
     try {
       const { botToken, chatId, text, parseMode = 'HTML' } = req.body;
       const token = await resolveEffectiveBotToken(botToken);
-      const chat = (chatId || process.env.TELEGRAM_CHAT_ID || '').trim();
+      // Same rule as api/telegram/send.ts: the chat is resolved from the caller's own
+      // account link, never from the body, for anyone who is not an admin.
+      const claims = (req as any).auth;
+      const telegramCfg = await fetchFirestoreTelegramConfig().catch(() => null);
+      const resolved = resolveTelegramChat(telegramCfg, claims, chatId, process.env.TELEGRAM_CHAT_ID);
+      if (!resolved.ok || !resolved.chatId) {
+        return res.status(resolved.status).json({ success: false, error: resolved.error });
+      }
+      const chat = resolved.chatId;
 
       if (!token || !chat) {
         return res.status(400).json({ 
@@ -1137,213 +1090,13 @@ async function startServer() {
 
 
   // Dedicated Audio / MP3 Upload Endpoint
-  app.post('/api/upload-audio', guardAdmin, async (req, res) => {
-    try {
-      const { fileName, dataUrl, title, artist } = req.body;
-      if (!fileName || !dataUrl) {
-        return res.status(400).json({ success: false, error: 'File name and audio data are required.' });
-      }
-
-      const uploadsDir = path.join(projectRoot, 'public', 'audio', 'uploads');
-      if (!fs.existsSync(uploadsDir)) {
-        fs.mkdirSync(uploadsDir, { recursive: true });
-      }
-
-      const ext = (path.extname(String(fileName)) || '.mp3').toLowerCase();
-      if (!['.mp3', '.m4a', '.aac', '.ogg', '.wav'].includes(ext)) {
-        return res.status(400).json({ success: false, error: 'Only mp3, m4a, aac, ogg or wav audio files are allowed.' });
-      }
-      const cleanBase = path.basename(fileName, ext).replace(/[^a-zA-Z0-9_\-\u0600-\u06FF]/g, '_');
-      const safeName = `${Date.now()}_${cleanBase}${ext}`;
-      const filePath = path.join(uploadsDir, safeName);
-
-      if (typeof dataUrl !== 'string' || dataUrl.length > 22 * 1024 * 1024) {
-        return res.status(400).json({ success: false, error: 'Audio file is too large (max about 15 MB).' });
-      }
-      const matches = dataUrl.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
-      if (matches && matches[2]) {
-        const buffer = Buffer.from(matches[2], 'base64');
-        fs.writeFileSync(filePath, buffer);
-      } else {
-        const buffer = Buffer.from(dataUrl, 'base64');
-        fs.writeFileSync(filePath, buffer);
-      }
-
-      const publicUrl = `/audio/uploads/${safeName}`;
-      return res.json({ 
-        success: true, 
-        url: publicUrl, 
-        fileName: safeName,
-        title: title || cleanBase
-      });
-    } catch (err: any) {
-      console.error('Audio upload error:', err);
-      return res.status(500).json({ success: false, error: publicError(err, 'Failed to save audio file.') });
-    }
-  });
 
   // Explicit static route for audio assets & uploaded user assets
   app.use('/audio', express.static(path.join(projectRoot, 'public', 'audio')));
   app.use('/uploads', express.static(path.join(projectRoot, 'public', 'uploads')));
 
-  // Per-User Website Background Image Storage (file-backed + disk JSON registry so each user keeps their own bg)
-  const bgRegistryPath = path.join(projectRoot, 'tmp', 'user_backgrounds.json');
-  const bgUploadsDir = path.join(projectRoot, 'public', 'uploads', 'backgrounds');
-
-  interface StoredUserBackground {
-    imageUrl: string;
-    dimPercent: number;
-    updatedAt: string;
-  }
-
-  function readUserBackgroundsMap(): Record<string, StoredUserBackground> {
-    try {
-      if (fs.existsSync(bgRegistryPath)) {
-        const parsed = JSON.parse(fs.readFileSync(bgRegistryPath, 'utf-8'));
-        if (parsed && typeof parsed === 'object') return parsed;
-      }
-    } catch {
-      // ignore corrupted file
-    }
-    return {};
-  }
-
-  function writeUserBackgroundsMap(map: Record<string, StoredUserBackground>) {
-    const tmpDir = path.join(projectRoot, 'tmp');
-    if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
-    fs.writeFileSync(bgRegistryPath, JSON.stringify(map, null, 2));
-  }
-
-  function removeOldBackgroundFile(imageUrl?: string) {
-    if (!imageUrl || !imageUrl.startsWith('/uploads/backgrounds/')) return;
-    const baseName = path.basename(imageUrl);
-    if (!baseName) return;
-    const target = path.join(bgUploadsDir, baseName);
-    try {
-      if (fs.existsSync(target)) fs.unlinkSync(target);
-    } catch {
-      // ignore unlink error
-    }
-  }
-
-  app.get('/api/profile/background', guardUser, (req, res) => {
-    const rawUser = String(req.query.username || '').trim().toLowerCase();
-    if (!rawUser) {
-      return res.status(400).json({ success: false, error: 'Username is required.' });
-    }
-    if (!canActAs((req as any).auth, rawUser)) {
-      return res.status(403).json({ success: false, error: 'Forbidden' });
-    }
-    const map = readUserBackgroundsMap();
-    const record = map[rawUser] || null;
-    if (record?.imageUrl?.startsWith('/uploads/backgrounds/')) {
-      const fileOnDisk = path.join(bgUploadsDir, path.basename(record.imageUrl));
-      if (!fs.existsSync(fileOnDisk)) {
-        return res.json({ success: true, background: null });
-      }
-    }
-    return res.json({ success: true, background: record });
-  });
-
-  app.post('/api/profile/background', guardUser, (req, res) => {
-    try {
-      const { username, dataUrl, dimPercent } = req.body || {};
-      const normUser = String(username || '').trim().toLowerCase();
-      if (!normUser) {
-        return res.status(400).json({ success: false, error: 'Username is required.' });
-      }
-      if (!canActAs((req as any).auth, normUser)) {
-        return res.status(403).json({ success: false, error: 'Forbidden' });
-      }
-
-      const map = readUserBackgroundsMap();
-      const existing = map[normUser];
-      const clampedDim =
-        typeof dimPercent === 'number' && Number.isFinite(dimPercent)
-          ? Math.min(95, Math.max(20, Math.round(dimPercent)))
-          : existing?.dimPercent ?? 72;
-
-      if (!dataUrl) {
-        if (!existing) {
-          return res.status(404).json({ success: false, error: 'No background image saved for this user.' });
-        }
-        const updated: StoredUserBackground = {
-          ...existing,
-          dimPercent: clampedDim,
-          updatedAt: new Date().toISOString(),
-        };
-        map[normUser] = updated;
-        writeUserBackgroundsMap(map);
-        return res.json({ success: true, background: updated });
-      }
-
-      const match = String(dataUrl).match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/i);
-      if (!match) {
-        return res.status(400).json({ success: false, error: 'Please upload a valid PNG, JPG, WEBP, or GIF image.' });
-      }
-
-      const extMap: Record<string, string> = {
-        png: 'png',
-        jpeg: 'jpg',
-        jpg: 'jpg',
-        webp: 'webp',
-        gif: 'gif',
-      };
-      const ext = extMap[match[1].toLowerCase()] || 'jpg';
-      const buffer = Buffer.from(match[2], 'base64');
-      if (buffer.length === 0 || buffer.length > 10 * 1024 * 1024) {
-        return res.status(400).json({ success: false, error: 'Background image must be smaller than 10 MB.' });
-      }
-
-      if (!fs.existsSync(bgUploadsDir)) {
-        fs.mkdirSync(bgUploadsDir, { recursive: true });
-      }
-
-      const safeUserSlug = normUser.replace(/[^a-z0-9_-]/g, '_').slice(0, 48) || 'user';
-      const safeFileName = `${safeUserSlug}_${Date.now()}.${ext}`;
-      const targetPath = path.join(bgUploadsDir, safeFileName);
-      fs.writeFileSync(targetPath, buffer);
-
-      if (existing?.imageUrl) {
-        removeOldBackgroundFile(existing.imageUrl);
-      }
-
-      const nextRecord: StoredUserBackground = {
-        imageUrl: `/uploads/backgrounds/${safeFileName}`,
-        dimPercent: clampedDim,
-        updatedAt: new Date().toISOString(),
-      };
-      map[normUser] = nextRecord;
-      writeUserBackgroundsMap(map);
-      return res.json({ success: true, background: nextRecord });
-    } catch (err: any) {
-      console.error('Background upload error:', err);
-      return res.status(500).json({ success: false, error: publicError(err, 'Failed to save background image.') });
-    }
-  });
-
-  app.delete('/api/profile/background', guardUser, (req, res) => {
-    try {
-      const normUser = String(req.body?.username || req.query.username || '').trim().toLowerCase();
-      if (!normUser) {
-        return res.status(400).json({ success: false, error: 'Username is required.' });
-      }
-      if (!canActAs((req as any).auth, normUser)) {
-        return res.status(403).json({ success: false, error: 'Forbidden' });
-      }
-      const map = readUserBackgroundsMap();
-      const existing = map[normUser];
-      if (existing?.imageUrl) {
-        removeOldBackgroundFile(existing.imageUrl);
-      }
-      delete map[normUser];
-      writeUserBackgroundsMap(map);
-      return res.json({ success: true });
-    } catch (err: any) {
-      console.error('Background delete error:', err);
-      return res.status(500).json({ success: false, error: publicError(err, 'Failed to remove background image.') });
-    }
-  });
+  // Background images are stored on the member's own account document (see
+  // api/seo account-save). The old Express-only file registry is gone.
 
   if (!isProduction) {
     // Use Vite dev server as middleware in non-production mode

@@ -21,7 +21,12 @@ interface TwoFactorSetupModalProps {
   isAlreadyEnabled?: boolean;
   currentSecret?: string;
   currentBackupCodes?: string[];
-  onSave2FA: (secret: string, backupCodes: string[]) => Promise<void>;
+  /**
+   * How many recovery codes are left when the codes themselves are not on this device
+   * (they live in the server-side secret store, not on the account document).
+   */
+  remainingBackupCodes?: number;
+  onSave2FA: (secret: string, backupCodes: string[], code?: string) => Promise<void>;
   onDisable2FA: () => Promise<void>;
 }
 
@@ -32,6 +37,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
   isAlreadyEnabled = false,
   currentSecret = '',
   currentBackupCodes = [],
+  remainingBackupCodes,
   onSave2FA,
   onDisable2FA
 }) => {
@@ -139,7 +145,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
         return;
       }
 
-      await onSave2FA(secret, backupCodes);
+      await onSave2FA(secret, backupCodes, testCode.trim());
       setSuccessMsg(t('tfa.okEnabled'));
       setStep('backup_codes');
     } catch (err) {
@@ -228,7 +234,7 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-neutral-300">{t('tfa.remainingCodes')}</span>
                   <span className="font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded">
-                    {currentBackupCodes.length} available
+                    {remainingBackupCodes ?? currentBackupCodes.length} available
                   </span>
                 </div>
                 {currentBackupCodes.length > 0 ? (
@@ -239,6 +245,10 @@ export const TwoFactorSetupModal: React.FC<TwoFactorSetupModalProps> = ({
                       </div>
                     ))}
                   </div>
+                ) : (remainingBackupCodes ?? 0) > 0 ? (
+                  <p className="text-[11px] text-neutral-400 leading-relaxed">
+                    {t('tfa.codesStoredServer')}
+                  </p>
                 ) : (
                   <p className="text-xs text-rose-300 font-mono">
                     {t('tfa.allConsumed')}

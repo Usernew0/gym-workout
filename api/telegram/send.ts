@@ -1,20 +1,21 @@
-import { publicError, requireAuth } from '../../server/security.js';
+import { publicError } from '../../server/security.js';
 import { fetchFirestoreTelegramConfig } from '../../server/telegramBotEngine.js';
 import { checkTelegramChatRate, TELEGRAM_RATE_LIMIT_PER_MINUTE } from '../../server/telegramWebhookState.js';
-
-/** Logged once per instance when the allowlist has nothing to check against. */
-let warnedAllowlistInactive = false;
+import { requireLiveAuth } from '../../server/sessionGuard.js';
+import { enforceRateLimit } from '../../server/apiRateLimit.js';
+import { resolveTelegramChat } from '../../server/telegramChat.js';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
 
-  const claims = requireAuth(req, res);
+  const claims = await requireLiveAuth(req, res);
   if (!claims) return;
+  if (!(await enforceRateLimit(req, res, 'telegram', `user:${claims.sub}`))) return;
 
   try {
-    const { botToken, chatId, text, parseMode = 'HTML' } = req.body || {};
+    const { botToken, chatId: requestedChatId, text, parseMode = 'HTML' } = req.body || {};
 
     // The server's own bot token always wins, so a signed-in user can never turn
     // this endpoint into a relay for a token of their choosing. The client value
@@ -22,9 +23,20 @@ export default async function handler(req: any, res: any) {
     const cfg = await fetchFirestoreTelegramConfig().catch(() => null);
     const serverToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim() || (cfg?.botToken || '').trim();
     const token = serverToken || (botToken || '').trim();
-    const chat = (chatId || process.env.TELEGRAM_CHAT_ID || '').trim();
 
-    if (!token || !chat) {
+    // The chat is decided here, not by the caller. A member always goes to the chat
+    // the admin linked to their own username; an admin may name one.
+    const resolved = resolveTelegramChat(cfg, claims, requestedChatId, process.env.TELEGRAM_CHAT_ID);
+    if (!resolved.ok || !resolved.chatId) {
+      // eslint-disable-next-line no-console
+      console.warn(
+        `[telegram-send] refused chat ${String(requestedChatId || '').slice(0, 40)} for ${claims.u} (${resolved.reason}).`
+      );
+      return res.status(resolved.status).json({ success: false, error: resolved.error });
+    }
+    const chat = resolved.chatId;
+
+    if (!token) {
       return res.status(400).json({
         success: false,
         error: 'Missing botToken or chatId. Configure your credentials in Admin Panel.'
@@ -33,36 +45,6 @@ export default async function handler(req: any, res: any) {
 
     if (!text || typeof text !== 'string') {
       return res.status(400).json({ success: false, error: 'Message text is required.' });
-    }
-
-    // Only chats that are linked to a Gym Workout account may be messaged.
-    // Fail-open when the config has no chat IDs at all, so a half-filled config
-    // can never silence a member's alerts.
-    const allowedChats = new Set<string>();
-    const rememberChat = (value: unknown) => {
-      const clean = String(value || '').trim();
-      if (clean) allowedChats.add(clean);
-    };
-    rememberChat(cfg?.chatId);
-    for (const entry of cfg?.authorizedUsers || []) rememberChat((entry as any)?.chatId);
-
-    if (allowedChats.size > 0) {
-      if (!allowedChats.has(chat)) {
-        // eslint-disable-next-line no-console
-        console.warn(
-          `[telegram-send] rejected chat ${chat} requested by ${claims.u}: not in the Telegram allowlist (${allowedChats.size} linked chats).`
-        );
-        return res.status(403).json({
-          success: false,
-          error: 'This chat is not linked to a Gym Workout account, so the bot will not message it.'
-        });
-      }
-    } else if (!warnedAllowlistInactive) {
-      warnedAllowlistInactive = true;
-      // eslint-disable-next-line no-console
-      console.warn(
-        '[telegram-send] Telegram allowlist is inactive: telegramConfig has no chatId and no linked authorizedUsers. Allowing sends to any chat, as before.'
-      );
     }
 
     // Per-chat cap so a member cannot loop alerts at one chat. Prefixed so alerts

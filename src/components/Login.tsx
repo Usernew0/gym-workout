@@ -2,9 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { Heart, Lock, User, Sparkles, KeyRound, ShieldAlert, ShieldCheck, Dumbbell, Eye, EyeOff, Globe } from 'lucide-react';
 import { UserAccount, AdminSetting } from '../types';
-import { getClientIp, isUnusualAccessHour } from '../utils/crypto';
 import { apiLogin, apiRequestPasswordReset, apiVerify2FA, LoginResponse } from '../lib/authClient';
-import { logActivity } from '../lib/syncService';
 import { TwoFactorAuthStep } from './TwoFactorAuthStep';
 import { useLang } from '../lib/lang';
 import { translateServerMessage } from '../lib/i18n';
@@ -100,8 +98,13 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
     localStorage.removeItem('love_login_lockout_until');
   };
 
-  /** Counts a rejected credential/code client-side (same lockout behaviour as before). Returns true when locked out. */
-  const registerFailure = (who: string, action: string, detail: string, ip: string, timeLabel: string): boolean => {
+  /**
+   * Counts a rejected credential/code client-side (same lockout behaviour as before).
+   * Returns true when locked out. Nothing is logged from here: the login screen has no
+   * session token yet, so the server records the failed attempt itself (and alerts the
+   * account holder, coalesced).
+   */
+  const registerFailure = (): boolean => {
     const nextFailed = failedAttempts + 1;
     setFailedAttempts(nextFailed);
     localStorage.setItem('love_login_failed_attempts', nextFailed.toString());
@@ -110,14 +113,8 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
       const lockoutTime = Date.now() + configuredLockoutSeconds * 1000;
       setLockoutUntil(lockoutTime);
       localStorage.setItem('love_login_lockout_until', lockoutTime.toString());
-      logActivity(
-        who || 'Unknown User',
-        'security_lockout_triggered',
-        `🚨 Account locked out for ${configuredLockoutSeconds}s after ${nextFailed} failed attempts. IP: ${ip} | ${timeLabel}`
-      ).catch(() => {});
       return true;
     }
-    logActivity(who || 'Unknown User', action, `${detail} (${nextFailed}/${configuredMaxAttempts}). IP: ${ip} | ${timeLabel}`).catch(() => {});
     return false;
   };
 
@@ -157,29 +154,15 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
     // The server checks the password (scrypt, with automatic upgrade of old hashes),
     // sends the security alerts, and issues the session token.
     const res = await apiLogin(username.trim(), password);
-    const clientIp = await getClientIp();
-    const unusualTime = isUnusualAccessHour();
 
     if (res.success && res.requires2FA && res.challenge) {
       setIsSubmitting(false);
       setPending2FA({ username: res.username || username.trim(), challenge: res.challenge });
-      logActivity(
-        res.username || username.trim(),
-        'security_2fa_prompted',
-        `Password verified. 2FA verification step prompted for "${res.username || username.trim()}". IP: ${clientIp}`
-      ).catch(() => {});
       return;
     }
 
     if (res.success && res.token) {
       clearFailures();
-      if (unusualTime.isUnusual) {
-        logActivity(
-          res.username || username.trim(),
-          'security_unusual_time_login',
-          `Login detected during unusual off-hours (${unusualTime.label}) from IP: ${clientIp}`
-        ).catch(() => {});
-      }
       onLoginSuccess(res.username || username.trim(), res);
       return;
     }
@@ -191,7 +174,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
       return;
     }
 
-    const locked = registerFailure(username.trim(), 'security_failed_login', 'Failed login password attempt', clientIp, unusualTime.label);
+    const locked = registerFailure();
     if (locked) {
       setError(t('login.errLockedLong').replace('{s}', String(configuredLockoutSeconds)));
     } else {
@@ -205,20 +188,11 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
     kind: 'totp' | 'backup'
   ): Promise<{ success: boolean; message?: string }> => {
     if (!pending2FA) return { success: false, message: t('login.errNo2fa') };
-    const clientIp = await getClientIp();
-    const unusualTime = isUnusualAccessHour();
 
     const res = await apiVerify2FA(pending2FA.challenge, code, kind);
     if (res.success && res.token) {
       clearFailures();
       const userToLogin = pending2FA.username;
-      await logActivity(
-        userToLogin,
-        kind === 'backup' ? 'security_backup_code_used' : 'security_2fa_success',
-        kind === 'backup'
-          ? `🚨 Emergency single-use backup recovery code was used for "${userToLogin}". IP: ${clientIp} | ${unusualTime.label}`
-          : `🔐 Two-factor authentication (TOTP) successful for "${userToLogin}". IP: ${clientIp} | ${unusualTime.label}`
-      ).catch(() => {});
       setPending2FA(null);
       onLoginSuccess(userToLogin, res);
       return { success: true };
@@ -233,13 +207,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
       return { success: false, message: res.error };
     }
 
-    const locked = registerFailure(
-      pending2FA.username,
-      'security_2fa_failed',
-      kind === 'backup' ? '🚨 Failed recovery code attempt' : '🚨 Failed 2FA TOTP code attempt',
-      clientIp,
-      unusualTime.label
-    );
+    const locked = registerFailure();
     if (locked) {
       setPending2FA(null);
       setError(`Too many failed 2FA verification attempts. Locked out for ${configuredLockoutSeconds}s.`);

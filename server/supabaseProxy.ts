@@ -192,6 +192,23 @@ async function serverSafeUpsert(
 }
 
 const SECRET_COLUMNS = ['password', 'two_factor_secret', 'two_factor_backup_codes'];
+
+/**
+ * PostgREST's `ilike` treats % and _ as wildcards. Usernames are user-controlled, so a
+ * member named `%` would match every row. This turns a pattern into a literal, which
+ * makes the filter a case-insensitive equality test (the lower(username) indexes the
+ * schema already has).
+ */
+export function escapeLikePattern(value: unknown): string {
+  return String(value ?? '').replace(/[\\%_]/g, (match) => `\\${match}`);
+}
+
+/** Removes the secret columns from a row on its way into user_accounts. */
+function withoutSecrets(payload: Record<string, any>): Record<string, any> {
+  const copy: Record<string, any> = { ...payload };
+  for (const column of SECRET_COLUMNS) delete copy[column];
+  return copy;
+}
 const SAFE_IDENT = /^[A-Za-z0-9_]+$/;
 const SAFE_SELECT = /^[A-Za-z0-9_,\s*]+$/;
 const MAX_ROWS = 5000;
@@ -405,13 +422,13 @@ export async function handleSupabaseProxyAction(
       const requested = typeof body?.select === 'string' && SAFE_SELECT.test(body.select) ? body.select : '*';
       let query: any = client.from(table).select(requested);
       if (!isAdmin && table === 'user_accounts') {
-        query = query.ilike('username', String(claims?.u || ''));
+        query = query.ilike('username', escapeLikePattern(claims?.u));
       }
       // Every other member-readable table is scoped to the caller's own rows.
       // Without this a signed-in member could read the whole table with one call.
       const ownerColumnForRead = OWNER_COLUMN[table];
       if (!isAdmin && ownerColumnForRead) {
-        query = query.ilike(ownerColumnForRead, String(claims?.u || ''));
+        query = query.ilike(ownerColumnForRead, escapeLikePattern(claims?.u));
       }
       if (body?.orderBy && SAFE_IDENT.test(String(body.orderBy))) {
         query = query.order(String(body.orderBy), { ascending: Boolean(body?.ascending) });
@@ -430,11 +447,17 @@ export async function handleSupabaseProxyAction(
       const payload: Record<string, any> = { ...(body?.payload || {}) };
       if (!isAdmin) {
         if (table === 'admin_settings') return { status: 403, json: { success: false, error: 'Forbidden' } };
+        // The audit trail is written by the server now (api/seo activity-log-create),
+        // so a member cannot forge an entry through the proxy either.
+        if (table === 'activity_logs') {
+          return { status: 403, json: { success: false, error: 'Forbidden' } };
+        }
         if (table === 'user_accounts') {
           if (String(payload.username || '').trim().toLowerCase() !== ownName) {
             return { status: 403, json: { success: false, error: 'Forbidden' } };
           }
           delete payload.role; // users cannot promote themselves
+          for (const column of SECRET_COLUMNS) delete payload[column];
         } else {
           // Members may only write rows they own. Without this a signed-in user
           // could overwrite another member's plan or profile by id.
@@ -451,6 +474,33 @@ export async function handleSupabaseProxyAction(
           }
         }
       }
+      if (table === 'user_accounts') {
+        // Password and 2FA material live in public.user_secrets now. Writing them into
+        // the mirrored row would only spread copies around.
+        for (const column of SECRET_COLUMNS) delete payload[column];
+      }
+
+      // Before an upsert can overwrite a row, the row has to belong to the caller.
+      // Checking the payload alone let a member overwrite another member's plan by id.
+      if (!isAdmin && (action === 'upsert' || action === 'insert')) {
+        const ownerColumn = OWNER_COLUMN[table];
+        const rowId = String(payload.id ?? '').trim();
+        if (ownerColumn && rowId) {
+          const { data: existing, error: existingError } = await client
+            .from(table)
+            .select(ownerColumn)
+            .eq('id', rowId)
+            .limit(1);
+          if (existingError) {
+            return { status: 200, json: { success: false, configured: true, error: errText(existingError.message) } };
+          }
+          const currentOwner = String((existing as any[])?.[0]?.[ownerColumn] ?? '').trim();
+          if (currentOwner && currentOwner.toLowerCase() !== ownName) {
+            return { status: 403, json: { success: false, error: 'Forbidden' } };
+          }
+        }
+      }
+
       if (action === 'upsert') {
         const res = await serverSafeUpsert(
           client,
@@ -486,7 +536,7 @@ export async function handleSupabaseProxyAction(
       const ownerColumn = OWNER_COLUMN[table];
       if (!isAdmin && ownerColumn) {
         // A member can only delete their own rows, never another member's.
-        deleteQuery = deleteQuery.eq(ownerColumn, String(claims?.u || ''));
+        deleteQuery = deleteQuery.ilike(ownerColumn, escapeLikePattern(claims?.u));
       }
       const { error } = await deleteQuery;
       if (error) {

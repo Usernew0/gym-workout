@@ -1,4 +1,4 @@
-import { apiChangePassword, authFetch } from '../../lib/authClient';
+import { apiChangePassword, apiTwoFactorSetup, authFetch } from '../../lib/authClient';
 import ProgressTrends, { planLoggedTotals } from './ProgressTrends';
 import SessionList from './SessionList';
 import { useLang } from '../../lib/lang';
@@ -1257,42 +1257,10 @@ export const GymApp: React.FC<GymAppProps> = ({
     setUserBgDimPercent(localBg.dimPercent);
     setBgFeedback(null);
 
-    if (currentUser) {
-      // Optional legacy local-server background sync (only applies if Firestore adminSettings does not have an entry yet)
-      authFetch(`/api/profile/background?username=${encodeURIComponent(currentUser)}`)
-        .then(r => (r.ok && r.headers.get('content-type')?.includes('application/json') ? r.json() : null))
-        .then((res) => {
-          if (!res?.success || !res.background?.imageUrl) return;
-          const settingId = getUserBgSettingId(currentUser);
-          const hasCloudSetting = adminSettings.some(s => s.id === settingId);
-          if (hasCloudSetting) return;
-          const dim = typeof res.background.dimPercent === 'number' ? res.background.dimPercent : 72;
-          setUserBgImageUrl(res.background.imageUrl);
-          setUserBgDimPercent(dim);
-          saveStoredUserBg(currentUser, res.background.imageUrl, dim);
-        })
-        .catch(() => {});
-
-      // Only push local water count to backend if this browser actually logged water updates today
-      if (storedWater.updatedAt > 0) {
-        const storedGoal = computeWaterGoalFromBodyWeightEntries(readStoredBodyWeight(currentUser).entries);
-        authFetch('/api/water-intake/sync', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            username: currentUser,
-            date: getTodayDateKey(),
-            timezoneOffsetMinutes: -new Date().getTimezoneOffset(),
-            glasses: storedWater.count,
-            goalGlasses: storedGoal.targetGlasses,
-            targetLiters: storedGoal.targetLiters,
-            updatedAt: new Date(storedWater.updatedAt).toISOString(),
-            reminderEnabled: rem.enabled,
-            reminderIntervalMinutes: rem.intervalMinutes,
-          }),
-        }).catch(() => {});
-      }
-    }
+    // Water intake and the profile background are stored on the member's own account
+    // document (and in localStorage), which is the path that works on Vercel. The old
+    // Express-only /api/water-intake/sync and /api/profile/background mirrors returned
+    // 404 in production, so they were removed.
   }, [currentUser]);
 
   // Hydrate persistent per-user Website Background from Firestore adminSettings across production & multi-device
@@ -1366,21 +1334,6 @@ export const GymApp: React.FC<GymAppProps> = ({
           // ignore
         }
         // Keep backend live bot cache synchronized with Firestore value
-        authFetch('/api/water-intake/sync', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            username: currentUser,
-            date: getTodayDateKey(),
-            timezoneOffsetMinutes: -new Date().getTimezoneOffset(),
-            glasses: dbGlasses,
-            goalGlasses: effectiveGoal.targetGlasses,
-            targetLiters: effectiveGoal.targetLiters,
-            updatedAt: matchedAccount.waterIntake.updatedAt || new Date().toISOString(),
-            reminderEnabled: matchedAccount.waterIntake.reminderEnabled ?? waterReminderEnabledRef.current,
-            reminderIntervalMinutes: matchedAccount.waterIntake.reminderIntervalMinutes ?? waterReminderIntervalRef.current,
-          }),
-        }).catch(() => {});
       } else if (localWater.updatedAt > dbUpdated && matchedAccount.username?.toLowerCase().trim() !== 'admin') {
         // Local water intake is newer than DB (e.g. saved just before refresh); push local state up cleanly
         const syncPayload: UserAccount = {
@@ -2914,21 +2867,6 @@ export const GymApp: React.FC<GymAppProps> = ({
     const goalInfo = goalOverride || computeWaterGoalFromBodyWeightEntries(bodyWeightEntries);
 
     // Always sync live count & personalized target to backend server cache so /water & closed-tab reminders stay current immediately
-    authFetch('/api/water-intake/sync', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        username: currentUser,
-        date: todayKey,
-        timezoneOffsetMinutes: tzOffset,
-        glasses: nextCount,
-        goalGlasses: goalInfo.targetGlasses,
-        targetLiters: goalInfo.targetLiters,
-        updatedAt: updatedAtIso,
-        reminderEnabled: remEnabled,
-        reminderIntervalMinutes: remInterval,
-      }),
-    }).catch(() => {});
 
     const baseAccount = matchedAccountRef.current;
     if (!baseAccount || baseAccount.username?.toLowerCase().trim() === 'admin') return;
@@ -3031,21 +2969,6 @@ export const GymApp: React.FC<GymAppProps> = ({
     const tzOffset = -new Date().getTimezoneOffset();
     const nowIso = new Date().toISOString();
 
-    authFetch('/api/water-intake/sync', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        username: currentUser,
-        date: todayKey,
-        timezoneOffsetMinutes: tzOffset,
-        glasses: waterGlassesRef.current,
-        goalGlasses: updatedGoal.targetGlasses,
-        targetLiters: updatedGoal.targetLiters,
-        updatedAt: nowIso,
-        reminderEnabled: waterReminderEnabledRef.current,
-        reminderIntervalMinutes: waterReminderIntervalRef.current,
-      }),
-    }).catch(() => {});
 
     const baseBwAccount = matchedAccountRef.current;
     if (baseBwAccount && baseBwAccount.username?.toLowerCase().trim() !== 'admin') {
@@ -3132,21 +3055,6 @@ export const GymApp: React.FC<GymAppProps> = ({
     const tzOffset = -new Date().getTimezoneOffset();
     const nowIso = new Date().toISOString();
 
-    authFetch('/api/water-intake/sync', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        username: currentUser,
-        date: today,
-        timezoneOffsetMinutes: tzOffset,
-        glasses: waterGlassesRef.current,
-        goalGlasses: updatedGoal.targetGlasses,
-        targetLiters: updatedGoal.targetLiters,
-        updatedAt: nowIso,
-        reminderEnabled: waterReminderEnabledRef.current,
-        reminderIntervalMinutes: waterReminderIntervalRef.current,
-      }),
-    }).catch(() => {});
 
     const baseBwAccount = matchedAccountRef.current;
     if (baseBwAccount && baseBwAccount.username?.toLowerCase().trim() !== 'admin') {
@@ -3232,16 +3140,6 @@ export const GymApp: React.FC<GymAppProps> = ({
       saveStoredUserBg(currentUser, dataUrl, clampedDim);
 
       // Optional best-effort local Node Express mirror (never throws if absent on Vercel serverless)
-      authFetch('/api/profile/background', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: currentUser,
-          fileName: file.name,
-          dataUrl,
-          dimPercent: clampedDim,
-        }),
-      }).catch(() => {});
 
       showBgFeedback('success', t('prof.bgSaved'), 4000);
     } catch (err: any) {
@@ -3262,11 +3160,6 @@ export const GymApp: React.FC<GymAppProps> = ({
       persistUserBackground(userBgImageUrl, clamped).catch((err: any) => {
         showBgFeedback('error', err?.message || t('prof.bgSaveFailed'));
       });
-      authFetch('/api/profile/background', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: currentUser, dimPercent: clamped }),
-      }).catch(() => {});
     }, 350);
   };
 
@@ -3277,11 +3170,6 @@ export const GymApp: React.FC<GymAppProps> = ({
     saveStoredUserBg(currentUser, '', 72);
     try {
       await persistUserBackground('', 72);
-      authFetch(`/api/profile/background?username=${encodeURIComponent(currentUser)}`, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: currentUser }),
-      }).catch(() => {});
       showBgFeedback('success', t('prof.bgRemoved'), 3500);
     } catch (err: any) {
       showBgFeedback('error', err?.message || t('prof.bgSaveFailed'));
@@ -3342,11 +3230,6 @@ export const GymApp: React.FC<GymAppProps> = ({
       );
       const res = await sendDirectTelegramMessage(tgCfg.botToken, targetChat, msg);
       if (res.success) {
-        authFetch('/api/water-intake/mark-sent', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: currentUser, sentAtMs: Date.now() }),
-        }).catch(() => {});
         setWaterAlertNotice({
           type: 'success',
           text: manual ? 'Water alert sent to Telegram Bot!' : 'Scheduled hydration alert sent!',
@@ -4274,37 +4157,43 @@ export const GymApp: React.FC<GymAppProps> = ({
     }
   };
 
-  const handleSaveMember2FA = async (secret: string, backupCodes: string[]) => {
-    const baseAccount = await resolveWritableAccount();
-    if (!baseAccount) {
-      throw new Error('Account profile is still syncing. Please try again in a moment.');
+  const handleSaveMember2FA = async (secret: string, backupCodes: string[], code?: string) => {
+    // The secret never lands on the account document: the server verifies the code,
+    // stores the secret in the protected store, and keeps only the on/off flag here.
+    const res = await apiTwoFactorSetup({ enabled: true, secret, backupCodes, code });
+    if (!res.success) {
+      throw new Error(res.error || 'Could not enable two-factor authentication.');
     }
-    const nextAccount: UserAccount = {
-      ...baseAccount,
-      twoFactorEnabled: true,
-      twoFactorSecret: secret,
-      twoFactorBackupCodes: backupCodes,
-      twoFactorCreatedAt: new Date().toISOString(),
-    };
-    await saveUserAccountDoc(nextAccount);
-    setLocalAccountOverride(nextAccount);
+    const baseAccount = await resolveWritableAccount();
+    if (baseAccount) {
+      setLocalAccountOverride({
+        ...baseAccount,
+        twoFactorEnabled: true,
+        twoFactorSecret: '',
+        twoFactorBackupCodes: [],
+        twoFactorBackupCodesRemaining: res.backupCodesRemaining ?? backupCodes.length,
+        twoFactorCreatedAt: new Date().toISOString(),
+      });
+    }
     await logActivity(currentUser, 'security_2fa_enabled', `Member "${currentUser}" enabled 2FA from Profile.`).catch(() => {});
   };
 
   const handleDisableMember2FA = async () => {
-    const baseAccount = await resolveWritableAccount();
-    if (!baseAccount) {
-      throw new Error('Account profile is still syncing. Please try again in a moment.');
+    const res = await apiTwoFactorSetup({ enabled: false });
+    if (!res.success) {
+      throw new Error(res.error || 'Could not disable two-factor authentication.');
     }
-    const nextAccount: UserAccount = {
-      ...baseAccount,
-      twoFactorEnabled: false,
-      twoFactorSecret: '',
-      twoFactorBackupCodes: [],
-      twoFactorCreatedAt: '',
-    };
-    await saveUserAccountDoc(nextAccount);
-    setLocalAccountOverride(nextAccount);
+    const baseAccount = await resolveWritableAccount();
+    if (baseAccount) {
+      setLocalAccountOverride({
+        ...baseAccount,
+        twoFactorEnabled: false,
+        twoFactorSecret: '',
+        twoFactorBackupCodes: [],
+        twoFactorBackupCodesRemaining: 0,
+        twoFactorCreatedAt: '',
+      });
+    }
     await logActivity(currentUser, 'security_2fa_disabled', `Member "${currentUser}" disabled 2FA from Profile.`).catch(() => {});
   };
 
@@ -8847,6 +8736,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           isAlreadyEnabled={!!matchedAccount?.twoFactorEnabled}
           currentSecret={matchedAccount?.twoFactorSecret || ''}
           currentBackupCodes={matchedAccount?.twoFactorBackupCodes || []}
+          remainingBackupCodes={matchedAccount?.twoFactorBackupCodesRemaining}
           onSave2FA={handleSaveMember2FA}
           onDisable2FA={handleDisableMember2FA}
         />

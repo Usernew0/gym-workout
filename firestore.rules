@@ -65,7 +65,7 @@ service cloud.firestore {
         && resource.data.username.lower() == myUsername().lower()
         && !request.resource.data.diff(resource.data).affectedKeys()
              .hasAny(['password', 'passwordResetRequestedAt', 'passwordChangedAt',
-                      'twoFactorSecret', 'twoFactorBackupCodes', 'role']);
+                      'twoFactorSecret', 'twoFactorBackupCodes', 'role', 'tokenVersion']);
       allow create, delete: if false;
     }
 
@@ -92,11 +92,12 @@ service cloud.firestore {
         && (resource.data.ownerUsername.lower() == myUsername().lower() || isAdmin());
     }
 
-    // Audit trail: readable by admins, append-only for everyone else.
+    // Audit trail: readable by admins, written by the server only (api/seo
+    // activity-log-create, which holds the service account). A signed-in member used to
+    // be able to append entries, which let them forge the log.
     match /activityLogs/{logId} {
       allow read: if isAdmin();
-      allow create: if signedIn();
-      allow update: if false;
+      allow create, update: if false;
       allow delete: if isAdmin();
     }
 

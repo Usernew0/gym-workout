@@ -1,12 +1,15 @@
 import {
+  handle2FASetup,
   handleChangePassword,
   handleCheckPassword,
   handleLogin,
+  handleLogoutAll,
   handlePasswordResetRequest,
   handleSession,
   handleVerify2FA,
 } from '../server/authService.js';
 import { getBearerToken, getClientIp } from '../server/security.js';
+import { enforceRateLimit } from '../server/apiRateLimit.js';
 
 /**
  * All auth endpoints in one Vercel function.
@@ -23,6 +26,10 @@ export default async function handler(req: any, res: any) {
 
   const methodNotAllowed = () => res.status(405).json({ success: false, error: 'Method not allowed' });
   const reply = (r: { status: number; json: any }) => res.status(r.status).json(r.json);
+
+  // Auth routes get the tightest bucket: 30 calls per IP per 5 minutes. The per-account
+  // login throttle still applies on top of this.
+  if (!(await enforceRateLimit(req, res, 'auth'))) return;
 
   switch (action) {
     case 'login': {
@@ -44,6 +51,14 @@ export default async function handler(req: any, res: any) {
     case 'password-reset-request': {
       if (req.method !== 'POST') return methodNotAllowed();
       return reply(await handlePasswordResetRequest(req.body || {}, { ip: getClientIp(req) }));
+    }
+    case '2fa-setup': {
+      if (req.method !== 'POST') return methodNotAllowed();
+      return reply(await handle2FASetup(getBearerToken(req), req.body || {}));
+    }
+    case 'logout-all': {
+      if (req.method !== 'POST') return methodNotAllowed();
+      return reply(await handleLogoutAll(getBearerToken(req)));
     }
     case 'session': {
       if (req.method !== 'GET' && req.method !== 'POST') return methodNotAllowed();

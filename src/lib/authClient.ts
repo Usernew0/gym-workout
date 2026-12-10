@@ -108,9 +108,56 @@ export async function apiChangePassword(
     });
     const json = await res.json().catch(() => null);
     if (json && typeof json === 'object') {
+      if (res.ok && typeof (json as any).token === 'string' && (json as any).token) {
+        // The change bumps the account's token version, so the old token is dead:
+        // keep the fresh one the server just issued.
+        setAuthToken((json as any).token);
+      }
       return res.ok ? (json as any) : { success: false, error: (json as any).error || 'Could not change the password.' };
     }
     return { success: false, error: `Server error (${res.status})` };
+  } catch {
+    return { success: false, error: 'Could not reach the server.' };
+  }
+}
+
+/**
+ * Enables or disables two-factor authentication. The secret is sent once and stored
+ * server-side in `user_secrets`; no endpoint ever returns it again.
+ */
+export async function apiTwoFactorSetup(input: {
+  enabled: boolean;
+  secret?: string;
+  backupCodes?: string[];
+  code?: string;
+  username?: string;
+}): Promise<{ success: boolean; error?: string; enabled?: boolean; backupCodesRemaining?: number; secretStored?: boolean }> {
+  try {
+    const res = await authFetch('/api/auth/2fa-setup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    const json = await res.json().catch(() => null);
+    if (json && typeof json === 'object') {
+      return res.ok ? (json as any) : { success: false, error: (json as any).error || 'Could not update two-factor authentication.' };
+    }
+    return { success: false, error: `Server error (${res.status})` };
+  } catch {
+    return { success: false, error: 'Could not reach the server.' };
+  }
+}
+
+/** Kills every session for this account, on every device (including this one). */
+export async function apiLogoutAll(): Promise<{ success: boolean; error?: string }> {
+  try {
+    const res = await authFetch('/api/auth/logout-all', { method: 'POST' });
+    const json = await res.json().catch(() => null);
+    if (res.ok) {
+      clearAuthToken();
+      return { success: true };
+    }
+    return { success: false, error: (json && (json as any).error) || `Server error (${res.status})` };
   } catch {
     return { success: false, error: 'Could not reach the server.' };
   }

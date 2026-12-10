@@ -278,6 +278,7 @@ export const strings: Record<string, Entry> = {
   'admin.syncingAll': { en: "Syncing All...", ar: "جاري مزامنة الكل..." },
   'admin.fixDb': { en: "Fix DB / SQL Script", ar: "إصلاح قاعدة البيانات / سكربت SQL" },
   'admin.lock': { en: "Lock Panel", ar: "قفل اللوحة" },
+  'admin.menu': { en: "Panel controls", ar: "أدوات اللوحة" },
   'admin.sec.plans': { en: "Workout Plans", ar: "خطط التمرين" },
   'admin.sec.users': { en: "User Accounts", ar: "حسابات الأعضاء" },
   'admin.sec.logs': { en: "Live Website Activity Logs", ar: "سجل نشاط الموقع المباشر" },
@@ -638,6 +639,7 @@ export const strings: Record<string, Entry> = {
   'tfa.activeDesc': { en: 'This account is currently guarded by RFC 6238 Time-based One-Time Passwords (TOTP). Sign-ins require both password and authenticator code.', ar: 'الحساب ده محمي حاليًا بكلمات مرور مؤقتة زمنية TOTP (RFC 6238). تسجيل الدخول بيحتاج كلمة المرور وكود الـ authenticator مع بعض.' },
   'tfa.remainingCodes': { en: 'Remaining Backup Codes:', ar: 'أكواد الاسترداد المتبقية:' },
   'tfa.allConsumed': { en: '⚠️ All backup codes have been consumed! Regenerate your 2FA configuration to get fresh codes.', ar: '⚠️ كل أكواد الاسترداد اتستهلكت! أعد توليد إعداد المصادقة الثنائية عشان تحصل على أكواد جديدة.' },
+  'tfa.codesStoredServer': { en: 'The unused codes are kept on the server, not on this device. Generate a new set to see them again.', ar: 'الأكواد اللي لسه مستخدمتش محفوظة على السيرفر مش على الجهاز. لو عايز تشوفها تاني اعمل مجموعة جديدة.' },
   'tfa.reconfigure': { en: 'Reconfigure / New Secret', ar: 'إعادة الضبط / مفتاح جديد' },
   'tfa.disable': { en: 'Disable 2FA', ar: 'تعطيل المصادقة الثنائية' },
   'tfa.step1': { en: 'Step 1: Scan with Authenticator App', ar: 'الخطوة 1: امسح الكود بتطبيق الـ authenticator' },
@@ -1415,6 +1417,12 @@ export function translateServerMessage(lang: Lang, message: string): string {
   if (lang !== 'ar' || !message) return message;
   const exact = SERVER_MESSAGE_AR[message];
   if (exact) return exact;
+  // Messages that carry a number cannot be matched by exact string, so they are
+  // matched by shape. This is the login throttle the server now enforces.
+  const throttle = message.match(/^Too many failed sign-in attempts\. Try again in (\d+) seconds?\.$/);
+  if (throttle) return `محاولات دخول غلط كتير. جرّب تاني بعد ${throttle[1]} ثانية.`;
+  const tooManyRequests = message.match(/^Too many requests\. Try again in a moment\.$/);
+  if (tooManyRequests) return 'طلبات كتير بسرعة. جرّب تاني بعد شوية.';
   const supabase = message.match(/^Supabase answered (\d+)(.*)$/);
   if (supabase) return `Supabase رد بـ ${supabase[1]}${supabase[2]}`;
   const failed = message.match(/^Request failed \((\d+)\)$/);

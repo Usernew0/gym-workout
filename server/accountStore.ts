@@ -141,3 +141,156 @@ export async function createBootstrapAdmin(account: Record<string, any>): Promis
   });
   return true;
 }
+
+// ---------- session version (revocation) ----------
+/**
+ * Sessions are stateless HMAC tokens with a 7-day life that the app renews on every
+ * load, so before this a stolen token stayed valid even after a password change.
+ * Each account now carries a token version: the token embeds the version it was
+ * issued with, and a token whose version is older than the stored one is dead.
+ * Changing a password (self or by an admin) and "log out everywhere" bump it.
+ *
+ * The lookup is cached for a few seconds per instance so the check costs a Firestore
+ * read per burst of requests rather than one per request.
+ */
+export type AccountSource = 'adminAccount' | 'legacyAdmin' | 'userAccount';
+
+export interface AccountSecurity {
+  tokenVersion: number;
+  disabled: boolean;
+  /** False when the account document is gone, which kills every token for it. */
+  exists: boolean;
+}
+
+const SECURITY_CACHE_TTL_MS = 20 * 1000;
+const securityCache = new Map<string, { at: number; state: AccountSecurity | null }>();
+
+function securityCacheKey(src: AccountSource, sub: string): string {
+  return `${src}:${sub}`;
+}
+
+function toSecurity(data: any): AccountSecurity {
+  const raw = Number(data?.tokenVersion);
+  return {
+    tokenVersion: Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0,
+    disabled: data?.disabled === true,
+    exists: true,
+  };
+}
+
+/**
+ * Reads the current token version for an account. Null means the account no longer
+ * exists (deleted, renamed away), which callers treat as "session is dead".
+ */
+export async function readAccountSecurity(
+  src: AccountSource,
+  sub: string
+): Promise<AccountSecurity | null> {
+  const key = securityCacheKey(src, sub);
+  const cached = securityCache.get(key);
+  const now = Date.now();
+  if (cached && now - cached.at < SECURITY_CACHE_TTL_MS) return cached.state;
+
+  const db = await getAdminDb();
+  if (!db) {
+    // Without the admin SDK there is nothing to check against; do not lock anyone out.
+    return null;
+  }
+
+  let state: AccountSecurity | null = null;
+  try {
+    if (src === 'userAccount') {
+      const snap = await db.collection('userAccounts').doc(String(sub)).get();
+      state = snap.exists ? toSecurity(snap.data()) : { tokenVersion: 0, disabled: true, exists: false };
+    } else if (src === 'legacyAdmin') {
+      const snap = await db.collection('adminSettings').doc('credentials').get();
+      state = snap.exists ? toSecurity(snap.data()) : { tokenVersion: 0, disabled: true, exists: false };
+    } else {
+      const snap = await db.collection('adminSettings').doc('adminAccounts').get();
+      const list: any[] = (snap.exists && snap.data()?.adminAccounts) || [];
+      const found = list.find((a) => String(a?.id) === String(sub));
+      state = found ? toSecurity(found) : { tokenVersion: 0, disabled: true, exists: false };
+    }
+  } catch {
+    return null; // transient read failure: fail open, the HMAC is still valid
+  }
+
+  securityCache.set(key, { at: now, state });
+  return state;
+}
+
+/** Increments the account's token version. Returns the new version, or null. */
+export async function bumpAccountTokenVersion(
+  src: AccountSource,
+  sub: string
+): Promise<number | null> {
+  const db = await getAdminDb();
+  if (!db) return null;
+  const key = securityCacheKey(src, sub);
+  let next: number | null = null;
+  try {
+    if (src === 'userAccount') {
+      const ref = db.collection('userAccounts').doc(String(sub));
+      next = await db.runTransaction(async (tx: any) => {
+        const snap = await tx.get(ref);
+        if (!snap.exists) return null;
+        const current = toSecurity(snap.data()).tokenVersion;
+        const value = current + 1;
+        tx.set(ref, { tokenVersion: value, updatedAt: new Date().toISOString() }, { merge: true });
+        return value;
+      });
+    } else if (src === 'legacyAdmin') {
+      const ref = db.collection('adminSettings').doc('credentials');
+      next = await db.runTransaction(async (tx: any) => {
+        const snap = await tx.get(ref);
+        const current = toSecurity(snap.exists ? snap.data() : {}).tokenVersion;
+        const value = current + 1;
+        tx.set(ref, { tokenVersion: value }, { merge: true });
+        return value;
+      });
+    } else {
+      const ref = db.collection('adminSettings').doc('adminAccounts');
+      next = await db.runTransaction(async (tx: any) => {
+        const snap = await tx.get(ref);
+        const list: any[] = (snap.exists && snap.data()?.adminAccounts) || [];
+        const found = list.find((a) => String(a?.id) === String(sub));
+        if (!found) return null;
+        const value = toSecurity(found).tokenVersion + 1;
+        const updated = list.map((a) => (String(a?.id) === String(sub) ? { ...a, tokenVersion: value } : a));
+        tx.set(ref, { id: 'adminAccounts', adminAccounts: updated }, { merge: true });
+        return value;
+      });
+    }
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error('[session] could not bump the token version', err);
+    return null;
+  }
+  if (next !== null) securityCache.set(key, { at: Date.now(), state: { tokenVersion: next, disabled: false, exists: true } });
+  return next;
+}
+
+export function forgetAccountSecurityCache(src: AccountSource, sub: string): void {
+  securityCache.delete(securityCacheKey(src, sub));
+}
+
+/**
+ * Removes fields from a member's account document. Used when the secret material has
+ * been written to `user_secrets` and the legacy copies must not stay readable by the
+ * member. Best effort: false when the admin SDK is not configured.
+ */
+export async function deleteUserAccountFields(docId: string, keys: string[]): Promise<boolean> {
+  const db = await getAdminDb();
+  if (!db || !docId || !keys.length) return false;
+  try {
+    const { FieldValue } = await import('firebase-admin/firestore');
+    const patch: Record<string, any> = {};
+    for (const key of keys) patch[key] = FieldValue.delete();
+    await db.collection('userAccounts').doc(docId).update(patch);
+    return true;
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error('[account] could not clear legacy secret fields', err);
+    return false;
+  }
+}

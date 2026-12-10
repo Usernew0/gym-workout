@@ -137,20 +137,14 @@ let cachedClientIp: string | null = null;
 /**
  * Retrieves public client IP address for security logging and threat detection
  */
+/**
+ * The browser cannot know its own public IP: the old ipify lookup was blocked by the
+ * page's Content-Security-Policy, so it failed on every login and logged two console
+ * errors. The server records the real address on the events it writes (failed logins,
+ * audit entries), so the client only needs a stable label.
+ */
 export async function getClientIp(): Promise<string> {
   if (cachedClientIp) return cachedClientIp;
-  try {
-    const res = await fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(2500) });
-    if (res.ok) {
-      const data = await res.json();
-      if (data && data.ip) {
-        cachedClientIp = data.ip;
-        return data.ip;
-      }
-    }
-  } catch {
-    // Offline or network timeout fallback
-  }
   cachedClientIp = typeof window !== 'undefined' ? (window.location.hostname || 'client-local') : 'client-local';
   return cachedClientIp;
 }

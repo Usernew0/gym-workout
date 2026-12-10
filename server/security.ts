@@ -24,6 +24,12 @@ export interface AuthClaims {
   role: 'admin' | 'user';
   /** account source: which store the account was found in */
   src: 'adminAccount' | 'legacyAdmin' | 'userAccount';
+  /**
+   * Token version this session was issued with. A token whose version is older than
+   * the account's current one is rejected, which is how a password change or
+   * "log out everywhere" kills sessions that are already out there.
+   */
+  tv?: number;
   iat: number;
   exp: number;
 }

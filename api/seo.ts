@@ -1,7 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { publicError, requireAuth } from '../server/security.js';
+import { publicError } from '../server/security.js';
 import { getAdminDb } from '../server/firestoreAdmin.js';
+import { requireLiveAuth } from '../server/sessionGuard.js';
+import { enforceRateLimit } from '../server/apiRateLimit.js';
+import { listActivityLogs, writeActivityLog } from '../server/activityLog.js';
+import { bumpAccountTokenVersion, deleteUserAccountFields } from '../server/accountStore.js';
+import { loadUserSecret, saveUserSecret } from '../server/secretStore.js';
 import { listTargets, saveTarget, deleteTarget, testTarget, runDryRun, runCopyStep, listSnapshots, restoreSnapshotStep, cleanupCopyData, deleteRun, listRuns, createSnapshot, deleteSnapshot } from '../server/dbCopy.js';
 
 /**
@@ -317,11 +322,35 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
-    const claims = requireAuth(req, res);
+    const claims = await requireLiveAuth(req, res);
     if (!claims) return;
     (req as any).__claims = claims;
-    if (action !== 'account-save' && claims.role !== 'admin') {
+    if (!(await enforceRateLimit(req, res, 'admin', `user:${claims.sub}`))) return;
+
+    // Actions a signed-in member may call on their own behalf. Everything else here
+    // is the admin panel.
+    const memberAllowed = new Set(['account-save', 'account-list', 'activity-log-create']);
+    if (!memberAllowed.has(action) && claims.role !== 'admin') {
       return res.status(403).json({ success: false, error: 'Forbidden' });
+    }
+
+    // The audit trail: members may append their own entries, only admins may read it.
+    if (action === 'activity-log-create') {
+      const body = req.body || {};
+      const username = claims.role === 'admin' ? String(body.username || claims.u) : claims.u;
+      const entry = await writeActivityLog({
+        username,
+        action: String(body.action || 'event'),
+        details: String(body.details || ''),
+      });
+      if (!entry) return res.status(503).json({ success: false, error: 'Database unavailable' });
+      return res.status(200).json({ success: true, entry });
+    }
+
+    if (action === 'activity-log-list') {
+      const limit = Number(req.body?.limit ?? req.query?.limit ?? 200);
+      const logs = await listActivityLogs(limit);
+      return res.status(200).json({ success: true, logs });
     }
 
     if (action === 'get') {
@@ -353,7 +382,14 @@ export default async function handler(req: any, res: any) {
       if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
       const snap = await db.collection('userAccounts').get();
       const accounts = snap.docs.map((d: any) => ({ ...(d.data() || {}), id: d.data()?.id || d.id }));
-      return res.status(200).json({ success: true, accounts });
+      if (claims.role === 'admin') {
+        return res.status(200).json({ success: true, accounts });
+      }
+      // A member sees their own account and nothing else. This replaces the browser's
+      // direct Firestore read, which the published rules refuse with permission-denied.
+      const own = String(claims.u || '').trim().toLowerCase();
+      const mine = accounts.filter((a: any) => String(a?.username || '').trim().toLowerCase() === own);
+      return res.status(200).json({ success: true, accounts: mine });
     }
 
     // Cross-database copy targets. Credentials are encrypted at rest and never leave the
@@ -565,7 +601,27 @@ export default async function handler(req: any, res: any) {
         await db.collection('userAccounts').doc(accountId).set(memberPayload, { merge: true });
         return res.status(200).json({ success: true, id: accountId });
       }
-      await db.collection('userAccounts').doc(accountId).set({ ...account, id: accountId }, { merge: true });
+      // The admin path: secrets never go into the member-readable document. The
+      // password hash (the panel sends sha256_v1, the server upgrades it to scrypt at
+      // the next sign-in) goes to user_secrets when that table is in use, and a
+      // password change kills every session the member has open.
+      const incomingPassword = typeof account.password === 'string' ? account.password : '';
+      const payload: Record<string, any> = { ...account, id: accountId };
+      for (const key of ['password', 'twoFactorSecret', 'twoFactorBackupCodes']) delete payload[key];
+
+      const existingSnap = await db.collection('userAccounts').doc(accountId).get();
+      const existingSecret = await loadUserSecret(accountId, username).catch(() => null);
+      const existingPassword =
+        (existingSnap.exists ? String(existingSnap.data()?.password || '') : '') ||
+        String(existingSecret?.passwordHash || '');
+      if (incomingPassword && incomingPassword !== existingPassword) {
+        const stored = await saveUserSecret(accountId, username, { passwordHash: incomingPassword });
+        if (!stored) payload.password = incomingPassword;
+        else await deleteUserAccountFields(accountId, ['password', 'twoFactorSecret', 'twoFactorBackupCodes']);
+        await bumpAccountTokenVersion('userAccount', accountId);
+      }
+
+      await db.collection('userAccounts').doc(accountId).set(payload, { merge: true });
       return res.status(200).json({ success: true, id: accountId });
     }
 
@@ -586,9 +642,29 @@ export default async function handler(req: any, res: any) {
       if (!settingId || !/^[A-Za-z0-9_-]{1,128}$/.test(settingId)) {
         return res.status(400).json({ success: false, error: 'A valid setting id is required' });
       }
-      await db.collection('adminSettings').doc(settingId).set({ ...setting, id: settingId }, { merge: true });
+      // Admin logins keep their 2FA material in this document (it is server-only, no
+      // member can read it). A changed admin password bumps that admin's token
+      // version, so the same revocation rule applies to the panel.
+      let toSave: any = { ...setting, id: settingId };
+      if (settingId === 'adminAccounts' && Array.isArray(setting?.adminAccounts)) {
+        const prevSnap = await db.collection('adminSettings').doc('adminAccounts').get();
+        const prevList: any[] = (prevSnap.exists && prevSnap.data()?.adminAccounts) || [];
+        const prevById = new Map(prevList.map((a) => [String(a?.id), a]));
+        toSave.adminAccounts = setting.adminAccounts.map((a: any) => {
+          const prev: any = prevById.get(String(a?.id));
+          const prevVersion = Number(prev?.tokenVersion) || 0;
+          const passwordChanged =
+            Boolean(prev) && typeof a?.password === 'string' && a.password !== String(prev?.password || '');
+          const version = passwordChanged
+            ? prevVersion + 1
+            : Math.max(prevVersion, Number(a?.tokenVersion) || 0);
+          return { ...a, tokenVersion: version };
+        });
+      }
+
+      await db.collection('adminSettings').doc(settingId).set(toSave, { merge: true });
       // Keep the member-readable mirror in step, the same way the client used to.
-      await db.collection('publicSettings').doc('app').set(buildPublicSettings(setting), { merge: true });
+      await db.collection('publicSettings').doc('app').set(buildPublicSettings(toSave), { merge: true });
       return res.status(200).json({ success: true, id: settingId });
     }
 
