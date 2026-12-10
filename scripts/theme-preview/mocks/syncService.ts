@@ -12,6 +12,7 @@ export function subscribeToAdminSettings(cb: any) { cb(previewSettings); return 
 export async function saveUserAccountDoc(u: any) {
   const w = globalThis as any;
   w.__accountSaves = w.__accountSaves || [];
+  if (w.__failAccountSave) throw new Error('account save failed (proof scenario)');
   w.__accountSaves.push(u);
   return u;
 }

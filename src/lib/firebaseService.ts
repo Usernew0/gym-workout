@@ -521,6 +521,9 @@ export const PUBLIC_SETTING_KEYS = [
   'autoLogoutMinutes',
   'loginLockoutSeconds',
   'loginMaxAttempts',
+  // The gym's default member theme. A member cannot read the adminSettings document
+  // that holds it, so the mirror is how the admin's pick reaches a member's shell.
+  'defaultTheme',
 ] as const;
 
 export function buildPublicSettings(setting: AdminSetting): Record<string, any> {
@@ -529,12 +532,14 @@ export function buildPublicSettings(setting: AdminSetting): Record<string, any> 
     const value = (setting as any)[key];
     if (value !== undefined) out[key] = value;
   }
-  // Booleans the member screens need to know whether the bot is on. Never the token,
-  // never the chat ids or the whitelist: those identify other members.
-  const tg: any = (setting as any).telegramConfig || {};
-  out.telegramBotConfigured = Boolean(String(tg.botToken || '').trim());
-  out.telegramEnabled = Boolean(tg.enabled);
-  out.telegramNotifyWater = tg.notifyWater !== false;
+  // Only the document that carries the bot config may speak for it: a theme or SEO save
+  // must not reset these flags in the mirror.
+  if ((setting as any).telegramConfig && typeof (setting as any).telegramConfig === 'object') {
+    const tg: any = (setting as any).telegramConfig;
+    out.telegramBotConfigured = Boolean(String(tg.botToken || '').trim());
+    out.telegramEnabled = Boolean(tg.enabled);
+    out.telegramNotifyWater = tg.notifyWater !== false;
+  }
   return out;
 }
 

@@ -964,7 +964,6 @@ export const GymApp: React.FC<GymAppProps> = ({
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const { t, lang, toggleLang } = useLang();
   const rtl = lang === 'ar';
-  const { theme, setTheme, adminDefault } = useMemberTheme(currentUser, adminSettings);
   const [selectedWeek, setSelectedWeek] = useState(1);
   const [selectedDayFilter, setSelectedDayFilter] = useState<string>('ALL');
   /* Which day the dashboard hero is showing; the sheet's own day filter is the same value. */
@@ -997,6 +996,9 @@ export const GymApp: React.FC<GymAppProps> = ({
   }, [userAccounts, currentUser, localAccountOverride]);
 
   const resolvedDisplayName = matchedAccount?.displayName?.trim() || currentUser;
+  // The theme resolves from this device, then the member's own account document, then the
+  // gym default the admin picked (which reaches a member through the settings mirror).
+  const { theme, setTheme, adminDefault, hasOwnChoice, saveState } = useMemberTheme(currentUser, adminSettings, matchedAccount);
   const matchedAccountRef = useRef<UserAccount | null>(matchedAccount);
   matchedAccountRef.current = matchedAccount;
   const resolvedDisplayNameRef = useRef<string>(resolvedDisplayName);
@@ -7911,8 +7913,19 @@ export const GymApp: React.FC<GymAppProps> = ({
             }))}
           />
 
-          <p className="text-[11px] text-neutral-500">
-            {t('theme.saved')} <span className="font-mono">{lang === 'ar' ? THEME_META[adminDefault].ar : THEME_META[adminDefault].en}</span>
+          <p data-theme-note="true" className="text-[11px] text-neutral-500">
+            {saveState === 'device-only' ? (
+              t('theme.savedDeviceOnly')
+            ) : saveState === 'saving' ? (
+              t('theme.saving')
+            ) : (
+              <>
+                {hasOwnChoice ? t('theme.saved') : t('theme.onGymDefault')}{' '}
+                <span className="font-mono">
+                  {lang === 'ar' ? THEME_META[adminDefault].ar : THEME_META[adminDefault].en}
+                </span>
+              </>
+            )}
           </p>
         </div>
 

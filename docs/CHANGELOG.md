@@ -1,6 +1,20 @@
 # Changelog
 
 ## Unreleased
+- Default member theme now reaches members. The admin panel saves it as
+  `adminSettings/appTheme`, a collection members cannot read, and the member mirror
+  (`publicSettings/app`) did not carry the value, so every member without their own pick
+  fell back to the hardcoded `volt`. The mirror now carries `defaultTheme`, the hook reads
+  it from the mirror, and it re-resolves when the settings arrive instead of keeping the
+  first paint's fallback. The app shell path also re-mirrors a default chosen before the
+  key existed, so no admin save is needed to make an existing pick take effect.
+- A member's own theme pick now follows the account: it is written to `theme` on their
+  own `userAccounts` document through `/api/admin/account-save` (previously it went to
+  `adminSettings`, which answered a member with `Forbidden`, so only that one device
+  remembered it). The profile line reports the real outcome: saved to the account, still
+  saving, or this device only.
+- A settings save no longer resets the member mirror's Telegram flags: only the document
+  that carries `telegramConfig` speaks for them.
 - Dashboard hero follows the member instead of the calendar: it opens on the week he
   last trained and points at the next day in the plan's own order (Torso A finished
   points at Limbs A), derived from progress, logs and sessions rather than a fixed slot.

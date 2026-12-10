@@ -45,8 +45,12 @@ const MEMBER_WRITABLE_ACCOUNT_KEYS = [
   'restTimerPrefs',
   'websiteBackground',
   'visibleTabs',
+  'theme',
   'updatedAt',
 ];
+
+/** The themes the member app knows about (src/lib/theme.tsx). */
+const MEMBER_THEME_IDS = ['volt', 'calm', 'scoreboard', 'poster', 'current'];
 
 /**
  * The per-user website background is a compressed image data URL that lives on the
@@ -84,18 +88,25 @@ const PUBLIC_SETTING_KEYS = [
   'autoLogoutMinutes',
   'loginLockoutSeconds',
   'loginMaxAttempts',
+  // The gym's default member theme. A member cannot read the adminSettings document
+  // that holds it, so without this key the admin's pick never reached a member.
+  'defaultTheme',
 ];
 
-function buildPublicSettings(setting: any): Record<string, any> {
+export function buildPublicSettings(setting: any): Record<string, any> {
   const out: Record<string, any> = { updatedAt: new Date().toISOString() };
   for (const key of PUBLIC_SETTING_KEYS) {
     const value = setting?.[key];
     if (value !== undefined) out[key] = value;
   }
-  const tg: any = setting?.telegramConfig || {};
-  out.telegramBotConfigured = Boolean(String(tg.botToken || '').trim());
-  out.telegramEnabled = Boolean(tg.enabled);
-  out.telegramNotifyWater = tg.notifyWater !== false;
+  // Only the document that actually carries the bot config may speak for it. A theme or
+  // SEO save used to reset these three flags to "not configured" in the member mirror.
+  if (setting?.telegramConfig && typeof setting.telegramConfig === 'object') {
+    const tg: any = setting.telegramConfig;
+    out.telegramBotConfigured = Boolean(String(tg.botToken || '').trim());
+    out.telegramEnabled = Boolean(tg.enabled);
+    out.telegramNotifyWater = tg.notifyWater !== false;
+  }
   return out;
 }
 
@@ -156,6 +167,49 @@ async function readFaviconCached(): Promise<string | null> {
   const value = await readFavicon();
   faviconCache = { value, at: Date.now() };
   return value;
+}
+
+/** The admin's default member theme lives in this settings document. */
+const THEME_COLLECTION = 'adminSettings';
+const THEME_DOC = 'appTheme';
+
+let defaultThemeCache: { value: string | null; at: number } | null = null;
+
+async function readDefaultTheme(): Promise<string | null> {
+  try {
+    const db = await getAdminDb();
+    if (!db) return null;
+    const doc = await db.collection(THEME_COLLECTION).doc(THEME_DOC).get();
+    const value = String((doc.data() as any)?.defaultTheme || '').trim();
+    return MEMBER_THEME_IDS.includes(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Keeps the member-readable mirror in step with the theme the admin picked.
+ *
+ * The mirror is rewritten whenever the admin saves a setting, so a default chosen before
+ * the mirror carried `defaultTheme` would otherwise sit in adminSettings unseen by every
+ * member. One cached read, and a merge only when the two differ, closes that gap without
+ * asking the admin to save the same choice again.
+ */
+async function ensurePublicDefaultTheme(): Promise<void> {
+  try {
+    if (defaultThemeCache && Date.now() - defaultThemeCache.at < 60_000) return;
+    const value = await readDefaultTheme();
+    defaultThemeCache = { value, at: Date.now() };
+    if (!value) return;
+    const db = await getAdminDb();
+    if (!db) return;
+    const mirror = db.collection('publicSettings').doc('app');
+    const snap = await mirror.get();
+    if (String((snap.data() as any)?.defaultTheme || '') === value) return;
+    await mirror.set({ defaultTheme: value, updatedAt: new Date().toISOString() }, { merge: true });
+  } catch {
+    // A member falls back to volt rather than to a broken page.
+  }
 }
 
 function escapeAttr(value: string): string {
@@ -250,7 +304,7 @@ export default async function handler(req: any, res: any) {
       if (!shell) return res.status(500).send('<!doctype html><title>Gym Workout</title><p>App shell unavailable.</p>');
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
-      const favicon = await readFaviconCached();
+      const [favicon] = await Promise.all([readFaviconCached(), ensurePublicDefaultTheme()]);
       return res.status(200).send(injectSeo(shell, seo, favicon));
     } catch (err: any) {
       const shell = readShell();
@@ -500,6 +554,13 @@ export default async function handler(req: any, res: any) {
             });
           }
           memberPayload.websiteBackground = background;
+        }
+        if (memberPayload.theme !== undefined) {
+          const theme = String(memberPayload.theme || '').trim();
+          if (!MEMBER_THEME_IDS.includes(theme)) {
+            return res.status(400).json({ success: false, error: 'Unknown theme.' });
+          }
+          memberPayload.theme = theme;
         }
         await db.collection('userAccounts').doc(accountId).set(memberPayload, { merge: true });
         return res.status(200).json({ success: true, id: accountId });

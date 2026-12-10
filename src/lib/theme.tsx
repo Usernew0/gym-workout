@@ -8,14 +8,22 @@
  *
  * Order of resolution for a member:
  *   1. the theme saved on this device for that account (instant, works offline)
- *   2. the theme saved on their account settings doc (survives a new device)
- *   3. the admin default (volt unless the gym changes it)
+ *   2. the theme saved on their own account document (survives a new device)
+ *   3. the gym default the admin picked
+ *
+ * A member may not read `adminSettings`: the published rules answer that read with
+ * "Missing or insufficient permissions", and it holds the admin list, the bot token
+ * and the 2FA material. The gym default therefore reaches the member through the
+ * member-readable mirror `publicSettings/app`, which the server rewrites whenever the
+ * admin saves the `appTheme` setting. That mirror is the settings array a member's
+ * shell receives, so `defaultTheme` is read from the `app` document here as well as
+ * from `appTheme` (the document an admin's own shell sees).
  *
  * The admin panel never mounts the hook, so it keeps its own look.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AdminSetting } from '../types';
-import { saveAdminSettingDoc } from './syncService';
+import { AdminSetting, UserAccount } from '../types';
+import { saveUserAccountDoc } from './syncService';
 
 export type ThemeId = 'current' | 'volt' | 'calm' | 'scoreboard' | 'poster';
 
@@ -62,62 +70,70 @@ export function storeTheme(username: string, theme: ThemeId) {
   }
 }
 
+/** The theme this member saved on their own account document, if any. */
+export function getAccountTheme(account: UserAccount | null | undefined): ThemeId | null {
+  return isThemeId(account?.theme) ? (account!.theme as ThemeId) : null;
+}
+
 /**
- * Per-account settings doc id, next to the one that already holds the member's
- * custom background (`userBg_<slug>_<hash>`), so a theme follows the account and
- * needs no schema change.
+ * The gym default: the theme the admin picked in the panel.
+ *
+ * An admin's shell holds the `appTheme` document itself. A member's shell holds the
+ * publicSettings mirror as `{ id: 'app', ...mirror }`, which carries the same value
+ * as `defaultTheme`.
  */
-export function getUserThemeSettingIdForUsername(username: string): string {
-  const clean = (username || 'member').trim().toLowerCase();
-  const slug = clean.replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'user';
-  let hash = 0;
-  for (let i = 0; i < clean.length; i++) {
-    hash = ((hash * 31) + clean.charCodeAt(i)) >>> 0;
-  }
-  return `userTheme_${slug}_${hash.toString(36)}`.slice(0, 128);
-}
-
 export function getAdminDefaultTheme(adminSettings: AdminSetting[] = []): ThemeId {
-  const doc = adminSettings.find((s) => s.id === 'appTheme');
-  return isThemeId(doc?.defaultTheme) ? (doc!.defaultTheme as ThemeId) : DEFAULT_THEME;
+  const doc =
+    adminSettings.find((s) => s.id === 'appTheme') ||
+    adminSettings.find((s) => s.id === 'app');
+  const value = (doc as any)?.defaultTheme;
+  return isThemeId(value) ? (value as ThemeId) : DEFAULT_THEME;
 }
 
-function readRemoteTheme(username: string, adminSettings: AdminSetting[] = []): ThemeId | null {
-  if (!username) return null;
-  const id = getUserThemeSettingIdForUsername(username);
-  const doc = adminSettings.find((s) => s.id === id);
-  return isThemeId(doc?.theme) ? (doc!.theme as ThemeId) : null;
+/** The theme to show: this device's pick, then the account's pick, then the gym default. */
+export function resolveMemberTheme(
+  username: string,
+  account: UserAccount | null | undefined,
+  adminSettings: AdminSetting[] = [],
+): ThemeId {
+  return readStoredTheme(username) || getAccountTheme(account) || getAdminDefaultTheme(adminSettings);
 }
+
+/** How the member's own pick reached (or did not reach) their account document. */
+export type ThemeSaveState = 'idle' | 'saving' | 'saved' | 'device-only';
 
 export interface MemberThemeApi {
   theme: ThemeId;
   setTheme: (theme: ThemeId) => void;
   /** The admin default, for the "gym default" hint in the picker. */
   adminDefault: ThemeId;
+  /** True when the member picked a theme instead of following the gym default. */
+  hasOwnChoice: boolean;
+  /** So the profile copy can say something true about where the pick went. */
+  saveState: ThemeSaveState;
 }
 
-export function useMemberTheme(username: string, adminSettings: AdminSetting[] = []): MemberThemeApi {
+export function useMemberTheme(
+  username: string,
+  adminSettings: AdminSetting[] = [],
+  account: UserAccount | null = null,
+): MemberThemeApi {
   const adminDefault = useMemo(() => getAdminDefaultTheme(adminSettings), [adminSettings]);
+  const accountTheme = getAccountTheme(account);
 
-  const resolve = useCallback((): ThemeId => {
-    const stored = readStoredTheme(username);
-    if (stored) return stored;
-    const remote = readRemoteTheme(username, adminSettings);
-    if (remote) return remote;
-    return adminDefault;
-  }, [username, adminSettings, adminDefault]);
+  const [theme, setThemeState] = useState<ThemeId>(() =>
+    resolveMemberTheme(username, account, adminSettings),
+  );
+  const [saveState, setSaveState] = useState<ThemeSaveState>('idle');
 
-  const [theme, setThemeState] = useState<ThemeId>(resolve);
-
-  // A member who switches account (or whose admin default loads late) gets the
-  // theme that belongs to that account, not the previous one.
-  const usernameRef = useRef(username);
+  // The member's own account document and the settings mirror both arrive a moment
+  // after the shell mounts. A member who has not picked a theme on this device must
+  // follow whichever of them turns up: without this the first paint's fallback (volt)
+  // stuck until a reload, which is why an admin-set default looked like it never applied.
   useEffect(() => {
-    if (usernameRef.current !== username) {
-      usernameRef.current = username;
-      setThemeState(resolve());
-    }
-  }, [username, resolve]);
+    if (readStoredTheme(username)) return;
+    setThemeState(accountTheme || adminDefault);
+  }, [username, accountTheme, adminDefault]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -130,18 +146,60 @@ export function useMemberTheme(username: string, adminSettings: AdminSetting[] =
     };
   }, [theme]);
 
+  // A pick made before the account document arrived still has to reach the account.
+  const accountRef = useRef<UserAccount | null>(account);
+  accountRef.current = account;
+  const pendingRemoteTheme = useRef<ThemeId | null>(null);
+
+  const pushToAccount = useCallback((next: ThemeId): boolean => {
+    const target = accountRef.current;
+    if (!target?.id) return false;
+    pendingRemoteTheme.current = null;
+    setSaveState('saving');
+    // The account document is the member's own, so the choice follows them to another
+    // device. A failed write never blocks the switch, but it is reported rather than
+    // claimed as saved.
+    saveUserAccountDoc({ ...target, theme: next })
+      .then(() => setSaveState('saved'))
+      .catch((err) => {
+        console.debug('Theme preference not saved to the account:', err?.message || err);
+        setSaveState('device-only');
+      });
+    return true;
+  }, []);
+
+  useEffect(() => {
+    const pending = pendingRemoteTheme.current;
+    if (pending && account?.id) pushToAccount(pending);
+  }, [account?.id, pushToAccount]);
+
+  // A member who picked a theme on this device before the account path existed has it in
+  // localStorage only. Write it to the account once, so it starts following them without
+  // asking them to pick again. An account that already holds a theme is never overwritten.
+  const backfilledRef = useRef('');
+  useEffect(() => {
+    const stored = readStoredTheme(username);
+    if (!stored || !account?.id || accountTheme) return;
+    const key = `${username}:${account.id}:${stored}`;
+    if (backfilledRef.current === key) return;
+    backfilledRef.current = key;
+    pushToAccount(stored);
+  }, [username, account?.id, accountTheme, pushToAccount]);
+
   const setTheme = useCallback(
     (next: ThemeId) => {
       setThemeState(next);
       storeTheme(username, next);
-      // Best effort: the per-account settings doc, so the choice follows the
-      // member to another device. A failed write must never block the switch.
-      const settingId = getUserThemeSettingIdForUsername(username);
-      saveAdminSettingDoc({ id: settingId, theme: next, updatedAt: new Date().toISOString() })
-        .catch((err) => console.debug('Theme preference not saved to the account:', err?.message || err));
+      if (!pushToAccount(next)) {
+        // The account document has not arrived yet; the effect above finishes the write.
+        pendingRemoteTheme.current = next;
+        setSaveState('saving');
+      }
     },
-    [username],
+    [username, pushToAccount],
   );
 
-  return { theme, setTheme, adminDefault };
+  const hasOwnChoice = Boolean(readStoredTheme(username) || accountTheme);
+
+  return { theme, setTheme, adminDefault, hasOwnChoice, saveState };
 }

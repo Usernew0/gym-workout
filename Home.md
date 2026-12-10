@@ -24,12 +24,12 @@ Firestore collections and their Supabase mirrors (`supabase_schema.sql`):
 
 | Table | Holds |
 | --- | --- |
-| `user_accounts` / `userAccounts` | Member accounts: username, password hash, role, gender, weight unit, 2FA, Telegram fields, water and body-weight history, rest-timer prefs, visible tabs, this member's website background (`websiteBackground`: compressed data URL plus dim percent) |
+| `user_accounts` / `userAccounts` | Member accounts: username, password hash, role, gender, weight unit, 2FA, Telegram fields, water and body-weight history, rest-timer prefs, visible tabs, this member's website background (`websiteBackground`: compressed data URL plus dim percent), this member's own theme (`theme`) |
 | `profiles` | Display name per username, written by a trigger from `user_accounts` |
 | `admin_settings` / `adminSettings` | Panel password, security config (max attempts, lockout seconds, login lockout seconds), SEO settings, copy-target records, snapshot and run records |
 | `workout_plans` / `workoutPlans` | One plan per member: exercises with sets, reps, RPE/RIR, weight unit, week notes, logs, owner username |
 | `activity_logs` / `activityLogs` | Audit trail of logins, admin changes, security events |
-| `publicSettings/app` | The member-safe slice of settings (favicon, image, dim percent, auto-logout, Telegram flags) |
+| `publicSettings/app` | The member-safe slice of settings (favicon, image, dim percent, auto-logout, Telegram flags, the gym's default member theme `defaultTheme`) |
 
 Rules: `firestore.rules` is the ruleset to publish, `firestore.rules.phase2` is the
 same ruleset kept as the phase-2 record.
@@ -38,7 +38,7 @@ same ruleset kept as the phase-2 record.
 
 - `POST /api/auth/{login,verify-2fa,change-password,password-reset-request}`, `GET /api/auth/session`
 - `/api/supabase` read and write proxy (server holds the service key)
-- `/api/admin/{account-save,account-delete,account-list,settings/save,settings/delete}`
+- `/api/admin/{account-save,account-delete,account-list,settings/save,settings/delete}` (a member may only call `account-save` for their own document, and only with the member-writable fields: profile, Telegram, water, body weight, rest timer, background, visible tabs, theme)
 - `/api/telegram/*` send, test, senders, webhook set/info/delete, commands sync
 - `/api/rest-timer/{schedule,cancel}`, `/api/water-intake/{sync,mark-sent}`
 - `/api/seo` SEO settings plus the HTML shell
@@ -114,9 +114,13 @@ How it works:
 
 - `src/lib/theme.tsx` decides the active theme and puts `data-theme` on `<html>`.
   Resolution order: the theme saved on this device for that account
-  (`localStorage`, key `gym_theme_v1:<username>`), then the theme on the member's
-  settings doc (`userTheme_<slug>_<hash>`), then the admin default
-  (`adminSettings.defaultTheme`), then `volt`.
+  (`localStorage`, key `gym_theme_v1:<username>`), then `theme` on the member's own
+  account document (the only document a member may write), then the gym default.
+  The gym default is `defaultTheme` on `adminSettings/appTheme`, which a member may not
+  read, so the server mirrors it into the member-readable `publicSettings/app`
+  document, and that mirror is the settings array a member's shell receives. Saving the
+  setting in the admin panel rewrites the mirror, and the app shell path re-mirrors a
+  default that was chosen before the mirror carried the key.
 - `src/styles/themes.css` paints every theme by redefining the Tailwind theme
   variables (`--color-*`, `--radius-*`, fonts) scoped to `[data-theme='...']`, plus
   a small set of component rules for what variables cannot express (scoreboard's

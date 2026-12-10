@@ -52,6 +52,8 @@ export function mapToDb(obj: any): any {
     // bloat the mirror rows and there is no user_accounts column for it.
     'websiteBackground',
     'website_background',
+    // Same for the member's own theme pick: it lives on the Firestore account document.
+    'theme',
   ];
   Object.keys(obj).forEach(key => {
     if (transientKeys.includes(key)) return;

@@ -51,6 +51,12 @@ export interface UserAccount {
     dimPercent: number;
     updatedAt: string;
   };
+  /**
+   * This member's own theme pick (a ThemeId). It lives on the account document for the
+   * same reason the background does: adminSettings is admin-only, so a member can
+   * neither read nor write a theme there.
+   */
+  theme?: string;
 }
 
 export interface AdminAccount {
@@ -177,7 +183,8 @@ export interface AdminSetting {
   dimPercent?: number;
   /** Default member theme for the whole gym ('appTheme' settings doc). */
   defaultTheme?: string;
-  /** A single member's chosen theme ('userTheme_<slug>_<hash>' settings doc). */
+  /** A single member's chosen theme. Unused on adminSettings now that the member's
+   *  choice lives on their own account document (`UserAccount.theme`). */
   theme?: string;
   updatedAt?: string;
 }
