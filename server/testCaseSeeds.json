@@ -1328,5 +1328,104 @@
     "expectedAr": "الصورة بتظهر بعد الريفريش وبتختفي بعد الإزالة. خلفية العضو بتتحفظ في الحساب، مش في مساحة تخزين الملفات.",
     "priority": "medium",
     "verified": false
+  },
+  {
+    "area": "member",
+    "title": "Member screens: slow, error and retry",
+    "titleAr": "شاشات العضو: التأخير والخطأ وإعادة المحاولة",
+    "steps": "Use a disposable member with a plan, a weight, a completed session and one worksheet. Open the Member screen matrix in docs/qa-coverage.md. For each row run the named operation with a delay, an injected failure, and then with the fixture restored. Repeat in English and Arabic. Record each row separately. Reload and check persisted data after each retry.",
+    "stepsAr": "استخدم عضو تجريبي عنده خطة ووزن وتمرين مكتمل وملف تمارين. افتح جدول شاشات العضو في docs/qa-coverage.md. لكل صف جرّب العملية المحددة مع تأخير وبعدين خطأ تجريبي، وبعدها رجّع البيانات التجريبية وجرّب تاني. كرر بالعربي والإنجليزي وسجّل كل صف لوحده. اعمل ريفريش وراجع البيانات المحفوظة بعد كل محاولة.",
+    "expected": "Each row shows its expected pending, failed and recovered states and leaves the original saved data alone except for the intended successful change. Silent empty results, false success and duplicate writes fail.",
+    "expectedAr": "كل صف يوضح حالة الانتظار والخطأ والرجوع للحالة السليمة حسب الجدول. البيانات الأصلية ما تتغيرش إلا بالتعديل المطلوب بعد النجاح. ظهور شاشة فاضية من غير توضيح أو نجاح وهمي أو حفظ مكرر يعتبر فشل.",
+    "priority": "high",
+    "verified": false
+  },
+  {
+    "area": "member",
+    "title": "Use workout and profile inputs with the native keyboard",
+    "titleAr": "استخدام حقول التمرين والبروفايل مع كيبورد الموبايل",
+    "steps": "On physical iOS Safari and Android Chrome, sign in as a disposable member with a workout and profile. 1. In a workout focus weight and reps; type, move to the next field and dismiss the keyboard. 2. Focus the lowest editable Profile field, scroll to Save and save one change. 3. Reopen both screens and repeat in Arabic and English. Cleanup: restore the original values.",
+    "stepsAr": "على آيفون متصفح Safari وأندرويد متصفح Chrome فعليين، ادخل بعضو تجريبي عنده تمرين وبروفايل. ١. افتح وزن وتكرارات المجموعة واكتب وانقل للحقل اللي بعده واقفل الكيبورد. ٢. افتح آخر حقل قابل للتعديل في البروفايل واسحب لزر الحفظ واحفظ تغيير واحد. ٣. افتح الشاشتين تاني وكرر بالعربي والإنجليزي. التنظيف: رجّع القيم الأصلية.",
+    "expected": "The focused inputs and the action needed to save are reachable without losing input or horizontal scrolling. Keyboard dismissal restores access to navigation. Reload confirms the intended values only.",
+    "expectedAr": "تقدر توصل للحقول اللي بتكتب فيها وللزر اللازم للحفظ من غير فقد الكتابة أو سحب أفقي. بعد قفل الكيبورد التنقل يرجع متاح. الريفريش يؤكد إن القيم المطلوبة بس اتحفظت.",
+    "priority": "high",
+    "verified": false
+  },
+  {
+    "area": "panel",
+    "title": "Admin credentials: saved edit and failed edit",
+    "titleAr": "بيانات الأدمن: تعديل محفوظ وتعديل فشل",
+    "steps": "Use a disposable environment with two admins. Stay signed in as the first admin. 1. Edit only the second admin’s notes without filling password. Save, reload and confirm the note. 2. Inject a failure on the first admin-settings write, change the note, and save again. Compare the toast, form and reloaded record. 3. Remove the fault and retry. Cleanup: put back the original note.",
+    "stepsAr": "استخدم بيئة تجريبية فيها أدمنين وخليك داخل بالأول. ١. غيّر ملاحظات الأدمن التاني بس من غير ما تكتب باسورد. احفظ واعمل ريفريش وراجع الملاحظة. ٢. اعمل خطأ تجريبي في أول طلب لحفظ الإعدادات، وغيّر الملاحظة واضغط حفظ. قارن الرسالة والفورم والسجل بعد الريفريش. ٣. شيل الخطأ وجرّب تاني. التنظيف: رجّع الملاحظة الأصلية.",
+    "expected": "The successful edit persists while username and password stay unchanged. An unsuccessful write shows an error without a success toast, and reload shows the last saved note. A recovered retry writes the new note once.",
+    "expectedAr": "التعديل الناجح يفضل محفوظ واسم المستخدم والباسورد ما يتغيروش. لو الحفظ فشل يظهر خطأ من غير رسالة نجاح، وبعد الريفريش تظهر آخر ملاحظة محفوظة. إعادة المحاولة بعد رجوع الخدمة تحفظ الملاحظة الجديدة مرة واحدة.",
+    "priority": "high",
+    "verified": false
+  },
+  {
+    "area": "panel",
+    "title": "Telegram settings: saved, failed and no-recipient states",
+    "titleAr": "إعدادات تيليجرام: الحفظ والفشل وعدم وجود مستلم",
+    "steps": "Use an isolated local UI fixture or staging with only a disposable bot and chat. 1. Change a non-secret setting, save and reload. 2. Return a save error on the same action and check the UI and saved value before retrying. 3. For Test connection use a missing-token fixture, a disposable configuration with no destination and a configured fixture with a simulated upstream rejection. 4. Restore the valid config and check controls enable again. Cleanup: restore settings; never put tokens in evidence.",
+    "stepsAr": "استخدم واجهة محلية ببيانات تجريبية أو بيئة اختبار فيها بوت وشات تجريبيين بس. ١. غيّر إعداد مش سري واحفظ واعمل ريفريش. ٢. خلّي طلب الحفظ يرجع خطأ وراجع الواجهة والقيمة المحفوظة قبل ما تحاول تاني. ٣. في اختبار الاتصال جرّب من غير توكن، وبإعداد مافيهوش مستلم، وبإعداد كامل مع رفض تجريبي من تيليجرام. ٤. رجّع الإعداد السليم وتأكد إن الأزرار بتشتغل تاني. التنظيف: رجّع الإعدادات وما تحطش التوكن في التقرير.",
+    "expected": "A successful value survives reload. A failed save leaves the prior value and does not report success. Unconfigured and rejected test attempts are distinguishable from success and the controls become usable again. Use tc_107 for real delivery.",
+    "expectedAr": "القيمة اللي اتحفظت بنجاح بتفضل بعد الريفريش. الحفظ اللي فشل ما يغيرش القيمة القديمة وما يظهرش نجاح. نقص الإعدادات ورفض تيليجرام يظهروا بشكل مختلف عن النجاح، والأزرار ترجع تشتغل. استخدم tc_107 للتأكد من وصول الرسالة فعلاً.",
+    "priority": "high",
+    "verified": false
+  },
+  {
+    "area": "panel",
+    "title": "SEO defaults, saved markup and failed save/reset",
+    "titleAr": "إعدادات SEO: الافتراضي وظهور الحفظ وفشل الحفظ أو الاسترجاع",
+    "steps": "Use a disposable environment with SEO override cleared. 1. Confirm defaults in the panel, change the title and save. Reload the panel and fetch the public HTML from the same environment after its cache refreshes. 2. With a saved override, inject a read failure on panel reload. Restore the read, inject a save failure, and then a reset failure after both confirmation clicks. 3. Clear the fault and reset with both confirmation clicks. Cleanup: leave the original disposable defaults.",
+    "stepsAr": "استخدم بيئة تجريبية من غير إعدادات SEO مخصصة. ١. راجع القيم الافتراضية في اللوحة وغيّر العنوان واحفظ. اعمل ريفريش للوحة وافتح مصدر HTML من نفس البيئة بعد تحديث الكاش. ٢. مع وجود إعداد محفوظ، خلّي قراءة الإعداد تفشل بعد الريفريش. رجّع القراءة وجرّب فشل الحفظ وبعدها فشل الاسترجاع بعد الضغط على التأكيد مرتين. ٣. شيل الخطأ واسترجع الافتراضي بالتأكيد مرتين. التنظيف: سيب القيم الافتراضية الأصلية.",
+    "expected": "An override persists and appears in the public title metadata. Read, save and reset failures are visible and never claim success. A failed reset preserves the saved title; a successful confirmed reset removes the override.",
+    "expectedAr": "العنوان المخصص يفضل محفوظ ويظهر في بيانات عنوان الصفحة العامة. خطأ القراءة أو الحفظ أو الاسترجاع يظهر من غير رسالة نجاح. لو الاسترجاع فشل العنوان المحفوظ يفضل موجود، ولو نجح بعد التأكيد يرجع للافتراضي.",
+    "priority": "medium",
+    "verified": false
+  },
+  {
+    "area": "api",
+    "title": "Endpoint roles follow the normal application contract",
+    "titleAr": "صلاحيات المسارات بتطابق استخدام التطبيق العادي",
+    "steps": "Use the Endpoint role matrix in docs/qa-coverage.md with an isolated admin, two members, one plan, a separate bot/chat and the stated environment. Run one normal valid fixture action under each applicable role, using its own account where listed. Compare status, response scope and stored result to each row. Do not change identifiers to target another account. Record individual actions, not only route families. Cleanup: remove disposable changes.",
+    "stepsAr": "استخدم جدول صلاحيات المسارات في docs/qa-coverage.md مع أدمن تجريبي وعضوين تجريبيين وخطة وبوت وشات منفصلين والبيئة المذكورة. جرّب عملية طبيعية واحدة ببيانات صحيحة لكل دور مطلوب، واستخدم حساب الدور نفسه لما الجدول يحدد ده. قارن كود الاستجابة والبيانات اللي رجعت ونتيجة الحفظ بكل صف. ما تغيّرش المعرفات عشان تستهدف حساب تاني. سجّل كل عملية لوحدها ونظف البيانات التجريبية.",
+    "expected": "Public entry points, signed-in member scope, admin-only features and service-owned calls match the matrix. Any mismatch is a finding. No test against production and no credential disclosure in evidence.",
+    "expectedAr": "المسارات العامة والحاجات الخاصة بالعضو والأدمن والخدمات تطابق الجدول. أي اختلاف يتسجل كمشكلة. الاختبار مش على الإنتاج وبيانات الدخول ما تظهرش في التقرير.",
+    "priority": "high",
+    "verified": false
+  },
+  {
+    "area": "security",
+    "title": "Review published media bucket policy and grants",
+    "titleAr": "مراجعة سياسة وصلاحيات مساحة تخزين الوسائط المنشورة",
+    "steps": "Read media-uploads setup SQL and use read-only policy and grant metadata in the approved disposable Supabase project. Compare bucket visibility, policy roles and predicates for SELECT/INSERT/UPDATE/DELETE, and underlying role grants with the owner’s approved access contract. Note if that contract has not been approved, and list any repository/deployed differences. Verify app consumers separately; do not attempt access to other users’ files.",
+    "stepsAr": "اقرأ SQL الخاص بمساحة media-uploads وراجع بيانات السياسات والصلاحيات بصلاحية قراءة فقط في مشروع Supabase التجريبي المسموح. قارن ظهور المساحة وشروط وأدوار سياسات القراءة والإضافة والتعديل والحذف، والصلاحيات الفعلية لكل دور، بقواعد الوصول اللي المالك وافق عليها. لو مافيش قواعد متفق عليها أو فيه فرق بين الكود والمنشور سجّله. راجع استخدام التطبيق بشكل منفصل وما تجربش تفتح ملفات مستخدمين تانيين.",
+    "expected": "Report what is public and who can write/delete from policy metadata, with actual role and ownership predicates. Missing policy metadata or a missing approved access contract is Blocked, not Pass. The account background is reviewed separately in tc_118.",
+    "expectedAr": "حدد إيه اللي عام ومين يقدر يضيف أو يمسح من بيانات السياسات، مع الأدوار وشروط الملكية الفعلية. لو البيانات مش متاحة أو القواعد لسه مش متفق عليها تبقى الحالة متوقفة مش ناجحة. خلفية الحساب ليها مراجعة منفصلة في tc_118.",
+    "priority": "high",
+    "verified": false
+  },
+  {
+    "area": "data",
+    "title": "Snapshot expiry and retention cleanup",
+    "titleAr": "انتهاء صلاحية اللقطة وتنظيف السجلات القديمة",
+    "steps": "Use an empty disposable Firestore project. Take a snapshot and check the advertised 30-day lifetime. Seed one expired and one future snapshot entry, plus old done, old failed, old running and recent done copy runs. 1. Ask to restore the expired snapshot and inspect the destination. 2. Confirm cleanup, then list remaining snapshots and runs. Cleanup: reset the disposable project.",
+    "stepsAr": "استخدم Firestore تجريبي فاضي. خد لقطة وراجع إن الصلاحية المعلنة ٣٠ يوم. جهّز لقطة منتهية ولقطة لسه صالحة، وعمليات نسخ قديمة مكتملة وفاشلة وشغالة وعملية مكتملة جديدة. ١. اطلب استرجاع اللقطة المنتهية وراجع وجهة الكتابة. ٢. أكد التنظيف وبعدها اعرض اللقطات وعمليات النسخ اللي فضلت. التنظيف: امسح بيانات المشروع التجريبي.",
+    "expected": "Restore returns 410 before writing. Cleanup deletes expired snapshot entries and done/failed runs older than seven days; keeps future snapshots, running runs and recent terminal runs. Counters agree with records removed.",
+    "expectedAr": "الاسترجاع يرجع 410 قبل أي كتابة. التنظيف يشيل عناصر اللقطات المنتهية وعمليات النسخ المكتملة أو الفاشلة الأقدم من سبعة أيام. اللقطات السارية والعمليات الشغالة والعمليات الحديثة تفضل موجودة. الأعداد تطابق اللي اتمسح فعلاً.",
+    "priority": "high",
+    "verified": false
+  },
+  {
+    "area": "data",
+    "title": "Partial snapshot restore: replay, resume and write error",
+    "titleAr": "استرجاع لقطة على دفعات: التكرار والاستكمال وخطأ الكتابة",
+    "steps": "Use disposable Firestore with a snapshot of 3 known records. Edit them and add a fourth record after the snapshot. 1. Restore one record, retain its cursor, simulate a lost response by replaying the same request, then resume from the cursor. 2. In a fresh fixture inject one temporary write error between two successful records. Confirm the panel reports an incomplete restore; clear the error and repeat from the last known safe cursor or from the start. 3. Read back all four records. Cleanup: reset the fixture.",
+    "stepsAr": "استخدم Firestore تجريبي فيه لقطة لثلاث سجلات معروفة. عدّلهم وضيف سجل رابع بعد اللقطة. ١. استرجع سجل واحد واحتفظ بالمؤشر وكرر نفس الطلب كأن الرد ضاع، وبعدها كمّل من المؤشر. ٢. في بيانات جديدة خلّي كتابة سجل واحد تفشل مؤقتاً بين سجلين نجحوا. اتأكد إن اللوحة بتوضح إن الاسترجاع ناقص. شيل الخطأ وكرر من آخر مؤشر آمن أو من البداية. ٣. اقرأ السجلات الأربعة. التنظيف: امسح البيانات التجريبية.",
+    "expected": "Replaying the same batch does not duplicate records. All snapshot values are restored, and the fourth record stays and is listed as outside the snapshot. A write error is not success and a cursor that passed the failed record is not safe for recovery; verify the failed record after retry.",
+    "expectedAr": "تكرار نفس الدفعة ما يكررش السجلات. كل قيم اللقطة ترجع والسجل الرابع يفضل ويظهر ضمن السجلات اللي مش في اللقطة. خطأ الكتابة مش نجاح، والمؤشر اللي عدّى السجل الفاشل مش آمن للاستكمال. راجع السجل الفاشل نفسه بعد إعادة المحاولة.",
+    "priority": "high",
+    "verified": false
   }
 ]
