@@ -581,7 +581,12 @@ export function subscribeToFirestorePublicSettings(callback: (data: Record<strin
   );
 }
 
-/** One member's own account document, instead of the whole collection. */
+/**
+ * One member's own account, polled from the server like the account list and the activity log.
+ * The browser cannot read `userAccounts` directly any more, so a Firestore listener here only
+ * produced a permission-denied warning. The server decides what a member may see: their own
+ * account and nothing else.
+ */
 export function subscribeToFirestoreOwnUserAccount(
   accountId: string,
   callback: (data: UserAccount | null) => void
@@ -590,13 +595,20 @@ export function subscribeToFirestoreOwnUserAccount(
     callback(null);
     return () => {};
   }
-  return onSnapshot(
-    doc(db, 'userAccounts', accountId),
-    (snapshot) => callback(snapshot.exists() ? (snapshot.data() as UserAccount) : null),
-    (error) => {
-      console.warn('Firestore own account subscription info:', error.message);
-    }
-  );
+  let cancelled = false;
+  const poll = async () => {
+    const accounts = await getFirestoreUserAccounts();
+    if (cancelled) return;
+    callback(accounts.find((account) => String(account?.id || '') === accountId) || null);
+  };
+  void poll();
+  const timer = setInterval(() => {
+    if (!cancelled) void poll();
+  }, 15000);
+  return () => {
+    cancelled = true;
+    clearInterval(timer);
+  };
 }
 
 export async function getFirestoreUserAccounts(): Promise<UserAccount[]> {

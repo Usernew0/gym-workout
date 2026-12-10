@@ -6,7 +6,10 @@ import { requireLiveAuth } from '../server/sessionGuard.js';
 import { enforceRateLimit } from '../server/apiRateLimit.js';
 import { listActivityLogs, writeActivityLog } from '../server/activityLog.js';
 import { bumpAccountTokenVersion, deleteUserAccountFields } from '../server/accountStore.js';
-import { loadUserSecret, saveUserSecret } from '../server/secretStore.js';
+import { loadUserSecret, saveUserSecret, secretsTableReady } from '../server/secretStore.js';
+import { AREAS as TEST_AREAS, PRIORITIES as TEST_PRIORITIES, STATUSES as TEST_STATUSES, deleteCase, listCases, runQuickCheck, saveCase, summarize } from '../server/testCases.js';
+import { signToken, verifyToken } from '../server/security.js';
+import { fetchFirestoreTelegramConfig } from '../server/telegramBotEngine.js';
 import { listTargets, saveTarget, deleteTarget, testTarget, runDryRun, runCopyStep, listSnapshots, restoreSnapshotStep, cleanupCopyData, deleteRun, listRuns, createSnapshot, deleteSnapshot } from '../server/dbCopy.js';
 
 /**
@@ -345,6 +348,52 @@ export default async function handler(req: any, res: any) {
       });
       if (!entry) return res.status(503).json({ success: false, error: 'Database unavailable' });
       return res.status(200).json({ success: true, entry });
+    }
+
+    // ---- test cases: the manual checklist kept in the admin panel ----
+    if (action === 'test-case-list') {
+      const cases = await listCases();
+      return res.status(200).json({
+        success: true,
+        cases,
+        summary: summarize(cases),
+        areas: TEST_AREAS,
+        priorities: TEST_PRIORITIES,
+        statuses: TEST_STATUSES,
+      });
+    }
+
+    if (action === 'test-case-save') {
+      const actor = String((req as any).__claims?.u || 'admin');
+      const saved = await saveCase(req.body?.case || req.body || {}, actor);
+      if (!saved.ok) return res.status(400).json({ success: false, error: saved.error });
+      return res.status(200).json({ success: true, item: saved.item });
+    }
+
+    if (action === 'test-case-delete') {
+      const ok = await deleteCase(String(req.body?.id || req.query?.id || ''));
+      if (!ok) return res.status(400).json({ success: false, error: 'Could not delete that case' });
+      return res.status(200).json({ success: true });
+    }
+
+    if (action === 'test-case-quick-check') {
+      const origin = `https://${String(req.headers?.host || 'e-gymworkout.vercel.app')}`;
+      const checks = await runQuickCheck({
+        secretsReady: () => secretsTableReady(),
+        logWrite: (entry) => writeActivityLog(entry),
+        logList: (limit) => listActivityLogs(limit) as any,
+        authIssue: () =>
+          signToken({ typ: 'session', sub: 'quick_check', u: 'quick_check', role: 'user', src: 'userAccount' } as any, 60),
+        authVerify: (token) => Boolean(verifyToken(token, 'session')),
+        telegramConfigured: async () => {
+          const cfg = await fetchFirestoreTelegramConfig().catch(() => null);
+          const inner: any = (cfg as any)?.telegramConfig || cfg;
+          return Boolean(inner && (inner.botToken || inner.token) && (inner.chatId || inner.adminChatId || inner.telegramChatId));
+        },
+        siteUrl: origin,
+      });
+      const passed = checks.filter((c) => c.ok).length;
+      return res.status(200).json({ success: passed === checks.length, checks, passed, total: checks.length });
     }
 
     if (action === 'activity-log-list') {

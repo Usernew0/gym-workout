@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { DbCopyPanel } from './DbCopyPanel';
+import { AdminTestCases } from './AdminTestCases';
 import { 
   Users, KeyRound, UserPlus, Lock, LogOut, CheckCircle, AlertCircle, 
   Trash2, Edit3, ShieldAlert, ShieldCheck, Database, RefreshCw, Home,
@@ -10,7 +11,7 @@ import {
   CheckCircle2, XCircle, AlertTriangle, Bug, Terminal, Copy, FileCheck, ChevronDown, ChevronUp,
   Crown, Plus, Shield, DollarSign, Layers, Ticket, Tag, Percent,
   Compass, Navigation, ChevronRight, Wrench, Code, Cake, Timer, SlidersHorizontal, Send,
-  Music, Headphones, Volume2, VolumeX, Pause, ExternalLink, Dumbbell, Globe, Palette
+  Music, Headphones, Volume2, VolumeX, Pause, ExternalLink, Dumbbell, Globe, Palette, FlaskConical
 } from 'lucide-react';
 import { apiTwoFactorSetup, authFetch } from '../lib/authClient';
 import { useLang } from '../lib/lang';
@@ -1253,6 +1254,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       'credentials_section',
       'db_diagnostics_section',
       'test_report_section',
+      'test_cases_section',
       'seo_section',
     ];
 
@@ -1296,6 +1298,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     { id: 'credentials_section', label: t('admin.sec.credentials'), icon: KeyRound, badge: t('admin.badge.auth') },
     { id: 'db_diagnostics_section', label: t('admin.sec.diagnostics'), icon: Database, badge: t('admin.badge.sync') },
     { id: 'test_report_section', label: t('admin.sec.tests'), icon: CheckCircle2, badge: t('admin.badge.tests') },
+    { id: 'test_cases_section', label: t('admin.sec.testCases'), icon: FlaskConical, badge: t('admin.badge.cases') },
     { id: 'seo_section', label: t('admin.sec.seo'), icon: Globe, badge: t('admin.badge.meta') },
     { id: 'db_copy_section', label: t('admin.sec.copy'), icon: Database, badge: t('admin.badge.copy') },
   ], [userAccounts.length, t]);
@@ -2760,6 +2763,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
           <DbCopyPanel showToast={showToast} />
         </div>
+
+        {/* TEST CASES CHECKLIST SECTION */}
+        <AdminTestCases showToast={showToast} />
 
         <div id="seo_section" className="w-full bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24">
           <div className="flex items-center gap-3 mb-2">

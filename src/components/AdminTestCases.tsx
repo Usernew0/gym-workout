@@ -1,0 +1,442 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  FlaskConical, Plus, Pencil, Trash2, Play, Loader2, CheckCircle2, XCircle,
+  AlertTriangle, Clock, ChevronDown, ChevronUp, Search, ShieldCheck,
+} from 'lucide-react';
+import { useLang } from '../lib/lang';
+import { formatDateTime } from '../lib/i18n';
+import {
+  TestArea, TestCaseRow, TestPriority, TestStatus, TestSummary,
+  QuickCheckRow, deleteTestCase, fetchTestCases, runQuickCheck, saveTestCase,
+} from '../lib/testCasesClient';
+
+const AREAS: TestArea[] = ['auth', 'member', 'progress', 'panel', 'security', 'data'];
+const PRIORITIES: TestPriority[] = ['high', 'medium', 'low'];
+const STATUSES: TestStatus[] = ['untested', 'pass', 'fail', 'blocked'];
+
+const STATUS_STYLE: Record<TestStatus, string> = {
+  untested: 'bg-neutral-700/40 text-neutral-300 border-neutral-600/60',
+  pass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
+  fail: 'bg-rose-500/15 text-rose-300 border-rose-500/40',
+  blocked: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
+};
+
+const STATUS_ICON: Record<TestStatus, React.ComponentType<{ className?: string }>> = {
+  untested: Clock,
+  pass: CheckCircle2,
+  fail: XCircle,
+  blocked: AlertTriangle,
+};
+
+const PRIORITY_STYLE: Record<TestPriority, string> = {
+  high: 'bg-rose-500/10 text-rose-300 border-rose-500/30',
+  medium: 'bg-amber-500/10 text-amber-300 border-amber-500/30',
+  low: 'bg-neutral-700/30 text-neutral-400 border-neutral-600/40',
+};
+
+interface FormState {
+  id: string;
+  area: TestArea;
+  title: string;
+  steps: string;
+  expected: string;
+  priority: TestPriority;
+  status: TestStatus;
+  note: string;
+}
+
+const emptyForm = (): FormState => ({
+  id: '',
+  area: 'auth',
+  title: '',
+  steps: '',
+  expected: '',
+  priority: 'medium',
+  status: 'untested',
+  note: '',
+});
+
+const fromRow = (row: TestCaseRow): FormState => ({
+  id: row.id,
+  area: row.area,
+  title: row.title,
+  steps: row.steps || '',
+  expected: row.expected || '',
+  priority: row.priority,
+  status: row.status,
+  note: row.note || '',
+});
+
+export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'success', text: string) => void }) {
+  const { t, rtl, lang } = useLang();
+  const [cases, setCases] = useState<TestCaseRow[]>([]);
+  const [summary, setSummary] = useState<TestSummary>({ total: 0, pass: 0, fail: 0, blocked: 0, untested: 0 });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [areaFilter, setAreaFilter] = useState<'all' | TestArea>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | TestStatus>('all');
+  const [query, setQuery] = useState('');
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [form, setForm] = useState<FormState | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [checks, setChecks] = useState<QuickCheckRow[] | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await fetchTestCases();
+      setCases(data.cases);
+      setSummary(data.summary);
+    } catch (err: any) {
+      setError(err?.message || t('admin.tc.loadFailed'));
+    } finally {
+      setLoading(false);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const visible = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return cases.filter((row) => {
+      if (areaFilter !== 'all' && row.area !== areaFilter) return false;
+      if (statusFilter !== 'all' && row.status !== statusFilter) return false;
+      if (!needle) return true;
+      return `${row.title} ${row.steps} ${row.expected} ${row.note}`.toLowerCase().includes(needle);
+    });
+  }, [cases, areaFilter, statusFilter, query]);
+
+  const counters: { key: TestStatus | 'total'; value: number; style: string }[] = [
+    { key: 'total', value: summary.total, style: 'bg-white/5 text-white border-white/15' },
+    { key: 'pass', value: summary.pass, style: STATUS_STYLE.pass },
+    { key: 'fail', value: summary.fail, style: STATUS_STYLE.fail },
+    { key: 'blocked', value: summary.blocked, style: STATUS_STYLE.blocked },
+    { key: 'untested', value: summary.untested, style: STATUS_STYLE.untested },
+  ];
+
+  const submit = async (event?: React.FormEvent) => {
+    event?.preventDefault();
+    if (!form) return;
+    if (form.title.trim().length < 3) {
+      showToast('error', t('admin.tc.titleRequired'));
+      return;
+    }
+    setSaving(true);
+    try {
+      await saveTestCase(form);
+      showToast('success', form.id ? t('admin.tc.saved') : t('admin.tc.added'));
+      setForm(null);
+      await load();
+    } catch (err: any) {
+      showToast('error', err?.message || t('admin.tc.saveFailed'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const mark = async (row: TestCaseRow, status: TestStatus) => {
+    setBusyId(row.id);
+    try {
+      await saveTestCase({ ...fromRow(row), status });
+      setCases((prev) => prev.map((item) => (item.id === row.id ? { ...item, status } : item)));
+      const next = cases.map((item) => (item.id === row.id ? { ...item, status } : item));
+      setSummary({
+        total: next.length,
+        pass: next.filter((c) => c.status === 'pass').length,
+        fail: next.filter((c) => c.status === 'fail').length,
+        blocked: next.filter((c) => c.status === 'blocked').length,
+        untested: next.filter((c) => c.status === 'untested').length,
+      });
+    } catch (err: any) {
+      showToast('error', err?.message || t('admin.tc.saveFailed'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const remove = async (row: TestCaseRow) => {
+    if (!window.confirm(`${t('admin.tc.confirmDelete')}\n\n${row.title}`)) return;
+    setBusyId(row.id);
+    try {
+      await deleteTestCase(row.id);
+      showToast('success', t('admin.tc.deleted'));
+      if (expanded === row.id) setExpanded(null);
+      if (form?.id === row.id) setForm(null);
+      await load();
+    } catch (err: any) {
+      showToast('error', err?.message || t('admin.tc.deleteFailed'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const quickCheck = async () => {
+    setChecking(true);
+    try {
+      const result = await runQuickCheck();
+      setChecks(result.checks);
+      if (result.passed === result.total) showToast('success', `${t('admin.tc.checkDone')} ${result.passed}/${result.total}`);
+      else showToast('error', `${t('admin.tc.checkPartial')} ${result.passed}/${result.total}`);
+    } catch (err: any) {
+      showToast('error', err?.message || t('admin.tc.checkFailed'));
+      setChecks(null);
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const field = 'w-full min-w-0 bg-neutral-950/70 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder:text-neutral-500 focus:outline-none focus:border-emerald-500/50';
+  const label = 'block text-[11px] font-mono uppercase tracking-wider text-neutral-400 mb-1';
+
+  return (
+    <div id="test_cases_section" className="w-full min-w-0 bg-neutral-900/60 border border-white/10 rounded-3xl p-4 sm:p-8 relative shadow-2xl backdrop-blur-xl transition-all hover:border-white/15 overflow-hidden scroll-mt-24">
+      <div className="absolute top-0 right-0 w-80 h-80 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none" />
+
+      {/* header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5 relative z-10 pb-5 border-b border-white/10">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="p-3 bg-emerald-500/15 border border-emerald-500/30 rounded-2xl text-emerald-400 shrink-0">
+            <FlaskConical className="w-6 h-6" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-xl font-serif font-bold text-white tracking-wide break-words">{t('admin.tc.title')}</h2>
+            <p className="text-[11px] sm:text-xs text-neutral-400 mt-1 font-mono break-words">{t('admin.tc.sub')}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <button
+            onClick={quickCheck}
+            disabled={checking}
+            className="px-3 py-2 bg-neutral-800 hover:bg-neutral-700 border border-white/10 rounded-xl text-xs font-semibold text-neutral-200 transition-all flex items-center gap-1.5 disabled:opacity-50"
+          >
+            {checking ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 text-emerald-400" />}
+            <span>{checking ? t('admin.tc.checking') : t('admin.tc.quickCheck')}</span>
+          </button>
+          <button
+            onClick={() => setForm(emptyForm())}
+            className="px-3 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs rounded-xl shadow-lg transition-all flex items-center gap-1.5"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>{t('admin.tc.add')}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* counters */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-4 relative z-10">
+        {counters.map((c) => (
+          <div key={c.key} className={`min-w-0 rounded-xl border px-3 py-2 ${c.style}`}>
+            <div className="text-lg font-bold leading-tight">{c.value}</div>
+            <div className="text-[10px] font-mono uppercase tracking-wider opacity-80 truncate">
+              {c.key === 'total' ? t('admin.tc.total') : t(`admin.tc.st.${c.key}`)}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* quick check results */}
+      {checks && (
+        <div className="mb-4 rounded-2xl border border-white/10 bg-neutral-950/50 p-3 relative z-10">
+          <div className="flex items-center gap-2 mb-2">
+            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span className="text-xs font-semibold text-neutral-200">{t('admin.tc.checkResults')}</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            {checks.map((check) => (
+              <div key={check.name} className="flex items-start gap-2 min-w-0 text-[11px] font-mono">
+                {check.ok ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" /> : <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />}
+                <span className="min-w-0 break-words text-neutral-300">
+                  {t(`admin.tc.chk.${check.name}`)} · <span className="text-neutral-500">{check.ms}ms</span>
+                  {!check.ok && check.detail ? <span className="text-rose-300"> · {check.detail}</span> : null}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* filters */}
+      <div className="flex flex-col sm:flex-row gap-2 mb-4 relative z-10">
+        <div className="relative flex-1 min-w-0">
+          <Search className={`w-3.5 h-3.5 text-neutral-500 absolute top-1/2 -translate-y-1/2 ${rtl ? 'right-3' : 'left-3'}`} />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('admin.tc.search')}
+            className={`${field} ${rtl ? 'pr-9' : 'pl-9'}`}
+          />
+        </div>
+        <select value={areaFilter} onChange={(e) => setAreaFilter(e.target.value as any)} className={`${field} sm:w-44`}>
+          <option value="all">{t('admin.tc.allAreas')}</option>
+          {AREAS.map((area) => (
+            <option key={area} value={area}>{t(`admin.tc.area.${area}`)}</option>
+          ))}
+        </select>
+        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as any)} className={`${field} sm:w-40`}>
+          <option value="all">{t('admin.tc.allStatuses')}</option>
+          {STATUSES.map((status) => (
+            <option key={status} value={status}>{t(`admin.tc.st.${status}`)}</option>
+          ))}
+        </select>
+      </div>
+
+      {/* add / edit form */}
+      {form && (
+        <form onSubmit={submit} className="mb-4 rounded-2xl border border-emerald-500/30 bg-neutral-950/60 p-3 sm:p-4 relative z-10 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-white">{form.id ? t('admin.tc.editTitle') : t('admin.tc.addTitle')}</span>
+            <button type="button" onClick={() => setForm(null)} className="text-xs text-neutral-400 hover:text-white">
+              {t('admin.tc.cancel')}
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="sm:col-span-3">
+              <label className={label}>{t('admin.tc.fTitle')}</label>
+              <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={field} maxLength={160} />
+            </div>
+            <div>
+              <label className={label}>{t('admin.tc.fArea')}</label>
+              <select value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value as TestArea })} className={field}>
+                {AREAS.map((area) => (
+                  <option key={area} value={area}>{t(`admin.tc.area.${area}`)}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={label}>{t('admin.tc.fPriority')}</label>
+              <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value as TestPriority })} className={field}>
+                {PRIORITIES.map((p) => (
+                  <option key={p} value={p}>{t(`admin.tc.pri.${p}`)}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={label}>{t('admin.tc.fStatus')}</label>
+              <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as TestStatus })} className={field}>
+                {STATUSES.map((s) => (
+                  <option key={s} value={s}>{t(`admin.tc.st.${s}`)}</option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:col-span-3">
+              <label className={label}>{t('admin.tc.fSteps')}</label>
+              <textarea value={form.steps} onChange={(e) => setForm({ ...form, steps: e.target.value })} rows={2} className={field} maxLength={2000} />
+            </div>
+            <div className="sm:col-span-3">
+              <label className={label}>{t('admin.tc.fExpected')}</label>
+              <textarea value={form.expected} onChange={(e) => setForm({ ...form, expected: e.target.value })} rows={2} className={field} maxLength={2000} />
+            </div>
+            <div className="sm:col-span-3">
+              <label className={label}>{t('admin.tc.fNote')}</label>
+              <textarea value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} rows={2} className={field} maxLength={1000} />
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl disabled:opacity-50 flex items-center gap-1.5"
+            >
+              {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+              <span>{saving ? t('admin.tc.saving') : t('admin.tc.save')}</span>
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* list */}
+      <div className="relative z-10 space-y-2">
+        {loading && (
+          <div className="py-10 flex items-center justify-center gap-2 text-neutral-400 text-sm">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span>{t('admin.tc.loading')}</span>
+          </div>
+        )}
+        {!loading && error && (
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300 break-words">{error}</div>
+        )}
+        {!loading && !error && visible.length === 0 && (
+          <div className="py-8 text-center text-sm text-neutral-500">{t('admin.tc.empty')}</div>
+        )}
+        {!loading && visible.map((row) => {
+          const Icon = STATUS_ICON[row.status];
+          const open = expanded === row.id;
+          return (
+            <div key={row.id} className="min-w-0 rounded-2xl border border-white/10 bg-neutral-950/40 px-3 py-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 min-w-0">
+                <button
+                  onClick={() => setExpanded(open ? null : row.id)}
+                  className="flex items-start gap-2 min-w-0 flex-1 text-start"
+                >
+                  <Icon className={`w-4 h-4 shrink-0 mt-0.5 ${row.status === 'pass' ? 'text-emerald-400' : row.status === 'fail' ? 'text-rose-400' : row.status === 'blocked' ? 'text-amber-400' : 'text-neutral-500'}`} />
+                  <span className="min-w-0">
+                    <span className="block text-sm text-white break-words">{row.title}</span>
+                    <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono border bg-white/5 text-neutral-300 border-white/10">{t(`admin.tc.area.${row.area}`)}</span>
+                      <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono border ${PRIORITY_STYLE[row.priority]}`}>{t(`admin.tc.pri.${row.priority}`)}</span>
+                      <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono border ${STATUS_STYLE[row.status]}`}>{t(`admin.tc.st.${row.status}`)}</span>
+                      {row.verified && (
+                        <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono border bg-emerald-500/10 text-emerald-300 border-emerald-500/30">{t('admin.tc.verified')}</span>
+                      )}
+                    </span>
+                  </span>
+                </button>
+                <div className="flex items-center gap-1 shrink-0 flex-wrap">
+                  {STATUSES.map((status) => (
+                    <button
+                      key={status}
+                      onClick={() => mark(row, status)}
+                      disabled={busyId === row.id || row.status === status}
+                      title={t(`admin.tc.st.${status}`)}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-semibold border transition-all disabled:opacity-40 ${row.status === status ? STATUS_STYLE[status] : 'bg-neutral-800/60 text-neutral-400 border-white/10 hover:text-white'}`}
+                    >
+                      {t(`admin.tc.st.${status}`)}
+                    </button>
+                  ))}
+                  <button onClick={() => setForm(fromRow(row))} title={t('admin.tc.edit')} className="p-1.5 rounded-lg bg-neutral-800/60 border border-white/10 text-neutral-300 hover:text-white">
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button onClick={() => remove(row)} disabled={busyId === row.id} title={t('admin.tc.delete')} className="p-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:text-rose-200 disabled:opacity-40">
+                    {busyId === row.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                  </button>
+                  <button onClick={() => setExpanded(open ? null : row.id)} className="p-1.5 rounded-lg bg-neutral-800/60 border border-white/10 text-neutral-300 hover:text-white">
+                    {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </div>
+
+              {open && (
+                <div className="mt-2.5 pt-2.5 border-t border-white/10 space-y-2 text-[11px] text-neutral-300 min-w-0">
+                  <div className="min-w-0">
+                    <span className="block font-mono uppercase tracking-wider text-[10px] text-neutral-500">{t('admin.tc.fSteps')}</span>
+                    <p className="whitespace-pre-wrap break-words">{row.steps || '—'}</p>
+                  </div>
+                  <div className="min-w-0">
+                    <span className="block font-mono uppercase tracking-wider text-[10px] text-neutral-500">{t('admin.tc.fExpected')}</span>
+                    <p className="whitespace-pre-wrap break-words">{row.expected || '—'}</p>
+                  </div>
+                  {row.note && (
+                    <div className="min-w-0">
+                      <span className="block font-mono uppercase tracking-wider text-[10px] text-neutral-500">{t('admin.tc.fNote')}</span>
+                      <p className="whitespace-pre-wrap break-words">{row.note}</p>
+                    </div>
+                  )}
+                  <p className="text-[10px] font-mono text-neutral-500 break-words">
+                    {row.updatedBy
+                      ? `${t('admin.tc.markedBy')} ${row.updatedBy} · ${formatDateTime(lang, row.updatedAt)}`
+                      : t('admin.tc.neverMarked')}
+                  </p>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

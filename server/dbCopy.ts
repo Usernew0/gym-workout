@@ -21,6 +21,9 @@ export const COPY_TABLES = [
   'admin_settings',
   'workout_plans',
   'activity_logs',
+  // The admin panel's test-case checklist. Firestore only: this project has no Supabase mirror
+  // table for it, so a Supabase target is skipped with a note instead of failing.
+  'test_cases',
   // Password hashes and 2FA material live here since the secrets consolidation, so a copy
   // without it produces accounts nobody can sign in to on the target. Supabase only.
   'user_secrets',
@@ -28,9 +31,12 @@ export const COPY_TABLES = [
 
 /** Tables that exist only in Supabase. They are read and written through the service role. */
 const SUPABASE_ONLY_TABLES: readonly CopyTable[] = ['user_secrets'];
+/** Tables that live only in this project's Firestore: a Supabase target is skipped for them. */
+const FIRESTORE_ONLY_TABLES: readonly CopyTable[] = ['test_cases'];
 /** Primary key per table, for the tables whose key is not `id`. */
 const TABLE_PK: Partial<Record<CopyTable, string>> = { user_secrets: 'user_id' };
 const isSupabaseOnly = (table: CopyTable): boolean => SUPABASE_ONLY_TABLES.includes(table);
+const isFirestoreOnly = (table: CopyTable): boolean => FIRESTORE_ONLY_TABLES.includes(table);
 
 export type CopyTable = (typeof COPY_TABLES)[number];
 export type TargetKind = 'supabase' | 'firebase';
@@ -291,6 +297,7 @@ const TABLE_MAP: Record<CopyTable, { firestore: string; supabase: string }> = {
   admin_settings: { firestore: 'adminSettings', supabase: 'admin_settings' },
   workout_plans: { firestore: 'workoutPlans', supabase: 'workout_plans' },
   activity_logs: { firestore: 'activityLogs', supabase: 'activity_logs' },
+  test_cases: { firestore: 'testCases', supabase: 'test_cases' },
   // No mirror in THIS project's Firestore; a Firebase copy target gets a `user_secrets`
   // collection, written with the admin SDK and closed to clients by the rules.
   user_secrets: { firestore: 'user_secrets', supabase: 'user_secrets' },
@@ -448,6 +455,25 @@ export async function runDryRun(body: any): Promise<Result> {
           sourceIds,
           sampleIds: sourceIds.slice(0, 5),
           note: note || 'Password hashes and 2FA material: copied server to server, never returned to a page',
+        });
+        continue;
+      }
+
+      if (isFirestoreOnly(table) && target && targetKind === 'supabase') {
+        const own = await readFirestoreIds(db, map.firestore);
+        const sourceIds = direction === 'to_target' ? own.ids : [];
+        plans.push({
+          table,
+          source: direction === 'to_target' ? 'firestore' : 'supabase',
+          sourceCount: sourceIds.length,
+          targetCount: null,
+          wouldCreate: null,
+          wouldOverwrite: null,
+          wouldSkip: null,
+          targetReadFailed: false,
+          sourceIds,
+          sampleIds: sourceIds.slice(0, 5),
+          note: 'Firestore only: this project has no Supabase mirror table for it, so a Supabase target is not written',
         });
         continue;
       }
@@ -702,6 +728,8 @@ export async function runCopyStep(body: any): Promise<Result> {
   const writeOne = async (table: CopyTable, docId: string, payload: any): Promise<'written' | 'skipped' | 'failed'> => {
     const map = TABLE_MAP[table];
 
+    if (isFirestoreOnly(table) && direction === 'to_target' && targetKind === 'supabase') return 'skipped';
+
     if (isSupabaseOnly(table)) {
       const pk = TABLE_PK[table] || 'id';
       try {
@@ -791,6 +819,8 @@ export async function runCopyStep(body: any): Promise<Result> {
 
   const readBatch = async (table: CopyTable, cursor: string | null, take: number): Promise<Array<{ id: string; payload: any }>> => {
     const map = TABLE_MAP[table];
+
+    if (isFirestoreOnly(table) && targetKind === 'supabase') return [];
 
     if (isSupabaseOnly(table)) {
       const pk = TABLE_PK[table] || 'id';
