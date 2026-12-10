@@ -7165,6 +7165,8 @@ export const GymApp: React.FC<GymAppProps> = ({
             <Play className="w-4 h-4" />
             {t('dash.startToday')}
           </button>
+          {/* The row stays open after a choice, so the active day is always visible
+              once the member has used it; Change day only hides it again. */}
           <button
             type="button"
             className="rd-btn rd-btn-o"
@@ -7186,10 +7188,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             <button
               type="button"
               className={`rd-chip${selectedDayFilter === 'ALL' ? ' is-on' : ''}`}
-              onClick={() => {
-                setSelectedDayFilter('ALL');
-                setDashboardDayPicker(false);
-              }}
+              onClick={() => setSelectedDayFilter('ALL')}
             >
               {t('sheet.allDays')}
             </button>
@@ -7198,10 +7197,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 key={day}
                 type="button"
                 className={`rd-chip${selectedDayFilter === day ? ' is-on' : ''}`}
-                onClick={() => {
-                  setSelectedDayFilter(day);
-                  setDashboardDayPicker(false);
-                }}
+                onClick={() => setSelectedDayFilter(day)}
               >
                 {day}
               </button>
