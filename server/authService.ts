@@ -46,6 +46,8 @@ interface Found {
   password?: string;
   /** The hash on the account document, kept so a stale user_secrets copy can be repaired. */
   legacyPassword?: string;
+  /** The hash held in user_secrets, when that table has one for this account. */
+  secretHash?: string;
   role: 'admin' | 'user';
   twoFactorEnabled: boolean;
   twoFactorSecret?: string;
@@ -114,6 +116,7 @@ async function withStoredSecret(f: Found): Promise<Found> {
   return {
     ...f,
     legacyPassword: f.password,
+    secretHash: secret.passwordHash || '',
     password: secret.passwordHash || f.password,
     // Fail safe: if either copy says two-factor is on, it stays on. A stale copy must
     // never be able to drop someone's second factor.
@@ -303,6 +306,14 @@ export async function handleLogin(body: any, context: { ip?: string } = {}): Pro
     }
 
     if (repairedSecret || check.needsRehash) await persistRehash(found, password);
+
+    // The secrets row is now verified (it matched, or it was just rewritten from the
+    // account document). Drop the second copy from the member-readable document so a
+    // stale hash cannot survive there. Skipped when no secrets row could be read: then
+    // the document's hash is the only one that works, and deleting it locks the account.
+    if (found.src === 'userAccount' && found.secretHash) {
+      await deleteUserAccountFields(found.docId, ['password']).catch(() => {});
+    }
 
     if (found.twoFactorEnabled && found.twoFactorSecret) {
       const challenge = signToken(

@@ -8,6 +8,8 @@ export interface BodyWeightEntry {
 }
 
 export interface UserAccount {
+  /** Set by the server when the account document still carries a legacy password hash. */
+  hasLegacyPassword?: boolean;
   id: string;
   username: string;
   displayName?: string;

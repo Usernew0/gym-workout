@@ -272,7 +272,6 @@ const ALLOWED_FIRESTORE_USER_ACCOUNT_KEYS = new Set([
   'id',
   'username',
   'displayName',
-  'password',
   'role',
   'gender',
   'weightUnitPreference',
@@ -294,11 +293,13 @@ const ALLOWED_FIRESTORE_USER_ACCOUNT_KEYS = new Set([
 ]);
 
 /** One server-side write for an account document; the server checks who may write what. */
-async function writeUserAccountViaServer(account: Record<string, any>): Promise<void> {
+async function writeUserAccountViaServer(account: Record<string, any>, password?: string): Promise<void> {
   const res = await authFetch('/api/admin/account-save', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ account }),
+    // The password travels to the server only, which writes the hash into
+    // user_secrets. It is never part of the account document any more.
+    body: JSON.stringify({ account: password ? { ...account, password } : account }),
   });
   if (!res.ok) {
     let message = `Saving the account failed (${res.status})`;
@@ -386,7 +387,6 @@ export async function saveFirestoreUserAccountDoc(user: UserAccount): Promise<Us
       ...sanitized,
       id: targetId,
       username: cleanUsername,
-      ...(resolvedPassword ? { password: resolvedPassword } : {}),
     });
 
     const finalPayload: Record<string, any> = {};
@@ -406,7 +406,7 @@ export async function saveFirestoreUserAccountDoc(user: UserAccount): Promise<Us
     try {
       // The panel and the profile screen both write through the server now: the
       // published rules keep userAccounts closed to client writes.
-      await writeUserAccountViaServer(finalPayload);
+      await writeUserAccountViaServer(finalPayload, resolvedPassword);
       return finalPayload as UserAccount;
     } catch (writeErr: any) {
       const code = String(writeErr?.code || '');
@@ -429,9 +429,15 @@ export async function saveFirestoreUserAccountDoc(user: UserAccount): Promise<Us
           ...finalPayload,
           id: migratedId,
           username: cleanUsername,
-          password: resolvedPassword,
         };
         await setDoc(doc(db, 'userAccounts', migratedId), migratedPayload);
+        // The hash still goes through the server, into user_secrets, never the document.
+        if (resolvedPassword) {
+          await writeUserAccountViaServer(
+            { id: migratedId, username: cleanUsername },
+            resolvedPassword
+          ).catch(() => undefined);
+        }
         await deleteDoc(doc(db, 'userAccounts', targetId)).catch((delErr) => {
           console.warn('Firestore legacy username doc cleanup warning:', delErr);
         });

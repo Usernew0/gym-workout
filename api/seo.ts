@@ -381,7 +381,17 @@ export default async function handler(req: any, res: any) {
       const db = await getAdminDb();
       if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
       const snap = await db.collection('userAccounts').get();
-      const accounts = snap.docs.map((d: any) => ({ ...(d.data() || {}), id: d.data()?.id || d.id }));
+      // The hash and the 2FA material belong to user_secrets. The panel does not need
+      // them, so they never travel to the browser; it only learns whether a legacy copy
+      // is still sitting in the document, which is how the owner sees who is left to
+      // migrate.
+      const accounts = snap.docs.map((d: any) => {
+        const data = d.data() || {};
+        const hasLegacyPassword = typeof data.password === 'string' && data.password.length > 0;
+        const clean: Record<string, any> = { ...data, id: data.id || d.id, hasLegacyPassword };
+        for (const key of ['password', 'twoFactorSecret', 'twoFactorBackupCodes']) delete clean[key];
+        return clean;
+      });
       if (claims.role === 'admin') {
         return res.status(200).json({ success: true, accounts });
       }
