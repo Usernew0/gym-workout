@@ -1,6 +1,17 @@
 # Changelog
 
 ## Unreleased
+- The Progress screen lists the member's timed sessions: one row per session with its
+  date, how long it ran, the day it trained and the week, newest first, under the plan's
+  count and total finished time. Start now records the day on the session itself
+  (`WorkoutSession.day`): the day the hero is pointing at, or the day picked on the
+  Workouts tab, and an empty string when it was started on All Days. Sessions written
+  before this keep their week and date and read "Day not recorded", with one line under
+  the list saying so, instead of a guessed day. A session with no end yet shows how long
+  it has been running and says it is in progress; the count ticks every 30 seconds while
+  the screen is open. The date is split into day-month and year so the Arabic date keeps
+  its gap (the RTL `unicode-bidi: plaintext` in `src/index.css` reversed a single mixed
+  run), and the week label is its own element with the number as `bdi dir="ltr"`.
 - Default member theme now reaches members. The admin panel saves it as
   `adminSettings/appTheme`, a collection members cannot read, and the member mirror
   (`publicSettings/app`) did not carry the value, so every member without their own pick

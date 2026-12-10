@@ -260,6 +260,10 @@ export interface WorkoutSession {
   weekKey: string;
   startedAt: string;   // ISO, written when the member starts the session
   endedAt?: string;    // ISO, written when the member finishes it
+  /* The plan day the session trained, e.g. "Day 1 - Torso A". An empty string means
+     the member started it with All Days selected; sessions written before the app
+     recorded days have no day at all, so their day is unknown, not All Days. */
+  day?: string;
 }
 
 export interface WorkoutPlan {

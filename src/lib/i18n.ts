@@ -126,6 +126,21 @@ export const strings: Record<string, Entry> = {
   'session.start': { en: 'Start session', ar: 'بدء الجلسة' },
   'session.finish': { en: 'Finish session', ar: 'إنهاء الجلسة' },
   'session.min': { en: 'min', ar: 'دقيقة' },
+  // Progress: the list of timed sessions
+  'sessions.title': { en: 'Workout sessions', ar: 'جلسات التمرين' },
+  'sessions.total': { en: 'Total', ar: 'الإجمالي' },
+  'sessions.finished': { en: 'Finished', ar: 'خلصت' },
+  'sessions.inProgress': { en: 'In progress', ar: 'شغالة دلوقتي' },
+  'sessions.dayUnknown': { en: 'Day not recorded', ar: 'اليوم مش مسجل' },
+  'sessions.oldNote': {
+    en: 'Sessions from before this update saved the week only, so they have no day.',
+    ar: 'الجلسات اللي اتسجلت قبل التحديث ده محفوظ فيها الأسبوع بس، فمفيش يوم.',
+  },
+  'sessions.empty': { en: 'No sessions yet', ar: 'مفيش جلسات لسه' },
+  'sessions.emptyHint': {
+    en: "Press Start today's workout and the time is saved when you finish.",
+    ar: 'دوس ابدأ تمرين النهارده والوقت بيتحفظ لما تخلّص.',
+  },
   'dash.lastSession': { en: 'Last session', ar: 'آخر جلسة' },
   'dash.completed': { en: 'Completed', ar: 'مكتملة' },
   'dash.coachNote': { en: "Coach's note", ar: 'ملاحظة المدرب' },
@@ -1295,6 +1310,30 @@ export function storeLang(lang: Lang) {
 export const isRtl = (lang: Lang) => lang === 'ar';
 
 /** Dates in the console: Arabic month names with a 12-hour clock and ص/م, Latin digits kept. */
+/**
+ * A date split into the part that carries words and the year, so a caller can put a
+ * real gap between them. Arabic puts the year after the month with no punctuation,
+ * and the space between an Arabic month and a Latin number can measure zero in the
+ * fallback font a theme uses; two boxes with a flex gap always read apart.
+ */
+export function formatDateParts(lang: Lang, value: string | number | Date): { lead: string; year: string } {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return { lead: '', year: '' };
+  const parts = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).formatToParts(d);
+  const pick = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  const day = pick('day');
+  const month = pick('month');
+  const year = pick('year');
+  if (!day || !month || !year) {
+    return { lead: d.toLocaleDateString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US'), year: '' };
+  }
+  return { lead: lang === 'ar' ? `${day} ${month}` : `${month} ${day},`, year };
+}
+
 export function formatDateTime(lang: Lang, value: string | number | Date, withTime = true): string {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return '';

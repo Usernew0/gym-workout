@@ -49,7 +49,8 @@ same ruleset kept as the phase-2 record.
 
 - **Login**: username/password, optional TOTP or backup code, forgot-password request.
 - **Member app**: dashboard (plan, adherence, water), workouts with set logging and
-  rest timer, body-weight tracker, sheet upload, progress trends, profile.
+  rest timer, body-weight tracker, sheet upload, progress trends and session history,
+  profile.
 - **Admin panel**: member accounts, plan editor and sheet assignment, coach adherence,
   Telegram hub, database diagnostics, Supabase/SQL schema script, database copy panel
   (targets, dry run, copy, snapshots, runs, and a `?` hint on each card that explains the
@@ -65,6 +66,13 @@ same ruleset kept as the phase-2 record.
   finishing Torso A lands on Limbs A. A day that is only half done comes back as
   itself; a finished last day moves to the next week's first day. The week comes from
   `lastUsedWeekOf()`, the day from `nextDayOf()` in `src/components/gym/GymApp.tsx`.
+- **Session list on Progress**: `src/components/gym/SessionList.tsx` reads `plan.sessions`
+  newest first and shows each session's date, duration, day and week, plus the plan's
+  session count and total finished minutes. A session still running shows its live
+  duration and `In progress`. Sessions saved before the day was recorded show their week
+  and date with `Day not recorded` and a note under the list; nothing is back-filled.
+  `startSession(week, day)` in `GymApp.tsx` is what writes `day`, `''` for an All Days
+  start.
 - **Set logging card on a phone**: the card runs the full width of the screen and its
   expanded body starts at the card's own padding instead of beside the done-checkbox,
   so the set row has the width it needs. The per-set RIR column only appears when the

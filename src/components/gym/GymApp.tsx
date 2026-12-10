@@ -1,5 +1,6 @@
 import { apiChangePassword, authFetch } from '../../lib/authClient';
 import ProgressTrends, { planLoggedTotals } from './ProgressTrends';
+import SessionList from './SessionList';
 import { useLang } from '../../lib/lang';
 import { THEME_IDS, THEME_META, useMemberTheme } from '../../lib/theme';
 import { StatGrid, ThemePicker, ThemedNav, TodayBar, WaterCounter, WaterTicks } from './themed';
@@ -1657,14 +1658,28 @@ export const GymApp: React.FC<GymAppProps> = ({
   const openSessionMinutes = openSession
     ? Math.max(0, Math.round((sessionClock - new Date(openSession.startedAt).getTime()) / 60000))
     : 0;
-  /* weekOverride lets the dashboard start the session for the week it is showing,
-     which can be a week ahead of the tab's own selection. */
-  const startSession = async (weekOverride?: number) => {
+  /* weekOverride/dayOverride let the dashboard start the session for the day and week
+     it is showing, which can be a day or a week ahead of the tab's own selection.
+     The day goes onto the session so the Progress list can say which day was trained:
+     a picked day as-is, an empty string when the member started it on All Days, and
+     nothing at all on sessions written before days were recorded. */
+  const startSession = async (weekOverride?: number, dayOverride?: string) => {
     if (!activePlan || openSession) return;
     const sessionWeek = Math.max(1, Math.round(weekOverride ?? selectedWeek));
+    const sessionDay = (dayOverride !== undefined
+      ? dayOverride
+      : selectedDayFilter === 'ALL'
+        ? ''
+        : selectedDayFilter
+    ).trim();
     const next = [
       ...(activePlan.sessions || []),
-      { id: `sess-${Date.now()}`, weekKey: weekKey(sessionWeek - 1), startedAt: new Date().toISOString() },
+      {
+        id: `sess-${Date.now()}`,
+        weekKey: weekKey(sessionWeek - 1),
+        day: sessionDay,
+        startedAt: new Date().toISOString(),
+      },
     ];
     try {
       await patchWorkoutPlanFields(activePlan.id, { sessions: next });
@@ -7146,7 +7161,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             onClick={() => {
               if (heroDay && heroDay !== selectedDayFilter) setSelectedDayFilter(heroDay);
               if (heroWeek !== selectedWeek) setSelectedWeek(heroWeek);
-              if (!openSession) void startSession(heroWeek);
+              if (!openSession) void startSession(heroWeek, heroDay);
               setActiveTab('workouts');
             }}
           >
@@ -7836,6 +7851,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     );
                   })}
                 </div>
+                <SessionList plan={plan} />
                 <ProgressTrends plan={plan} />
               </div>
             );
