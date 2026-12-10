@@ -1,6 +1,16 @@
 # Changelog
 
 ## Unreleased
+- A session on Progress can be corrected or removed from the row itself. Edit opens the
+  row's date and duration: the date keeps the clock time the session was started at, and
+  the duration sets its end, so a session recorded on the wrong day or with a wrong length
+  can be fixed. Delete asks inside the row first, with the plan's totals in the sentence,
+  and only writes when the second button is pressed. Both write through
+  `patchWorkoutPlanFields` to the same `workoutPlans` document the list reads, so the
+  count, the finished total and the running session follow immediately, and a failed write
+  keeps the row open with the reason instead of closing as if it had saved. An edit never
+  touches `day`, so a session written before days were recorded still reads "Day not
+  recorded"; a session still running has no duration field, only its date, and says why.
 - Bottom nav labels fit at 348 and 390 in every theme. The shipped bar's labels were
   12px with letter-spacing in a six-column grid, so "My Workouts" and "Body Weight" ran
   into the tab next to them and were clipped; each theme's label now comes from

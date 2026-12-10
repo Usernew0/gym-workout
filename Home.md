@@ -76,7 +76,10 @@ same ruleset kept as the phase-2 record.
   duration and `In progress`. Sessions saved before the day was recorded show their week
   and date with `Day not recorded` and a note under the list; nothing is back-filled.
   `startSession(week, day)` in `GymApp.tsx` is what writes `day`; a start with no day
-  chosen (the workouts tab while All Days is picked) writes an empty string.
+  chosen (the workouts tab while All Days is picked) writes an empty string. Each row has
+  an edit control (date and duration, written back through `patchWorkoutPlanFields`; the
+  day is never touched) and a delete control that asks in the row before it removes the
+  session from the plan.
 - **Set logging card on a phone**: the card runs the full width of the screen and its
   expanded body starts at the card's own padding instead of beside the done-checkbox,
   so the set row has the width it needs. The per-set RIR column only appears when the
