@@ -44,6 +44,8 @@ interface Found {
   docId: string;
   username: string;
   password?: string;
+  /** The hash on the account document, kept so a stale user_secrets copy can be repaired. */
+  legacyPassword?: string;
   role: 'admin' | 'user';
   twoFactorEnabled: boolean;
   twoFactorSecret?: string;
@@ -111,9 +113,12 @@ async function withStoredSecret(f: Found): Promise<Found> {
   if (!secret) return f;
   return {
     ...f,
+    legacyPassword: f.password,
     password: secret.passwordHash || f.password,
-    twoFactorEnabled: secret.twoFactorEnabled,
-    twoFactorSecret: secret.twoFactorSecret || (secret.twoFactorEnabled ? f.twoFactorSecret : ''),
+    // Fail safe: if either copy says two-factor is on, it stays on. A stale copy must
+    // never be able to drop someone's second factor.
+    twoFactorEnabled: secret.twoFactorEnabled || f.twoFactorEnabled,
+    twoFactorSecret: secret.twoFactorSecret || f.twoFactorSecret,
     backupCodes: secret.backupCodes.length ? secret.backupCodes : f.backupCodes,
   };
 }
@@ -262,9 +267,22 @@ export async function handleLogin(body: any, context: { ip?: string } = {}): Pro
       }
     }
 
-    const check = found
+    let check = found
       ? await verifyStoredPassword(password, found.password)
       : (await verifyStoredPassword(password, 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'), { ok: false, needsRehash: false });
+
+    // The secrets table can hold an older hash than the account document (the copy
+    // made when it was created is only as fresh as the mirror it read). Accept the
+    // legacy hash when it matches and rewrite the secrets row, so an account whose two
+    // copies disagree can still sign in, and the next login uses the repaired one.
+    let repairedSecret = false;
+    if (found && !check.ok && found.legacyPassword && found.legacyPassword !== found.password) {
+      const legacy = await verifyStoredPassword(password, found.legacyPassword);
+      if (legacy.ok) {
+        check = legacy;
+        repairedSecret = true;
+      }
+    }
 
     if (!found || !check.ok) {
       await recordLoginFailure(accountKey, ipKey, now);
@@ -284,7 +302,7 @@ export async function handleLogin(body: any, context: { ip?: string } = {}): Pro
       return BAD_CREDS;
     }
 
-    if (check.needsRehash) await persistRehash(found, password);
+    if (repairedSecret || check.needsRehash) await persistRehash(found, password);
 
     if (found.twoFactorEnabled && found.twoFactorSecret) {
       const challenge = signToken(
@@ -465,6 +483,11 @@ export async function handleChangePassword(token: string | null, body: any): Pro
         // A member who just set their own password has no open reset request.
         passwordResetRequestedAt: null,
       });
+      if (stored) {
+        // The hash now lives in user_secrets. Drop the legacy copy so an old password
+        // cannot come back if that row is ever lost, and so the two can never disagree.
+        await deleteUserAccountFields(found.docId, ['password']).catch(() => {});
+      }
     } else if (found.src === 'legacyAdmin') {
       await writeLegacyAdminFields({ password: hash });
     } else {
