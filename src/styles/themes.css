@@ -1590,12 +1590,22 @@
 
 /* ========================================================== themed nav ==== */
 .th-nav-icon { width: 18px; height: 18px; }
-.th-nav-label { font-size: 10px; font-weight: 700; line-height: 1.1; }
-
-[data-theme='calm'] .th-nav-rail { padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
+/* Six tabs leave about 55px a cell at 348 wide, which "My Workouts" does not fit on
+   one line. The label takes a second line inside its own cell instead of running over
+   the tab next to it, and the bar grows to hold it. */
+.th-nav-label {
+  font-size: 10px; font-weight: 700; line-height: 1.15;
+  display: block; max-width: 100%; min-width: 0;
+  text-align: center; overflow-wrap: break-word;
+}
+.gym-nav button { min-width: 0; }
+/* Calm's cells are the narrowest: the rail and the pill both inset them, so its label
+   is a step smaller and its insets a step tighter. */
+[data-theme='calm'] .th-nav-label { font-size: 9px; }
+[data-theme='calm'] .th-nav-rail { padding: 10px 8px calc(10px + env(safe-area-inset-bottom)); }
 [data-theme='calm'] .th-nav-pill {
-  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px;
-  background: #ffffff; border-radius: 26px; padding: 6px;
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px;
+  background: #ffffff; border-radius: 26px; padding: 4px;
   box-shadow: 0 18px 40px -18px rgba(31, 45, 90, 0.5);
 }
 [data-theme='calm'] .th-nav-pill-item {
@@ -1611,7 +1621,7 @@
 }
 [data-theme='scoreboard'] .th-nav-cell:first-child { border-inline-start: 0; }
 [data-theme='scoreboard'] .th-nav-cell.is-on { background: #111111; color: #ffffff; }
-[data-theme='scoreboard'] .th-nav-label { font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+[data-theme='scoreboard'] .th-nav-label { font-size: 8px; letter-spacing: 0.03em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
 
 [data-theme='poster'] .th-nav-band { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: #111111; }
 [data-theme='poster'] .th-nav-block {
@@ -1636,6 +1646,19 @@
 [data-theme='volt'] .th-nav-compact-item.is-on { color: #F3EFE9; }
 [data-theme='volt'] .th-nav-mark { position: absolute; top: 0; height: 2px; width: 58%; border-radius: 2px; background: transparent; }
 [data-theme='volt'] .th-nav-compact-item.is-on .th-nav-mark { background: #D98A4B; }
+
+/* Below 380 the floating pill's margins and the rail's padding are what "Dashboard"
+   runs out of room on, so both give way instead of the label giving up its size. */
+@media (max-width: 380px) {
+  [data-theme='calm'] .gym-nav { left: 6px; right: 6px; }
+  [data-theme='calm'] .th-nav-rail { padding-inline: 4px; }
+  [data-theme='calm'] .th-nav-pill { padding: 3px; }
+  [data-theme='calm'] .th-nav-pill-item { padding-inline: 1px; }
+}
+/* A 320 screen is narrower than any phone this ships to, but the label still holds. */
+@media (max-width: 330px) {
+  [data-theme='calm'] .th-nav-label { font-size: 8.5px; }
+}
 
 /* ====================================================== themed picker ==== */
 .th-pick-swatch { display: flex; width: 100%; height: 34px; overflow: hidden; border-radius: 6px; }

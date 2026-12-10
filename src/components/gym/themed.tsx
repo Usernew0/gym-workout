@@ -219,11 +219,11 @@ export function ThemedNav({
               key={tab.id}
               type="button"
               onClick={() => onSelect(tab.id)}
-              className="relative flex flex-col items-center gap-0.5 pt-2.5 pb-1.5 text-xs font-bold tracking-wide active:scale-95 transition-transform cursor-pointer"
+              className="relative flex flex-col items-center gap-0.5 pt-2.5 pb-1.5 font-bold active:scale-95 transition-transform cursor-pointer"
             >
               {on && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-red-500" />}
               <tab.icon className={`w-5 h-5 ${on ? 'text-red-400' : 'text-neutral-500'}`} />
-              <span className={on ? 'text-red-300' : 'text-neutral-500'}>{tab.label}</span>
+              <span className={`th-nav-label ${on ? 'text-red-300' : 'text-neutral-500'}`}>{tab.label}</span>
             </button>
           );
         })}

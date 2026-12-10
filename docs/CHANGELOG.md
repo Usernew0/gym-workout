@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- Bottom nav labels fit at 348 and 390 in every theme. The shipped bar's labels were
+  12px with letter-spacing in a six-column grid, so "My Workouts" and "Body Weight" ran
+  into the tab next to them and were clipped; each theme's label now comes from
+  `.th-nav-label`, which wraps inside its own cell (`display: block`, `max-width: 100%`,
+  `min-width: 0` on the button) instead of overflowing it. The classic bar uses that
+  label at 10px, scoreboard drops to 8px with tighter tracking, and calm, whose rail and
+  floating pill inset its cells the most, uses 9px and gives its own margins back below
+  380 so "Dashboard" stays on one line.
 - The Progress screen lists the member's timed sessions: one row per session with its
   date, how long it ran, the day it trained and the week, newest first, under the plan's
   count and total finished time. Start now records the day on the session itself
