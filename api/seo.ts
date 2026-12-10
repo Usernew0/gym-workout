@@ -6,10 +6,9 @@ import { requireLiveAuth } from '../server/sessionGuard.js';
 import { enforceRateLimit } from '../server/apiRateLimit.js';
 import { listActivityLogs, writeActivityLog } from '../server/activityLog.js';
 import { bumpAccountTokenVersion, deleteUserAccountFields } from '../server/accountStore.js';
-import { loadUserSecret, saveUserSecret, secretsTableReady } from '../server/secretStore.js';
-import { AREAS as TEST_AREAS, PRIORITIES as TEST_PRIORITIES, STATUSES as TEST_STATUSES, deleteCase, listCases, runQuickCheck, saveCase, summarize } from '../server/testCases.js';
-import { signToken, verifyToken } from '../server/security.js';
-import { fetchFirestoreTelegramConfig } from '../server/telegramBotEngine.js';
+import { loadUserSecret, saveUserSecret } from '../server/secretStore.js';
+import { AREAS as TEST_AREAS, PRIORITIES as TEST_PRIORITIES, STATUSES as TEST_STATUSES, approveSuggestion, deleteCase, listCases, listSuggestions, saveCase, summarize } from '../server/testCases.js';
+import { runQuickCheck } from '../server/quickCheck.js';
 import { listTargets, saveTarget, deleteTarget, testTarget, runDryRun, runCopyStep, listSnapshots, restoreSnapshotStep, cleanupCopyData, deleteRun, listRuns, createSnapshot, deleteSnapshot } from '../server/dbCopy.js';
 
 /**
@@ -364,6 +363,7 @@ export default async function handler(req: any, res: any) {
     }
 
     if (action === 'test-case-save') {
+      if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Use POST' });
       const actor = String((req as any).__claims?.u || 'admin');
       const saved = await saveCase(req.body?.case || req.body || {}, actor);
       if (!saved.ok) return res.status(400).json({ success: false, error: saved.error });
@@ -371,29 +371,27 @@ export default async function handler(req: any, res: any) {
     }
 
     if (action === 'test-case-delete') {
+      if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Use POST' });
       const ok = await deleteCase(String(req.body?.id || req.query?.id || ''));
       if (!ok) return res.status(400).json({ success: false, error: 'Could not delete that case' });
       return res.status(200).json({ success: true });
     }
 
+    if (action === 'test-case-suggestions') {
+      return res.status(200).json({ success: true, suggestions: await listSuggestions(await listCases()) });
+    }
+
+    if (action === 'test-case-approve-suggestion') {
+      if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Use POST' });
+      if (req.body?.confirmed !== true) return res.status(400).json({ success: false, error: 'Approval is required' });
+      const item = await approveSuggestion(String(req.body?.actionKey || ''), req.body?.case, claims.u);
+      if (!item) return res.status(409).json({ success: false, error: 'Suggestion no longer pending or case fields incomplete' });
+      return res.status(200).json({ success: true, item });
+    }
+
     if (action === 'test-case-quick-check') {
-      const origin = `https://${String(req.headers?.host || 'e-gymworkout.vercel.app')}`;
-      const checks = await runQuickCheck({
-        secretsReady: () => secretsTableReady(),
-        logWrite: (entry) => writeActivityLog(entry),
-        logList: (limit) => listActivityLogs(limit) as any,
-        authIssue: () =>
-          signToken({ typ: 'session', sub: 'quick_check', u: 'quick_check', role: 'user', src: 'userAccount' } as any, 60),
-        authVerify: (token) => Boolean(verifyToken(token, 'session')),
-        telegramConfigured: async () => {
-          const cfg = await fetchFirestoreTelegramConfig().catch(() => null);
-          const inner: any = (cfg as any)?.telegramConfig || cfg;
-          return Boolean(inner && (inner.botToken || inner.token) && (inner.chatId || inner.adminChatId || inner.telegramChatId));
-        },
-        siteUrl: origin,
-      });
-      const passed = checks.filter((c) => c.ok).length;
-      return res.status(200).json({ success: passed === checks.length, checks, passed, total: checks.length });
+      if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Use POST' });
+      return res.status(200).json({ success: true, checks: await runQuickCheck() });
     }
 
     if (action === 'activity-log-list') {

@@ -1,16 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlaskConical, Plus, Pencil, Trash2, Play, Loader2, CheckCircle2, XCircle,
-  AlertTriangle, Clock, ChevronDown, ChevronUp, Search, ShieldCheck,
+  AlertTriangle, Clock, ChevronDown, ChevronUp, Search, Download,
 } from 'lucide-react';
 import { useLang } from '../lib/lang';
 import { formatDateTime } from '../lib/i18n';
 import {
   TestArea, TestCaseRow, TestPriority, TestStatus, TestSummary,
-  QuickCheckRow, deleteTestCase, fetchTestCases, runQuickCheck, saveTestCase,
+  CaseSuggestion, approveCaseSuggestion, deleteTestCase, fetchCaseSuggestions, fetchTestCases, saveTestCase,
 } from '../lib/testCasesClient';
+import { runAutomatedWebsiteTests } from '../utils/autoTester';
 
-const AREAS: TestArea[] = ['auth', 'member', 'progress', 'panel', 'security', 'data'];
+const AREAS: TestArea[] = ['auth', 'member', 'progress', 'panel', 'api', 'security', 'data'];
 const PRIORITIES: TestPriority[] = ['high', 'medium', 'low'];
 const STATUSES: TestStatus[] = ['untested', 'pass', 'fail', 'blocked'];
 
@@ -40,6 +41,10 @@ interface FormState {
   title: string;
   steps: string;
   expected: string;
+  titleAr: string;
+  stepsAr: string;
+  expectedAr: string;
+  suggestion?: string;
   priority: TestPriority;
   status: TestStatus;
   note: string;
@@ -51,6 +56,9 @@ const emptyForm = (): FormState => ({
   title: '',
   steps: '',
   expected: '',
+  titleAr: '',
+  stepsAr: '',
+  expectedAr: '',
   priority: 'medium',
   status: 'untested',
   note: '',
@@ -62,6 +70,9 @@ const fromRow = (row: TestCaseRow): FormState => ({
   title: row.title,
   steps: row.steps || '',
   expected: row.expected || '',
+  titleAr: row.titleAr || '',
+  stepsAr: row.stepsAr || '',
+  expectedAr: row.expectedAr || '',
   priority: row.priority,
   status: row.status,
   note: row.note || '',
@@ -80,7 +91,21 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
   const [form, setForm] = useState<FormState | null>(null);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [checks, setChecks] = useState<QuickCheckRow[] | null>(null);
+  const [report, setReport] = useState<Awaited<ReturnType<typeof runAutomatedWebsiteTests>> | null>(null);
+  const [suggestions, setSuggestions] = useState<CaseSuggestion[] | null>(null);
+  const [suggestionError, setSuggestionError] = useState(false);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const loadSuggestions = async () => {
+    setLoadingSuggestions(true);
+    setSuggestionError(false);
+    try { setSuggestions(await fetchCaseSuggestions()); }
+    catch { setSuggestionError(true); }
+    finally { setLoadingSuggestions(false); }
+  };
+  const openForm = (value: FormState) => {
+    setForm(value);
+    requestAnimationFrame(() => document.getElementById('qa-edit-case')?.scrollIntoView({ block: 'start' }));
+  };
   const [checking, setChecking] = useState(false);
 
   const load = useCallback(async () => {
@@ -107,7 +132,7 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
       if (areaFilter !== 'all' && row.area !== areaFilter) return false;
       if (statusFilter !== 'all' && row.status !== statusFilter) return false;
       if (!needle) return true;
-      return `${row.title} ${row.steps} ${row.expected} ${row.note}`.toLowerCase().includes(needle);
+      return `${row.title} ${row.titleAr || ""} ${row.steps} ${row.stepsAr || ""} ${row.expected} ${row.expectedAr || ""} ${row.note}`.toLowerCase().includes(needle);
     });
   }, [cases, areaFilter, statusFilter, query]);
 
@@ -122,13 +147,21 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
   const submit = async (event?: React.FormEvent) => {
     event?.preventDefault();
     if (!form) return;
-    if (form.title.trim().length < 3) {
+    if (Math.max(form.title.trim().length, form.titleAr.trim().length) < 3) {
       showToast('error', t('admin.tc.titleRequired'));
       return;
     }
     setSaving(true);
     try {
-      await saveTestCase(form);
+      if (form.suggestion) {
+        if (!(form.steps.trim() || form.stepsAr.trim()) || !(form.expected.trim() || form.expectedAr.trim())) {
+          showToast('error', t('admin.tc.suggestFields'));
+          return;
+        }
+        const approved = form.suggestion;
+        await approveCaseSuggestion(approved, form);
+        setSuggestions(prev => prev?.filter(s => s.action !== approved) ?? null);
+      } else await saveTestCase(form);
       showToast('success', form.id ? t('admin.tc.saved') : t('admin.tc.added'));
       setForm(null);
       await load();
@@ -142,8 +175,8 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
   const mark = async (row: TestCaseRow, status: TestStatus) => {
     setBusyId(row.id);
     try {
-      await saveTestCase({ ...fromRow(row), status });
-      setCases((prev) => prev.map((item) => (item.id === row.id ? { ...item, status } : item)));
+      const saved = await saveTestCase({ ...fromRow(row), status });
+      setCases((prev) => prev.map((item) => (item.id === row.id ? saved : item)));
       const next = cases.map((item) => (item.id === row.id ? { ...item, status } : item));
       setSummary({
         total: next.length,
@@ -160,7 +193,7 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
   };
 
   const remove = async (row: TestCaseRow) => {
-    if (!window.confirm(`${t('admin.tc.confirmDelete')}\n\n${row.title}`)) return;
+    if (!window.confirm(`${t('admin.tc.confirmDelete')}\n\n${lang === 'ar' ? row.titleAr || row.title : row.title || row.titleAr}`)) return;
     setBusyId(row.id);
     try {
       await deleteTestCase(row.id);
@@ -177,17 +210,24 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
 
   const quickCheck = async () => {
     setChecking(true);
-    try {
-      const result = await runQuickCheck();
-      setChecks(result.checks);
-      if (result.passed === result.total) showToast('success', `${t('admin.tc.checkDone')} ${result.passed}/${result.total}`);
-      else showToast('error', `${t('admin.tc.checkPartial')} ${result.passed}/${result.total}`);
-    } catch (err: any) {
-      showToast('error', err?.message || t('admin.tc.checkFailed'));
-      setChecks(null);
-    } finally {
-      setChecking(false);
-    }
+    setReport(null);
+    try { setReport(await runAutomatedWebsiteTests()); }
+    catch { showToast('error', t('admin.tc.checkFailed')); }
+    finally { setChecking(false); }
+  };
+  const checkLabel = (name: string) => t(`admin.tc.chk.${name}`);
+  const statusLabel = (status: string) => t(`admin.tc.result.${status}`);
+  const download = () => {
+    if (!report) return;
+    const lines = [t('admin.tc.checkResults'), report.timestamp.toISOString(),
+      `${statusLabel(report.overallStatus)} · ${report.durationMs} ms`,
+      ...report.results.map(check => `[${statusLabel(check.status)}] ${checkLabel(check.name)} (${check.ms} ms)\n${check.message}`)];
+    const url = URL.createObjectURL(new Blob([lines.join('\n\n')], { type: 'text/plain;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `GymWorkout_TestReport_${report.timestamp.toISOString().slice(0, 10)}.txt`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const field = 'w-full min-w-0 bg-neutral-950/70 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder:text-neutral-500 focus:outline-none focus:border-emerald-500/50';
@@ -218,7 +258,7 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
             <span>{checking ? t('admin.tc.checking') : t('admin.tc.quickCheck')}</span>
           </button>
           <button
-            onClick={() => setForm(emptyForm())}
+            onClick={() => openForm(emptyForm())}
             className="px-3 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs rounded-xl shadow-lg transition-all flex items-center gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -239,26 +279,42 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
         ))}
       </div>
 
-      {/* quick check results */}
-      {checks && (
-        <div className="mb-4 rounded-2xl border border-white/10 bg-neutral-950/50 p-3 relative z-10">
-          <div className="flex items-center gap-2 mb-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span className="text-xs font-semibold text-neutral-200">{t('admin.tc.checkResults')}</span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-            {checks.map((check) => (
-              <div key={check.name} className="flex items-start gap-2 min-w-0 text-[11px] font-mono">
-                {check.ok ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" /> : <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />}
-                <span className="min-w-0 break-words text-neutral-300">
-                  {t(`admin.tc.chk.${check.name}`)} · <span className="text-neutral-500">{check.ms}ms</span>
-                  {!check.ok && check.detail ? <span className="text-rose-300"> · {check.detail}</span> : null}
-                </span>
+      <div aria-live="polite" aria-busy={checking} className="relative z-10">
+        {checking && <p className="mb-4 rounded-xl bg-white/5 p-3 text-sm text-neutral-300">{t('admin.tc.checking')}</p>}
+        {report && (
+          <section className="mb-4 rounded-2xl border border-white/10 bg-neutral-950/50 p-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0 text-sm text-white">
+                <p className="font-semibold">{t('admin.tc.checkResults')}</p>
+                <p className="text-xs text-neutral-300">{statusLabel(report.overallStatus)} · <bdi>{report.durationMs} ms</bdi> · <bdi>{report.passedCount} {statusLabel('passed')}</bdi> / <bdi>{report.warningCount} {statusLabel('warning')}</bdi> / <bdi>{report.failedCount} {statusLabel('failed')}</bdi></p>
               </div>
-            ))}
-          </div>
+              <button onClick={download} className="flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-xs text-white"><Download className="size-4" />{t('admin.tc.download')}</button>
+            </div>
+            <ul className="grid grid-cols-1 lg:grid-cols-2 gap-2 max-h-[32rem] overflow-y-auto">
+              {report.results.map(check => (
+                <li key={check.name} className="min-w-0 rounded-lg bg-white/5 p-2 text-xs">
+                  <p className="break-words font-semibold text-white">{checkLabel(check.name)} <span className={check.status === 'passed' ? 'text-emerald-300' : check.status === 'warning' ? 'text-amber-300' : 'text-rose-300'}>· {statusLabel(check.status)}</span> · <bdi>{check.ms} ms</bdi></p>
+                  <p lang="en" dir="ltr" className="mt-1 break-words text-neutral-300">{check.message}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+
+      <section className="mb-4 rounded-2xl border border-white/10 bg-neutral-950/50 p-3 relative z-10">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-white">{t('admin.tc.suggestions')}</h3>
+          <button type="button" disabled={loadingSuggestions} onClick={() => void loadSuggestions()} className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white disabled:opacity-50">{t(loadingSuggestions ? 'admin.tc.loading' : 'admin.tc.loadSuggestions')}</button>
         </div>
-      )}
+        <p className="mt-1 text-xs text-neutral-400">{t('admin.tc.suggestionHelp')}</p>
+        {suggestionError && <p role="alert" className="mt-2 text-xs text-rose-300">{t('admin.tc.loadFailed')}</p>}
+        {suggestions?.length === 0 && <p className="mt-2 text-xs text-neutral-400">{t('admin.tc.noSuggestions')}</p>}
+        {suggestions?.map(suggestion => <div key={suggestion.action} className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2 text-xs text-neutral-200">
+          <p className="min-w-0 break-words"><bdi>{suggestion.action}</bdi> · <bdi>{formatDateTime(lang, suggestion.timestamp)}</bdi>{suggestion.actor && <> · <bdi>{suggestion.actor}</bdi></>}</p>
+          <button type="button" onClick={() => openForm({ ...emptyForm(), area: suggestion.area, title: suggestion.action.replaceAll('_', ' '), suggestion: suggestion.action })} className="rounded-lg border border-emerald-400/40 px-3 py-2 text-emerald-200">{t('admin.tc.reviewSuggestion')}</button>
+        </div>)}
+      </section>
 
       {/* filters */}
       <div className="flex flex-col sm:flex-row gap-2 mb-4 relative z-10">
@@ -287,7 +343,7 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
 
       {/* add / edit form */}
       {form && (
-        <form onSubmit={submit} className="mb-4 rounded-2xl border border-emerald-500/30 bg-neutral-950/60 p-3 sm:p-4 relative z-10 space-y-3">
+        <form id="qa-edit-case" onSubmit={submit} className="scroll-mt-28 mb-4 rounded-2xl border border-emerald-500/30 bg-neutral-950/60 p-3 sm:p-4 relative z-10 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-semibold text-white">{form.id ? t('admin.tc.editTitle') : t('admin.tc.addTitle')}</span>
             <button type="button" onClick={() => setForm(null)} className="text-xs text-neutral-400 hover:text-white">
@@ -297,7 +353,7 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div className="sm:col-span-3">
               <label className={label}>{t('admin.tc.fTitle')}</label>
-              <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={field} maxLength={160} />
+              <input dir="auto" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={field} maxLength={160} />
             </div>
             <div>
               <label className={label}>{t('admin.tc.fArea')}</label>
@@ -336,6 +392,12 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
               <textarea value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} rows={2} className={field} maxLength={1000} />
             </div>
           </div>
+          <details open={rtl || !!form.titleAr} className="space-y-2">
+            <summary className="cursor-pointer text-xs font-semibold text-neutral-200">{t('admin.tc.arCopy')}</summary>
+            <label className={label}>{t('admin.tc.fTitle')}<input dir="rtl" lang="ar" value={form.titleAr} onChange={e => setForm({ ...form, titleAr: e.target.value })} className={field} maxLength={160} /></label>
+            <label className={label}>{t('admin.tc.fSteps')}<textarea dir="rtl" lang="ar" value={form.stepsAr} onChange={e => setForm({ ...form, stepsAr: e.target.value })} className={field} maxLength={2000} /></label>
+            <label className={label}>{t('admin.tc.fExpected')}<textarea dir="rtl" lang="ar" value={form.expectedAr} onChange={e => setForm({ ...form, expectedAr: e.target.value })} className={field} maxLength={2000} /></label>
+          </details>
           <div className="flex items-center gap-2">
             <button
               type="submit"
@@ -343,7 +405,7 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
               className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl disabled:opacity-50 flex items-center gap-1.5"
             >
               {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-              <span>{saving ? t('admin.tc.saving') : t('admin.tc.save')}</span>
+              <span>{saving ? t('admin.tc.saving') : t(form.suggestion ? 'admin.tc.approveSuggestion' : 'admin.tc.save')}</span>
             </button>
           </div>
         </form>
@@ -366,16 +428,20 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
         {!loading && visible.map((row) => {
           const Icon = STATUS_ICON[row.status];
           const open = expanded === row.id;
+          const title = lang === 'ar' ? row.titleAr || row.title : row.title || row.titleAr;
+          const steps = lang === 'ar' ? row.stepsAr || row.steps : row.steps || row.stepsAr;
+          const expected = lang === 'ar' ? row.expectedAr || row.expected : row.expected || row.expectedAr;
           return (
             <div key={row.id} className="min-w-0 rounded-2xl border border-white/10 bg-neutral-950/40 px-3 py-2.5">
               <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 min-w-0">
                 <button
+                  aria-expanded={open}
                   onClick={() => setExpanded(open ? null : row.id)}
                   className="flex items-start gap-2 min-w-0 flex-1 text-start"
                 >
                   <Icon className={`w-4 h-4 shrink-0 mt-0.5 ${row.status === 'pass' ? 'text-emerald-400' : row.status === 'fail' ? 'text-rose-400' : row.status === 'blocked' ? 'text-amber-400' : 'text-neutral-500'}`} />
                   <span className="min-w-0">
-                    <span className="block text-sm text-white break-words">{row.title}</span>
+                    <span dir="auto" className="block text-sm text-white break-words">{title}</span>
                     <span className="mt-1 flex flex-wrap items-center gap-1.5">
                       <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono border bg-white/5 text-neutral-300 border-white/10">{t(`admin.tc.area.${row.area}`)}</span>
                       <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono border ${PRIORITY_STYLE[row.priority]}`}>{t(`admin.tc.pri.${row.priority}`)}</span>
@@ -398,13 +464,13 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
                       {t(`admin.tc.st.${status}`)}
                     </button>
                   ))}
-                  <button onClick={() => setForm(fromRow(row))} title={t('admin.tc.edit')} className="p-1.5 rounded-lg bg-neutral-800/60 border border-white/10 text-neutral-300 hover:text-white">
+                  <button onClick={() => openForm(fromRow(row))} title={t('admin.tc.edit')} className="p-1.5 rounded-lg bg-neutral-800/60 border border-white/10 text-neutral-300 hover:text-white">
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
                   <button onClick={() => remove(row)} disabled={busyId === row.id} title={t('admin.tc.delete')} className="p-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:text-rose-200 disabled:opacity-40">
                     {busyId === row.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                   </button>
-                  <button onClick={() => setExpanded(open ? null : row.id)} className="p-1.5 rounded-lg bg-neutral-800/60 border border-white/10 text-neutral-300 hover:text-white">
+                  <button aria-label={open ? t('admin.tc.collapse') : t('admin.tc.expand')} onClick={() => setExpanded(open ? null : row.id)} className="p-1.5 rounded-lg bg-neutral-800/60 border border-white/10 text-neutral-300 hover:text-white">
                     {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                   </button>
                 </div>
@@ -414,11 +480,11 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
                 <div className="mt-2.5 pt-2.5 border-t border-white/10 space-y-2 text-[11px] text-neutral-300 min-w-0">
                   <div className="min-w-0">
                     <span className="block font-mono uppercase tracking-wider text-[10px] text-neutral-500">{t('admin.tc.fSteps')}</span>
-                    <p className="whitespace-pre-wrap break-words">{row.steps || '—'}</p>
+                    <p dir="auto" className="whitespace-pre-wrap break-words">{steps || '-'}</p>
                   </div>
                   <div className="min-w-0">
                     <span className="block font-mono uppercase tracking-wider text-[10px] text-neutral-500">{t('admin.tc.fExpected')}</span>
-                    <p className="whitespace-pre-wrap break-words">{row.expected || '—'}</p>
+                    <p dir="auto" className="whitespace-pre-wrap break-words">{expected || '-'}</p>
                   </div>
                   {row.note && (
                     <div className="min-w-0">

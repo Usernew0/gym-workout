@@ -29,7 +29,7 @@ Firestore collections and their Supabase mirrors (`supabase_schema.sql`):
 | `admin_settings` / `adminSettings` | Panel password, security config (max attempts, lockout seconds, login lockout seconds), SEO settings, copy-target records, snapshot and run records |
 | `workout_plans` / `workoutPlans` | One plan per member: exercises with sets, reps, RPE/RIR, weight unit, week notes, logs, owner username |
 | `activity_logs` / `activityLogs` | Audit trail of logins, admin changes, security events |
-| `test_cases` / `testCases` | The admin panel's test-case checklist: area, title, steps, expected result, priority, status, note, who marked it and when. Firestore only; seeded once from flows walked in the app, and a Supabase copy target skips it with a note |
+| `test_cases` / `testCases` | The admin panel's test-case checklist: area, title, steps, expected result, priority, status, note, who marked it and when. Firestore primary; Firebase copy targets use the same collection. Before copying to Supabase, apply `supabase_test_cases_migration.sql` on the destination |
 | `user_secrets` (Supabase only) | Password hashes and 2FA material, read and written through the service role. Copied to a Supabase target's table or, for a Firebase target, to a top-level `user_secrets` collection written with the admin SDK; a secret value never reaches a page |
 | `publicSettings/app` | The member-safe slice of settings (favicon, image, dim percent, auto-logout, Telegram flags, the gym's default member theme `defaultTheme`) |
 
@@ -48,7 +48,8 @@ same ruleset kept as the phase-2 record.
 - `/api/seo` SEO settings plus the HTML shell, and the admin/member actions behind
   `?action=`: `activity-log-create` (a member may only append entries under their own
   username), `activity-log-list` (admin), `test-case-list`, `test-case-save`,
-  `test-case-delete` and `test-case-quick-check` (all admin only), plus the existing
+  `test-case-delete`, `test-case-quick-check`, `test-case-suggestions` and
+  `test-case-approve-suggestion` (all admin only), plus the existing
   account and settings actions
 - `/api/health`
 
@@ -66,17 +67,27 @@ through the account document and the background image through `/api/admin/accoun
   Telegram hub, database diagnostics, Supabase/SQL schema script, database copy panel
   (targets, dry run, copy, snapshots, runs, and a `?` hint on each card that explains the
   controls in Arabic and English), test cases, SEO settings, security logs.
-- **Test cases**: `src/components/AdminTestCases.tsx` (server side in
-  `server/testCases.ts`) keeps the panel's manual checklist. Each case has an area
-  (login and auth, member app, progress and sessions, admin panel, security, data and
-  copy), a title, steps, an expected result, a priority, a status (untested, pass, fail,
-  blocked) and a note, plus who marked it and when. The panel shows counters and filters
-  by area and status, and a case can be added, edited and deleted. `verified in the app`
-  marks the seeds whose flow was opened and seen working in a real browser; the rest
-  start untested. Nothing is kept in localStorage. `Quick check` runs six mechanical
-  server checks with their timings: a write and read on a disposable `qaScratch` record,
-  the secrets table, an activity-log write and read, a session issue and verify, the
-  Telegram config, and the live bundle.
+- **Test cases**: one admin-only panel section for the bilingual manual checklist,
+  suggested cases and automated report. `server/testCaseSeeds.json` contains the
+  starter cases; all begin untested. The separate browser-checked tag denotes
+  specific flows observed in the earlier audit, not a current pass. Seed setup
+  runs once and does not recreate cases an admin deletes. The browser does not
+  persist case data locally. Exercise destructive scenarios only in staging
+  with disposable data. See [QA coverage and release notes](docs/qa-coverage.md)
+  for the covered and uncovered flows.
+- **Suggested cases**: exact matching of supported action keys against case
+  coverage, one suggestion per unmatched key in the latest 200 activity entries.
+  The admin sees the action, most recent time and audit actor label, never the
+  free-text activity details. The queue cannot discover actions the app does
+  not log. Review only opens a draft; the admin must supply steps and an expected
+  result, then explicitly approve it before the server inserts a case.
+- **Quick check**: a single timed report with Pass, Warning and Fail, plus text
+  download. The browser checks the current viewport and fixed header, data shape,
+  a file read and TOTP fixture. It does not send notifications or claim delivery.
+  The server checks a disposable Firestore record, required Supabase tables,
+  a disposable activity entry, synthetic session signing, Telegram configuration,
+  and the production entry asset. It does not check real member login, exercise
+  an attack, or send a Telegram message.
 - **Language**: Arabic and English throughout, `src/lib/i18n.ts`, Arabic is RTL.
 - **Phone keyboard**: `src/hooks/useMobileKeyboard.ts` publishes the keyboard height as
   `--kb-inset` and scrolls the focused field above it, clear of the sticky header and the

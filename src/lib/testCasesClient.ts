@@ -6,7 +6,7 @@ import { authFetch } from './authClient';
  * by someone who only has the page.
  */
 
-export type TestArea = 'auth' | 'member' | 'progress' | 'panel' | 'security' | 'data';
+export type TestArea = 'auth' | 'member' | 'progress' | 'panel' | 'api' | 'security' | 'data';
 export type TestPriority = 'high' | 'medium' | 'low';
 export type TestStatus = 'untested' | 'pass' | 'fail' | 'blocked';
 
@@ -16,6 +16,9 @@ export interface TestCaseRow {
   title: string;
   steps: string;
   expected: string;
+  titleAr?: string;
+  stepsAr?: string;
+  expectedAr?: string;
   priority: TestPriority;
   status: TestStatus;
   note: string;
@@ -33,13 +36,6 @@ export interface TestSummary {
   untested: number;
 }
 
-export interface QuickCheckRow {
-  name: string;
-  ok: boolean;
-  ms: number;
-  detail: string;
-}
-
 async function readJson(res: Response): Promise<any> {
   const data = await res.json().catch(() => null);
   if (!res.ok || !data?.success) throw new Error(data?.error || `Request failed (${res.status})`);
@@ -47,10 +43,13 @@ async function readJson(res: Response): Promise<any> {
 }
 
 export async function fetchTestCases(): Promise<{ cases: TestCaseRow[]; summary: TestSummary }> {
-  const data = await readJson(await authFetch('/api/seo?action=test-case-list'));
+  const data = await readJson(await authFetch('/api/seo?action=test-case-list', { cache: 'no-store' }));
+  if (!Array.isArray(data.cases) || !data.summary || !['total', 'pass', 'fail', 'blocked', 'untested'].every(key => Number.isInteger(data.summary[key]))) {
+    throw new Error('The server did not return a valid case list and counters');
+  }
   return {
-    cases: Array.isArray(data.cases) ? data.cases : [],
-    summary: data.summary || { total: 0, pass: 0, fail: 0, blocked: 0, untested: 0 },
+    cases: data.cases,
+    summary: data.summary,
   };
 }
 
@@ -73,11 +72,18 @@ export async function deleteTestCase(id: string): Promise<void> {
   await readJson(res);
 }
 
-export async function runQuickCheck(): Promise<{ checks: QuickCheckRow[]; passed: number; total: number }> {
-  const data = await readJson(await authFetch('/api/seo?action=test-case-quick-check', { method: 'POST' }));
-  return {
-    checks: Array.isArray(data.checks) ? data.checks : [],
-    passed: Number(data.passed || 0),
-    total: Number(data.total || 0),
-  };
+
+export interface CaseSuggestion { action: string; timestamp: string; actor: string; area: TestArea }
+
+export async function fetchCaseSuggestions(): Promise<CaseSuggestion[]> {
+  const data = await readJson(await authFetch('/api/seo?action=test-case-suggestions', { cache: 'no-store' }));
+  if (!Array.isArray(data.suggestions)) throw new Error('No suggestion list returned');
+  return data.suggestions;
+}
+
+export async function approveCaseSuggestion(actionKey: string, input: Partial<TestCaseRow>) {
+  return readJson(await authFetch('/api/seo?action=test-case-approve-suggestion', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ actionKey, confirmed: true, case: input }),
+  }));
 }
