@@ -92,6 +92,12 @@ service cloud.firestore {
         && (resource.data.ownerUsername.lower() == myUsername().lower() || isAdmin());
     }
 
+    // Password hashes and 2FA material copied into a Firebase copy target. The server
+    // (admin SDK) is the only reader and writer; no client may see this collection.
+    match /user_secrets/{docId} {
+      allow read, write: if false;
+    }
+
     // Audit trail: readable by admins, written by the server only (api/seo
     // activity-log-create, which holds the service account). A signed-in member used to
     // be able to append entries, which let them forge the log.

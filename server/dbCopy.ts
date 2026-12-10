@@ -291,8 +291,9 @@ const TABLE_MAP: Record<CopyTable, { firestore: string; supabase: string }> = {
   admin_settings: { firestore: 'adminSettings', supabase: 'admin_settings' },
   workout_plans: { firestore: 'workoutPlans', supabase: 'workout_plans' },
   activity_logs: { firestore: 'activityLogs', supabase: 'activity_logs' },
-  // No Firestore collection: the secrets table has no mirror, by design.
-  user_secrets: { firestore: '', supabase: 'user_secrets' },
+  // No mirror in THIS project's Firestore; a Firebase copy target gets a `user_secrets`
+  // collection, written with the admin SDK and closed to clients by the rules.
+  user_secrets: { firestore: 'user_secrets', supabase: 'user_secrets' },
 };
 
 export type CopyDirection = 'to_target' | 'from_target';
@@ -412,31 +413,28 @@ export async function runDryRun(body: any): Promise<Result> {
       const map = TABLE_MAP[table];
 
       if (isSupabaseOnly(table)) {
-        // No Firestore side: the inventory comes from Supabase through the service role.
+        // The secrets table has no mirror in this project's Firestore: it is read from this
+        // project's Supabase with the service role, and written either into the target's
+        // Supabase table or into a `user_secrets` collection in the target's Firestore.
         const pk = TABLE_PK[table] || 'id';
-        let ids: string[] = [];
-        let note: string | undefined;
+        const own = await readOwnSupabaseIds(map.supabase, pk);
+        let note: string | undefined = own.error ? `Supabase read failed: ${own.error}` : undefined;
         let targetIds: string[] | null = null;
         let targetReadFailed = false;
-        if (direction === 'to_target') {
-          const own = await readOwnSupabaseIds(map.supabase, pk);
-          ids = own.ids;
-          if (own.error) note = `Supabase read failed: ${own.error}`;
-        }
+
         if (target && targetKind === 'firebase') {
-          note = 'Supabase-only table: a Firebase target has no secrets table, so these rows are skipped';
-          targetIds = null;
+          const t = await readFirestoreIds(firebaseApp!.db, map.firestore);
+          targetIds = t.ids;
+          if (t.error) { targetReadFailed = true; note = t.error; }
+          note = note || 'Copied into a user_secrets collection in the target Firestore: that project must deny client reads and writes on it';
         } else if (target && targetKind === 'supabase') {
           const t = await readSupabaseIds(target.credentials as SupabaseCredentials, map.supabase, pk);
           targetIds = t.ids;
           if (t.error) { targetReadFailed = true; note = t.error; }
-          if (direction === 'from_target') {
-            const own = await readOwnSupabaseIds(map.supabase, pk);
-            if (own.error) note = `Supabase read failed: ${own.error}`;
-          }
         }
-        const sourceIds = direction === 'to_target' ? ids : targetIds || [];
-        const targetSet = new Set(direction === 'to_target' ? targetIds || [] : ids);
+
+        const sourceIds = direction === 'to_target' ? own.ids : targetIds || [];
+        const targetSet = new Set(direction === 'to_target' ? targetIds || [] : own.ids);
         const existing = sourceIds.filter((k) => targetSet.has(k));
         plans.push({
           table,
@@ -449,7 +447,7 @@ export async function runDryRun(body: any): Promise<Result> {
           targetReadFailed,
           sourceIds,
           sampleIds: sourceIds.slice(0, 5),
-          note: note || 'Supabase-only table (password hashes and 2FA material), copied with the service role',
+          note: note || 'Password hashes and 2FA material: copied server to server, never returned to a page',
         });
         continue;
       }
@@ -636,7 +634,7 @@ export async function runCopyStep(body: any): Promise<Result> {
       status: 400,
       json: {
         success: false,
-        error: 'Copying from the target into this database needs explicit confirmation for this run: send confirm="copy-into-current". A snapshot of the app tables is written first; user_secrets is written directly and never snapshotted.',
+        error: 'Copying from the target into this database needs explicit confirmation for this run: send confirm="copy-into-current". The copy is complete, secrets included: user_secrets is written directly (into this project\'s Supabase) and never snapshotted. A Firebase-only target still needs its own Supabase project for sign-in to work, because the server verifies passwords against user_secrets.',
       },
     };
   }
@@ -708,7 +706,18 @@ export async function runCopyStep(body: any): Promise<Result> {
       const pk = TABLE_PK[table] || 'id';
       try {
         if (direction === 'to_target') {
-          if (targetKind !== 'supabase') return 'skipped'; // a Firebase target has nowhere to put them
+          if (targetKind !== 'supabase') {
+            // Firebase target: the row becomes a document in the target's user_secrets
+            // collection, written with the admin SDK. Clients are denied by the rules.
+            const project = await getRunProject();
+            const ref = project.db.collection(map.firestore).doc(docId);
+            if (mode === 'skip') {
+              const existing = await ref.get();
+              if (existing.exists) return 'skipped';
+            }
+            await ref.set(payload, { merge: false });
+            return 'written';
+          }
           const c = creds as SupabaseCredentials;
           const res = await fetch(`${c.projectUrl}/rest/v1/${map.supabase}?on_conflict=${pk}`, {
             method: 'POST',
@@ -786,7 +795,6 @@ export async function runCopyStep(body: any): Promise<Result> {
     if (isSupabaseOnly(table)) {
       const pk = TABLE_PK[table] || 'id';
       if (direction === 'to_target') {
-        if (targetKind === 'firebase') return []; // nothing to write it into
         const { client, configured } = getServerSupabaseClient();
         if (!configured || !client) throw new Error('This project has no Supabase credentials');
         let query = client.from(map.supabase).select('*').order(pk, { ascending: true }).limit(take);
@@ -797,7 +805,14 @@ export async function runCopyStep(body: any): Promise<Result> {
           .map((r: any) => ({ id: String(r?.[pk] ?? ''), payload: r }))
           .filter((r: { id: string }) => Boolean(r.id));
       }
-      if (targetKind !== 'supabase') return [];
+      if (targetKind !== 'supabase') {
+        // from_target with a Firebase target: its user_secrets collection is the source.
+        const project = await getRunProject();
+        const base = project.db.collection(map.firestore).orderBy(project.FieldPath.documentId());
+        const query = cursor ? base.startAfter(cursor).limit(take) : base.limit(take);
+        const snap = await query.get();
+        return snap.docs.map((d: any) => ({ id: d.id, payload: d.data() || {} }));
+      }
       const c = creds as SupabaseCredentials;
       const suffix = cursor ? `&${pk}=gt.${encodeURIComponent(cursor)}` : '';
       const res = await fetch(`${c.projectUrl}/rest/v1/${map.supabase}?select=*&order=${pk}.asc&limit=${take}${suffix}`, {
