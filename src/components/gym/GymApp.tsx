@@ -1618,11 +1618,15 @@ export const GymApp: React.FC<GymAppProps> = ({
     return Array.from(seen);
   }, [activePlan]);
 
-  /* Opening a plan lands on the week the member last trained in. Week 1 is the
-     fallback for a plan nobody has logged anything in yet. */
+  /* Opening a plan lands on the week the member last trained in, on the day the
+     plan's own order puts next. Week 1 and All Days are the fallback for a plan
+     nobody has logged anything in yet. */
   useEffect(() => {
     if (!activePlan) return;
-    setSelectedWeek(lastUsedWeekOf(activePlan) || 1);
+    const week = lastUsedWeekOf(activePlan) || 1;
+    const next = nextDayOf(activePlan, week);
+    setSelectedWeek(next?.week || week);
+    setSelectedDayFilter(next?.day || 'ALL');
   }, [activePlan?.id]);
 
   const stats = useMemo(() => {
@@ -4572,8 +4576,11 @@ export const GymApp: React.FC<GymAppProps> = ({
 
   const openPlan = (id: string) => {
     setSelectedPlanId(id);
-    setSelectedWeek(lastUsedWeekOf(myPlans.find((p) => p.id === id)) || 1);
-    setSelectedDayFilter('ALL');
+    const targetPlan = myPlans.find((p) => p.id === id);
+    const week = lastUsedWeekOf(targetPlan) || 1;
+    const next = nextDayOf(targetPlan, week);
+    setSelectedWeek(next?.week || week);
+    setSelectedDayFilter(next?.day || 'ALL');
     setEditingExerciseId(null);
     setEditDraft(null);
     setInlineVideoExId(null);
@@ -7074,13 +7081,14 @@ export const GymApp: React.FC<GymAppProps> = ({
       const day = ex.day?.trim();
       if (day && !planDays.includes(day)) planDays.push(day);
     });
-    /* The hero points at the day the member is about to train: the day he picked,
-       or the day the plan's own order puts next after the last day he finished.
-       The week is the last week he actually used, not week 1. */
+    /* The hero shows the day the app is on. All Days stays a real choice the member
+       can make in the picker; when he has not made one, the plan's next day is the
+       selection (see the effect that opens a plan), so the chip row, the hero and
+       Start today's workout all read the same day. */
     const lastUsed = lastUsedWeekOf(activePlan);
-    const nextDay = nextDayOf(activePlan, lastUsed || selectedWeek);
-    const heroDay = selectedDayFilter !== 'ALL' ? selectedDayFilter : (nextDay?.day || '');
-    const heroWeek = selectedDayFilter !== 'ALL' ? selectedWeek : (nextDay?.week || selectedWeek);
+    const nextDay = nextDayOf(activePlan, selectedWeek);
+    const heroDay = selectedDayFilter === 'ALL' ? '' : selectedDayFilter;
+    const heroWeek = selectedWeek;
     const dayScoped = heroDay
       ? planExercises.filter((ex) => ex.day?.trim() === heroDay)
       : planExercises;
@@ -7159,15 +7167,21 @@ export const GymApp: React.FC<GymAppProps> = ({
             className="rd-btn"
             disabled={!activePlan}
             onClick={() => {
-              if (heroDay && heroDay !== selectedDayFilter) setSelectedDayFilter(heroDay);
-              if (heroWeek !== selectedWeek) setSelectedWeek(heroWeek);
-              if (!openSession) void startSession(heroWeek, heroDay);
+              /* Start always lands on a real day: the one the hero shows, or the day
+                 the plan puts next when the member is browsing All Days. */
+              const targetDay = heroDay || nextDay?.day || '';
+              const targetWeek = !heroDay && nextDay?.week ? nextDay.week : selectedWeek;
+              if (targetDay && targetDay !== selectedDayFilter) setSelectedDayFilter(targetDay);
+              if (targetWeek !== selectedWeek) setSelectedWeek(targetWeek);
+              if (!openSession) void startSession(targetWeek, targetDay);
               setActiveTab('workouts');
             }}
           >
             <Play className="w-4 h-4" />
             {t('dash.startToday')}
           </button>
+          {/* The row stays open after a choice, so the active day is always visible
+              once the member has used it; Change day only hides it again. */}
           <button
             type="button"
             className="rd-btn rd-btn-o"
@@ -7189,10 +7203,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             <button
               type="button"
               className={`rd-chip${selectedDayFilter === 'ALL' ? ' is-on' : ''}`}
-              onClick={() => {
-                setSelectedDayFilter('ALL');
-                setDashboardDayPicker(false);
-              }}
+              onClick={() => setSelectedDayFilter('ALL')}
             >
               {t('sheet.allDays')}
             </button>
@@ -7201,10 +7212,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 key={day}
                 type="button"
                 className={`rd-chip${selectedDayFilter === day ? ' is-on' : ''}`}
-                onClick={() => {
-                  setSelectedDayFilter(day);
-                  setDashboardDayPicker(false);
-                }}
+                onClick={() => setSelectedDayFilter(day)}
               >
                 {day}
               </button>
