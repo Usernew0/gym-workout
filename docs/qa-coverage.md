@@ -2,14 +2,52 @@
 
 The starter checklist is in `server/testCaseSeeds.json`. Manual status starts at Untested, even for a flow seen during a previous browser audit. Use staging and disposable accounts, plans, copy destinations, notification recipients and settings. A code review, a browser preview with fixtures and a live behavioral check are three different kinds of evidence.
 
-| Area | Covered by the starter checklist | Uncovered or not independently exercised |
+## Coverage matrix
+
+IDs are the keys created on the initial seed. Run the cases in the named environment. A case documented below has **not** been executed by this inventory pass. All seeded case statuses are Untested. The separate historical browser tag remains only on earlier observed flows. Local harnesses use synthetics, never production access-negative requests or real member data.
+
+| Area | Existing seed IDs | Residual coverage or release dependency |
 | --- | --- | --- |
-| Login and auth | Member and admin sign-in, ordinary wrong password and cooldown, 2FA sign-in and enrollment, refresh, password change, sign-out, logout-all, reset requests, and keyboard/language layout | Recovery-code consumption, delivery of reset alerts, delegated admin-managed enrollment, and every expiry and recovery state |
-| Member screens | Dashboard with and without a plan; workouts, sets and the rest timer; body-weight history; Upload; Progress; profile, default theme, visibility and account changes | Per-screen loading, offline, error, keyboard, RTL/LTR and width combinations; export and reminder delivery |
-| Admin panel | Section navigation, accounts, plans, activity, security and favicon, Telegram, admin credentials, diagnostics, SEO, copy, and the merged QA section | Every empty/error/saved state, every sync control and the role-specific state of each admin control |
-| Backend and API | Main auth lifecycle, member/admin account listing, settings and activity, SEO, copy target/run/restore behavior, rest timer, Supabase status, Telegram webhook administration, and QA access | Complete endpoint/action-by-role matrix; current starter cases group related actions. Additional coverage is needed for password-check, individual Telegram send/test/senders/updates and command paths, scheduler ticks, individual Supabase operations, and unsuccessful copy/resume and cleanup branches |
-| Database and security | Review Firestore rules, Supabase role migrations, read-only metadata checks, the copy/snapshot workflow, and scratch cleanup | The checked-in rules are not proof of the deployed rules. Verify the release's grants independently. Storage policies, lock and rate-limit records, webhooks, internal snapshots, and other support collections do not yet have individual role cases |
-| Suggestions | Review then cancel, explicit approval, one pending candidate per recognized key | Does not see unlogged actions, action keys outside the allowlist, or activity older than the latest 200 records. Session edits/deletes are not emitted to this audit trail. A log entry is not proof an operation succeeded |
+| auth | `tc_001`, `tc_002`, `tc_003`, `tc_004`, `tc_005`, `tc_006`, `tc_007`, `tc_008`, `tc_009`, `tc_010`, `tc_011`, `tc_012`, `tc_013`, `tc_091` | Disposable bot/chat required for alert delivery. Expiry and admin-managed enrollment do not each have a distinct end-to-end fixture. |
+| member | `tc_014`, `tc_015`, `tc_016`, `tc_017`, `tc_018`, `tc_019`, `tc_020`, `tc_021`, `tc_022`, `tc_023`, `tc_024`, `tc_025`, `tc_026`, `tc_027`, `tc_028`, `tc_029`, `tc_030` | The navigation grid covers all six screens. Individual slow/error transitions on every screen and native keyboard behavior on physical devices remain open. |
+| progress | `tc_031`, `tc_032`, `tc_033`, `tc_034`, `tc_035`, `tc_036`, `tc_037`, `tc_038` | The active/historic session case is documented, not executed; date/locale and empty-trend permutations are not enumerated separately. |
+| panel | `tc_039`, `tc_040`, `tc_041`, `tc_042`, `tc_043`, `tc_044`, `tc_045`, `tc_046`, `tc_047`, `tc_048`, `tc_049`, `tc_050`, `tc_051`, `tc_052`, `tc_053`, `tc_054`, `tc_055`, `tc_056`, `tc_057`, `tc_058`, `tc_059`, `tc_060`, `tc_092` | All sections have functional cases or grouped state checks; some specific saved/error states inside credentials, Telegram and SEO still need individual fixtures. |
+| api | `tc_061`, `tc_062`, `tc_063`, `tc_064`, `tc_065`, `tc_066`, `tc_067`, `tc_068`, `tc_069`, `tc_070`, `tc_071`, `tc_072`, `tc_073`, `tc_074`, `tc_075`, `tc_076`, `tc_077`, `tc_078`, `tc_079`, `tc_080`, `tc_081` | The role contract is grouped for many routes, not a full automated endpoint × role matrix. Individual Telegram failure paths and status/envelope validation across all proxy actions remain open. |
+| security | `tc_082`, `tc_093`, `tc_094` | Staging policy metadata is still required for live grants. Storage policies remain a separate review: no current frontend caller of the storage helper was found. |
+| data | `tc_083`, `tc_084`, `tc_085`, `tc_086`, `tc_087`, `tc_088`, `tc_089`, `tc_090` | Copy branches need disposable Firebase and Supabase targets. Snapshot expiry cleanup and partial restore recovery still need seeded fixture integration tests. |
+
+### Added executable cases
+
+| Flow group | Case ID | Scenario | Environment | Execution |
+| --- | --- | --- | --- | --- |
+| Auth | `tc_095` | Use a recovery code during 2FA sign-in | Staging | Untested |
+| Auth | `tc_096` | Current-password check returns a verdict | Local + staging | Untested |
+| Auth | `tc_097` | Reset request alerts the staging admin | Staging with test bot | Untested |
+| Member screens | `tc_098` | Member navigation stays usable at phone and desktop widths | Local fixture or staging | Untested |
+| Member screens | `tc_099` | Member empty screens show an intentional state | Local fixture or staging | Untested |
+| Member screens | `tc_100` | Loading and failed upload are distinct | Local fixture | Untested |
+| Member screens | `tc_101` | Workout export matches the preview | Local fixture or staging | Untested |
+| Member screens | `tc_102` | Profile save and weight errors do not look successful | Local fixture | Untested |
+| Member screens | `tc_103` | Active and historic sessions keep distinct labels | Local fixture or staging | Untested |
+| Admin panel | `tc_104` | Admin dashboard empty sections and saved records | Local fixture | Untested |
+| Admin panel | `tc_105` | Diagnostics and QA handle delayed and failed responses | Local fixture | Untested |
+| Admin panel | `tc_106` | Single-table and bulk sync report their outcomes | Staging only | Untested |
+| Telegram & scheduler | `tc_107` | Telegram text and document reach the disposable chat | Staging with test bot | Untested |
+| Telegram & scheduler | `tc_108` | Captured senders and updates agree with the staging webhook | Staging with test bot | Untested |
+| Telegram & scheduler | `tc_109` | Telegram command sync updates only the staging bot | Staging with test bot | Untested |
+| Telegram & scheduler | `tc_110` | Scheduler processes due, future, cancelled and stale timers | Staging with test bot | Untested |
+| Supabase proxy | `tc_111` | Proxy reads saved fixtures with the expected role scope | Local contract + staging | Untested |
+| Supabase proxy | `tc_112` | Insert and upsert preserve the expected fixture count | Staging only | Untested |
+| Supabase proxy | `tc_113` | Delete removes only the intended staging fixture | Local contract + staging | Untested |
+| Data copy | `tc_114` | Copy skip and overwrite modes diverge on an existing fixture | Staging only | Untested |
+| Data copy | `tc_115` | Interrupted copy resumes from its recorded progress | Staging only | Untested |
+| Data copy | `tc_116` | A failed copy target is visible before a retry | Staging only | Untested |
+| Database rules | `tc_117` | Review private operational data access | Repository + staging metadata | Untested |
+| Database rules | `tc_118` | Member background upload and removal persist | Staging only | Untested |
+
+The suggestions queue does not observe unlogged actions, event keys outside its allowlist, or entries beyond the latest 200. Session edits and deletes currently do not emit those audit entries.
+
+The mobile Sections drawer and case controls were exercised at 348px and 390px in Chrome in both languages against synthetic UI data. No action in the expanded row was covered. This verifies the panel layout, not server or database behavior.
 
 ## What changed in the automated report
 

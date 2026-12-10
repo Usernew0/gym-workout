@@ -67,6 +67,9 @@ through the account document and the background image through `/api/admin/accoun
   Telegram hub, database diagnostics, Supabase/SQL schema script, database copy panel
   (targets, dry run, copy, snapshots, runs, and a `?` hint on each card that explains the
   controls in Arabic and English), test cases, SEO settings, security logs.
+- **Phone admin navigation**: the Sections button lives in the header next to the
+  other controls, not over the scrolling page. It opens the section drawer and
+  leaves the case actions and expanded text clear at 348px and 390px.
 - **Test cases**: one admin-only panel section for the bilingual manual checklist,
   suggested cases and automated report. `server/testCaseSeeds.json` contains the
   starter cases; all begin untested. The separate browser-checked tag denotes

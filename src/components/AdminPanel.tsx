@@ -2487,6 +2487,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </button>
             </div>
 
+            {/* Sections stays in the header so it never covers content while scrolling. */}
+            <button
+              type="button"
+              onClick={() => setIsMobileNavOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={isMobileNavOpen}
+              aria-controls="admin_sections_drawer"
+              className="md:hidden inline-flex items-center gap-1 rounded-xl border border-indigo-400/35 bg-indigo-500/15 px-2 py-2 text-[11px] font-semibold text-indigo-200"
+            >
+              <Compass className="size-4 shrink-0" />
+              <span>{t('adm.sections')}</span>
+            </button>
+
             {/* PHONE WIDTH: one control opens every header action, so nothing can sit off-screen */}
             <button
               type="button"
@@ -5747,24 +5760,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
       </main>
 
-      {/* MOBILE FLOATING ACTION BUTTON (Section Index for Mobile Views) */}
-      <div className="lg:hidden fixed bottom-6 right-6 z-50">
-        <motion.button
-          whileTap={{ scale: 0.95 }}
-          onClick={() => setIsMobileNavOpen(true)}
-          className="flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-4 py-3 rounded-full shadow-2xl border border-white/20 backdrop-blur-xl cursor-pointer text-xs font-bold"
-        >
-          <Compass className="w-4 h-4 text-white" />
-          <span>{t('adm.sections')}</span>
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        </motion.button>
-      </div>
-
-      {/* MOBILE FLOATING SECTION INDEX DRAWER MODAL */}
+      {/* Phone Sections drawer, opened from the fixed header. */}
       <AnimatePresence>
         {isMobileNavOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md">
+          <div className="fixed inset-0 z-[60] md:hidden flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md">
             <motion.div
+              id="admin_sections_drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="admin_sections_title"
               initial={{ opacity: 0, y: 100 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 100 }}
@@ -5776,7 +5780,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <Compass className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-serif font-bold text-white">{t('admin.h.indexNav')}</h3>
+                    <h3 id="admin_sections_title" className="text-sm font-serif font-bold text-white">{t('admin.h.indexNav')}</h3>
                     <p className="text-[10px] text-neutral-400 font-mono">{t('admin.sub.indexNav')}</p>
                   </div>
                 </div>
