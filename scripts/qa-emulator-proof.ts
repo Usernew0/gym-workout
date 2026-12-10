@@ -5,7 +5,7 @@ import { generateKeyPairSync, randomBytes } from 'node:crypto';
 const suffix=randomBytes(4).toString('hex');
 const source=`demo-qa-a-${suffix}`, target=`demo-qa-b-${suffix}`;
 assert.equal(process.env.FIRESTORE_EMULATOR_HOST,'127.0.0.1:8090');
-for(const k of Object.keys(process.env)) if(/SUPABASE|FIREBASE|TELEGRAM|DB_COPY|GOOGLE_APPLICATION_CREDENTIALS/.test(k)) delete process.env[k];
+for(const k of Object.keys(process.env)) if(/SUPABASE|FIREBASE|TELEGRAM|DB_COPY|VERCEL_|GOOGLE_APPLICATION_CREDENTIALS/.test(k)) delete process.env[k];
 const key=generateKeyPairSync('rsa',{modulusLength:2048,privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}}).privateKey;
 process.env.FIREBASE_PROJECT_ID=source;
 process.env.FIREBASE_SERVICE_ACCOUNT_JSON=JSON.stringify({project_id:source,client_email:'fixture@example.invalid',private_key:key});
@@ -70,7 +70,7 @@ console.log('QA suggestion consent, validation, persistence and metadata minimiz
 const checks=await admin('test-case-quick-check',{});
 assert.equal(checks.status,200);
 const outcomes=Object.fromEntries(checks.payload.checks.map((x:any)=>[x.name,x.status]));
-assert.deepEqual(outcomes,{database_write_read:'passed',supabase_schema:'warning',activity_log:'passed',auth_session:'passed',telegram_config:'warning',live_bundle:'failed'});
+assert.deepEqual(outcomes,{database_write_read:'passed',supabase_schema:'warning',activity_log:'passed',auth_session:'passed',telegram_config:'warning',live_bundle:'warning'});
 assert.equal((await db.collection('qaScratch').get()).size,0);
 assert.equal((await db.collection('activityLogs').where('action','==','quick_check').get()).size,0);
 console.log('Quick check: scratch, activity and token fixture pass; service-dependent checks explicitly unavailable');

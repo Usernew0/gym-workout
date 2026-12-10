@@ -6,7 +6,7 @@ import {
 import { useLang } from '../lib/lang';
 import { formatDateTime } from '../lib/i18n';
 import {
-  TestArea, TestCaseRow, TestPriority, TestStatus, TestSummary,
+  TestArea, TestCaseRow, TestPriority, TestStatus,
   CaseSuggestion, approveCaseSuggestion, deleteTestCase, fetchCaseSuggestions, fetchTestCases, saveTestCase,
 } from '../lib/testCasesClient';
 import { runAutomatedWebsiteTests } from '../utils/autoTester';
@@ -81,7 +81,6 @@ const fromRow = (row: TestCaseRow): FormState => ({
 export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'success', text: string) => void }) {
   const { t, rtl, lang } = useLang();
   const [cases, setCases] = useState<TestCaseRow[]>([]);
-  const [summary, setSummary] = useState<TestSummary>({ total: 0, pass: 0, fail: 0, blocked: 0, untested: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [areaFilter, setAreaFilter] = useState<'all' | TestArea>('all');
@@ -91,6 +90,7 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
   const [form, setForm] = useState<FormState | null>(null);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [deletePending, setDeletePending] = useState<string | null>(null);
   const [report, setReport] = useState<Awaited<ReturnType<typeof runAutomatedWebsiteTests>> | null>(null);
   const [suggestions, setSuggestions] = useState<CaseSuggestion[] | null>(null);
   const [suggestionError, setSuggestionError] = useState(false);
@@ -114,7 +114,6 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
     try {
       const data = await fetchTestCases();
       setCases(data.cases);
-      setSummary(data.summary);
     } catch (err: any) {
       setError(err?.message || t('admin.tc.loadFailed'));
     } finally {
@@ -135,6 +134,12 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
       return `${row.title} ${row.titleAr || ""} ${row.steps} ${row.stepsAr || ""} ${row.expected} ${row.expectedAr || ""} ${row.note}`.toLowerCase().includes(needle);
     });
   }, [cases, areaFilter, statusFilter, query]);
+
+  const summary = useMemo(() => {
+    const counts = { total: cases.length, pass: 0, fail: 0, blocked: 0, untested: 0 };
+    for (const row of cases) counts[row.status]++;
+    return counts;
+  }, [cases]);
 
   const counters: { key: TestStatus | 'total'; value: number; style: string }[] = [
     { key: 'total', value: summary.total, style: 'bg-white/5 text-white border-white/15' },
@@ -177,14 +182,6 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
     try {
       const saved = await saveTestCase({ ...fromRow(row), status });
       setCases((prev) => prev.map((item) => (item.id === row.id ? saved : item)));
-      const next = cases.map((item) => (item.id === row.id ? { ...item, status } : item));
-      setSummary({
-        total: next.length,
-        pass: next.filter((c) => c.status === 'pass').length,
-        fail: next.filter((c) => c.status === 'fail').length,
-        blocked: next.filter((c) => c.status === 'blocked').length,
-        untested: next.filter((c) => c.status === 'untested').length,
-      });
     } catch (err: any) {
       showToast('error', err?.message || t('admin.tc.saveFailed'));
     } finally {
@@ -193,10 +190,11 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
   };
 
   const remove = async (row: TestCaseRow) => {
-    if (!window.confirm(`${t('admin.tc.confirmDelete')}\n\n${lang === 'ar' ? row.titleAr || row.title : row.title || row.titleAr}`)) return;
+    if (deletePending !== row.id || busyId) return;
     setBusyId(row.id);
     try {
       await deleteTestCase(row.id);
+      setDeletePending(null);
       showToast('success', t('admin.tc.deleted'));
       if (expanded === row.id) setExpanded(null);
       if (form?.id === row.id) setForm(null);
@@ -457,7 +455,7 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
                     <button
                       key={status}
                       onClick={() => mark(row, status)}
-                      disabled={busyId === row.id || row.status === status}
+                      disabled={Boolean(busyId) || row.status === status}
                       title={t(`admin.tc.st.${status}`)}
                       className={`px-2 py-1 rounded-lg text-[10px] font-semibold border transition-all disabled:opacity-40 ${row.status === status ? STATUS_STYLE[status] : 'bg-neutral-800/60 text-neutral-400 border-white/10 hover:text-white'}`}
                     >
@@ -467,7 +465,7 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
                   <button onClick={() => openForm(fromRow(row))} title={t('admin.tc.edit')} className="p-1.5 rounded-lg bg-neutral-800/60 border border-white/10 text-neutral-300 hover:text-white">
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
-                  <button onClick={() => remove(row)} disabled={busyId === row.id} title={t('admin.tc.delete')} className="p-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:text-rose-200 disabled:opacity-40">
+                  <button onClick={() => { setDeletePending(row.id); setExpanded(row.id); }} disabled={Boolean(busyId) || deletePending === row.id} title={t('admin.tc.delete')} className="p-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:text-rose-200 disabled:opacity-40">
                     {busyId === row.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                   </button>
                   <button aria-label={open ? t('admin.tc.collapse') : t('admin.tc.expand')} onClick={() => setExpanded(open ? null : row.id)} className="p-1.5 rounded-lg bg-neutral-800/60 border border-white/10 text-neutral-300 hover:text-white">
@@ -476,6 +474,13 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
                 </div>
               </div>
 
+              {deletePending === row.id && (
+                <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-rose-500/30 p-2 text-xs text-rose-100">
+                  <p role="status" className="break-words">{t('admin.tc.confirmDelete')} <bdi>{title}</bdi></p>
+                  <button type="button" onClick={() => void remove(row)} disabled={Boolean(busyId)} className="rounded-lg bg-rose-700 px-3 py-2 text-white disabled:opacity-50">{t('admin.tc.confirmDeleteAction')}</button>
+                  <button type="button" onClick={() => setDeletePending(null)} disabled={Boolean(busyId)} className="rounded-lg border border-white/20 px-3 py-2 text-white">{t('admin.tc.cancel')}</button>
+                </div>
+              )}
               {open && (
                 <div className="mt-2.5 pt-2.5 border-t border-white/10 space-y-2 text-[11px] text-neutral-300 min-w-0">
                   <div className="min-w-0">

@@ -9,7 +9,7 @@ type Outcome = { status: 'passed' | 'warning' | 'failed'; message: string };
 const pass = (message: string): Outcome => ({ status: 'passed', message });
 const warn = (message: string): Outcome => ({ status: 'warning', message });
 const fail = (message: string): Outcome => ({ status: 'failed', message });
-const liveOrigin = 'https://e-gymworkout.vercel.app';
+const productionOrigin = 'https://e-gymworkout.vercel.app';
 const appTables = ['user_accounts', 'profiles', 'activity_logs', 'admin_settings', 'workout_plans', 'user_secrets'];
 
 export async function runQuickCheck() {
@@ -81,15 +81,19 @@ export async function runQuickCheck() {
       if (config.autoSyncProfiles !== false) return warn('Token and chat are set. Expected profile auto-sync to be explicitly off; it is on or unset. No delivery was attempted.');
       return pass('Token and chat are set, and profile auto-sync is off. This checks saved settings, not Telegram delivery or access enforcement.');
     }),
-    run('live_bundle', 'the production homepage and a non-empty JavaScript entry bundle', async () => {
+    run('live_bundle', 'a deployment homepage and a non-empty JavaScript entry bundle', async () => {
+      const previewHost = process.env.VERCEL_URL || '';
+      const liveOrigin = process.env.VERCEL_ENV === 'production' ? productionOrigin
+        : process.env.VERCEL_ENV === 'preview' && /^[a-z0-9-]+\.vercel\.app$/i.test(previewHost) ? `https://${previewHost}` : '';
+      if (!liveOrigin) return warn('No deployed app URL is configured for this runtime. This local check did not contact production.');
       const options = { signal: AbortSignal.timeout(8000), redirect: 'error' as const };
       const html = await fetch(liveOrigin, options);
       if (!html.ok || !html.headers.get('content-type')?.includes('text/html')) {
         await html.body?.cancel();
-        return fail(`Expected the production homepage as HTML; it returned HTTP ${html.status} with ${html.headers.get('content-type') || 'no content type'}.`);
+        return fail(`Expected the deployed homepage as HTML; it returned HTTP ${html.status} with ${html.headers.get('content-type') || 'no content type'}.`);
       }
       const bundle = (await html.text()).match(/<script\b[^>]*\bsrc=["'](\/assets\/index-[A-Za-z0-9_-]+\.js)["'][^>]*>/i)?.[1];
-      if (!bundle) return fail('Expected a JavaScript entry script in the production homepage; the page did not reference one.');
+      if (!bundle) return fail('Expected a JavaScript entry script in the deployed homepage; the page did not reference one.');
       const js = await fetch(new URL(bundle, liveOrigin), options);
       const mime = js.headers.get('content-type') || '';
       if (!js.ok || !/javascript|ecmascript/i.test(mime)) {
@@ -98,7 +102,7 @@ export async function runQuickCheck() {
       }
       const source = (await js.text()).trim();
       if (!source || source.startsWith('<')) return fail('Expected a JavaScript body; the entry response was empty or contained markup.');
-      return pass('The production homepage referenced an entry asset that returned non-empty JavaScript.');
+      return pass('The deployed homepage referenced an entry asset that returned non-empty JavaScript.');
     }),
   ]);
 }

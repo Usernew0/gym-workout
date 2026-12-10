@@ -74,7 +74,8 @@ through the account document and the background image through `/api/admin/accoun
   suggested cases and automated report. `server/testCaseSeeds.json` contains the
   127 bilingual starter cases; all begin untested. The separate browser-checked tag denotes
   specific flows observed in the earlier audit, not a current pass. Seed setup
-  runs once and does not recreate cases an admin deletes. The browser does not
+  runs once and does not recreate cases an admin deletes. Deletion requires a
+  second in-panel confirmation. The browser does not
   persist case data locally. Exercise destructive scenarios only in staging
   with disposable data. See [QA coverage and release notes](docs/qa-coverage.md)
   for the member-screen, endpoint-role, storage and snapshot test matrices.

@@ -371,6 +371,7 @@ export const strings: Record<string, Entry> = {
   'admin.tc.saveFailed': { en: "Could not save the case", ar: "مش قادر أحفظ الحالة" },
   'admin.tc.deleteFailed': { en: "Could not delete the case", ar: "مش قادر أحذف الحالة" },
   'admin.tc.titleRequired': { en: "A title of at least 3 characters is required", ar: "العنوان لازم ٣ حروف على الأقل" },
+  'admin.tc.confirmDeleteAction': { en: "Confirm delete", ar: "أكد الحذف" },
   'admin.tc.confirmDelete': { en: "Delete this case?", ar: "تحذف الحالة دي؟" },
   'admin.tc.added': { en: "Case added", ar: "اتضافت الحالة" },
   'admin.tc.saved': { en: "Case saved", ar: "اتحفظت الحالة" },
