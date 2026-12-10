@@ -796,36 +796,20 @@ export function subscribeToActivityLogs(callback: (data: UserActivityLog[]) => v
 }
 
 export async function logActivity(username: string, action: string, details: string) {
-  const id = `log_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
   const newLog: UserActivityLog = {
-    id,
+    id: `log_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`,
     username: (username || 'Unknown User').slice(0, 100),
     action: (action || 'event').slice(0, 100),
     details: (details || '').slice(0, 1000),
     timestamp: new Date().toISOString()
   };
 
+  // Show the row immediately, then let the server write it. The browser used to
+  // insert into Supabase directly, which the row-level rules refuse (and it showed
+  // up as "logActivity Supabase insert: Unauthorized" in the console); the server
+  // holds the service key, so the entry actually persists.
   notifyActivityLogListeners([newLog]);
-
-  let savedInSupabase = false;
-
-  if (await ensureSupabaseConfigured()) {
-    try {
-      const dbPayload = mapToDb(newLog);
-      const res = await supabaseInsert('activity_logs', dbPayload);
-      if (res.success) {
-        savedInSupabase = true;
-      } else if (res.error) {
-        handleSupabaseError("logActivity Supabase insert", res.error);
-      }
-    } catch (err) {
-      handleSupabaseError("logActivity Supabase exception", err);
-    }
-  }
-
-  if (!savedInSupabase) {
-    await saveActivityLogDoc(newLog);
-  }
+  await saveActivityLogDoc(newLog).catch(() => false);
 }
 
 /**
