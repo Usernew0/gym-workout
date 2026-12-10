@@ -18,6 +18,8 @@
 - Dashboard hero follows the member instead of the calendar: it opens on the week he
   last trained and points at the next day in the plan's own order (Torso A finished
   points at Limbs A), derived from progress, logs and sessions rather than a fixed slot.
+  The resolved day is the app's selected day, so the hero's chips, the workouts tab and
+  "Start today's workout" agree with it; All Days stays a choice in the picker.
 - The set-logging card is full width on a phone and its expanded body no longer sits
   beside the done-checkbox; the set row uses that width, and the per-set RIR column only
   renders when the sheet gives per-set values instead of repeating the exercise target.

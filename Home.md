@@ -61,10 +61,14 @@ same ruleset kept as the phase-2 record.
   reserves it as bottom padding. Works the same in Arabic RTL.
 - **Dashboard hero**: opens on the week the member last trained in (highest week
   with a completed exercise, a logged set or a session; week 1 for a fresh plan) and
-  points at the day the plan's own order puts next after the last day he finished, so
+  selects the day the plan's own order puts next after the last day he finished, so
   finishing Torso A lands on Limbs A. A day that is only half done comes back as
   itself; a finished last day moves to the next week's first day. The week comes from
   `lastUsedWeekOf()`, the day from `nextDayOf()` in `src/components/gym/GymApp.tsx`.
+  That day is the app's `selectedDayFilter`, not just a label: the hero's day chips,
+  the workouts tab and "Start today's workout" all read it. "All Days" stays a real
+  choice in the picker (the hero then shows the plan title and every exercise), and
+  Start from there still binds to the next day.
 - **Set logging card on a phone**: the card runs the full width of the screen and its
   expanded body starts at the card's own padding instead of beside the done-checkbox,
   so the set row has the width it needs. The per-set RIR column only appears when the
