@@ -1,0 +1,201 @@
+/**
+ * Test cases for the gym console: a manual checklist the owner keeps in the admin
+ * panel, plus a mechanical quick check.
+ *
+ * Cases live in Firestore (`testCases`) and are reachable only through the server,
+ * with an admin token. Nothing about them is stored in the browser, so two admins
+ * on two devices see the same list.
+ *
+ * The seed below is not invented: every case names a flow that exists in the app as
+ * it shipped, and the ones marked `verified` were walked by hand in a real browser
+ * during the round-1 audit (2026-12-10). Cases that were not walked are seeded as
+ * untested on purpose, so the list never claims more than was checked.
+ */
+import { randomUUID } from 'node:crypto';
+import seeds from './testCaseSeeds.json';
+import { getAdminDb } from './firestoreAdmin.js';
+
+export const TEST_CASE_COLLECTION = 'testCases';
+
+export const AREAS = ['auth', 'member', 'progress', 'panel', 'api', 'security', 'data'] as const;
+export type Area = (typeof AREAS)[number];
+
+export const PRIORITIES = ['high', 'medium', 'low'] as const;
+export const STATUSES = ['untested', 'pass', 'fail', 'blocked'] as const;
+export type Status = (typeof STATUSES)[number];
+
+export interface TestCase {
+  id: string;
+  area: Area;
+  title: string;
+  steps: string;
+  expected: string;
+  titleAr?: string;
+  stepsAr?: string;
+  expectedAr?: string;
+  activityActions?: string[];
+  priority: (typeof PRIORITIES)[number];
+  status: Status;
+  note: string;
+  updatedBy: string;
+  updatedAt: string;
+  createdAt: string;
+  /** True when the flow was opened and seen working in a real browser, not written from memory. */
+  verified?: boolean;
+}
+
+const SEED = seeds as Array<Pick<TestCase, 'area' | 'title' | 'steps' | 'expected' | 'priority' | 'verified' | 'titleAr' | 'stepsAr' | 'expectedAr' | 'activityActions'>>;
+
+async function ensureSeeded(db: NonNullable<Awaited<ReturnType<typeof getAdminDb>>>) {
+  const cases = db.collection(TEST_CASE_COLLECTION);
+  const marker = cases.doc('_seed_v1');
+  if ((await marker.get()).exists) return;
+  await db.runTransaction(async tx => {
+    if ((await tx.get(marker)).exists) return;
+    // A previously copied checklist is already initialized. Never overwrite its edits.
+    const prior = await tx.get(cases.limit(1));
+    if (prior.empty) {
+      const createdAt = new Date().toISOString();
+      SEED.forEach((seed, index) => {
+        const id = `tc_${String(index + 1).padStart(3, '0')}`;
+        tx.create(cases.doc(id), { ...seed, id, createdAt, status: 'untested', note: '', updatedBy: '', updatedAt: '' });
+      });
+    }
+    tx.create(marker, { initialized: true });
+  });
+}
+
+export interface TestCaseSummary {
+  total: number;
+  pass: number;
+  fail: number;
+  blocked: number;
+  untested: number;
+}
+
+export function summarize(cases: TestCase[]): TestCaseSummary {
+  const summary: TestCaseSummary = { total: cases.length, pass: 0, fail: 0, blocked: 0, untested: 0 };
+  for (const item of cases) summary[item.status] = (summary[item.status] || 0) + 1;
+  return summary;
+}
+
+export async function listCases(): Promise<TestCase[]> {
+  const db = await getAdminDb();
+  if (!db) throw new Error('Database unavailable');
+  await ensureSeeded(db);
+  const snap = await db.collection(TEST_CASE_COLLECTION).get();
+  const rows = snap.docs.filter(d => /^tc_[a-z0-9-]+$/.test(d.id)).map(d => ({ ...(d.data() || {}), id: d.id })) as TestCase[];
+  const order = (value: string) => {
+    const index = AREAS.indexOf(value as Area);
+    return index === -1 ? AREAS.length : index;
+  };
+  return rows.sort((a, b) => order(a.area) - order(b.area) || String(a.id).localeCompare(String(b.id)));
+}
+
+const clean = (value: unknown, max: number) => String(value ?? '').trim().slice(0, max);
+
+export async function saveCase(input: any, actor: string): Promise<{ ok: boolean; error?: string; item?: TestCase }> {
+  const db = await getAdminDb();
+  if (!db) return { ok: false, error: 'Database unavailable' };
+  const id = clean(input?.id, 60) || `tc_${randomUUID()}`;
+  if (!/^tc_[a-z0-9-]+$/.test(id)) return { ok: false, error: 'Invalid case ID' };
+  await ensureSeeded(db);
+  const area = clean(input?.area, 20) as Area;
+  const title = clean(input?.title, 160);
+  if (!AREAS.includes(area)) return { ok: false, error: 'Unknown area' };
+  if (Math.max(title.length, clean(input?.titleAr, 160).length) < 3) return { ok: false, error: 'A title is required' };
+  const priority = clean(input?.priority, 10) as TestCase['priority'];
+  const status = clean(input?.status, 10) as Status;
+  const doc = db.collection(TEST_CASE_COLLECTION).doc(id);
+  const snap = await doc.get();
+  const existing = snap.exists ? (snap.data() as any) : null;
+  if (input?.id && !existing) return { ok: false, error: 'Case not found' };
+  const now = new Date().toISOString();
+  const payload: TestCase = {
+    id,
+    area,
+    title,
+    steps: clean(input?.steps, 2000),
+    expected: clean(input?.expected, 2000),
+    titleAr: clean(input?.titleAr ?? existing?.titleAr, 160),
+    stepsAr: clean(input?.stepsAr ?? existing?.stepsAr, 2000),
+    expectedAr: clean(input?.expectedAr ?? existing?.expectedAr, 2000),
+    activityActions: existing?.activityActions || [],
+    priority: PRIORITIES.includes(priority) ? priority : 'medium',
+    status: STATUSES.includes(status) ? status : (existing?.status as Status) || 'untested',
+    note: clean(input?.note, 1000),
+    updatedBy: clean(actor, 80),
+    updatedAt: now,
+    createdAt: existing?.createdAt || now,
+    // The seed marks which flows were walked in the app; editing a case must not wipe that.
+    verified: Boolean(existing?.verified),
+  };
+  await doc.set(payload, { merge: false });
+  return { ok: true, item: payload };
+}
+
+export async function deleteCase(id: string): Promise<boolean> {
+  const db = await getAdminDb();
+  if (!db) return false;
+  const cleanId = clean(id, 60);
+  if (!/^tc_[a-z0-9-]+$/.test(cleanId)) return false;
+  await db.collection(TEST_CASE_COLLECTION).doc(cleanId).delete();
+  return true;
+}
+
+
+// Only known event labels are shown. Details can contain private content and are never sent.
+// Coverage is by exact event key, not a fuzzy match on editable case titles.
+const KNOWN_EVENTS: Record<string, Area> = {
+  login: 'auth', logout: 'auth', logout_all: 'auth', auto_logout: 'auth',
+  security_failed_login: 'auth', security_2fa_enabled: 'auth', security_2fa_disabled: 'auth',
+  profile_updated: 'member', password_changed: 'auth', telegram_profile_updated: 'member',
+  admin_favicon_updated: 'panel', admin_favicon_reset: 'panel', admin_theme_updated: 'panel',
+  admin_security_updated: 'panel', admin_credentials_updated: 'panel', user_username_renamed: 'panel',
+  user_synced: 'data', all_users_synced: 'data',
+};
+
+function isKnownEvent(action: string) { return Object.hasOwn(KNOWN_EVENTS, action); }
+
+export async function listSuggestions(cases: TestCase[]) {
+  const db = await getAdminDb();
+  if (!db) throw new Error('Database unavailable');
+  const covered = new Set(cases.flatMap(row => row.activityActions || []));
+  const rows = await db.collection('activityLogs').orderBy('timestamp', 'desc').limit(200).get();
+  const seen = new Set<string>();
+  return rows.docs.flatMap(doc => {
+    const { action, timestamp, username } = doc.data();
+    if (typeof action !== 'string' || !isKnownEvent(action) || covered.has(action) || seen.has(action) || typeof timestamp !== 'string' || !Number.isFinite(Date.parse(timestamp))) return [];
+    seen.add(action);
+    // An audit username is a label, not proof that a flow succeeded. Do not echo arbitrary names.
+    const actor = typeof username === 'string' && /^[\p{L}\p{N}_.-]{1,40}$/u.test(username) ? username : '';
+    return [{ action, timestamp, actor, area: KNOWN_EVENTS[action] }];
+  });
+}
+
+/** Approval is explicit, admin-only at the API, and cannot be repeated for the same event key. */
+export async function approveSuggestion(action: string, input: any, actor: string) {
+  if (!isKnownEvent(action)) return null;
+  const db = await getAdminDb();
+  if (!db) throw new Error('Database unavailable');
+  const cases = await listCases();
+  const suggestion = (await listSuggestions(cases)).find(row => row.action === action);
+  if (!suggestion) return null;
+  const title = clean(input?.title, 160);
+  const titleAr = clean(input?.titleAr, 160);
+  const steps = clean(input?.steps, 2000);
+  const stepsAr = clean(input?.stepsAr, 2000);
+  const expected = clean(input?.expected, 2000);
+  const expectedAr = clean(input?.expectedAr, 2000);
+  const area = AREAS.includes(input?.area) ? input.area as Area : suggestion.area;
+  const priority = PRIORITIES.includes(input?.priority) ? input.priority as TestCase['priority'] : 'medium';
+  if ((!title && !titleAr) || (!steps && !stepsAr) || (!expected && !expectedAr)) return null;
+  const id = `tc_suggestion-${action.replaceAll('_', '-')}`;
+  const item: TestCase = { id, area, title, titleAr, steps, stepsAr, expected, expectedAr, priority, activityActions: [action], status: 'untested', note: clean(input?.note, 1000), createdAt: new Date().toISOString(), updatedBy: clean(actor, 80), updatedAt: new Date().toISOString() };
+  const ref = db.collection(TEST_CASE_COLLECTION).doc(id);
+  return db.runTransaction(async tx => {
+    if ((await tx.get(ref)).exists) return null;
+    tx.create(ref, item);
+    return item;
+  });
+}

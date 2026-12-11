@@ -21,6 +21,7 @@ export const COPY_TABLES = [
   'admin_settings',
   'workout_plans',
   'activity_logs',
+  'test_cases',
   // Password hashes and 2FA material live here since the secrets consolidation, so a copy
   // without it produces accounts nobody can sign in to on the target. Supabase only.
   'user_secrets',
@@ -291,6 +292,7 @@ const TABLE_MAP: Record<CopyTable, { firestore: string; supabase: string }> = {
   admin_settings: { firestore: 'adminSettings', supabase: 'admin_settings' },
   workout_plans: { firestore: 'workoutPlans', supabase: 'workout_plans' },
   activity_logs: { firestore: 'activityLogs', supabase: 'activity_logs' },
+  test_cases: { firestore: 'testCases', supabase: 'test_cases' },
   // No mirror in THIS project's Firestore; a Firebase copy target gets a `user_secrets`
   // collection, written with the admin SDK and closed to clients by the rules.
   user_secrets: { firestore: 'user_secrets', supabase: 'user_secrets' },
@@ -702,6 +704,7 @@ export async function runCopyStep(body: any): Promise<Result> {
   const writeOne = async (table: CopyTable, docId: string, payload: any): Promise<'written' | 'skipped' | 'failed'> => {
     const map = TABLE_MAP[table];
 
+
     if (isSupabaseOnly(table)) {
       const pk = TABLE_PK[table] || 'id';
       try {
@@ -791,6 +794,7 @@ export async function runCopyStep(body: any): Promise<Result> {
 
   const readBatch = async (table: CopyTable, cursor: string | null, take: number): Promise<Array<{ id: string; payload: any }>> => {
     const map = TABLE_MAP[table];
+
 
     if (isSupabaseOnly(table)) {
       const pk = TABLE_PK[table] || 'id';

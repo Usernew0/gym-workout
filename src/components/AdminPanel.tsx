@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { DbCopyPanel } from './DbCopyPanel';
+import { AdminTestCases } from './AdminTestCases';
 import { 
   Users, KeyRound, UserPlus, Lock, LogOut, CheckCircle, AlertCircle, 
   Trash2, Edit3, ShieldAlert, ShieldCheck, Database, RefreshCw, Home,
@@ -10,7 +11,7 @@ import {
   CheckCircle2, XCircle, AlertTriangle, Bug, Terminal, Copy, FileCheck, ChevronDown, ChevronUp,
   Crown, Plus, Shield, DollarSign, Layers, Ticket, Tag, Percent,
   Compass, Navigation, ChevronRight, Wrench, Code, Cake, Timer, SlidersHorizontal, Send,
-  Music, Headphones, Volume2, VolumeX, Pause, ExternalLink, Dumbbell, Globe, Palette
+  Music, Headphones, Volume2, VolumeX, Pause, ExternalLink, Dumbbell, Globe, Palette, FlaskConical
 } from 'lucide-react';
 import { apiTwoFactorSetup, authFetch } from '../lib/authClient';
 import { useLang } from '../lib/lang';
@@ -23,7 +24,6 @@ import {
   TelegramConfig, DEFAULT_TELEGRAM_CONFIG,
   TelegramAuthorizedUser, TelegramCapturedSender, TelegramDiagnosticReport
 } from '../types';
-import { runAutomatedWebsiteTests, FullTestReport, TestCaseResult } from '../utils/autoTester';
 import { 
   getTelegramConfig, 
   saveTelegramConfig as persistTelegramConfig, 
@@ -1252,8 +1252,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       'telegram_alerts_section',
       'credentials_section',
       'db_diagnostics_section',
-      'test_report_section',
+      'test_cases_section',
       'seo_section',
+      'db_copy_section',
     ];
 
     const observerOptions: IntersectionObserverInit = {
@@ -1295,7 +1296,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     { id: 'telegram_alerts_section', label: t('admin.sec.telegram'), icon: Send, badge: t('admin.badge.telegram') },
     { id: 'credentials_section', label: t('admin.sec.credentials'), icon: KeyRound, badge: t('admin.badge.auth') },
     { id: 'db_diagnostics_section', label: t('admin.sec.diagnostics'), icon: Database, badge: t('admin.badge.sync') },
-    { id: 'test_report_section', label: t('admin.sec.tests'), icon: CheckCircle2, badge: t('admin.badge.tests') },
+    { id: 'test_cases_section', label: t('admin.sec.testCases'), icon: FlaskConical, badge: t('admin.badge.cases') },
     { id: 'seo_section', label: t('admin.sec.seo'), icon: Globe, badge: t('admin.badge.meta') },
     { id: 'db_copy_section', label: t('admin.sec.copy'), icon: Database, badge: t('admin.badge.copy') },
   ], [userAccounts.length, t]);
@@ -1417,73 +1418,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [syncingTableState, setSyncingTableState] = useState<Record<string, 'to_supabase' | 'to_firestore' | null>>({});
   const [tableSyncResults, setTableSyncResults] = useState<Record<string, TableSyncResult>>({});
   const [bulkSyncDirection, setBulkSyncDirection] = useState<'to_supabase' | 'to_firestore' | null>(null);
-
-  // Automated Test Report state
-  const [testReport, setTestReport] = useState<FullTestReport | null>(null);
-  const [isRunningAutoTests, setIsRunningAutoTests] = useState(false);
-  const [testSearchQuery, setTestSearchQuery] = useState('');
-  const [testStatusFilter, setTestStatusFilter] = useState<'all' | 'passed' | 'warning' | 'failed'>('all');
-  const [testCategoryFilter, setTestCategoryFilter] = useState<string>('all');
-  const [expandedTestId, setExpandedTestId] = useState<string | null>(null);
-  const [copiedErrors, setCopiedErrors] = useState(false);
-
-  const handleRunAutoTests = async () => {
-    setIsRunningAutoTests(true);
-    try {
-      const report = await runAutomatedWebsiteTests();
-      setTestReport(report);
-    } catch (err) {
-      console.error('Failed to run automated website tests:', err);
-    } finally {
-      setIsRunningAutoTests(false);
-    }
-  };
-
-  const handleDownloadTestReport = () => {
-    if (!testReport) return;
-    const lines = [
-      `====================================================`,
-      `GYM WORKOUT AUTOMATED TEST REPORT`,
-      `====================================================`,
-      `Generated At   : ${testReport.timestamp}`,
-      `Overall Status : ${testReport.overallStatus.toUpperCase()}`,
-      `Execution Time : ${testReport.durationMs} ms`,
-      `Total Tests    : ${testReport.totalTests}`,
-      `Passed         : ${testReport.passedCount}`,
-      `Warnings       : ${testReport.warningCount}`,
-      `Failures       : ${testReport.failedCount}`,
-      `====================================================\n`
-    ];
-
-    testReport.results.forEach((test, idx) => {
-      lines.push(`[${idx + 1}] ${test.status.toUpperCase()}: ${test.name}`);
-      lines.push(`    Category    : ${test.category}`);
-      lines.push(`    Duration    : ${test.durationMs} ms`);
-      lines.push(`    Message     : ${test.message}`);
-      if (test.details) lines.push(`    Details     : ${test.details}`);
-      if (test.remedy)  lines.push(`    Remedy      : ${test.remedy}`);
-      lines.push(``);
-    });
-
-    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `GymWorkout_TestReport_${new Date().toISOString().slice(0, 10)}.txt`;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleCopyErrors = () => {
-    if (!testReport) return;
-    const errors = testReport.results.filter(r => r.status === 'failed' || r.status === 'warning');
-    if (errors.length === 0) return;
-
-    const errorText = errors.map(e => `[${e.status.toUpperCase()}] ${e.name} (${e.category}): ${e.message} ${e.details ? '| ' + e.details : ''}`).join('\n');
-    navigator.clipboard.writeText(errorText);
-    setCopiedErrors(true);
-    setTimeout(() => setCopiedErrors(false), 2500);
-  };
 
   const handleSyncSingleTable = async (tableKey: SyncTableKey, direction: 'firestore_to_supabase' | 'supabase_to_firestore') => {
     setSyncingTableState(prev => ({ ...prev, [tableKey]: direction === 'firestore_to_supabase' ? 'to_supabase' : 'to_firestore' }));
@@ -1702,28 +1636,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       }
     }
   }, [adminSettings, hasLoadedThemeSettings]);
-
-  // Run initial website auto-test suite on load
-  useEffect(() => {
-    let isMounted = true;
-    const runInitialTests = async () => {
-      setIsRunningAutoTests(true);
-      try {
-        const report = await runAutomatedWebsiteTests();
-        if (isMounted) {
-          setTestReport(report);
-        }
-      } catch (err) {
-        console.error('Initial auto test failed:', err);
-      } finally {
-        if (isMounted) {
-          setIsRunningAutoTests(false);
-        }
-      }
-    };
-    runInitialTests();
-    return () => { isMounted = false; };
-  }, []);
 
   // Logs state
   const [logs, setLogs] = useState<UserActivityLog[]>([]);
@@ -2432,7 +2344,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       <div className="absolute top-[-200px] right-[-200px] w-[600px] h-[600px] bg-rose-600/10 rounded-full blur-[150px] pointer-events-none z-0"></div>
 
       {/* HEADER (PERMANENTLY FIXED ON SCROLL) */}
-      <header className="fixed top-0 left-0 right-0 z-50 border-b border-white/10 bg-neutral-950/95 backdrop-blur-2xl px-4 py-3 sm:px-6 shadow-2xl">
+      <header data-admin-header className="fixed top-0 left-0 right-0 z-50 border-b border-white/10 bg-neutral-950/95 backdrop-blur-2xl px-4 py-3 sm:px-6 shadow-2xl">
         <div className="max-w-[1600px] mx-auto flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <div className="p-2 sm:p-2.5 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 shrink-0">
@@ -2574,6 +2486,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <span>{t('admin.lock')}</span>
             </button>
             </div>
+
+            {/* Sections stays in the header so it never covers content while scrolling. */}
+            <button
+              type="button"
+              onClick={() => setIsMobileNavOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={isMobileNavOpen}
+              aria-controls="admin_sections_drawer"
+              className="md:hidden inline-flex items-center gap-1 rounded-xl border border-indigo-400/35 bg-indigo-500/15 px-2 py-2 text-[11px] font-semibold text-indigo-200"
+            >
+              <Compass className="size-4 shrink-0" />
+              <span>{t('adm.sections')}</span>
+            </button>
 
             {/* PHONE WIDTH: one control opens every header action, so nothing can sit off-screen */}
             <button
@@ -2760,6 +2685,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
           <DbCopyPanel showToast={showToast} />
         </div>
+
+        {/* TEST CASES CHECKLIST SECTION */}
+        <AdminTestCases showToast={showToast} />
 
         <div id="seo_section" className="w-full bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24">
           <div className="flex items-center gap-3 mb-2">
@@ -5830,376 +5758,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </AnimatePresence>
           </div>
 
-        {/* AUTOMATED WEBSITE TEST REPORT SECTION */}
-        <div id="test_report_section" className="w-full bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-8 relative shadow-2xl backdrop-blur-xl transition-all hover:border-white/15 overflow-hidden scroll-mt-24">
-          
-          {/* BACKGROUND AMBIENT GLOW */}
-          <div className="absolute top-0 right-0 w-96 h-96 bg-purple-600/10 rounded-full blur-3xl pointer-events-none"></div>
-
-          {/* CARD HEADER & CONTROLS */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 relative z-10 pb-6 border-b border-white/10">
-            <div className="flex items-center gap-3.5">
-              <div className="p-3 bg-purple-500/15 border border-purple-500/30 rounded-2xl text-purple-400 shadow-inner shrink-0">
-                <Activity className="w-6 h-6" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-xl font-serif font-bold text-white tracking-wide">{t('admin.h.tests')}</h2>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] uppercase font-mono tracking-wider bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                    {t('diag.suiteTitle')}
-                  </span>
-                </div>
-                <p className="text-xs text-neutral-400 mt-1 font-mono">
-                  {t('diag.suiteSub')}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap shrink-0">
-              {testReport && (testReport.warningCount > 0 || testReport.failedCount > 0) && (
-                <button
-                  onClick={handleCopyErrors}
-                  className="px-3 py-2 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 rounded-xl text-xs font-semibold text-rose-300 transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
-                  title={t('adm.copyErrorsTip')}
-                >
-                  {copiedErrors ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-rose-400" />}
-                  <span>{copiedErrors ? 'Copied!' : 'Copy Errors'}</span>
-                </button>
-              )}
-
-              {testReport && (
-                <button
-                  onClick={handleDownloadTestReport}
-                  className="px-3.5 py-2 bg-neutral-800 hover:bg-neutral-700 border border-white/10 rounded-xl text-xs font-semibold text-neutral-200 transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
-                  title={t('adm.downloadReportTip')}
-                >
-                  <Download className="w-3.5 h-3.5 text-purple-400" />
-                  <span>{t('adm.reportTxt')}</span>
-                </button>
-              )}
-
-              <button
-                onClick={handleRunAutoTests}
-                disabled={isRunningAutoTests}
-                className="px-4 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-xs rounded-xl shadow-lg transition-all duration-200 flex items-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                <RefreshCw className={`w-4 h-4 ${isRunningAutoTests ? 'animate-spin' : ''}`} />
-                <span>{isRunningAutoTests ? 'Running Auto-Tests...' : 'Run Auto-Test Suite'}</span>
-              </button>
-            </div>
-          </div>
-
-          {/* TEST REPORT RESULTS BODY */}
-          {isRunningAutoTests && !testReport ? (
-            <div className="py-12 flex flex-col items-center justify-center text-center space-y-3">
-              <div className="relative">
-                <div className="w-12 h-12 rounded-full border-2 border-purple-500/20 border-t-purple-500 animate-spin"></div>
-                <Bug className="w-5 h-5 text-purple-400 absolute inset-0 m-auto" />
-              </div>
-              <p className="text-sm text-neutral-300 font-medium font-serif">{t('diag.runningTitle')}</p>
-              <p className="text-xs text-neutral-500 font-mono">{t('diag.runningSub')}</p>
-            </div>
-          ) : testReport ? (
-            <div className="space-y-6 relative z-10">
-              
-              {/* SUMMARY STATS BANNER */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                
-                {/* OVERALL STATUS */}
-                <div className={`col-span-2 sm:col-span-3 lg:col-span-2 p-4 rounded-2xl border flex items-center gap-3.5 ${
-                  testReport.overallStatus === 'passed'
-                    ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
-                    : testReport.overallStatus === 'warning'
-                    ? 'bg-amber-500/10 border-amber-500/25 text-amber-300'
-                    : 'bg-rose-500/10 border-rose-500/25 text-rose-300'
-                }`}>
-                  <div className={`p-2.5 rounded-xl border shrink-0 ${
-                    testReport.overallStatus === 'passed' ? 'bg-emerald-500/20 border-emerald-500/30' : testReport.overallStatus === 'warning' ? 'bg-amber-500/20 border-amber-500/30' : 'bg-rose-500/20 border-rose-500/30'
-                  }`}>
-                    {testReport.overallStatus === 'passed' ? (
-                      <CheckCircle2 className="w-6 h-6 text-emerald-400" />
-                    ) : testReport.overallStatus === 'warning' ? (
-                      <AlertTriangle className="w-6 h-6 text-amber-400" />
-                    ) : (
-                      <XCircle className="w-6 h-6 text-rose-400" />
-                    )}
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wider font-mono opacity-80">{t('diag.overallHealth')}</span>
-                    <h3 className="text-base font-bold font-serif uppercase tracking-wide">
-                      {testReport.overallStatus === 'passed' ? 'System Healthy' : testReport.overallStatus === 'warning' ? 'Passed with Warnings' : 'Critical Errors Detected'}
-                    </h3>
-                    <p className="text-[10px] font-mono mt-0.5 opacity-80">
-                      Completed in {testReport.durationMs}ms ({testReport.timestamp})
-                    </p>
-                  </div>
-                </div>
-
-                {/* STAT: PASSED */}
-                <div className="p-3.5 bg-neutral-950/50 border border-emerald-500/20 rounded-2xl flex flex-col justify-between">
-                  <span className="text-[10px] text-neutral-400 uppercase font-mono">{t('diag.passed')}</span>
-                  <div className="flex items-baseline justify-between mt-1">
-                    <span className="text-xl font-bold text-emerald-400">{testReport.passedCount}</span>
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500/60" />
-                  </div>
-                </div>
-
-                {/* STAT: WARNINGS */}
-                <div className="p-3.5 bg-neutral-950/50 border border-amber-500/20 rounded-2xl flex flex-col justify-between">
-                  <span className="text-[10px] text-neutral-400 uppercase font-mono">{t('diag.warnings')}</span>
-                  <div className="flex items-baseline justify-between mt-1">
-                    <span className="text-xl font-bold text-amber-400">{testReport.warningCount}</span>
-                    <AlertTriangle className="w-4 h-4 text-amber-500/60" />
-                  </div>
-                </div>
-
-                {/* STAT: FAILURES */}
-                <div className="p-3.5 bg-neutral-950/50 border border-rose-500/20 rounded-2xl flex flex-col justify-between">
-                  <span className="text-[10px] text-neutral-400 uppercase font-mono">{t('diag.failures')}</span>
-                  <div className="flex items-baseline justify-between mt-1">
-                    <span className="text-xl font-bold text-rose-400">{testReport.failedCount}</span>
-                    <XCircle className="w-4 h-4 text-rose-500/60" />
-                  </div>
-                </div>
-
-                {/* STAT: TOTAL TESTS */}
-                <div className="p-3.5 bg-neutral-950/50 border border-white/10 rounded-2xl flex flex-col justify-between">
-                  <span className="text-[10px] text-neutral-400 uppercase font-mono">{t('diag.totalCases')}</span>
-                  <div className="flex items-baseline justify-between mt-1">
-                    <span className="text-xl font-bold text-purple-300">{testReport.totalTests}</span>
-                    <FileCheck className="w-4 h-4 text-purple-400/60" />
-                  </div>
-                </div>
-
-              </div>
-
-              {/* SEARCH & FILTERS ROW */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-neutral-950/40 p-3 rounded-2xl border border-white/5">
-                
-                {/* Search Bar */}
-                <div className="relative flex-1 min-w-[200px]">
-                  <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={testSearchQuery}
-                    onChange={(e) => setTestSearchQuery(e.target.value)}
-                    placeholder={t('diag.phSearch')}
-                    className="w-full pl-9 pr-3 py-1.5 bg-neutral-900 border border-white/10 rounded-xl text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-purple-500/50 font-mono"
-                  />
-                  {testSearchQuery && (
-                    <button onClick={() => setTestSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-white">
-                      <X className="w-3 h-3" />
-                    </button>
-                  )}
-                </div>
-
-                {/* Status Filter */}
-                <div className="flex items-center gap-1 bg-neutral-900 p-1 rounded-xl border border-white/10 overflow-x-auto">
-                  {(['all', 'passed', 'warning', 'failed'] as const).map((status, idx) => (
-                    <button
-                      key={`test-status-${status}-${idx}`}
-                      onClick={() => setTestStatusFilter(status)}
-                      className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
-                        testStatusFilter === status
-                          ? status === 'passed' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                            : status === 'warning' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                            : status === 'failed' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                            : 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
-                          : 'text-neutral-400 hover:text-neutral-200'
-                      }`}
-                    >
-                      {status}
-                    </button>
-                  ))}
-                </div>
-
-              </div>
-
-              {/* CATEGORY FILTER STRIP */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[10px]">
-                <span className="text-neutral-500 font-mono uppercase text-[9px] mr-1">{t('diag.category')}</span>
-                {[
-                  'all',
-                  'Database & Cloud Services',
-                  'Data Schema & Integrity',
-                  'Workout & Telegram Engine',
-                  'Browser & Runtime APIs',
-                  'Component & Navigation',
-                  'Responsiveness & Layout'
-                ].map((cat, idx) => (
-                  <button
-                    key={`test-cat-${cat}-${idx}`}
-                    onClick={() => setTestCategoryFilter(cat)}
-                    className={`px-2.5 py-1 rounded-xl border font-mono transition-all cursor-pointer whitespace-nowrap ${
-                      testCategoryFilter === cat
-                        ? 'bg-purple-500/20 text-purple-300 border-purple-500/40 font-semibold shadow-sm'
-                        : 'bg-neutral-950/60 text-neutral-400 border-white/5 hover:border-white/15'
-                    }`}
-                  >
-                    {cat === 'all' ? 'All Categories' : cat}
-                  </button>
-                ))}
-              </div>
-
-              {/* DETAILED TEST RESULTS LIST */}
-              <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1 custom-scrollbar">
-                {(() => {
-                  const filtered = testReport.results.filter(test => {
-                    const matchesSearch = 
-                      test.name.toLowerCase().includes(testSearchQuery.toLowerCase()) ||
-                      test.message.toLowerCase().includes(testSearchQuery.toLowerCase()) ||
-                      test.category.toLowerCase().includes(testSearchQuery.toLowerCase()) ||
-                      (test.details && test.details.toLowerCase().includes(testSearchQuery.toLowerCase()));
-                    
-                    const matchesStatus = testStatusFilter === 'all' || test.status === testStatusFilter;
-                    const matchesCategory = testCategoryFilter === 'all' || test.category === testCategoryFilter;
-
-                    return matchesSearch && matchesStatus && matchesCategory;
-                  });
-
-                  if (filtered.length === 0) {
-                    return (
-                      <div className="py-8 text-center bg-neutral-950/40 rounded-2xl border border-white/5 text-neutral-500 text-xs font-mono">
-                        {t('diag.noResults')}
-                      </div>
-                    );
-                  }
-
-                  return filtered.map((test, idx) => {
-                    const isExpanded = expandedTestId === test.id;
-                    const isPassed = test.status === 'passed';
-                    const isWarning = test.status === 'warning';
-
-                    return (
-                      <div 
-                        key={`auto-test-row-${test.id}-${idx}`} 
-                        className={`rounded-2xl border transition-all duration-200 overflow-hidden ${
-                          isPassed 
-                            ? 'bg-neutral-950/40 border-white/5 hover:border-emerald-500/30'
-                            : isWarning 
-                            ? 'bg-amber-500/5 border-amber-500/20 hover:border-amber-500/40'
-                            : 'bg-rose-500/5 border-rose-500/20 hover:border-rose-500/40'
-                        }`}
-                      >
-                        {/* MAIN TEST ROW */}
-                        <div 
-                          onClick={() => setExpandedTestId(isExpanded ? null : test.id)}
-                          className="p-3.5 flex items-center justify-between gap-3 cursor-pointer select-none"
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            {/* Status Icon */}
-                            <div className="shrink-0">
-                              {isPassed ? (
-                                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                              ) : isWarning ? (
-                                <AlertTriangle className="w-4 h-4 text-amber-400" />
-                              ) : (
-                                <XCircle className="w-4 h-4 text-rose-400" />
-                              )}
-                            </div>
-
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-semibold text-xs text-white truncate font-sans">
-                                  {test.name}
-                                </span>
-                                <span className="px-2 py-0.2 rounded-md text-[9px] font-mono bg-white/5 text-neutral-400 border border-white/5">
-                                  {test.category}
-                                </span>
-                              </div>
-                              <p className={`text-[11px] mt-0.5 font-mono truncate ${
-                                isPassed ? 'text-neutral-400' : isWarning ? 'text-amber-300' : 'text-rose-300'
-                              }`}>
-                                {test.message}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-3 shrink-0">
-                            <span className="text-[10px] font-mono text-neutral-500">
-                              {test.durationMs}ms
-                            </span>
-
-                            <span className={`px-2 py-0.5 rounded-full text-[9px] uppercase font-mono font-bold tracking-wider ${
-                              isPassed 
-                                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25'
-                                : isWarning
-                                ? 'bg-amber-500/15 text-amber-400 border border-amber-500/25'
-                                : 'bg-rose-500/15 text-rose-400 border border-rose-500/25'
-                            }`}>
-                              {test.status}
-                            </span>
-
-                            {(test.details || test.remedy) && (
-                              <div className="text-neutral-500 hover:text-white transition-colors">
-                                {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* EXPANDED ACCORDION DETAILS */}
-                        <AnimatePresence>
-                          {isExpanded && (test.details || test.remedy) && (
-                            <motion.div
-                              initial={{ opacity: 0, height: 0 }}
-                              animate={{ opacity: 1, height: 'auto' }}
-                              exit={{ opacity: 0, height: 0 }}
-                              className="px-3.5 pb-3.5 pt-1 border-t border-white/5 bg-black/40 text-xs space-y-2 overflow-hidden"
-                            >
-                              {test.details && (
-                                <div>
-                                  <span className="text-[10px] uppercase font-mono font-semibold text-neutral-400 block mb-0.5">
-                                    {t('diag.techLogs')}
-                                  </span>
-                                  <pre className="p-2 bg-neutral-950 rounded-xl border border-white/5 text-[10px] font-mono text-purple-200 whitespace-pre-wrap overflow-x-auto">
-                                    {test.details}
-                                  </pre>
-                                </div>
-                              )}
-
-                              {test.remedy && (
-                                <div className="p-2.5 bg-indigo-500/10 border border-indigo-500/20 rounded-xl text-indigo-300 flex items-start gap-2 text-[11px]">
-                                  <Bug className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
-                                  <div>
-                                    <strong className="block font-semibold text-indigo-200">{t('diag.suggestedFix')}</strong>
-                                    <span>{test.remedy}</span>
-                                  </div>
-                                </div>
-                              )}
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
-                    );
-                  });
-                })()}
-              </div>
-
-            </div>
-          ) : null}
-        </div>
-
       </main>
 
-      {/* MOBILE FLOATING ACTION BUTTON (Section Index for Mobile Views) */}
-      <div className="lg:hidden fixed bottom-6 right-6 z-50">
-        <motion.button
-          whileTap={{ scale: 0.95 }}
-          onClick={() => setIsMobileNavOpen(true)}
-          className="flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-4 py-3 rounded-full shadow-2xl border border-white/20 backdrop-blur-xl cursor-pointer text-xs font-bold"
-        >
-          <Compass className="w-4 h-4 text-white" />
-          <span>{t('adm.sections')}</span>
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        </motion.button>
-      </div>
-
-      {/* MOBILE FLOATING SECTION INDEX DRAWER MODAL */}
+      {/* Phone Sections drawer, opened from the fixed header. */}
       <AnimatePresence>
         {isMobileNavOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md">
+          <div className="fixed inset-0 z-[60] md:hidden flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md">
             <motion.div
+              id="admin_sections_drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="admin_sections_title"
               initial={{ opacity: 0, y: 100 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 100 }}
@@ -6211,7 +5780,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <Compass className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-serif font-bold text-white">{t('admin.h.indexNav')}</h3>
+                    <h3 id="admin_sections_title" className="text-sm font-serif font-bold text-white">{t('admin.h.indexNav')}</h3>
                     <p className="text-[10px] text-neutral-400 font-mono">{t('admin.sub.indexNav')}</p>
                   </div>
                 </div>

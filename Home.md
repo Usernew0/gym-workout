@@ -1,1137 +1,218 @@
-/**
- * Cross-database copy: target credentials, connection tests and (later) the copy itself.
- *
- * Credentials live only here, on the server. They are encrypted with AES-256-GCM using a key
- * derived from DB_COPY_KEY (falling back to SESSION_SECRET) and stored in a collection the
- * Firestore rules keep shut to browsers. No endpoint returns a secret: the panel sees the label,
- * the project/host identifier, the last four characters of the key, and when it was last tested.
- */
-
-import crypto from 'node:crypto';
-import { getAdminDb } from './firestoreAdmin.js';
-import { getServerSupabaseClient } from './supabaseProxy.js';
-
-const TARGET_COLLECTION = 'dbCopyTargets';
-const ALGO = 'aes-256-gcm';
-const KEY_SALT = 'gym-dbcopy-v1';
-
-export const COPY_TABLES = [
-  'user_accounts',
-  'profiles',
-  'admin_settings',
-  'workout_plans',
-  'activity_logs',
-  // Password hashes and 2FA material live here since the secrets consolidation, so a copy
-  // without it produces accounts nobody can sign in to on the target. Supabase only.
-  'user_secrets',
-] as const;
-
-/** Tables that exist only in Supabase. They are read and written through the service role. */
-const SUPABASE_ONLY_TABLES: readonly CopyTable[] = ['user_secrets'];
-/** Primary key per table, for the tables whose key is not `id`. */
-const TABLE_PK: Partial<Record<CopyTable, string>> = { user_secrets: 'user_id' };
-const isSupabaseOnly = (table: CopyTable): boolean => SUPABASE_ONLY_TABLES.includes(table);
-
-export type CopyTable = (typeof COPY_TABLES)[number];
-export type TargetKind = 'supabase' | 'firebase';
-
-export interface SupabaseCredentials {
-  projectUrl: string;
-  serviceRoleKey: string;
-}
-
-export interface FirebaseCredentials {
-  projectId: string;
-  clientEmail: string;
-  privateKey: string;
-}
-
-export interface TargetView {
-  id: string;
-  label: string;
-  kind: TargetKind;
-  identifier: string;
-  keyHint: string;
-  createdAt: string;
-  updatedAt: string;
-  lastTestedAt?: string;
-  lastTestOk?: boolean;
-  lastTestMessage?: string;
-}
-
-export interface Result {
-  status: number;
-  json: any;
-}
-
-function copyKey(): Buffer | null {
-  const secret = String(process.env.DB_COPY_KEY || process.env.SESSION_SECRET || '').trim();
-  if (!secret) return null;
-  return crypto.scryptSync(secret, KEY_SALT, 32);
-}
-
-export function isCopyConfigured(): boolean {
-  return copyKey() !== null;
-}
-
-/** `v1.<iv>.<tag>.<ciphertext>`, all base64url. */
-export function encryptCredentials(payload: unknown): string {
-  const key = copyKey();
-  if (!key) throw new Error('DB_COPY_KEY or SESSION_SECRET is not configured');
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv(ALGO, key, iv);
-  const plain = Buffer.from(JSON.stringify(payload), 'utf8');
-  const enc = Buffer.concat([cipher.update(plain), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return ['v1', iv.toString('base64url'), tag.toString('base64url'), enc.toString('base64url')].join('.');
-}
-
-export function decryptCredentials<T>(blob: string): T {
-  const key = copyKey();
-  if (!key) throw new Error('DB_COPY_KEY or SESSION_SECRET is not configured');
-  const [version, ivB64, tagB64, dataB64] = String(blob || '').split('.');
-  if (version !== 'v1' || !ivB64 || !tagB64 || !dataB64) throw new Error('Unreadable credential blob');
-  const decipher = crypto.createDecipheriv(ALGO, key, Buffer.from(ivB64, 'base64url'));
-  decipher.setAuthTag(Buffer.from(tagB64, 'base64url'));
-  const plain = Buffer.concat([decipher.update(Buffer.from(dataB64, 'base64url')), decipher.final()]);
-  return JSON.parse(plain.toString('utf8')) as T;
-}
-
-/**
- * A second Firebase project, reached through the modular admin SDK the same way
- * server/firestoreAdmin.ts does it. The legacy namespaced import does not expose FieldPath here.
- */
-async function firebaseTargetProject(credentials: FirebaseCredentials, appName: string) {
-  const appMod: any = await import('firebase-admin/app');
-  const fsMod: any = await import('firebase-admin/firestore');
-  const existing = appMod.getApps().find((a: any) => a.name === appName);
-  const app =
-    existing ||
-    appMod.initializeApp(
-      { credential: appMod.cert({ projectId: credentials.projectId, clientEmail: credentials.clientEmail, privateKey: credentials.privateKey }) },
-      appName
-    );
-  return { app, db: fsMod.getFirestore(app), FieldPath: fsMod.FieldPath, deleteApp: appMod.deleteApp };
-}
-
-function cleanId(value: unknown): string {
-  const id = String(value || '').trim();
-  return /^[A-Za-z0-9_-]{1,128}$/.test(id) ? id : '';
-}
-
-function normaliseUrl(value: unknown): string {
-  const raw = String(value || '').trim();
-  if (!raw) return '';
-  try {
-    const url = new URL(raw);
-    if (!/^https?:$/.test(url.protocol)) return '';
-    return `${url.protocol}//${url.host}`;
-  } catch {
-    return '';
-  }
-}
-
-function keyHint(secret: string): string {
-  const clean = String(secret || '').trim();
-  return clean ? `…${clean.slice(-4)}` : '';
-}
-
-function toView(id: string, data: any): TargetView {
-  return {
-    id,
-    label: String(data?.label || ''),
-    kind: data?.kind === 'firebase' ? 'firebase' : 'supabase',
-    identifier: String(data?.identifier || ''),
-    keyHint: String(data?.keyHint || ''),
-    createdAt: String(data?.createdAt || ''),
-    updatedAt: String(data?.updatedAt || ''),
-    lastTestedAt: data?.lastTestedAt ? String(data.lastTestedAt) : undefined,
-    lastTestOk: typeof data?.lastTestOk === 'boolean' ? data.lastTestOk : undefined,
-    lastTestMessage: data?.lastTestMessage ? String(data.lastTestMessage) : undefined,
-  };
-}
-
-/** Validates and normalises the credentials the panel submits. Returns an error string on failure. */
-export function parseCredentials(kind: TargetKind, raw: any): { credentials?: SupabaseCredentials | FirebaseCredentials; identifier?: string; error?: string } {
-  if (kind === 'supabase') {
-    const projectUrl = normaliseUrl(raw?.projectUrl);
-    const serviceRoleKey = String(raw?.serviceRoleKey || '').trim();
-    if (!projectUrl) return { error: 'A valid Supabase project URL is required' };
-    if (serviceRoleKey.length < 20) return { error: 'A Supabase service_role key is required' };
-    return { credentials: { projectUrl, serviceRoleKey }, identifier: projectUrl };
-  }
-  if (kind === 'firebase') {
-    const projectId = String(raw?.projectId || '').trim();
-    const clientEmail = String(raw?.clientEmail || '').trim();
-    const privateKey = String(raw?.privateKey || '').trim();
-    if (!/^[a-z0-9-]{4,64}$/i.test(projectId)) return { error: 'A valid Firebase project id is required' };
-    if (!/^[^@\s]+@[^@\s]+$/.test(clientEmail)) return { error: 'A valid service account client email is required' };
-    if (!privateKey.includes('PRIVATE KEY')) return { error: 'The service account private key is required' };
-    return { credentials: { projectId, clientEmail, privateKey }, identifier: projectId };
-  }
-  return { error: 'Unknown target kind' };
-}
-
-export async function listTargets(): Promise<Result> {
-  const db = await getAdminDb();
-  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
-  const snap = await db.collection(TARGET_COLLECTION).get();
-  const targets: TargetView[] = [];
-  snap.forEach((doc: any) => targets.push(toView(doc.id, doc.data())));
-  targets.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-  return { status: 200, json: { success: true, targets } };
-}
-
-export async function saveTarget(body: any): Promise<Result> {
-  if (!isCopyConfigured()) return { status: 503, json: { success: false, error: 'Copy targets are not configured (DB_COPY_KEY or SESSION_SECRET missing)' } };
-  const db = await getAdminDb();
-  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
-  const label = String(body?.label || '').trim().slice(0, 80);
-  const kind: TargetKind = body?.kind === 'firebase' ? 'firebase' : 'supabase';
-  if (!label) return { status: 400, json: { success: false, error: 'A label is required' } };
-  const parsed = parseCredentials(kind, body?.credentials || {});
-  if (parsed.error) return { status: 400, json: { success: false, error: parsed.error } };
-  const now = new Date().toISOString();
-  const id = cleanId(body?.id) || `target_${Date.now()}`;
-  const ref = db.collection(TARGET_COLLECTION).doc(id);
-  const existing = await ref.get();
-  const hint = keyHint(kind === 'supabase' ? (parsed.credentials as SupabaseCredentials).serviceRoleKey : (parsed.credentials as FirebaseCredentials).privateKey);
-  await ref.set(
-    {
-      id,
-      label,
-      kind,
-      identifier: parsed.identifier || '',
-      keyHint: hint,
-      credentials: encryptCredentials(parsed.credentials),
-      createdAt: existing.exists ? existing.data()?.createdAt || now : now,
-      updatedAt: now,
-      // A new credential invalidates the last test result.
-      lastTestedAt: null,
-      lastTestOk: null,
-      lastTestMessage: null,
-    },
-    { merge: true }
-  );
-  const view = toView(id, { ...(existing.exists ? existing.data() : {}), label, kind, identifier: parsed.identifier, keyHint: hint, createdAt: now, updatedAt: now });
-  return { status: 200, json: { success: true, target: view } };
-}
-
-export async function deleteTarget(body: any): Promise<Result> {
-  const db = await getAdminDb();
-  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
-  const id = cleanId(body?.id);
-  if (!id) return { status: 400, json: { success: false, error: 'id is required' } };
-  await db.collection(TARGET_COLLECTION).doc(id).delete();
-  return { status: 200, json: { success: true, deleted: id } };
-}
-
-async function loadTarget(id: string): Promise<{ doc: any; credentials: any } | { error: string; status: number }> {
-  const db = await getAdminDb();
-  if (!db) return { error: 'Database unavailable', status: 503 };
-  const snap = await db.collection(TARGET_COLLECTION).doc(id).get();
-  if (!snap.exists) return { error: 'Target not found', status: 404 };
-  const data = snap.data() || {};
-  try {
-    return { doc: data, credentials: decryptCredentials(data.credentials) };
-  } catch {
-    return { error: 'Stored credentials could not be decrypted with the current key', status: 500 };
-  }
-}
-
-/** Reachability check. Never writes anything. */
-export async function testTarget(body: any): Promise<Result> {
-  const id = cleanId(body?.id);
-  if (!id) return { status: 400, json: { success: false, error: 'id is required' } };
-  const loaded = await loadTarget(id);
-  if ('error' in loaded) return { status: loaded.status, json: { success: false, error: loaded.error } };
-  const db = await getAdminDb();
-  const now = new Date().toISOString();
-  let ok = false;
-  let message = '';
-
-  if (loaded.doc.kind === 'supabase') {
-    const creds = loaded.credentials as SupabaseCredentials;
-    try {
-      const res = await fetch(`${creds.projectUrl}/rest/v1/user_accounts?select=id&limit=1`, {
-        headers: { apikey: creds.serviceRoleKey, Authorization: `Bearer ${creds.serviceRoleKey}` },
-      });
-      ok = res.ok;
-      message = ok ? 'Connected' : `Supabase answered ${res.status}`;
-    } catch (err: any) {
-      message = `Could not reach the project: ${String(err?.message || err).slice(0, 120)}`;
-    }
-  } else {
-    const creds = loaded.credentials as FirebaseCredentials;
-    try {
-      const project = await firebaseTargetProject(creds, `dbcopy-test-${id}-${Date.now()}`);
-      try {
-        await project.db.collection('userAccounts').limit(1).get();
-        ok = true;
-        message = 'Connected';
-      } finally {
-        await project.deleteApp(project.app).catch(() => {});
-      }
-    } catch (err: any) {
-      message = `Could not reach the project: ${String(err?.message || err).slice(0, 120)}`;
-    }
-  }
-
-  if (db) {
-    await db.collection(TARGET_COLLECTION).doc(id).set({ lastTestedAt: now, lastTestOk: ok, lastTestMessage: message }, { merge: true });
-  }
-  return { status: 200, json: { success: ok, connected: ok, identifier: loaded.doc.identifier, message, error: ok ? undefined : message } };
-}
-
-// ---------- dry run ----------
-
-const TABLE_MAP: Record<CopyTable, { firestore: string; supabase: string }> = {
-  user_accounts: { firestore: 'userAccounts', supabase: 'user_accounts' },
-  profiles: { firestore: 'profiles', supabase: 'profiles' },
-  admin_settings: { firestore: 'adminSettings', supabase: 'admin_settings' },
-  workout_plans: { firestore: 'workoutPlans', supabase: 'workout_plans' },
-  activity_logs: { firestore: 'activityLogs', supabase: 'activity_logs' },
-  // No Firestore collection: the secrets table has no mirror, by design.
-  user_secrets: { firestore: '', supabase: 'user_secrets' },
-};
-
-export type CopyDirection = 'to_target' | 'from_target';
-
-interface TablePlan {
-  table: CopyTable;
-  source: string;
-  sourceCount: number;
-  targetCount: number | null;
-  wouldCreate: number | null;
-  wouldOverwrite: number | null;
-  wouldSkip: number | null;
-  targetReadFailed?: boolean;
-  derived?: boolean;
-  fieldMap?: Record<string, string>;
-  sourceIds: string[];
-  sampleIds: string[];
-  note?: string;
-}
-
-/**
- * Firestore has no profiles collection: the Supabase mirror writes one profiles row per account
- * (`id`, `username`, `display_name`) in saveUserAccountDoc and in the sync pass. Copying from
- * Firestore therefore derives those rows from userAccounts the same way, rather than inventing a
- * value for columns that have no source (`avatar_url`, and the timestamps that come from the
- * table's own defaults).
- */
-const PROFILE_FIELD_MAP: Record<string, string> = {
-  id: 'userAccounts doc id',
-  username: 'userAccounts.username',
-  display_name: 'userAccounts.displayName, trimmed, falling back to username',
-};
-const PROFILE_UNSOURCED = ['avatar_url', 'created_at', 'updated_at'];
-
-async function deriveProfilesFromAccounts(db: any): Promise<Array<{ id: string; username: string; display_name: string }>> {
-  const snap = await db.collection('userAccounts').get();
-  return snap.docs.map((d: any) => {
-    const a = d.data() || {};
-    const username = String(a.username || '');
-    return { id: d.id, username, display_name: String(a.displayName || '').trim() || username };
-  });
-}
-
-async function readFirestoreIds(db: any, collectionName: string): Promise<{ ids: string[]; error?: string }> {
-  try {
-    const snap = await db.collection(collectionName).get();
-    return { ids: snap.docs.map((d: any) => d.id) };
-  } catch (err: any) {
-    return { ids: [], error: String(err?.message || err).slice(0, 160) };
-  }
-}
-
-async function readSupabaseIds(creds: SupabaseCredentials, table: string, pk = 'id'): Promise<{ ids: string[]; error?: string }> {
-  try {
-    const res = await fetch(`${creds.projectUrl}/rest/v1/${table}?select=${pk}`, {
-      headers: { apikey: creds.serviceRoleKey, Authorization: `Bearer ${creds.serviceRoleKey}` },
-    });
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      return { ids: [], error: `Supabase answered ${res.status}${body ? `: ${body.slice(0, 120)}` : ''}` };
-    }
-    const rows = await res.json().catch(() => []);
-    return { ids: Array.isArray(rows) ? rows.map((r: any) => String(r?.[pk] ?? '')).filter(Boolean) : [] };
-  } catch (err: any) {
-    return { ids: [], error: String(err?.message || err).slice(0, 160) };
-  }
-}
-
-/** Ids for a Supabase-only table in THIS project, read with the service role. */
-async function readOwnSupabaseIds(table: string, pk: string): Promise<{ ids: string[]; error?: string }> {
-  const { client, configured } = getServerSupabaseClient();
-  if (!configured || !client) return { ids: [], error: 'This project has no Supabase credentials' };
-  try {
-    const { data, error } = await client.from(table).select(pk).order(pk, { ascending: true }).limit(5000);
-    if (error) return { ids: [], error: String(error.message || error).slice(0, 160) };
-    return { ids: (data || []).map((r: any) => String(r?.[pk] ?? '')).filter(Boolean) };
-  } catch (err: any) {
-    return { ids: [], error: String(err?.message || err).slice(0, 160) };
-  }
-}
-
-/** Writes one Supabase-only row into THIS project's Supabase, upserting on its key. */
-async function writeOwnSupabaseRow(table: string, pk: string, row: Record<string, any>): Promise<void> {
-  const { client, configured } = getServerSupabaseClient();
-  if (!configured || !client) throw new Error('This project has no Supabase credentials');
-  const { error } = await client.from(table).upsert(row, { onConflict: pk });
-  if (error) throw new Error(String(error.message || error));
-}
-
-/**
- * Lists what a copy would write, and writes nothing. Without a target it reports the source
- * inventory only, which is the honest answer while no throwaway target exists.
- */
-export async function runDryRun(body: any): Promise<Result> {
-  const db = await getAdminDb();
-  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
-  const direction: CopyDirection = body?.direction === 'from_target' ? 'from_target' : 'to_target';
-  const mode: 'skip' | 'overwrite' = body?.mode === 'overwrite' ? 'overwrite' : 'skip';
-  const id = cleanId(body?.targetId);
-
-  let target: { doc: any; credentials: any } | null = null;
-  if (id) {
-    const loaded = await loadTarget(id);
-    if ('error' in loaded) return { status: loaded.status, json: { success: false, error: loaded.error } };
-    target = loaded;
-  }
-
-  const targetKind: TargetKind | null = target ? (target.doc.kind as TargetKind) : null;
-  const firebaseApp =
-    target && targetKind === 'firebase'
-      ? await firebaseTargetProject(target.credentials as FirebaseCredentials, `dbcopy-dry-${id}-${Date.now()}`)
-      : null;
-
-  const plans: TablePlan[] = [];
-  try {
-    for (const table of COPY_TABLES) {
-      const map = TABLE_MAP[table];
-
-      if (isSupabaseOnly(table)) {
-        // No Firestore side: the inventory comes from Supabase through the service role.
-        const pk = TABLE_PK[table] || 'id';
-        let ids: string[] = [];
-        let note: string | undefined;
-        let targetIds: string[] | null = null;
-        let targetReadFailed = false;
-        if (direction === 'to_target') {
-          const own = await readOwnSupabaseIds(map.supabase, pk);
-          ids = own.ids;
-          if (own.error) note = `Supabase read failed: ${own.error}`;
-        }
-        if (target && targetKind === 'firebase') {
-          note = 'Supabase-only table: a Firebase target has no secrets table, so these rows are skipped';
-          targetIds = null;
-        } else if (target && targetKind === 'supabase') {
-          const t = await readSupabaseIds(target.credentials as SupabaseCredentials, map.supabase, pk);
-          targetIds = t.ids;
-          if (t.error) { targetReadFailed = true; note = t.error; }
-          if (direction === 'from_target') {
-            const own = await readOwnSupabaseIds(map.supabase, pk);
-            if (own.error) note = `Supabase read failed: ${own.error}`;
-          }
-        }
-        const sourceIds = direction === 'to_target' ? ids : targetIds || [];
-        const targetSet = new Set(direction === 'to_target' ? targetIds || [] : ids);
-        const existing = sourceIds.filter((k) => targetSet.has(k));
-        plans.push({
-          table,
-          source: direction === 'to_target' ? 'supabase' : String(targetKind || 'none'),
-          sourceCount: sourceIds.length,
-          targetCount: targetReadFailed ? null : target ? (targetIds ? targetIds.length : null) : null,
-          wouldCreate: targetReadFailed || !target ? null : sourceIds.filter((k) => !targetSet.has(k)).length,
-          wouldOverwrite: targetReadFailed || !target ? null : mode === 'overwrite' ? existing.length : 0,
-          wouldSkip: targetReadFailed || !target ? null : mode === 'skip' ? existing.length : 0,
-          targetReadFailed,
-          sourceIds,
-          sampleIds: sourceIds.slice(0, 5),
-          note: note || 'Supabase-only table (password hashes and 2FA material), copied with the service role',
-        });
-        continue;
-      }
-
-      const firestoreRead = await readFirestoreIds(db, map.firestore);
-      let supabaseRead: { ids: string[]; error?: string } | null = null;
-      if (target && targetKind === 'supabase') supabaseRead = await readSupabaseIds(target.credentials as SupabaseCredentials, map.supabase);
-
-      let sourceIds: string[] = [];
-      let targetIds: string[] | null = null;
-      let note: string | undefined;
-      let targetReadFailed = false;
-      let derived = false;
-      let derivedNote: string | undefined;
-
-      // Firestore has no profiles collection: when copying out of Firestore, derive the rows from
-      // userAccounts whether or not a target is selected, so the inventory shows what would be written.
-      let firestoreIds = firestoreRead.ids;
-      if (table === 'profiles' && direction === 'to_target' && firestoreIds.length === 0) {
-        const rows = await deriveProfilesFromAccounts(db);
-        firestoreIds = rows.map((r) => r.id);
-        derived = true;
-        derivedNote = 'Derived from userAccounts (id, username, display_name) because Firestore has no profiles collection';
-      }
-
-      if (!target) {
-        sourceIds = firestoreIds;
-        note = firestoreRead.error ? `Firestore read failed: ${firestoreRead.error}` : 'No target selected: source inventory only';
-      } else if (direction === 'to_target') {
-        sourceIds = firestoreIds;
-        if (targetKind === 'supabase') {
-          targetIds = supabaseRead?.ids || [];
-          if (supabaseRead?.error) { targetReadFailed = true; note = supabaseRead.error; }
-        } else {
-          const t = await readFirestoreIds(firebaseApp!.db, map.firestore);
-          targetIds = t.ids;
-          if (t.error) { targetReadFailed = true; note = t.error; }
-        }
-        if (firestoreRead.error) note = `Firestore read failed: ${firestoreRead.error}`;
-      } else {
-        // from_target: the target is the source
-        if (targetKind === 'supabase') {
-          sourceIds = supabaseRead?.ids || [];
-          if (supabaseRead?.error) { targetReadFailed = true; note = supabaseRead.error; }
-        } else {
-          const t = await readFirestoreIds(firebaseApp!.db, map.firestore);
-          sourceIds = t.ids;
-          if (t.error) { targetReadFailed = true; note = t.error; }
-        }
-        targetIds = firestoreRead.ids;
-        if (firestoreRead.error) note = `Firestore read failed: ${firestoreRead.error}`;
-      }
-
-      const targetSet = new Set(targetIds || []);
-      const existing = sourceIds.filter((docId) => targetSet.has(docId));
-      const missing = sourceIds.filter((docId) => !targetSet.has(docId));
-      plans.push({
-        table,
-        source: direction === 'to_target' ? 'firestore' : String(targetKind || 'none'),
-        sourceCount: sourceIds.length,
-        // A failed target read is not an empty target: report unknown, never zero.
-        targetCount: targetReadFailed ? null : targetIds ? targetIds.length : null,
-        wouldCreate: targetReadFailed ? null : missing.length,
-        wouldOverwrite: targetReadFailed ? null : mode === 'overwrite' ? existing.length : 0,
-        wouldSkip: targetReadFailed ? null : mode === 'skip' ? existing.length : 0,
-        targetReadFailed,
-        derived,
-        fieldMap: derived ? PROFILE_FIELD_MAP : undefined,
-        sourceIds,
-        sampleIds: sourceIds.slice(0, 5),
-        note: derivedNote ? `${derivedNote}${note ? ` · ${note}` : ''}` : note,
-      });
-    }
-  } finally {
-    if (firebaseApp) await firebaseApp.deleteApp(firebaseApp.app).catch(() => {});
-  }
-
-  const totals = plans.reduce(
-    (acc, p) => {
-      acc.sourceCount += p.sourceCount;
-      acc.wouldCreate += p.wouldCreate ?? 0;
-      acc.wouldOverwrite += p.wouldOverwrite ?? 0;
-      acc.wouldSkip += p.wouldSkip ?? 0;
-      if (p.targetReadFailed) acc.incomplete = true;
-      return acc;
-    },
-    { sourceCount: 0, wouldCreate: 0, wouldOverwrite: 0, wouldSkip: 0, incomplete: false }
-  );
-
-  return {
-    status: 200,
-    json: {
-      success: true,
-      dryRun: true,
-      wrote: 0,
-      direction,
-      mode,
-      targetId: id || null,
-      targetIdentifier: target ? String(target.doc.identifier || '') : null,
-      profilesDerivation: {
-        applied: plans.some((p) => p.table === 'profiles' && p.derived),
-        fields: PROFILE_FIELD_MAP,
-        noSourceInFirestore: PROFILE_UNSOURCED,
-      },
-      tables: plans,
-      totals,
-    },
-  };
-}
-
-// ---------- chunked copy ----------
-
-const RUN_COLLECTION = 'dbCopyRuns';
-const SNAPSHOT_COLLECTION = 'dbCopySnapshots';
-/**
- * Snapshot and restore also cover these, so a restore is a real safety net for what the admin
- * console edits. The copy itself keeps COPY_TABLES and nothing else. `user_secrets` has no
- * Firestore side, so it is copied straight between the two Supabase projects and is not part of a
- * Firestore snapshot: a restore never overwrites the live secrets.
- */
-const SNAPSHOT_EXTRA_COLLECTIONS = ['seo_settings', 'publicSettings'] as const;
-const DEFAULT_BATCH = 20;
-const MAX_BATCH = 100;
-const SNAPSHOT_TTL_DAYS = 30;
-
-/** Mirrors the client's mapToDb: camelCase keys become snake_case, transient keys are dropped. */
-function toSnakeRow(obj: any): any {
-  const out: any = {};
-  const transient = new Set(['isFromDatabase', 'is_from_database', 'isLocal', 'is_local']);
-  Object.keys(obj || {}).forEach((key) => {
-    if (transient.has(key)) return;
-    const snake = key.replace(/([A-Z])/g, '_$1').toLowerCase();
-    const value = obj[key];
-    if ((snake.endsWith('_at') || snake === 'subscription_end_date') && typeof value === 'string' && value.trim() === '') {
-      if (snake === 'created_at' || snake === 'updated_at') return;
-      out[snake] = null;
-      return;
-    }
-    out[snake] = value;
-  });
-  return out;
-}
-
-/** snake_case back to camelCase, for writes into Firestore. */
-function toCamelRow(obj: any): any {
-  const out: any = {};
-  Object.keys(obj || {}).forEach((key) => {
-    out[key.replace(/_([a-z0-9])/g, (_m, c) => c.toUpperCase())] = obj[key];
-  });
-  return out;
-}
-
-interface RunTableState {
-  table: CopyTable;
-  cursor: string | null;
-  written: number;
-  skipped: number;
-  failed: number;
-  done: boolean;
-}
-
-/**
- * Copies one bounded batch and saves the cursor.
- *
- * Idempotence: every write is an upsert keyed by the document id, which is the primary key of
- * every table, so a row written twice is the same row and never a second one.
- * The cursor advances only after a document's write came back successful, and the run document
- * is saved at the end of each call. A run that dies mid-batch therefore resumes from the last
- * confirmed document and re-sends at most one batch of rows that are already there: a no-op in
- * skip mode, an identical overwrite in overwrite mode. No resume can duplicate a half-written row.
- */
-export async function runCopyStep(body: any): Promise<Result> {
-  const db = await getAdminDb();
-  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
-  const targetId = cleanId(body?.targetId);
-  if (!targetId) return { status: 400, json: { success: false, error: 'targetId is required' } };
-  const direction: CopyDirection = body?.direction === 'from_target' ? 'from_target' : 'to_target';
-  const mode: 'skip' | 'overwrite' = body?.mode === 'overwrite' ? 'overwrite' : 'skip';
-  const batchSize = Math.min(MAX_BATCH, Math.max(1, Number(body?.batchSize) || DEFAULT_BATCH));
-  const runId = cleanId(body?.runId);
-
-  if (direction === 'from_target' && !runId && String(body?.confirm || '') !== 'copy-into-current') {
-    return {
-      status: 400,
-      json: {
-        success: false,
-        error: 'Copying from the target into this database needs explicit confirmation for this run: send confirm="copy-into-current". A snapshot of the app tables is written first; user_secrets is written directly and never snapshotted.',
-      },
-    };
-  }
-
-  const loaded = await loadTarget(targetId);
-  if ('error' in loaded) return { status: loaded.status, json: { success: false, error: loaded.error } };
-  const targetKind = loaded.doc.kind as TargetKind;
-  const creds = loaded.credentials;
-
-  let run: any = null;
-  if (runId) {
-    const snap = await db.collection(RUN_COLLECTION).doc(runId).get();
-    if (!snap.exists) return { status: 404, json: { success: false, error: 'Run not found' } };
-    run = { id: runId, ...(snap.data() as any) };
-    if (run.targetId !== targetId) return { status: 400, json: { success: false, error: 'Run belongs to a different target' } };
-    if (run.direction !== direction) return { status: 400, json: { success: false, error: 'Run belongs to a different direction' } };
-    if (run.status === 'done') return { status: 200, json: { success: true, finished: true, run } };
-  } else {
-    const now = new Date().toISOString();
-    run = {
-      id: `run_${Date.now()}`,
-      targetId,
-      direction,
-      mode,
-      status: 'running',
-      tableIndex: 0,
-      tables: COPY_TABLES.map((table) => ({ table, cursor: null, written: 0, skipped: 0, failed: 0, done: false })),
-      createdAt: now,
-      updatedAt: now,
-      errors: [],
-      snapshot: null,
-    };
-    if (direction === 'from_target') {
-      const snapshotId = `snap_${Date.now()}`;
-      const expiresAt = new Date(Date.now() + SNAPSHOT_TTL_DAYS * 24 * 60 * 60 * 1000).toISOString();
-      let documents = 0;
-      for (const table of COPY_TABLES) {
-        if (isSupabaseOnly(table)) continue; // no Firestore document to snapshot
-        const map = TABLE_MAP[table];
-        const all = await db.collection(map.firestore).get();
-        for (const doc of all.docs) {
-          await db
-            .collection(SNAPSHOT_COLLECTION)
-            .doc(`${snapshotId}__${map.firestore}__${doc.id}`)
-            .set({ snapshotId, collection: map.firestore, docId: doc.id, data: doc.data() || {}, createdAt: now, expiresAt });
-          documents++;
-        }
-      }
-      run.snapshot = { id: snapshotId, collection: SNAPSHOT_COLLECTION, documents, createdAt: now, expiresAt, ttlDays: SNAPSHOT_TTL_DAYS };
-    }
-  }
-
-  const fsMod: any = await import('firebase-admin/firestore');
-  const fieldPath = fsMod.FieldPath;
-  let runProject: any = null;
-  const getRunProject = async () => {
-    if (!runProject) runProject = await firebaseTargetProject(creds as FirebaseCredentials, `dbcopy-run-${run.id}`);
-    return runProject;
-  };
-
-  let processed = 0;
-  const errors: string[] = Array.isArray(run.errors) ? run.errors : [];
-  const tables: RunTableState[] = run.tables;
-
-  const writeOne = async (table: CopyTable, docId: string, payload: any): Promise<'written' | 'skipped' | 'failed'> => {
-    const map = TABLE_MAP[table];
-
-    if (isSupabaseOnly(table)) {
-      const pk = TABLE_PK[table] || 'id';
-      try {
-        if (direction === 'to_target') {
-          if (targetKind !== 'supabase') return 'skipped'; // a Firebase target has nowhere to put them
-          const c = creds as SupabaseCredentials;
-          const res = await fetch(`${c.projectUrl}/rest/v1/${map.supabase}?on_conflict=${pk}`, {
-            method: 'POST',
-            headers: {
-              apikey: c.serviceRoleKey,
-              Authorization: `Bearer ${c.serviceRoleKey}`,
-              'Content-Type': 'application/json',
-              Prefer: `resolution=${mode === 'overwrite' ? 'merge-duplicates' : 'ignore-duplicates'},return=minimal`,
-            },
-            body: JSON.stringify([payload]),
-          });
-          if (!res.ok) {
-            errors.push(`${table}/${docId}: ${res.status} ${(await res.text().catch(() => '')).slice(0, 140)}`);
-            return 'failed';
-          }
-          return 'written';
-        }
-        // from_target: the target's secrets row becomes this project's row
-        await writeOwnSupabaseRow(map.supabase, pk, payload);
-        return 'written';
-      } catch (err: any) {
-        errors.push(`${table}/${docId}: ${String(err?.message || err).slice(0, 140)}`);
-        return 'failed';
-      }
-    }
-
-    try {
-      if (direction === 'to_target') {
-        if (targetKind === 'supabase') {
-          const c = creds as SupabaseCredentials;
-          const row = { ...toSnakeRow(payload), id: docId };
-          const res = await fetch(`${c.projectUrl}/rest/v1/${map.supabase}?on_conflict=id`, {
-            method: 'POST',
-            headers: {
-              apikey: c.serviceRoleKey,
-              Authorization: `Bearer ${c.serviceRoleKey}`,
-              'Content-Type': 'application/json',
-              Prefer: `resolution=${mode === 'overwrite' ? 'merge-duplicates' : 'ignore-duplicates'},return=minimal`,
-            },
-            body: JSON.stringify([row]),
-          });
-          if (!res.ok) {
-            errors.push(`${table}/${docId}: ${res.status} ${(await res.text().catch(() => '')).slice(0, 140)}`);
-            return 'failed';
-          }
-          return 'written';
-        }
-        const project = await getRunProject();
-        const ref = project.db.collection(map.firestore).doc(docId);
-        if (mode === 'skip') {
-          const existing = await ref.get();
-          if (existing.exists) return 'skipped';
-        }
-        await ref.set(payload, { merge: false });
-        return 'written';
-      }
-
-      // from_target: the source row becomes a Firestore document in this project
-      const ref = db.collection(map.firestore).doc(docId);
-      if (mode === 'skip') {
-        const existing = await ref.get();
-        if (existing.exists) return 'skipped';
-      }
-      await ref.set(toCamelRow(payload), { merge: false });
-      return 'written';
-    } catch (err: any) {
-      errors.push(`${table}/${docId}: ${String(err?.message || err).slice(0, 140)}`);
-      return 'failed';
-    }
-  };
-
-  const readBatch = async (table: CopyTable, cursor: string | null, take: number): Promise<Array<{ id: string; payload: any }>> => {
-    const map = TABLE_MAP[table];
-
-    if (isSupabaseOnly(table)) {
-      const pk = TABLE_PK[table] || 'id';
-      if (direction === 'to_target') {
-        if (targetKind === 'firebase') return []; // nothing to write it into
-        const { client, configured } = getServerSupabaseClient();
-        if (!configured || !client) throw new Error('This project has no Supabase credentials');
-        let query = client.from(map.supabase).select('*').order(pk, { ascending: true }).limit(take);
-        if (cursor) query = query.gt(pk, cursor);
-        const { data, error } = await query;
-        if (error) throw new Error(String(error.message || error));
-        return (data || [])
-          .map((r: any) => ({ id: String(r?.[pk] ?? ''), payload: r }))
-          .filter((r: { id: string }) => Boolean(r.id));
-      }
-      if (targetKind !== 'supabase') return [];
-      const c = creds as SupabaseCredentials;
-      const suffix = cursor ? `&${pk}=gt.${encodeURIComponent(cursor)}` : '';
-      const res = await fetch(`${c.projectUrl}/rest/v1/${map.supabase}?select=*&order=${pk}.asc&limit=${take}${suffix}`, {
-        headers: { apikey: c.serviceRoleKey, Authorization: `Bearer ${c.serviceRoleKey}` },
-      });
-      if (!res.ok) throw new Error(`Supabase answered ${res.status}`);
-      const rows = await res.json();
-      return (Array.isArray(rows) ? rows : [])
-        .map((r: any) => ({ id: String(r?.[pk] ?? ''), payload: r }))
-        .filter((r: { id: string }) => Boolean(r.id));
-    }
-
-    if (direction === 'to_target') {
-      // Reading from THIS project: its FieldPath, never the target's.
-      const base = db.collection(map.firestore).orderBy(fieldPath.documentId());
-      const query = cursor ? base.startAfter(cursor).limit(take) : base.limit(take);
-      const snap = await query.get();
-      return snap.docs.map((d: any) => ({ id: d.id, payload: d.data() || {} }));
-    }
-    if (targetKind === 'supabase') {
-      const c = creds as SupabaseCredentials;
-      const suffix = cursor ? `&id=gt.${encodeURIComponent(cursor)}` : '';
-      const res = await fetch(`${c.projectUrl}/rest/v1/${map.supabase}?select=*&order=id.asc&limit=${take}${suffix}`, {
-        headers: { apikey: c.serviceRoleKey, Authorization: `Bearer ${c.serviceRoleKey}` },
-      });
-      if (!res.ok) throw new Error(`Supabase answered ${res.status}`);
-      const rows = await res.json();
-      return (Array.isArray(rows) ? rows : [])
-        .map((r: any) => ({ id: String(r.id ?? ''), payload: r }))
-        .filter((r: { id: string }) => Boolean(r.id));
-    }
-    const project = await getRunProject();
-    const base = project.db.collection(map.firestore).orderBy(project.FieldPath.documentId());
-    const query = cursor ? base.startAfter(cursor).limit(take) : base.limit(take);
-    const snap = await query.get();
-    return snap.docs.map((d: any) => ({ id: d.id, payload: d.data() || {} }));
-  };
-
-  try {
-    while (processed < batchSize && run.tableIndex < tables.length) {
-      const state = tables[run.tableIndex];
-      if (state.done) {
-        run.tableIndex++;
-        continue;
-      }
-      const take = Math.max(1, batchSize - processed);
-      const batch = await readBatch(state.table, state.cursor, take);
-      if (batch.length === 0) {
-        state.done = true;
-        run.tableIndex++;
-        continue;
-      }
-      let batchFailures = 0;
-      for (const item of batch) {
-        const outcome = await writeOne(state.table, item.id, item.payload);
-        processed++;
-        if (outcome === 'written') state.written++;
-        else if (outcome === 'skipped') state.skipped++;
-        else {
-          state.failed++;
-          batchFailures++;
-        }
-        if (outcome !== 'failed') state.cursor = item.id;
-        if (processed >= batchSize) break;
-      }
-      // Nothing in this batch could be written: stop instead of spinning on the same rows.
-      if (batchFailures === batch.length) {
-        run.status = 'failed';
-        errors.push(`stopped: every document in the ${state.table} batch failed, cursor left at ${state.cursor || 'start'}`);
-        break;
-      }
-    }
-  } catch (err: any) {
-    errors.push(`batch: ${String(err?.message || err).slice(0, 160)}`);
-  }
-
-  const finished = run.tableIndex >= tables.length || run.status === 'failed';
-  run.status = run.status === 'failed' ? 'failed' : finished ? 'done' : 'running';
-  run.errors = errors.slice(-40);
-  run.updatedAt = new Date().toISOString();
-  await db.collection(RUN_COLLECTION).doc(run.id).set(run, { merge: true });
-  if (finished && runProject) {
-    try {
-      await runProject.deleteApp(runProject.app);
-    } catch {
-      // nothing to clean up
-    }
-  }
-
-  const totals = tables.reduce(
-    (acc, t) => {
-      acc.written += t.written;
-      acc.skipped += t.skipped;
-      acc.failed += t.failed;
-      return acc;
-    },
-    { written: 0, skipped: 0, failed: 0 }
-  );
-
-  return { status: 200, json: { success: run.status !== 'failed', finished, failed: run.status === 'failed', run, totals, batchSize } };
-}
-
-// ---------- snapshot restore, cleanup ----------
-
-const RUN_RETENTION_DAYS = 7;
-
-/** Deletes one snapshot's stored documents. No live table is touched. */
-export async function deleteSnapshot(body: any): Promise<Result> {
-  const db = await getAdminDb();
-  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
-  const snapshotId = String(body?.snapshotId || '').trim();
-  if (!/^snap_[0-9]+$/.test(snapshotId)) return { status: 400, json: { success: false, error: 'A valid snapshotId is required' } };
-  if (String(body?.confirm || '') !== 'delete-snapshot') {
-    return { status: 400, json: { success: false, error: 'Deleting a snapshot needs explicit confirmation: send confirm="delete-snapshot".' } };
-  }
-  const snap = await db.collection(SNAPSHOT_COLLECTION).where('snapshotId', '==', snapshotId).get();
-  if (snap.empty) return { status: 404, json: { success: false, error: 'Snapshot not found' } };
-  let deleted = 0;
-  for (const doc of snap.docs) {
-    await doc.ref.delete();
-    deleted++;
-  }
-  return { status: 200, json: { success: true, snapshotId, deleted } };
-}
-
-export async function listSnapshots(): Promise<Result> {
-  const db = await getAdminDb();
-  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
-  const snap = await db.collection(SNAPSHOT_COLLECTION).get();
-  const byId = new Map<string, { snapshotId: string; documents: number; expiresAt: string; collections: Record<string, number> }>();
-  snap.docs.forEach((doc: any) => {
-    const data = doc.data() || {};
-    const id = String(data.snapshotId || '');
-    if (!id) return;
-    const entry = byId.get(id) || { snapshotId: id, documents: 0, expiresAt: String(data.expiresAt || ''), collections: {} };
-    entry.documents++;
-    const collection = String(data.collection || '');
-    entry.collections[collection] = (entry.collections[collection] || 0) + 1;
-    byId.set(id, entry);
-  });
-  const snapshots = Array.from(byId.values()).sort((a, b) => (a.snapshotId < b.snapshotId ? 1 : -1));
-  return { status: 200, json: { success: true, snapshots } };
-}
-
-/**
- * Writes a snapshot back into this database, one bounded batch per call.
- *
- * Same idempotence rule as a copy: every write is a set on the document id, so restoring the
- * same batch twice leaves the same documents. The cursor is the last document id written, and it
- * is returned to the caller rather than stored, so a restore that dies simply resumes from the
- * caller's last confirmed cursor.
- */
-export async function restoreSnapshotStep(body: any): Promise<Result> {
-  const db = await getAdminDb();
-  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
-  const snapshotId = String(body?.snapshotId || '').trim();
-  if (!/^snap_[0-9]+$/.test(snapshotId)) return { status: 400, json: { success: false, error: 'A valid snapshotId is required' } };
-  if (String(body?.confirm || '') !== 'restore-snapshot') {
-    return { status: 400, json: { success: false, error: 'Restoring needs explicit confirmation: send confirm="restore-snapshot".' } };
-  }
-  const batchSize = Math.min(MAX_BATCH, Math.max(1, Number(body?.batchSize) || DEFAULT_BATCH));
-  const cursor = String(body?.cursor || '');
-
-  const snap = await db.collection(SNAPSHOT_COLLECTION).where('snapshotId', '==', snapshotId).get();
-  const docs = snap.docs
-    .map((d: any) => ({ id: d.id, data: d.data() || {} }))
-    .filter((d: any) => d.data && d.data.docId && d.data.collection)
-    .sort((a: any, b: any) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-
-  if (docs.length === 0) return { status: 404, json: { success: false, error: 'Snapshot not found or empty' } };
-
-  const expired = docs.find((d: any) => d.data.expiresAt && new Date(String(d.data.expiresAt)).getTime() < Date.now());
-  if (expired) return { status: 410, json: { success: false, error: `Snapshot expired on ${expired.data.expiresAt}` } };
-
-  const remaining = cursor ? docs.filter((d: any) => d.id > cursor) : docs;
-  const batch = remaining.slice(0, batchSize);
-  const errors: string[] = [];
-  let written = 0;
-  let lastCursor = cursor;
-
-  for (const doc of batch) {
-    try {
-      await db.collection(String(doc.data.collection)).doc(String(doc.data.docId)).set(doc.data.data || {}, { merge: false });
-      written++;
-      lastCursor = doc.id;
-    } catch (err: any) {
-      errors.push(`${doc.data.collection}/${doc.data.docId}: ${String(err?.message || err).slice(0, 140)}`);
-    }
-  }
-
-  // Nothing is deleted. When the restore finishes, report the documents that exist now but were
-  // never in the snapshot, listed by id, so the difference is visible instead of hidden.
-  let notInSnapshot: Record<string, string[]> | null = null;
-  if (remaining.length <= batch.length) {
-    notInSnapshot = {};
-    const byCollection = new Map<string, Set<string>>();
-    docs.forEach((d: any) => {
-      const collection = String(d.data.collection);
-      if (!byCollection.has(collection)) byCollection.set(collection, new Set());
-      byCollection.get(collection)!.add(String(d.data.docId));
-    });
-    for (const [collection, ids] of byCollection) {
-      const live = await db.collection(collection).get();
-      const extras = live.docs.map((x: any) => x.id).filter((id: string) => !ids.has(id));
-      if (extras.length) notInSnapshot[collection] = extras;
-    }
-  }
-
-  return {
-    status: 200,
-    json: {
-      success: errors.length === 0,
-      snapshotId,
-      written,
-      notInSnapshot,
-      note: 'Restore never deletes. Documents created after the snapshot are left in place and listed in notInSnapshot.',
-      failed: errors.length,
-      errors: errors.slice(0, 20),
-      cursor: lastCursor,
-      finished: remaining.length <= batch.length,
-      remaining: Math.max(0, remaining.length - batch.length),
-    },
-  };
-}
-
-/** Deletes finished runs past the retention window, expired snapshot documents, and runs on request. */
-export async function cleanupCopyData(body: any): Promise<Result> {
-  const db = await getAdminDb();
-  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
-  const now = Date.now();
-  const runCutoff = new Date(now - RUN_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
-
-  const runs = await db.collection(RUN_COLLECTION).get();
-  let runsDeleted = 0;
-  for (const doc of runs.docs) {
-    const data = doc.data() || {};
-    const status = String(data.status || '');
-    const updated = String(data.updatedAt || data.createdAt || '');
-    const stale = !updated || updated < runCutoff;
-    if ((status === 'done' || status === 'failed') && stale) {
-      await doc.ref.delete();
-      runsDeleted++;
-    }
-  }
-
-  const snaps = await db.collection(SNAPSHOT_COLLECTION).get();
-  let snapshotsDeleted = 0;
-  for (const doc of snaps.docs) {
-    const data = doc.data() || {};
-    const expiresAt = String(data.expiresAt || '');
-    if (expiresAt && new Date(expiresAt).getTime() < now) {
-      await doc.ref.delete();
-      snapshotsDeleted++;
-    }
-  }
-
-  return { status: 200, json: { success: true, runsDeleted, snapshotsDeleted, runRetentionDays: RUN_RETENTION_DAYS } };
-}
-
-/** Explicitly deletes one run document. */
-export async function deleteRun(body: any): Promise<Result> {
-  const db = await getAdminDb();
-  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
-  const runId = String(body?.runId || '').trim();
-  if (!/^run_[0-9]+$/.test(runId)) return { status: 400, json: { success: false, error: 'A valid runId is required' } };
-  await db.collection(RUN_COLLECTION).doc(runId).delete();
-  return { status: 200, json: { success: true, deleted: runId } };
-}
-
-export async function listRuns(): Promise<Result> {
-  const db = await getAdminDb();
-  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
-  const snap = await db.collection(RUN_COLLECTION).get();
-  const runs = snap.docs
-    .map((d: any) => {
-      const data = d.data() || {};
-      return {
-        id: d.id,
-        direction: String(data.direction || ''),
-        mode: String(data.mode || ''),
-        status: String(data.status || ''),
-        createdAt: String(data.createdAt || ''),
-        updatedAt: String(data.updatedAt || ''),
-        targetId: String(data.targetId || ''),
-        written: (data.tables || []).reduce((a: number, t: any) => a + (t.written || 0), 0),
-        failed: (data.tables || []).reduce((a: number, t: any) => a + (t.failed || 0), 0),
-        snapshotId: data.snapshot?.id || null,
-      };
-    })
-    .sort((a: any, b: any) => (a.createdAt < b.createdAt ? 1 : -1));
-  return { status: 200, json: { success: true, runs } };
-}
-
-/**
- * Snapshots the app tables without copying anything, so the restore path can be proven on its
- * own and the reverse direction unlocked on evidence rather than in principle.
- */
-export async function createSnapshot(body: any): Promise<Result> {
-  const db = await getAdminDb();
-  if (!db) return { status: 503, json: { success: false, error: 'Database unavailable' } };
-  if (String(body?.confirm || '') !== 'take-snapshot') {
-    return { status: 400, json: { success: false, error: 'Taking a snapshot needs explicit confirmation: send confirm="take-snapshot".' } };
-  }
-  const snapshotId = `snap_${Date.now()}`;
-  const now = new Date().toISOString();
-  const expiresAt = new Date(Date.now() + SNAPSHOT_TTL_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  let documents = 0;
-  const perTable: Record<string, number> = {};
-  for (const table of COPY_TABLES) {
-    if (isSupabaseOnly(table)) continue; // Supabase only: a Firestore snapshot cannot hold it
-    const map = TABLE_MAP[table];
-    const all = await db.collection(map.firestore).get();
-    for (const doc of all.docs) {
-      await db
-        .collection(SNAPSHOT_COLLECTION)
-        .doc(`${snapshotId}__${map.firestore}__${doc.id}`)
-        .set({ snapshotId, collection: map.firestore, docId: doc.id, data: doc.data() || {}, createdAt: now, expiresAt });
-      documents++;
-      perTable[table] = (perTable[table] || 0) + 1;
-    }
-  }
-  for (const collection of SNAPSHOT_EXTRA_COLLECTIONS) {
-    const all = await db.collection(collection).get();
-    for (const doc of all.docs) {
-      await db
-        .collection(SNAPSHOT_COLLECTION)
-        .doc(`${snapshotId}__${collection}__${doc.id}`)
-        .set({ snapshotId, collection, docId: doc.id, data: doc.data() || {}, createdAt: now, expiresAt });
-      documents++;
-      perTable[collection] = (perTable[collection] || 0) + 1;
-    }
-  }
-  return {
-    status: 200,
-    json: { success: true, snapshotId, documents, perTable, createdAt: now, expiresAt, collection: SNAPSHOT_COLLECTION, ttlDays: SNAPSHOT_TTL_DAYS, extraCollections: SNAPSHOT_EXTRA_COLLECTIONS },
-  };
-}
+# Gym Workout
+
+A single-page gym console for one coach and their members: workout plans, sheet
+import, set logging, body-weight and water tracking, Telegram notifications, and an
+admin panel for accounts, database copy and security.
+
+Live: https://e-gymworkout.vercel.app
+
+## Stack
+
+- React 19 + TypeScript + Vite, Tailwind, motion, lucide icons.
+- `server.ts` (Express) serves the built app and the API; Vercel routes `/api/*` to
+  the functions in `api/` and everything else to `api/seo.ts`, which renders the
+  HTML shell with the SEO settings written in.
+- Firebase: Firestore is the primary store, Firebase custom tokens carry
+  `{ u: username, role }` claims for the server.
+- Supabase: a mirror of the same five tables, used for SQL queries, the admin copy
+  panel and the test target.
+- Telegram bot: rest-timer and water reminders, PDF/XLSX delivery, admin diagnostics.
+
+## Data model
+
+Firestore collections and their Supabase mirrors (`supabase_schema.sql`):
+
+| Table | Holds |
+| --- | --- |
+| `user_accounts` / `userAccounts` | Member accounts: username, password hash, role, gender, weight unit, 2FA, Telegram fields, water and body-weight history, rest-timer prefs, visible tabs, this member's website background (`websiteBackground`: compressed data URL plus dim percent), this member's own theme (`theme`) |
+| `profiles` | Display name per username, written by a trigger from `user_accounts` |
+| `admin_settings` / `adminSettings` | Panel password, security config (max attempts, lockout seconds, login lockout seconds), SEO settings, copy-target records, snapshot and run records |
+| `workout_plans` / `workoutPlans` | One plan per member: exercises with sets, reps, RPE/RIR, weight unit, week notes, logs, owner username |
+| `activity_logs` / `activityLogs` | Audit trail of logins, admin changes, security events |
+| `test_cases` / `testCases` | The admin panel's test-case checklist: area, title, steps, expected result, priority, status, note, who marked it and when. Firestore primary; Firebase copy targets use the same collection. Before copying to Supabase, apply `supabase_test_cases_migration.sql` on the destination |
+| `user_secrets` (Supabase only) | Password hashes and 2FA material, read and written through the service role. Copied to a Supabase target's table or, for a Firebase target, to a top-level `user_secrets` collection written with the admin SDK; a secret value never reaches a page |
+| `publicSettings/app` | The member-safe slice of settings (favicon, image, dim percent, auto-logout, Telegram flags, the gym's default member theme `defaultTheme`) |
+
+Rules: `firestore.rules` is the ruleset to publish, `firestore.rules.phase2` is the
+same ruleset kept as the phase-2 record.
+
+## API
+
+- `POST /api/auth/{login,verify-2fa,2fa-setup,change-password,logout-all,password-reset-request}`, `GET|POST /api/auth/session`
+- `/api/supabase` read and write proxy (server holds the service key). An anonymous
+  `GET ?action=status` answers `{ configured: boolean }` only; every other call needs a
+  signed-in token
+- `/api/admin/{account-save,account-delete,account-list,settings/save,settings/delete}` (a member may only call `account-save` for their own document, and only with the member-writable fields: profile, Telegram, water, body weight, rest timer, background, visible tabs, theme)
+- `/api/telegram/*` send, test, senders, webhook set/info/delete, commands sync
+- `/api/rest-timer/{schedule,cancel}`
+- `/api/seo` SEO settings plus the HTML shell, and the admin/member actions behind
+  `?action=`: `activity-log-create` (a member may only append entries under their own
+  username), `activity-log-list` (admin), `test-case-list`, `test-case-save`,
+  `test-case-delete`, `test-case-quick-check`, `test-case-suggestions` and
+  `test-case-approve-suggestion` (all admin only), plus the existing
+  account and settings actions
+- `/api/health`
+
+Removed: `/api/water-intake/{sync,mark-sent}`, `/api/upload-audio` and
+`/api/profile/background`. Nothing in the app called them; water intake is saved
+through the account document and the background image through `/api/admin/account-save`.
+
+## Screens
+
+- **Login**: username/password, optional TOTP or backup code, forgot-password request.
+- **Member app**: dashboard (plan, adherence, water), workouts with set logging and
+  rest timer, body-weight tracker, sheet upload, progress trends and session history,
+  profile.
+- **Admin panel**: member accounts, plan editor and sheet assignment, coach adherence,
+  Telegram hub, database diagnostics, Supabase/SQL schema script, database copy panel
+  (targets, dry run, copy, snapshots, runs, and a `?` hint on each card that explains the
+  controls in Arabic and English), test cases, SEO settings, security logs.
+- **Phone admin navigation**: the Sections button lives in the header next to the
+  other controls, not over the scrolling page. It opens the section drawer and
+  leaves the case actions and expanded text clear at 348px and 390px.
+- **Test cases**: one admin-only panel section for the bilingual manual checklist,
+  suggested cases and automated report. `server/testCaseSeeds.json` contains the
+  127 bilingual starter cases; all begin untested. The separate browser-checked tag denotes
+  specific flows observed in the earlier audit, not a current pass. Seed setup
+  runs once and does not recreate cases an admin deletes. Deletion requires a
+  second in-panel confirmation. The browser does not
+  persist case data locally. Exercise destructive scenarios only in staging
+  with disposable data. See [QA coverage and release notes](docs/qa-coverage.md)
+  for the member-screen, endpoint-role, storage and snapshot test matrices.
+- **Suggested cases**: exact matching of supported action keys against case
+  coverage, one suggestion per unmatched key in the latest 200 activity entries.
+  The admin sees the action, most recent time and audit actor label, never the
+  free-text activity details. The queue cannot discover actions the app does
+  not log. Review only opens a draft; the admin must supply steps and an expected
+  result, then explicitly approve it before the server inserts a case.
+- **Quick check**: a single timed report with Pass, Warning and Fail, plus text
+  download. The browser checks the current viewport and fixed header, data shape,
+  a file read and TOTP fixture. It does not send notifications or claim delivery.
+  The server checks a disposable Firestore record, required Supabase tables,
+  a disposable activity entry, synthetic session signing, Telegram configuration,
+  and the production entry asset. It does not check real member login, exercise
+  an attack, or send a Telegram message.
+- **Language**: Arabic and English throughout, `src/lib/i18n.ts`, Arabic is RTL.
+- **Phone keyboard**: `src/hooks/useMobileKeyboard.ts` publishes the keyboard height as
+  `--kb-inset` and scrolls the focused field above it, clear of the sticky header and the
+  bottom nav (`data-kb-occluder`). The member shell shortens by that inset; the login page
+  reserves it as bottom padding. Works the same in Arabic RTL.
+- **Dashboard hero**: opens on the week the member last trained in (highest week
+  with a completed exercise, a logged set or a session; week 1 for a fresh plan) and
+  selects the day the plan's own order puts next after the last day he finished, so
+  finishing Torso A lands on Limbs A. A day that is only half done comes back as
+  itself; a finished last day moves to the next week's first day. The week comes from
+  `lastUsedWeekOf()`, the day from `nextDayOf()` in `src/components/gym/GymApp.tsx`.
+  That day is the app's `selectedDayFilter`, not just a label: the hero's day chips,
+  the workouts tab and "Start today's workout" all read it. "All Days" stays a real
+  choice in the picker (the hero then shows the plan title and every exercise), and
+  Start from there still binds to the next day.
+- **Session list on Progress**: `src/components/gym/SessionList.tsx` reads `plan.sessions`
+  newest first and shows each session's date, duration, day and week, plus the plan's
+  session count and total finished minutes. A session still running shows its live
+  duration and `In progress`. Sessions saved before the day was recorded show their week
+  and date with `Day not recorded` and a note under the list; nothing is back-filled.
+  `startSession(week, day)` in `GymApp.tsx` is what writes `day`; a start with no day
+  chosen (the workouts tab while All Days is picked) writes an empty string. Each row has
+  an edit control (date and duration, written back through `patchWorkoutPlanFields`; the
+  day is never touched) and a delete control that asks in the row before it removes the
+  session from the plan.
+- **Set logging card on a phone**: the card runs the full width of the screen and its
+  expanded body starts at the card's own padding instead of beside the done-checkbox,
+  so the set row has the width it needs. The per-set RIR column only appears when the
+  sheet carries a different RIR per set; when it only repeats the exercise target, the
+  `RIR` chip in the card head says it and the column stays out of the row.
+- **Set logging**: weight and reps of a set are written together by
+  `src/lib/setSaveQueue.ts`: one debounced write per exercise, flushed on blur, on leaving
+  the exercise/tab/week and when the app is hidden. The exercise card shows Not saved yet /
+  Saving / Saved. Proof: `npx tsx scripts/autosave-proof.ts`.
+
+## Development
+
+```bash
+npm install
+npm run dev      # tsx server.ts
+npm run lint     # tsc --noEmit
+npm run build    # vite build + esbuild server bundle
+npm start        # node dist/server.cjs
+```
+
+Server environment: Firebase service account, `SESSION_SECRET`, `SUPABASE_URL`,
+Supabase service key, Telegram bot token, and `DB_COPY_KEY` for the copy panel.
+
+## Conventions
+
+- Every string shown to a person goes through `t()` in `src/lib/i18n.ts` with an
+  English and an Arabic entry.
+- Writes go through the server routes, never straight from the browser to a
+  privileged key.
+- `window.confirm` is blocked for synthetic clicks in this panel; use the in-panel
+  two-step confirmations.
+
+## Themes
+
+Members pick one of five looks in Profile; the admin panel sets the default for
+new members. The default is `volt`.
+
+| Theme | Look |
+| --- | --- |
+| `current` | The original console look, kept as the structural baseline |
+| `volt` | Near-black grey, lime accent, Kufi headings, condensed numbers, colour strip on each card |
+| `calm` | Light blue-grey gradient, translucent cards, indigo and mint, pill buttons, floating nav |
+| `scoreboard` | White paper, 2px ink rules, hard offset shadows, no radius, one orange accent |
+| `poster` | Full-bleed flat bands (yellow, blue, pink, ink), no cards, poster-scale numbers |
+
+How it works:
+
+- `src/lib/theme.tsx` decides the active theme and puts `data-theme` on `<html>`.
+  Resolution order: the theme saved on this device for that account
+  (`localStorage`, key `gym_theme_v1:<username>`), then `theme` on the member's own
+  account document (the only document a member may write), then the gym default.
+  The gym default is `defaultTheme` on `adminSettings/appTheme`, which a member may not
+  read, so the server mirrors it into the member-readable `publicSettings/app`
+  document, and that mirror is the settings array a member's shell receives. Saving the
+  setting in the admin panel rewrites the mirror, and the app shell path re-mirrors a
+  default that was chosen before the mirror carried the key.
+- `src/styles/themes.css` paints every theme by redefining the Tailwind theme
+  variables (`--color-*`, `--radius-*`, fonts) scoped to `[data-theme='...']`, plus
+  a small set of component rules for what variables cannot express (scoreboard's
+  hard shadows, calm's floating nav, poster's bands). Markup is not duplicated per
+  theme; `current` defines no colours, so it cannot drift from the original.
+- Fonts are self-hosted woff2 in `public/fonts` (Arabic and Latin subsets, OFL
+  licence next to each family), declared in `src/styles/fonts.css`, preloaded for
+  the primary Arabic family. No Google Fonts request at runtime.
+- `data-primary="true"` marks the one primary action on a screen. Scoreboard paints
+  only that control and the live number in orange; poster keeps one accent per band.
+- `scripts/theme-preview/` is a dev-only screenshot harness: it mounts the member
+  screens against stub services so a theme can be shot in Arabic and English at
+  phone and desktop widths without a backend.
+
+## Security
+
+- **Sessions.** The token carries the account's token version (`tv`) next to
+  `{ u, role }`. Every authenticated request compares it with the stored version
+  (`server/accountStore.ts` → `readAccountSecurity`, cached 20s). Changing a password,
+  an admin disabling an account, or "sign out everywhere" (`/api/auth/logout-all`)
+  bumps the version, so tokens issued before it stop working immediately. The 7-day
+  renewal window is unchanged.
+- **Login throttling.** Failed attempts are counted in the database
+  (`server/loginThrottle.ts`), keyed by normalized username and by client IP over a
+  sliding 15-minute window, so a restart no longer clears them. The Telegram
+  wrong-password alert still fires, at most once per account per 15 minutes.
+- **Secrets.** 2FA secrets, backup-code hashes and the password hash live in the
+  `user_secrets` table (see `supabase_rls_migration.sql`) once that migration has been
+  applied; until then `server/secretStore.ts` reads and writes the legacy
+  `user_accounts` fields. The server never returns a secret to the browser, and never
+  writes one into the member-readable account document.
+- **Activity log.** Written and read only through the server (`server/activityLog.ts`
+  over Supabase, with the Firestore mirror), so entries can't be forged from the
+  browser: `firestore.rules` sets `activityLogs` create to false.
+- **Telegram chat.** `server/telegramChat.ts` resolves the chat from the caller's own
+  linked account for members; a `chatId` in the request body is honoured only for an
+  admin, and an empty allowlist denies everyone.
+- **Rate limits.** `server/apiRateLimit.ts` keeps one limiter with buckets: auth 30 per
+  5 min per identity, data 240, Telegram 90, admin 120.
+- **Usernames.** Compared by equality on a normalized column; `%` and `_` are escaped
+  before any `ilike`.
+- The captured Telegram sender cache is written to `.data/telegram_senders.json`
+  (gitignored), not into `public/`.
