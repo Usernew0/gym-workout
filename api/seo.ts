@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { publicError } from '../server/security.js';
 import { getAdminDb } from '../server/firestoreAdmin.js';
+import { previewDataLocked } from '../server/previewGuard.js';
 import { requireLiveAuth } from '../server/sessionGuard.js';
 import { enforceRateLimit } from '../server/apiRateLimit.js';
 import { listActivityLogs, writeActivityLog } from '../server/activityLog.js';
@@ -312,7 +313,13 @@ export default async function handler(req: any, res: any) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
       const [favicon] = await Promise.all([readFaviconCached(), ensurePublicDefaultTheme()]);
-      return res.status(200).send(injectSeo(shell, seo, favicon));
+      const html = injectSeo(shell, seo, favicon);
+      // A locked build says so in its own HTML, so the lock can be checked
+      // from view-source without any dashboard access.
+      const locked = previewDataLocked()
+        ? html.replace('</head>', '<meta name="gym-data-lock" content="preview-hard-lock"></head>')
+        : html;
+      return res.status(200).send(locked);
     } catch (err: any) {
       const shell = readShell();
       if (shell) {

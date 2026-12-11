@@ -10,7 +10,61 @@ import {
 } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getAuth, signInWithCustomToken, signOut } from 'firebase/auth';
-import config from '../../firebase-applet-config.json';
+import committedConfigJson from '../../firebase-applet-config.json';
+
+/**
+ * Build-time Firebase config.
+ *
+ * A Vercel preview deployment must never point the browser at the production
+ * project, so a preview only uses an explicit override and otherwise falls back
+ * to a placeholder project that cannot reach any real data. Production keeps
+ * using the committed config exactly as before.
+ */
+const committedConfig = committedConfigJson as Record<string, any>;
+const PRODUCTION_PROJECT_ID = 'gym-workout-d621e';
+// PREVIEW-ONLY BRANCH: hard lock, compiled in. No build-time or runtime variable
+// can point this build at a real project. Do not merge this commit to main.
+const PREVIEW_HARD_LOCK = true;
+type EnvBag = { env: Record<string, string | undefined> };
+// These are read as full `import.meta.env.X` expressions on purpose: Vite and
+// esbuild replace exactly those, so a preview build gets the real value.
+const buildEnvName = String((import.meta as unknown as EnvBag).env.VITE_VERCEL_ENV || '').trim();
+const overrideJson = String((import.meta as unknown as EnvBag).env.VITE_FIREBASE_CONFIG_JSON || '');
+
+const PLACEHOLDER_CONFIG: Record<string, any> = {
+  ...committedConfig,
+  projectId: 'gym-workout-preview-locked',
+  authDomain: 'gym-workout-preview-locked.firebaseapp.com',
+  storageBucket: 'gym-workout-preview-locked.firebasestorage.app',
+  apiKey: 'preview-locked-no-data-access',
+  appId: 'preview-locked-no-data-access',
+  messagingSenderId: '0',
+  measurementId: '',
+};
+
+function resolveFirebaseConfig(): Record<string, any> {
+  if (PREVIEW_HARD_LOCK) return PLACEHOLDER_CONFIG;
+  if (overrideJson.trim()) {
+    try {
+      const parsed = JSON.parse(overrideJson);
+      if (parsed && typeof parsed === 'object' && parsed.projectId) {
+        // An inherited Preview variable must not hand a preview the live project.
+        if (buildEnvName === 'preview' && parsed.projectId === PRODUCTION_PROJECT_ID) {
+          console.error('[firebase] preview build was given the production project id; using the locked placeholder');
+          return PLACEHOLDER_CONFIG;
+        }
+        return parsed;
+      }
+      console.error('[firebase] VITE_FIREBASE_CONFIG_JSON is missing projectId; ignoring it');
+    } catch {
+      console.error('[firebase] VITE_FIREBASE_CONFIG_JSON is not valid JSON; ignoring it');
+    }
+  }
+  if (buildEnvName === 'preview') return PLACEHOLDER_CONFIG;
+  return committedConfig;
+}
+
+const config = resolveFirebaseConfig();
 
 // Suppress internal WebChannel transport-cycling warnings (e.g. transient RPC 'Listen' stream warnings during socket cycling)
 // while ensuring actual operational errors are preserved.

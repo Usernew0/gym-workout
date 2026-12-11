@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { getAdminDb } from './firestoreAdmin.js';
+import { previewDataLocked } from './previewGuard.js';
 import type { WorkoutPlan } from '../src/types.js';
 
 export interface BotCommandSpec {
@@ -103,6 +104,7 @@ export interface FirestoreTelegramConfigRecord {
 }
 
 function getFirebaseProjectId(): string {
+  // Preview isolation: never resolve the production project on a preview.
   if (process.env.FIREBASE_PROJECT_ID?.trim()) return process.env.FIREBASE_PROJECT_ID.trim();
   if (process.env.VITE_FIREBASE_PROJECT_ID?.trim()) return process.env.VITE_FIREBASE_PROJECT_ID.trim();
   try {
@@ -167,6 +169,7 @@ export async function fetchFirestoreTelegramConfig(): Promise<FirestoreTelegramC
     // fall through to the public REST read
   }
   try {
+    if (previewDataLocked()) throw new Error('preview-locked');
     const projectId = getFirebaseProjectId();
     const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/adminSettings/telegramConfig`;
     const res = await fetch(url);
@@ -195,6 +198,7 @@ export async function fetchFirestoreUserAccounts(): Promise<FirestoreUserRecord[
     // fall through to the public REST read
   }
   try {
+    if (previewDataLocked()) throw new Error('preview-locked');
     const projectId = getFirebaseProjectId();
     const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/userAccounts?pageSize=200`;
     const res = await fetch(url);
@@ -222,6 +226,7 @@ export async function fetchFirestoreWorkoutPlans(): Promise<FirestoreWorkoutPlan
     // fall through to the public REST read
   }
   try {
+    if (previewDataLocked()) throw new Error('preview-locked');
     const projectId = getFirebaseProjectId();
     const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/workoutPlans?pageSize=200`;
     const res = await fetch(url);
@@ -705,6 +710,7 @@ export async function sendTelegramDocument(
   mimeType: string,
   caption?: string
 ): Promise<{ ok: boolean; messageId?: number; error?: string }> {
+  if (previewDataLocked()) return { ok: false, error: 'preview-locked' };
   const token = (botToken || '').trim();
   const cleanChat = (chatId || '').trim();
   if (!token || !cleanChat) {
@@ -740,6 +746,7 @@ export async function sendTelegramText(
   chatId: string,
   html: string
 ): Promise<{ ok: boolean; messageId?: number; error?: string }> {
+  if (previewDataLocked()) return { ok: false, error: 'preview-locked' };
   const token = (botToken || '').trim();
   const chat = (chatId || '').trim();
   if (!token || !chat) return { ok: false, error: 'Missing bot token or chat ID' };
@@ -765,6 +772,7 @@ export async function sendTelegramText(
 }
 
 export async function registerTelegramCommandsMenu(botToken: string): Promise<{ ok: boolean; error?: string }> {
+  if (previewDataLocked()) return { ok: false, error: 'preview-locked' };
   const token = (botToken || '').trim();
   if (!token) return { ok: false, error: 'Missing bot token' };
   try {
@@ -1267,6 +1275,7 @@ export async function replyToTelegramMessage(
   botToken: string,
   message: any
 ): Promise<{ replied: boolean; replyText?: string; error?: string }> {
+  if (previewDataLocked()) return { replied: false, error: 'preview-locked' };
   const token = (botToken || '').trim();
   if (!token || !message?.chat?.id) {
     return { replied: false, error: 'Missing bot token or chat id' };
