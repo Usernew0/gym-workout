@@ -71,7 +71,7 @@ through the account document and the background image through `/api/admin/accoun
   other controls, not over the scrolling page. It opens the section drawer and
   leaves the case actions and expanded text clear at 348px and 390px.
 - **Test cases**: one admin-only panel section for the bilingual manual checklist,
-  suggested cases and automated report. `server/testCaseSeeds.json` contains the
+  suggested cases and automated report. `server/testCaseSeeds.ts` contains the
   127 bilingual starter cases; all begin untested. The separate browser-checked tag denotes
   specific flows observed in the earlier audit, not a current pass. Seed setup
   runs once and does not recreate cases an admin deletes. Deletion requires a

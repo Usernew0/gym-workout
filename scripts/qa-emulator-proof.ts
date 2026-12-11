@@ -1,6 +1,6 @@
 // Run only with a fresh loopback Firestore emulator; see docs/qa-coverage.md.
 import assert from 'node:assert/strict';
-import seeds from '../server/testCaseSeeds.json';
+import seeds from '../server/testCaseSeeds.js';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 const suffix=randomBytes(4).toString('hex');
 const source=`demo-qa-a-${suffix}`, target=`demo-qa-b-${suffix}`;

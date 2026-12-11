@@ -12,7 +12,7 @@
  * untested on purpose, so the list never claims more than was checked.
  */
 import { randomUUID } from 'node:crypto';
-import seeds from './testCaseSeeds.json';
+import seeds from './testCaseSeeds.js';
 import { getAdminDb } from './firestoreAdmin.js';
 
 export const TEST_CASE_COLLECTION = 'testCases';

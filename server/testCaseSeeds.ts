@@ -1,4 +1,4 @@
-[
+export default [
   {
     "area": "auth",
     "title": "Member signs in with the right password",
