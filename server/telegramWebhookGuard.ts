@@ -19,6 +19,7 @@
 import { deriveTelegramWebhookSecret } from '../src/lib/telegramWebhookSecret.js';
 import { verifyTelegramWebhook } from './security.js';
 import { fetchFirestoreTelegramConfig } from './telegramBotEngine.js';
+import { previewDataLocked } from './previewGuard.js';
 import { armWebhookSecret, isWebhookSecretArmed } from './telegramWebhookState.js';
 
 export type TelegramWebhookGuardReason =
@@ -41,6 +42,7 @@ export interface TelegramWebhookGuardResult {
  * config. Never taken from a request body.
  */
 export async function resolveServerBotToken(): Promise<string> {
+  if (previewDataLocked()) return '';
   const envToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
   if (envToken) return envToken;
   try {
@@ -55,6 +57,9 @@ export async function guardTelegramWebhook(
   req: any,
   overrideBotToken?: string
 ): Promise<TelegramWebhookGuardResult> {
+  if (previewDataLocked()) {
+    return { ok: false, status: 503, reason: 'no-secret-configured', botToken: '' };
+  }
   const envToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
   let configToken = '';
   try {

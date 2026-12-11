@@ -5,6 +5,11 @@ import { defineConfig } from 'vite';
 
 export default defineConfig(() => {
   return {
+    // Lets the client tell a preview build from production, so a preview can
+    // never be handed the production Firebase config by accident.
+    define: {
+      'import.meta.env.VITE_VERCEL_ENV': JSON.stringify(process.env.VERCEL_ENV || ''),
+    },
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {

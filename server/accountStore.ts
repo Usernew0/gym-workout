@@ -5,6 +5,7 @@
  * backup code burning are skipped in that mode).
  */
 import { getAdminDb } from './firestoreAdmin.js';
+import { previewDataLocked } from './previewGuard.js';
 
 export interface AuthData {
   adminAccounts: any[];
@@ -50,6 +51,7 @@ function decodeDoc(doc: any): Record<string, any> | null {
 }
 
 async function restGet(path: string): Promise<any | null> {
+  if (previewDataLocked()) return null;
   try {
     const res = await fetch(
       `https://firestore.googleapis.com/v1/projects/${projectId()}/databases/(default)/documents/${path}`

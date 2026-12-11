@@ -7,6 +7,8 @@
  * When it is not set, every helper returns null and callers fall back to the
  * old behaviour (public REST reads). Nothing here ever throws to the caller.
  */
+import { previewDataLocked } from './previewGuard.js';
+
 let initPromise: Promise<{ db: any; auth: any } | null> | null = null;
 
 function parseServiceAccount(): Record<string, any> | null {
@@ -27,6 +29,12 @@ function parseServiceAccount(): Record<string, any> | null {
 }
 
 async function init(): Promise<{ db: any; auth: any } | null> {
+  if (previewDataLocked()) {
+    // A preview must never reach the production project, even if a service
+    // account was scoped to every environment by mistake.
+    console.warn('[firebase-admin] preview deployment locked out of production data');
+    return null;
+  }
   const sa = parseServiceAccount();
   if (!sa) return null;
   try {

@@ -2,8 +2,14 @@ import { authFetch } from './authClient.js';
 import { createClient } from '@supabase/supabase-js';
 
 const env = (import.meta as any).env || {};
-const supabaseUrl = env.VITE_SUPABASE_URL || '';
-const supabaseAnonKey = env.VITE_SUPABASE_ANON_KEY || '';
+// A preview build must not silently inherit the production Supabase project, so
+// it only connects when the build explicitly opts in.
+type PreviewEnv = { env: Record<string, string | undefined> };
+const previewBuild = String((import.meta as unknown as PreviewEnv).env.VITE_VERCEL_ENV || '').trim() === 'preview';
+const previewSupabaseOptIn = String((import.meta as unknown as PreviewEnv).env.VITE_PREVIEW_ALLOW_SUPABASE || '') === '1';
+const allowSupabase = !previewBuild || previewSupabaseOptIn;
+const supabaseUrl = allowSupabase ? env.VITE_SUPABASE_URL || '' : '';
+const supabaseAnonKey = allowSupabase ? env.VITE_SUPABASE_ANON_KEY || '' : '';
 
 export const isSupabaseConfigured = Boolean(
   supabaseUrl &&
