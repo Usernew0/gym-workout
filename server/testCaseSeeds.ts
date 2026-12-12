@@ -1314,7 +1314,8 @@ export default [
     "expected": "The dry run writes nothing. Skip keeps the destination label, whereas Overwrite sets it to the source label; the summary distinguishes both outcomes.",
     "expectedAr": "المعاينة ما بتكتبش حاجة. التخطي يسيب اسم الوجهة، والكتابة فوقه تحط اسم المصدر، والتقرير بيفرق بين النتيجتين.",
     "priority": "high",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.dbcopy-skip-vs-overwrite"
   },
   {
     "area": "data",

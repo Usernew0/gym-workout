@@ -467,8 +467,8 @@ export const CASE_COVERAGE: Record<string, CoverageEntry> = {
     "note": "Runs now and reports Blocked with the reason."
   },
   "tc_114": {
-    "tier": "server-later",
-    "note": "Server-side copy flow; needs a second disposable target."
+    "tier": "implemented",
+    "note": "A reviewed check in server/caseRunner.ts executes this case."
   },
   "tc_115": {
     "tier": "server-later",

@@ -677,6 +677,91 @@ export const CASE_CHECKS: Record<string, CaseCheck> = {
     },
   },
 
+  'api.dbcopy-skip-vs-overwrite': {
+    area: 'data',
+    title: 'Skip and overwrite modes plan differently against documents that already exist',
+    run: async (ctx) => {
+      const { generateKeyPairSync } = await import('node:crypto');
+      const privateKey = generateKeyPairSync('rsa', {
+        modulusLength: 2048,
+        privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+        publicKeyEncoding: { type: 'spki', format: 'pem' },
+      }).privateKey;
+      const id = `target_qa_${randomUUID().slice(0, 8)}`;
+      let runId = '';
+      // Every numeric leaf of a plan, keyed by its path, so the two modes can be compared field by field.
+      const flatten = (value: any, prefix = '', out: Record<string, number> = {}): Record<string, number> => {
+        if (typeof value === 'number') { out[prefix] = value; return out; }
+        if (Array.isArray(value)) { value.forEach((item, index) => flatten(item, `${prefix}[${index}]`, out)); return out; }
+        if (value && typeof value === 'object') {
+          for (const [key, item] of Object.entries(value)) flatten(item, prefix ? `${prefix}.${key}` : key, out);
+        }
+        return out;
+      };
+      try {
+        const saved = await ctx.seo('dbcopy-target-save', {
+          role: 'admin', method: 'POST',
+          body: { id, label: `QA modes ${id}`, kind: 'firebase', credentials: { projectId: 'qa-copy-target', clientEmail: 'qa@example.invalid', privateKey } },
+        });
+        if (saved.status !== 200) return fail(`Expected the target save to answer 200; it answered ${saved.status}.`);
+        // One copy so the target holds documents the two modes can disagree about.
+        let written = 0;
+        for (let i = 0; i < 6; i += 1) {
+          const r = await ctx.seo('dbcopy-run', { role: 'admin', method: 'POST', body: { targetId: id, direction: 'to_target', mode: 'skip', batchSize: 100, runId: runId || undefined } });
+          if (r.status !== 200) return fail(`The seeding copy answered ${r.status}.`);
+          const run = r.payload?.run || {};
+          runId = String(run.id || r.payload?.runId || runId || '');
+          for (const t of Array.isArray(run.tables) ? run.tables : []) written += Number(t.written) || 0;
+          if (r.payload?.finished || run.status === 'done') break;
+        }
+        if (written < 1) return fail('The seeding copy wrote nothing, so the two modes cannot differ.');
+        const skip = await ctx.seo('dbcopy-dry-run', { role: 'admin', method: 'POST', body: { targetId: id, direction: 'to_target', mode: 'skip' } });
+        const overwrite = await ctx.seo('dbcopy-dry-run', { role: 'admin', method: 'POST', body: { targetId: id, direction: 'to_target', mode: 'overwrite' } });
+        if (skip.status !== 200 || overwrite.status !== 200) {
+          return fail(`Expected both dry runs to answer 200; skip answered ${skip.status}, overwrite answered ${overwrite.status}.`);
+        }
+        if (JSON.stringify(skip.payload) === JSON.stringify(overwrite.payload)) {
+          return fail('The skip and overwrite plans are identical, so the modes do not diverge.');
+        }
+        const skipPlan = flatten(skip.payload);
+        const overwritePlan = flatten(overwrite.payload);
+        const differing = Object.keys(skipPlan).filter(path => path in overwritePlan && skipPlan[path] !== overwritePlan[path]);
+        if (!differing.length) {
+          return fail('The two plans differ in wording only; no count differs between skip and overwrite.');
+        }
+        const example = differing.slice(0, 2).map(path => `${path} ${skipPlan[path]} vs ${overwritePlan[path]}`).join(', ');
+        return pass(`Seeded ${written} documents into the target; the two modes disagree on ${differing.length} counts (${example}).`);
+      } finally {
+        if (runId) await ctx.seo('dbcopy-run-delete', { role: 'admin', method: 'POST', body: { id: runId, runId } }).catch(() => {});
+        await ctx.seo('dbcopy-target-delete', { role: 'admin', method: 'POST', body: { id } }).catch(() => {});
+      }
+    },
+  },
+
+  'api.plan-fixture-lifecycle': {
+    area: 'data',
+    title: 'A scratch plan appears with its owner and is removed again',
+    run: async (ctx) => {
+      const created = await ctx.seo('plan-scratch-create', { role: 'admin', method: 'POST', body: { ownerUsername: ctx.memberUsername } });
+      const planId = String(created.payload?.planId || '');
+      if (created.status !== 200 || !planId) return fail(`Expected a scratch plan; it answered ${created.status}.`);
+      try {
+        const stored = await ctx.db.collection('workoutPlans').doc(planId).get();
+        const data: any = stored.data() || {};
+        if (!stored.exists) return fail('The scratch plan document was not written.');
+        if (String(data.ownerUsername || '') !== ctx.memberUsername) return fail('The scratch plan was not owned by the member it was created for.');
+        if (data.qaScratch !== true) return fail('The scratch plan is missing its QA marker.');
+        const removed = await ctx.seo('plan-scratch-delete', { role: 'admin', method: 'POST', body: { planId } });
+        if (removed.status !== 200) return fail(`Expected the delete to answer 200; it answered ${removed.status}.`);
+        const after = await ctx.db.collection('workoutPlans').doc(planId).get();
+        if (after.exists) return fail('The scratch plan was still there after the delete.');
+        return pass('Created a scratch plan with its owner and marker, then removed it.');
+      } finally {
+        await ctx.seo('plan-scratch-delete', { role: 'admin', method: 'POST', body: { planId } }).catch(() => {});
+      }
+    },
+  },
+
   'security.runner-refuses-production': {
     area: 'security',
     title: 'The runner refuses a production deployment without any policy module',
