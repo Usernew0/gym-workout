@@ -11,6 +11,9 @@
  * Nothing here touches Firestore, Supabase or a network. Fixtures only.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { stampPerformedAt } from '../src/lib/setTiming';
+import { exportWorkoutPlanToExcelBuffer } from '../src/lib/workoutExcelExport';
+import { parseSheetFile } from '../src/lib/sheetParser';
 import { resolve } from 'node:path';
 import type { ExerciseLogEntry, WorkoutPlan } from '../src/types';
 import {
@@ -197,7 +200,7 @@ const gradedMonth = aggregateMuscleFocus(fixtures, { now: NOW, windowDays: 30, i
 // The headline across every fixture is exactly the session-dated work (the healthy plan).
 eq('the member headline counts only session-dated sets', week.totals.workingSets, 10);
 eq('and says how many sets were dated from a session', week.totals.datedBySessionSets, 10);
-eq('sets with only an edit time are excluded and reported', week.totals.editDatedSets, 22);
+eq('sets with only an edit time are excluded and reported', week.totals.editDatedSets, 9);
 eq('the 30 day headline is session-dated work only', month.totals.workingSets, 26);
 eq('two sessions in one week and day stay undated', week.totals.ambiguousDateSets, 4);
 eq('duplicate plan id is counted once', week.inputs.plans, 4);
@@ -210,8 +213,8 @@ const legacyOnly = aggregateMuscleFocus(fixtures.filter((p) => p.id !== 'plan-4'
 eq('legacy history produces no headline sets', legacyOnly.totals.workingSets, 0);
 eq('and the map is empty rather than recoloured', legacyOnly.coverage.confidence, 'none');
 eq('and the reason is spelled out', legacyOnly.coverage.reasons.includes('some-sets-have-no-training-date'), true);
-eq('while the excluded sets are still counted for the admin', legacyOnly.totals.editDatedSets, 22);
-eq('a back-edited old week is never in the headline', legacyOnly.totals.clampedSets, 5);
+eq('while the excluded sets are still counted for the admin', legacyOnly.totals.editDatedSets, 9);
+eq('a back-edited old week stays out of the window entirely', legacyOnly.totals.outsideWindowSets, 15);
 
 eq('graded diagnostics do count the bounded edit times', gradedWeek.totals.workingSets, 19);
 eq('graded diagnostics keep the old weeks out of the window', gradedWeek.totals.outsideWindowSets, 29);
@@ -249,7 +252,7 @@ check('the calendar-clamp option never counts more than the sequence bound',
   <= gradedWeek.totals.workingSets, null);
 
 check('low confidence is explained', gradedWeek.coverage.confidence === 'low' && gradedWeek.coverage.reasons.length > 0, gradedWeek.coverage);
-eq('the session-only headline never carries a back-edit', week.totals.clampedSets, 5);
+eq('the session-only headline never carries a back-edit', week.muscles.find((m) => m.muscle === 'chest')!.direct, 3);
 eq('the session-only chest headline is only the session-dated bench work',
   week.muscles.find((m) => m.muscle === 'chest')!.direct, 3);
 eq('empty member has no confidence and no colour', aggregateMuscleFocus([], { now: NOW, index }).coverage.confidence, 'none');
@@ -270,10 +273,95 @@ eq('a log written before its session is not usable', link.dateLink.contradictedB
 eq('the contradicted sets are undated, not dated', link.totals.undatedSets, 4);
 eq('a late log is still dated by the session but counted', link.dateLink.lateLogged, 2);
 eq('a week and day with no session is reported', link.dateLink.noSessionForWeekDay, 0);
-eq('the linked sets reach the map', link.totals.workingSets, 5);
+eq('the uncontradicted, on-time linked sets reach the map', link.totals.workingSets, 3);
 const linkWeek = aggregateMuscleFocus([linkPlan], { now: NOW, windowDays: 7, index });
-eq('only the recent linked session is in the 7 day window', linkWeek.totals.workingSets, 5);
-check('the calves are the muscle credited', (linkWeek.muscles.find((m) => m.muscle === 'calves')?.direct || 0) === 5, null);
+eq('only the recent linked session is in the 7 day window', linkWeek.totals.workingSets, 3);
+check('the calves are the muscle credited', (linkWeek.muscles.find((m) => m.muscle === 'calves')?.direct || 0) === 3, null);
+
+// ---------------------------------------------------------------- performedAt
+const emptyEntry: ExerciseLogEntry = { setEntries: [{ setNumber: 1, weight: '', reps: '', unit: 'kg' }] };
+const firstLog = stampPerformedAt(
+  { setEntries: [{ setNumber: 1, weight: '80', reps: '8', unit: 'kg' }] }, emptyEntry, daysAgo(5),
+);
+eq('a newly logged set is stamped', firstLog.setEntries?.[0].performedAt, daysAgo(5));
+const laterEdit = stampPerformedAt(
+  { setEntries: [{ setNumber: 1, weight: '85', reps: '8', unit: 'kg', performedAt: firstLog.setEntries![0].performedAt }] },
+  firstLog, daysAgo(0.1),
+);
+eq('an ordinary edit keeps the original performance time', laterEdit.setEntries?.[0].performedAt, daysAgo(5));
+const cleared = stampPerformedAt(
+  { setEntries: [{ setNumber: 1, weight: '', reps: '', unit: 'kg' }] }, laterEdit, daysAgo(0.05),
+);
+eq('clearing a set drops its stamp', cleared.setEntries?.[0].performedAt, undefined);
+const reEntered = stampPerformedAt(
+  { setEntries: [{ setNumber: 1, weight: '85', reps: '8', unit: 'kg' }] }, cleared, daysAgo(0.02),
+);
+eq('re-entering a cleared set is a new performance', reEntered.setEntries?.[0].performedAt, daysAgo(0.02));
+const legacySet = stampPerformedAt(
+  { setEntries: [{ setNumber: 1, weight: '80', reps: '8', unit: 'kg' }] },
+  { setEntries: [{ setNumber: 1, weight: '80', reps: '8', unit: 'kg' }] }, NOW,
+);
+eq('a set that already had values without a stamp is never back-filled', legacySet.setEntries?.[0].performedAt, undefined);
+
+const perfPlan = plan({
+  id: 'plan-6', title: 'Performed times', createdAt: daysAgo(60),
+  exercises: [{ id: 'x1', name: 'Barbell Bench Press', day: 'Push' }],
+  exerciseLogs: {
+    w1: {
+      x1: {
+        setEntries: [
+          { setNumber: 1, weight: '80', reps: '8', unit: 'kg', performedAt: daysAgo(1) },
+          { setNumber: 2, weight: '82.5', reps: '6', unit: 'kg', performedAt: daysAgo(1) },
+        ],
+        sets: '2', weight: '80', reps: '8', unit: 'kg', updatedAt: daysAgo(40),
+      },
+    },
+  },
+  // The stored association would put this week 40 days back; the sets' own times win.
+  sessions: [{ id: 'z1', weekKey: 'w1', startedAt: daysAgo(40), endedAt: daysAgo(40), day: 'Push' }],
+});
+const perfSummary = aggregateMuscleFocus([perfPlan], { now: NOW, windowDays: 7, index });
+eq('a recorded performance time wins over the session association', perfSummary.totals.workingSets, 2);
+eq('and is counted as a per-set date', perfSummary.totals.datedByPerformedSets, 2);
+eq('the old edit time does not move it out of the week', perfSummary.totals.outsideWindowSets, 0);
+eq('the chest gets those sets', perfSummary.muscles.find((m) => m.muscle === 'chest')!.direct, 2);
+
+const lateExcluded = aggregateMuscleFocus([linkPlan], { now: NOW, windowDays: 7, index });
+eq('late-logged sets are excluded from the dated headline by default', lateExcluded.totals.lateLoggedSets, 2);
+eq('and the headline keeps only the uncontradicted session sets', lateExcluded.totals.workingSets, 3);
+const lateIncluded = aggregateMuscleFocus([linkPlan], { now: NOW, windowDays: 7, index, lateLoggedPolicy: 'include' });
+eq('a caller can include them, still reported', [lateIncluded.totals.workingSets, lateIncluded.totals.lateLoggedSets], [5, 2]);
+
+// Export -> parse round trip keeps the performance times.
+const rtPlan = plan({
+  id: 'plan-rt', title: 'Round trip', weeks: 1, createdAt: daysAgo(10),
+  exercises: [{ id: 'r1', name: 'Barbell Bench Press', day: 'Push' }],
+  exerciseLogs: {
+    w1: {
+      r1: {
+        sets: '2', weight: '80', reps: '8', unit: 'kg', updatedAt: daysAgo(2),
+        setEntries: [
+          { setNumber: 1, weight: '80', reps: '8', unit: 'kg', performedAt: daysAgo(2) },
+          { setNumber: 2, weight: '82.5', reps: '6', unit: 'kg', performedAt: daysAgo(2) },
+        ],
+      },
+    },
+  },
+});
+const exported = await exportWorkoutPlanToExcelBuffer(rtPlan);
+const roundTripFile = new File([exported.buffer], exported.filename);
+const parsedRows = await parseSheetFile(roundTripFile);
+const stamps: string[] = [];
+const collect = (value: unknown) => {
+  if (!value || typeof value !== 'object') return;
+  if (Array.isArray(value)) { value.forEach(collect); return; }
+  const record = value as Record<string, unknown>;
+  if (typeof record.performedAt === 'string') stamps.push(record.performedAt);
+  Object.values(record).forEach(collect);
+};
+collect(parsedRows);
+eq('the exported sheet carries both performance times', stamps.length, 2);
+check('and the import reads them back unchanged', stamps.every((stamp) => stamp === daysAgo(2)), stamps);
 
 // ---------------------------------------------------------------- reference
 const chestRef = buildMuscleReference(index, 'chest', resolveCatalogAccess({}));

@@ -60,6 +60,9 @@ export function planWeekColumns(week: number, shape: ExportShape): ExportColumn[
   if (shape.hasRir) cols.push(base(`w${week}.rir`, `Week ${week} RIR`, `الأسبوع ${week} RIR`, 10, 'center'));
   cols.push(base(`w${week}.setBreakdown`, `Week ${week} Set Breakdown`, `الأسبوع ${week} تفصيل المجموعات`, 24));
   cols.push(base(`w${week}.notes`, `Week ${week} Notes`, `الأسبوع ${week} ملاحظات`, 24));
+  // Per-set performance times, pipe-separated in set order. Exported so an edit and
+  // re-import cannot lose when a set was actually performed.
+  cols.push(base(`w${week}.setTimes`, `Week ${week} Set Times`, `الأسبوع ${week} أوقات المجموعات`, 22));
   return cols;
 }
 

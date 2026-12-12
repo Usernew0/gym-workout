@@ -8,6 +8,7 @@ import type {
 import { planHasRirColumn, planHasRpeColumn } from './planColumns.js';
 import { parseSetsCount, splitSetsAndReps } from './sheetParser.js';
 import { planFixedColumns, planWeekColumns, templateColumns, type ExportShape } from './exportContract.js';
+import { serializeSetTimes } from './setTiming.js';
 
 const weekKey = (weekIdx: number) => `w${weekIdx + 1}`;
 
@@ -112,9 +113,10 @@ function summarizeWeekMetrics(
   rpeSummary: string;
   rirSummary: string;
   setBreakdown: string;
+  setTimes: string;
 } {
   if (!entry || !entryHasData(entry)) {
-    return { weightSummary: '', repsSummary: '', rpeSummary: '', rirSummary: '', setBreakdown: '' };
+    return { weightSummary: '', repsSummary: '', rpeSummary: '', rirSummary: '', setBreakdown: '', setTimes: '' };
   }
   const list = resolveSetList(ex, entry, fallbackUnit).filter(
     (s) =>
@@ -124,7 +126,7 @@ function summarizeWeekMetrics(
       (s.rir || '').trim() !== ''
   );
   if (list.length === 0) {
-    return { weightSummary: '', repsSummary: '', rpeSummary: '', rirSummary: '', setBreakdown: '' };
+    return { weightSummary: '', repsSummary: '', rpeSummary: '', rirSummary: '', setBreakdown: '', setTimes: '' };
   }
 
   const weights = list.map((s) => (s.weight || '').trim()).filter(Boolean);
@@ -158,6 +160,7 @@ function summarizeWeekMetrics(
     rpeSummary: showRpe ? averageMetric(rpes) : '',
     rirSummary: showRir ? averageMetric(rirs) : '',
     setBreakdown,
+    setTimes: serializeSetTimes(entry),
   };
 }
 
@@ -506,7 +509,7 @@ function populatePlanWorkoutSheet(
         rowData.push(isDone, metrics.weightSummary, metrics.repsSummary);
         if (showRpe) rowData.push(metrics.rpeSummary);
         if (showRir) rowData.push(metrics.rirSummary);
-        rowData.push(metrics.setBreakdown, exWeekNote);
+        rowData.push(metrics.setBreakdown, exWeekNote, metrics.setTimes);
       }
 
       const addedRow = ws1.addRow(rowData);

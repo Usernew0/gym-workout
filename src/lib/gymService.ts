@@ -17,6 +17,7 @@ import { WorkoutPlan, WorkoutExercise, ExerciseLogEntry, SetLogEntry, WeightUnit
 import { ParsedExerciseRow, parseSetsCount, normalizeExerciseMatchKey } from './sheetParser.js';
 
 import { anyLogMapHasField, previousLogsHaveField, warmupLogsHaveField } from './planColumns.js';
+import { stampPerformedAt } from './setTiming.js';
 export { planHasRpeColumn, planHasRirColumn } from './planColumns.js';
 
 export function newId(prefix = 'wp'): string {
@@ -258,8 +259,14 @@ export async function saveExerciseSetLog(params: {
         nextDone = currentDone.filter((id: string) => id !== exerciseId);
       }
 
+      // Immutability is enforced here, where the stored entry is known, so every caller
+      // gets the same rule: a set is stamped once, an ordinary edit keeps the stamp, and
+      // clearing a set clears it.
+      const storedEntry = data?.exerciseLogs?.[weekKeyValue]?.[exerciseId] as ExerciseLogEntry | undefined;
+      const stampedEntry = stampPerformedAt(entry, storedEntry, new Date().toISOString());
+
       const args: any[] = [];
-      Object.entries(sanitizeForFirestore(entry) as Record<string, unknown>).forEach(([key, value]) => {
+      Object.entries(sanitizeForFirestore(stampedEntry) as Record<string, unknown>).forEach(([key, value]) => {
         args.push(new FieldPath('exerciseLogs', weekKeyValue, exerciseId, key), value);
       });
       if (previousEntry) {
@@ -349,7 +356,7 @@ export interface NewWorkoutPlanInput {
 }
 
 function buildEntryFromSheetEntries(
-  rawEntries: Array<{ setNumber: number; weight: string; unit?: WeightUnit; reps: string; rpe?: string; rir?: string }>,
+  rawEntries: Array<{ setNumber: number; weight: string; unit?: WeightUnit; reps: string; rpe?: string; rir?: string; performedAt?: string }>,
   targetSetCount: number,
   fallbackUnit: WeightUnit,
   nowIso: string,
@@ -365,6 +372,9 @@ function buildEntryFromSheetEntries(
       reps: (src?.reps || '').trim(),
       ...(src?.rpe?.trim() ? { rpe: src.rpe.trim() } : {}),
       ...(src?.rir?.trim() ? { rir: src.rir.trim() } : {}),
+      // Only an exported time comes through here. A sheet without one leaves the set
+      // unstamped, so an import never invents when the work happened.
+      ...(src?.performedAt ? { performedAt: src.performedAt } : {}),
     };
   });
   const firstPopulated = setEntries.find(s => s.weight || s.reps || s.rpe || s.rir);
@@ -398,7 +408,7 @@ function entryHasLoggedMetrics(entry?: ExerciseLogEntry): boolean {
 
 function mergeLogEntryWithSheet(
   existingEntry: ExerciseLogEntry | undefined,
-  rawEntries: Array<{ setNumber: number; weight: string; unit?: WeightUnit; reps: string; rpe?: string; rir?: string }>,
+  rawEntries: Array<{ setNumber: number; weight: string; unit?: WeightUnit; reps: string; rpe?: string; rir?: string; performedAt?: string }>,
   targetSetCount: number,
   fallbackUnit: WeightUnit,
   nowIso: string,
@@ -442,6 +452,9 @@ function mergeLogEntryWithSheet(
         reps: inRp !== '' ? inRp : exRp,
         ...((inRpe !== '' ? inRpe : exRpe) ? { rpe: inRpe !== '' ? inRpe : exRpe } : {}),
         ...((inRir !== '' ? inRir : exRir) ? { rir: inRir !== '' ? inRir : exRir } : {}),
+        // A stored stamp is the original performance time and always wins; an exported
+        // one is only used when the stored set has none.
+        ...(exS?.performedAt || inS?.performedAt ? { performedAt: exS?.performedAt || inS?.performedAt } : {}),
       };
     }
 
@@ -453,6 +466,7 @@ function mergeLogEntryWithSheet(
       reps: exRp !== '' ? exRp : inRp,
       ...((exRpe !== '' ? exRpe : inRpe) ? { rpe: exRpe !== '' ? exRpe : inRpe } : {}),
       ...((exRir !== '' ? exRir : inRir) ? { rir: exRir !== '' ? exRir : inRir } : {}),
+      ...(exS?.performedAt || inS?.performedAt ? { performedAt: exS?.performedAt || inS?.performedAt } : {}),
     };
   });
 

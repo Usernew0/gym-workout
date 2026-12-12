@@ -81,7 +81,7 @@ export default function MuscleFocusCard({ week, month, initialPeriod = 7, classN
         <span>{t('anatomy.sets')}</span>
         <span className="text-neutral-600">·</span>
         <span>
-          {summary.totals.datedBySessionSets} {t('anatomy.fromSessions')}
+          {summary.totals.datedBySessionSets + summary.totals.datedByPerformedSets} {t('anatomy.fromSessions')}
         </span>
         <span className={`ms-auto px-2 py-0.5 rounded-full border text-[10px] font-semibold ${
           confidence === 'none'
@@ -170,6 +170,14 @@ export default function MuscleFocusCard({ week, month, initialPeriod = 7, classN
             </span>
           </p>
         )}
+        {summary.totals.lateLoggedSets > 0 && (
+          <p className="text-[11px] text-amber-200/80 flex items-start gap-1.5">
+            <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+            <span>
+              <b className="gym-num">{summary.totals.lateLoggedSets}</b> {t('anatomy.excludedLate')}
+            </span>
+          </p>
+        )}
         {summary.totals.ambiguousDateSets > 0 && (
           <p className="text-[11px] text-neutral-400">
             <b className="gym-num">{summary.totals.ambiguousDateSets}</b> {t('anatomy.ambiguous')}
@@ -185,6 +193,10 @@ export default function MuscleFocusCard({ week, month, initialPeriod = 7, classN
           <p className="text-[10px] text-neutral-500">
             {summary.coverage.reasons.map((reason) => t(REASON_KEY[reason] || reason)).join(' · ')}
           </p>
+        )}
+        <p className="text-[10px] text-neutral-500">{t('anatomy.assocNote')}</p>
+        {summary.totals.datedByPerformedSets > 0 && (
+          <p className="text-[10px] text-neutral-500">{t('anatomy.performedAtNote')}</p>
         )}
         <p className="text-[10px] text-neutral-500">{t('anatomy.notActivation')}</p>
       </div>

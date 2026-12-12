@@ -92,6 +92,7 @@ export interface UnmappedExerciseRow {
 
 /** How a set got its date. Reported so a screen never implies more than it knows. */
 export type SetDateSource =
+  | 'performed'
   | 'session'
   | 'session-late'
   | 'contradicted-session'
@@ -120,8 +121,12 @@ export interface MuscleFocusSummary {
     undatedSets: number;
     /** Completed sets dated outside the window. */
     outsideWindowSets: number;
-    /** Sets dated from a real session record. */
+    /** Sets dated from their own recorded performance time. */
+    datedByPerformedSets: number;
+    /** Sets dated from a session association (week/day), not a per-set time. */
     datedBySessionSets: number;
+    /** Late-logged sets left out of the dated headline as estimates. */
+    lateLoggedSets: number;
     /** Sets dated from the entry's last-edit time, capped at its plan week. */
     datedByEditSets: number;
     /** Of those, sets whose edit time was later than their plan week (a back-edit). */
@@ -154,6 +159,8 @@ export interface MuscleFocusSummary {
     linkedBySession: number;
     /** Of those, sets written more than LATE_LOG_HOURS after the session started. */
     lateLogged: number;
+    /** Sets carrying their own recorded performance time. The only per-set date. */
+    performedAtSets: number;
     /** Sets whose log was written before the session it would be tied to: not usable. */
     contradictedByEdit: number;
     /** Sets with more than one session in that week and day. */
@@ -161,7 +168,7 @@ export interface MuscleFocusSummary {
     /** Sets with no session at all for that week and day. */
     noSessionForWeekDay: number;
   };
-  inputs: { plans: number; exercisesSeen: number; secondaryWeight: number; editDatePolicy: EditDatePolicy; dateBasis: DateBasis };
+  inputs: { plans: number; exercisesSeen: number; secondaryWeight: number; editDatePolicy: EditDatePolicy; dateBasis: DateBasis; lateLoggedPolicy: 'exclude' | 'include' };
   /** Fixed statements a screen must keep next to the numbers. */
   caveats: string[];
 }
@@ -199,6 +206,12 @@ export interface AggregateOptions {
   editDatePolicy?: EditDatePolicy;
   /** Default `session-only`: only real session dates count. See DateBasis. */
   dateBasis?: DateBasis;
+  /**
+   * What to do with a set written long after its session. `exclude` (default) keeps it out
+   * of the dated headline and reports it, because a late log is an estimate of when the
+   * work happened. `include` counts it, still reported.
+   */
+  lateLoggedPolicy?: 'exclude' | 'include';
   /**
    * Include exercise-level logs (no per-set rows) in the counts. Off by default: the
    * app cannot tell how many of those sets were completed, so they are reported
@@ -325,6 +338,14 @@ function resolveEntryDate(
   return { at, source: 'edit-bounded', clamped: at !== edited };
 }
 
+/** A set's own recorded performance time, when it has one that is a real, past date. */
+const performedAtOf = (set: { performedAt?: string }): number | null => {
+  const ms = parseIso(set.performedAt);
+  if (ms === null) return null;
+  // A stamp in the future is not a performance time.
+  return ms <= Date.now() + 60_000 ? ms : null;
+};
+
 const completedSets = (entry: ExerciseLogEntry) =>
   (entry.setEntries || []).filter((s) => num(s.reps) > 0);
 
@@ -336,16 +357,19 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
   const editDatePolicy: EditDatePolicy = options.editDatePolicy ?? 'sequence-bound';
   const dateBasis: DateBasis = options.dateBasis ?? 'session-only';
   const sessionOnly = dateBasis === 'session-only';
+  const lateLoggedPolicy = options.lateLoggedPolicy ?? 'exclude';
 
   const muscleTotals = new Map<MuscleId, { direct: number; assisted: number; last?: number }>();
   const regionTotals = new Map<RegionId, { direct: number; assisted: number }>();
   const unmapped = new Map<string, UnmappedExerciseRow>();
   const dateLink = {
-    linkedBySession: 0, lateLogged: 0, contradictedByEdit: 0, ambiguousWeekDay: 0, noSessionForWeekDay: 0,
+    linkedBySession: 0, lateLogged: 0, performedAtSets: 0,
+    contradictedByEdit: 0, ambiguousWeekDay: 0, noSessionForWeekDay: 0,
   };
   const totals = {
     workingSets: 0, mappedSets: 0, undatedSets: 0, outsideWindowSets: 0,
-    datedBySessionSets: 0, datedByEditSets: 0, clampedSets: 0, ambiguousDateSets: 0, editDatedSets: 0,
+    datedByPerformedSets: 0, datedBySessionSets: 0, datedByEditSets: 0,
+    lateLoggedSets: 0, clampedSets: 0, ambiguousDateSets: 0, editDatedSets: 0,
     unstructuredSets: 0, unloadedSets: 0,
   };
   const exercisesSeen = new Set<string>();
@@ -379,67 +403,78 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
 
         const sets = completedSets(entry);
         const resolved = resolveEntryDate(plan, exercise?.day, weekKey, entry, editDatePolicy, anchor);
-        const inWindow = resolved.at !== null && resolved.at >= fromMs && resolved.at <= nowMs;
 
         if (sets.length === 0) {
           const legacyCount = parseSetsCount(entry.sets);
-          const datedForHeadline = !sessionOnly || resolved.source === 'session';
-          if (legacyCount > 0 && inWindow && datedForHeadline) totals.unstructuredSets += legacyCount;
+          const legacyDated = resolved.source === 'performed' || resolved.source === 'session';
+          if (legacyCount > 0 && resolved.at !== null && resolved.at >= fromMs && resolved.at <= nowMs && (!sessionOnly || legacyDated)) {
+            totals.unstructuredSets += legacyCount;
+          }
           continue;
         }
-        if (resolved.source === 'ambiguous-sessions') {
-          totals.ambiguousDateSets += sets.length;
-          dateLink.ambiguousWeekDay += sets.length;
-        }
-        if (resolved.source === 'contradicted-session') dateLink.contradictedByEdit += sets.length;
-        if (resolved.source === 'session' || resolved.source === 'session-late') {
-          dateLink.linkedBySession += sets.length;
-          if (resolved.source === 'session-late') dateLink.lateLogged += sets.length;
-        }
-        if (resolved.source === 'edit-bounded') dateLink.noSessionForWeekDay += sets.length;
-        if (resolved.at === null) { totals.undatedSets += sets.length; continue; }
-        if (sessionOnly && resolved.source !== 'session' && resolved.source !== 'session-late') {
-          // An edit time is not a training date: keep it out of the headline entirely.
-          totals.editDatedSets += sets.length;
-          if (resolved.clamped) totals.clampedSets += sets.length;
-          continue;
-        }
-        if (!inWindow) { totals.outsideWindowSets += sets.length; continue; }
-
-        totals.workingSets += sets.length;
-        totals.unloadedSets += sets.filter((s) => num(s.weight) <= 0).length;
-        if (resolved.source === 'session') totals.datedBySessionSets += sets.length;
-        else totals.datedByEditSets += sets.length;
-        if (resolved.clamped) totals.clampedSets += sets.length;
 
         const match = matchExercise(options.index, name);
-        if (match.status === 'unmapped') {
-          const row = unmapped.get(match.nameKey) || {
-            name: name || '(unnamed exercise)', nameKey: match.nameKey, sets: 0,
-            reason: 'not-in-catalogue' as const, plans: [],
-          };
-          row.sets += sets.length;
-          if (!row.plans.includes(plan.id)) row.plans.push(plan.id);
-          unmapped.set(match.nameKey, row);
-          continue;
-        }
 
-        const { entry: catalogEntry } = match;
-        if (catalogEntry.review.status !== 'reviewed') {
-          const row = unmapped.get(catalogEntry.id) || {
-            name: name || catalogEntry.name.en, nameKey: catalogEntry.id, sets: 0,
-            reason: catalogEntry.review.status === 'retired' ? ('retired' as const) : ('pending-review' as const),
-            plans: [],
-          };
-          row.sets += sets.length;
-          if (!row.plans.includes(plan.id)) row.plans.push(plan.id);
-          unmapped.set(catalogEntry.id, row);
-          continue;
-        }
+        for (const set of sets) {
+          // A recorded performance time wins over any association: it is the only date
+          // that belongs to the set itself.
+          const performed = performedAtOf(set);
+          const at = performed ?? resolved.at;
+          const source: SetDateSource = performed ? 'performed' : resolved.source;
 
-        totals.mappedSets += sets.length;
-        const at = resolved.at ?? undefined;
-        for (let i = 0; i < sets.length; i += 1) {
+          if (source === 'ambiguous-sessions') { totals.ambiguousDateSets += 1; dateLink.ambiguousWeekDay += 1; }
+          if (source === 'contradicted-session') dateLink.contradictedByEdit += 1;
+          if (source === 'session' || source === 'session-late') {
+            dateLink.linkedBySession += 1;
+            if (source === 'session-late') dateLink.lateLogged += 1;
+          }
+          if (source === 'performed') dateLink.performedAtSets += 1;
+          if (source === 'edit-bounded') dateLink.noSessionForWeekDay += 1;
+
+          if (at === null) { totals.undatedSets += 1; continue; }
+          if (at < fromMs || at > nowMs) { totals.outsideWindowSets += 1; continue; }
+
+          if (source === 'session-late') totals.lateLoggedSets += 1;
+          const lateExcluded = source === 'session-late' && lateLoggedPolicy === 'exclude';
+          const editExcluded = sessionOnly && source === 'edit-bounded';
+          if (lateExcluded) continue;
+          if (editExcluded) {
+            totals.editDatedSets += 1;
+            if (resolved.clamped) totals.clampedSets += 1;
+            continue;
+          }
+
+          totals.workingSets += 1;
+          if (num(set.weight) <= 0) totals.unloadedSets += 1;
+          if (source === 'performed') totals.datedByPerformedSets += 1;
+          else if (source === 'session' || source === 'session-late') totals.datedBySessionSets += 1;
+          else { totals.datedByEditSets += 1; if (resolved.clamped) totals.clampedSets += 1; }
+
+          if (match.status === 'unmapped') {
+            const row = unmapped.get(match.nameKey) || {
+              name: name || '(unnamed exercise)', nameKey: match.nameKey, sets: 0,
+              reason: 'not-in-catalogue' as const, plans: [],
+            };
+            row.sets += 1;
+            if (!row.plans.includes(plan.id)) row.plans.push(plan.id);
+            unmapped.set(match.nameKey, row);
+            continue;
+          }
+
+          const catalogEntry = match.entry;
+          if (catalogEntry.review.status !== 'reviewed') {
+            const row = unmapped.get(catalogEntry.id) || {
+              name: name || catalogEntry.name.en, nameKey: catalogEntry.id, sets: 0,
+              reason: catalogEntry.review.status === 'retired' ? ('retired' as const) : ('pending-review' as const),
+              plans: [],
+            };
+            row.sets += 1;
+            if (!row.plans.includes(plan.id)) row.plans.push(plan.id);
+            unmapped.set(catalogEntry.id, row);
+            continue;
+          }
+
+          totals.mappedSets += 1;
           bumpMuscle(catalogEntry.primary.muscle, 'direct', at);
           bumpRegion(catalogEntry.primary.region, 'direct');
           for (const secondary of catalogEntry.secondary) {
@@ -447,6 +482,8 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
             bumpRegion(secondary.region, 'assisted');
           }
         }
+        continue;
+
       }
     }
   }
@@ -515,12 +552,14 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
     unmapped: [...unmapped.values()].sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name)),
     dateLink,
     coverage: { mappedShare: Math.round(mappedShare * 1000) / 1000, confidence, reasons },
-    inputs: { plans: seenPlanIds.size, exercisesSeen: exercisesSeen.size, secondaryWeight, editDatePolicy, dateBasis },
+    inputs: { plans: seenPlanIds.size, exercisesSeen: exercisesSeen.size, secondaryWeight, editDatePolicy, dateBasis, lateLoggedPolicy },
     caveats: [
       'counts-completed-sets-not-activation',
       'assisting-muscles-are-attribution-not-isolation',
       'edit-times-are-not-workout-times',
       'headline-counts-only-session-dated-sets',
+      'session-link-is-an-association-not-verified-set-timing',
+      'late-logs-are-estimates-excluded-from-the-headline',
       'edit-times-bounded-by-the-next-plan-week',
       'unmapped-exercises-stay-off-the-map',
     ],

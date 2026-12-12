@@ -241,6 +241,13 @@ export interface SetLogEntry {
   reps: string;      // Reps completed (e.g. "10")
   rpe?: string;      // Rate of Perceived Exertion (e.g. "8", "8.5")
   rir?: string;      // Reps In Reserve (RIR / RIP, e.g. "2")
+  /**
+   * When this set was performed (ISO). Written once, when the set first holds a value,
+   * and never rewritten by an ordinary edit, so correcting an old week cannot move the
+   * set into a newer window. Cleared when the set is cleared. Absent on imported and
+   * legacy rows, which are never back-filled with a guessed time.
+   */
+  performedAt?: string;
 }
 
 export interface ExerciseLogEntry {

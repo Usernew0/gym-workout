@@ -15,6 +15,8 @@ export interface ParsedWeekSetEntry {
   reps: string;
   rpe?: string;
   rir?: string;
+  /** When the set was performed, carried by the export's "Week N Set Times" column. */
+  performedAt?: string;
 }
 
 export interface ParsedWeekData {
@@ -181,6 +183,7 @@ interface ExtraDataColumn {
     | 'week_rir'
     | 'week_notes'
     | 'week_done'
+    | 'week_settimes'
     | 'set_combined'
     | 'set_weight'
     | 'set_reps'
@@ -357,6 +360,11 @@ function classifyExtraDataHeader(rawHeader: string, colIdx: number): ExtraDataCo
     if (wk >= 1 && wk <= 52) {
       if (/^(?:set\s*breakdown|sets?\s*summary|set\s*details?)$/i.test(rest)) {
         return { colIdx, kind: 'week_breakdown', weekNumber: wk, unitHint };
+      }
+      // Exported per-set performance times, in set order. Read back so an export/edit/
+      // re-import round trip keeps when each set was actually performed.
+      if (/^(?:set\s*times?|set\s*timestamps?|أوقات\s*المجموعات)$/i.test(rest)) {
+        return { colIdx, kind: 'week_settimes', weekNumber: wk, unitHint };
       }
       if (!rest || /^(?:log|data|actual|performance|result|score|weight\s*(?:[x×*\/&,+]|\band\b)\s*reps?)$/i.test(rest)) {
         return { colIdx, kind: 'week_combined', weekNumber: wk, unitHint };
@@ -1485,6 +1493,9 @@ export function rowsToExercisesWithMeta(
         reps: patch.reps !== undefined && patch.reps !== '' ? patch.reps : existing.reps,
         ...(patch.rpe !== undefined && patch.rpe !== '' ? { rpe: patch.rpe } : existing.rpe ? { rpe: existing.rpe } : {}),
         ...(patch.rir !== undefined && patch.rir !== '' ? { rir: patch.rir } : existing.rir ? { rir: existing.rir } : {}),
+        ...(patch.performedAt !== undefined && patch.performedAt !== ''
+          ? { performedAt: patch.performedAt }
+          : existing.performedAt ? { performedAt: existing.performedAt } : {}),
       };
     };
 
@@ -1577,6 +1588,19 @@ export function rowsToExercisesWithMeta(
             setEntrySlot(wkNum, idx, { rir: rv }, cellUnit);
           });
         }
+        continue;
+      }
+
+      if (dc.kind === 'week_settimes') {
+        // One slot per set, in set order. A slot that is not a date stays empty: the
+        // importer never invents a time for a set.
+        cellVal.split(/[|\n]/).forEach((part, idx) => {
+          const trimmed = part.trim();
+          if (!trimmed) return;
+          const ms = Date.parse(trimmed);
+          if (!Number.isFinite(ms)) return;
+          setEntrySlot(wkNum, idx, { performedAt: new Date(ms).toISOString() }, cellUnit);
+        });
         continue;
       }
 

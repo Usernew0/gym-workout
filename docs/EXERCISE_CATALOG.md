@@ -90,20 +90,26 @@ Definitions that matter:
   week), `exclude` or `trust` (take the edit time as the workout time, which is what the
   default exists to avoid).
 
-### Prospective set timing (proposal, not built)
+### Prospective set timing (`performedAt`)
 
-The real fix is to stop inferring. When the set-logging path next changes, store
-`performedAt` on each logged set (ISO, written once when the set is saved and never
-rewritten by an edit), and keep `updatedAt` as the edit stamp it is. Then:
+Each logged set can now carry `performedAt`, written once and never rewritten by an
+ordinary edit:
 
-1. the map dates sets from `performedAt` and nothing else;
-2. `WorkoutSession.startedAt` stays the fallback for sets written before the change;
-3. an edit updates `updatedAt` only, so it can never move a set between windows;
-4. existing rows stay as they are: they keep resolving through the session rule, and the
-   ones with no session remain honestly excluded rather than back-filled with a guess.
+- `src/lib/setTiming.ts` owns the rule. A set that first holds a value is stamped with the
+  save time; a set that already held a value keeps its stamp; clearing a set drops the
+  stamp, so re-entering it is a new performance; a set that already held values with no
+  stamp (imported or legacy) is never back-filled.
+- `saveExerciseSetLog` applies it inside the Firestore transaction, where the stored entry
+  is known, so every caller gets the same rule.
+- `aggregateMuscleFocus` prefers a set's own time over any session association, and counts
+  it as `datedByPerformedSets`. Everything else keeps resolving through the session rule.
+- The XLSX plan sheet exports `Week N Set Times` (pipe-separated ISO stamps per set) and
+  the parser reads it back, so export → edit → re-import preserves the times. The proof
+  round-trips a real workbook and asserts both stamps survive.
 
-This needs a schema addition (`setEntries[].performedAt`), a write-path change and an
-export/import contract update. It is deliberately not part of this foundation.
+Late logs stay estimates: a set written more than `LATE_LOG_HOURS` (36h) after its session
+is excluded from the dated headline by default (`lateLoggedPolicy: 'exclude'`) and reported
+as `lateLoggedSets`, because the session says when the training happened, not the log.
 - Plans are de-duplicated by `plan.id`, so passing the same plan twice cannot double count.
 
 ## Reference grouping (`reference.ts`)

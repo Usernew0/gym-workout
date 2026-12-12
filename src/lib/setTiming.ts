@@ -1,0 +1,81 @@
+/**
+ * Stamping when a set was performed.
+ *
+ * A logged set gets `performedAt` the first time it holds a value, and that stamp never
+ * changes on an ordinary edit: correcting a weight or a rep count is not a new
+ * performance. Clearing a set clears its stamp, so re-entering it later is a new
+ * performance with a new time, not a resurrection of the old one.
+ *
+ * A set that already held values without a stamp is left without one. Those are imported
+ * or legacy rows, and inventing a time for them would be exactly the guessing the body map
+ * refuses to do.
+ */
+import type { ExerciseLogEntry, SetLogEntry } from '../types';
+
+export const setHasValues = (set?: SetLogEntry | null): boolean => {
+  if (!set) return false;
+  return [set.weight, set.reps, set.rpe, set.rir].some((value) => (value || '').trim() !== '');
+};
+
+const isValidStamp = (value?: string): boolean => {
+  if (!value) return false;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms);
+};
+
+/**
+ * Apply the performed-at rules to one log entry.
+ *
+ * @param next     the entry the caller is about to save
+ * @param previous the entry currently stored, used only to keep an existing stamp
+ * @param nowIso   the stamp for a set that is being logged for the first time
+ */
+export function stampPerformedAt(
+  next: ExerciseLogEntry,
+  previous: ExerciseLogEntry | undefined | null,
+  nowIso: string,
+): ExerciseLogEntry {
+  const nextSets = next.setEntries || [];
+  if (nextSets.length === 0) return next;
+
+  let changed = false;
+  const stamped = nextSets.map((set, index) => {
+    const before = previous?.setEntries?.[index];
+    const holdsValue = setHasValues(set);
+
+    if (!holdsValue) {
+      if (set.performedAt === undefined) return set;
+      changed = true;
+      const { performedAt: _drop, ...rest } = set;
+      return rest;
+    }
+
+    if (isValidStamp(set.performedAt)) return set;
+
+    if (isValidStamp(before?.performedAt)) {
+      changed = true;
+      return { ...set, performedAt: before!.performedAt };
+    }
+
+    // The set already held values before this save but never carried a stamp: an imported
+    // or legacy row. Leave it unstamped instead of inventing a time for it.
+    if (setHasValues(before)) return set;
+
+    changed = true;
+    return { ...set, performedAt: nowIso };
+  });
+
+  return changed ? { ...next, setEntries: stamped } : next;
+}
+
+/** ISO stamps per set, pipe-separated, for the export column. Empty sets export as an
+ *  empty slot so the positions still line up with the set numbers. */
+export const serializeSetTimes = (entry?: ExerciseLogEntry | null): string =>
+  (entry?.setEntries || []).map((set) => (isValidStamp(set.performedAt) ? set.performedAt : '')).join(' | ');
+
+/** Read the export column back. Anything that is not a date is skipped, never guessed. */
+export const parseSetTimes = (raw: string): (string | null)[] =>
+  (raw || '')
+    .split(/[|\n]/)
+    .map((part) => part.trim())
+    .map((part) => (isValidStamp(part) ? new Date(Date.parse(part)).toISOString() : null));
