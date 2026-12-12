@@ -569,6 +569,95 @@ function boundaryChecks() {
   }
 }
 
+// -------------------------------------- states the panel could get wrong ---
+async function panelStateChecks() {
+  setEntitlementStore(memoryStore());
+  section('17. A cap without its switch stays inert');
+  {
+    const config = normalizeEntitlementConfig({
+      version: 1,
+      defaultPackageId: 'p',
+      packages: [
+        {
+          id: 'p',
+          nameEn: 'P',
+          charts: { mode: 'all', allowed: ['volume', 'topSet'], max: null },
+          themes: { mode: 'all', allowed: [...ALL_THEMES], max: null },
+          bot: { enabled: true, commands: ['workout'], dailyMessages: null, dataScope: 'full' },
+          // Caps set while the switches are off: the numbers must not open anything.
+          anatomy: { enabled: false, maxRegions: 3 },
+          reference: { enabled: false, maxRegions: 4, maxExercisesPerMuscle: 3, maxVideosPerExercise: 2 },
+        },
+      ],
+    });
+    const resolved = resolveEntitlements(config, 'x');
+    check('reference caps do not open a closed reference', resolved.reference.enabled === false);
+    check('anatomy caps do not open a closed body map', resolved.anatomy.enabled === false);
+    check('the reference cap is still reported for the panel', resolved.reference.maxRegions === 4);
+    check('nothing in the answer claims the surface is open', resolved.reference.source !== 'override');
+    const afterReload = resolveEntitlements(normalizeEntitlementConfig(JSON.parse(JSON.stringify(config))), 'x');
+    check('the inert state survives a save and reload', afterReload.reference.enabled === false && afterReload.reference.maxRegions === 4);
+  }
+
+  section('18. The two surfaces are independent in both directions');
+  {
+    const make = (anatomy: boolean, reference: boolean) =>
+      resolveEntitlements(
+        normalizeEntitlementConfig({
+          version: 1,
+          defaultPackageId: 'p',
+          packages: [
+            {
+              id: 'p',
+              nameEn: 'P',
+              charts: { mode: 'all', allowed: ['volume'], max: null },
+              themes: { mode: 'list', allowed: ['volt'], max: null },
+              bot: { enabled: false, commands: [], dailyMessages: null, dataScope: 'summary' },
+              anatomy: { enabled: anatomy, maxRegions: anatomy ? 2 : null },
+              reference: { enabled: reference, maxRegions: reference ? 3 : null, maxExercisesPerMuscle: null, maxVideosPerExercise: null },
+            },
+          ],
+        }),
+        'x'
+      );
+    const mapOnly = make(true, false);
+    check('map on, reference off', mapOnly.anatomy.enabled === true && mapOnly.reference.enabled === false);
+    check('and the map keeps its own cap', mapOnly.anatomy.maxRegions === 2);
+    const refOnly = make(false, true);
+    check('reference on, map off', refOnly.anatomy.enabled === false && refOnly.reference.enabled === true);
+    check('and the reference keeps its own cap', refOnly.reference.maxRegions === 3);
+    const neither = make(false, false);
+    check('both off stays off', neither.anatomy.enabled === false && neither.reference.enabled === false);
+  }
+
+  section('19. An exception that only sets a cap leaves everything else on the package');
+  {
+    const base = baseConfig();
+    const stored = {
+      version: 7,
+      defaultPackageId: base.defaultPackageId,
+      packages: base.packages,
+      globalDisabled: base.globalDisabled,
+      assignments: {
+        // only a cap, nothing else
+        mariem: { packageId: 'pro', overrides: { referenceMaxVideos: 2 } },
+      },
+    };
+    const saved = await saveEntitlementConfig(stored as any, 'admin');
+    check('the save is accepted', saved.ok === true, saved.ok ? '' : (saved as any).error);
+    const reloaded = await loadEntitlementConfig({ fresh: true });
+    const overrides = reloaded.config.assignments['mariem']?.overrides || {};
+    check('only the cap is stored as an exception', Object.keys(overrides).join(',') === 'referenceMaxVideos', Object.keys(overrides).join(','));
+    const resolved = resolveEntitlements(reloaded.config, 'mariem');
+    check('the cap applies', resolved.reference.maxVideosPerExercise === 2, String(resolved.reference.maxVideosPerExercise));
+    check('the reference switch still follows the package', resolved.reference.enabled === true);
+    check('anatomy still follows the package', resolved.anatomy.enabled === true && resolved.anatomy.maxRegions === null);
+    check('charts and themes still follow the package', resolved.charts.allowed.length === 2 && resolved.themes.allowed.length === ALL_THEMES.length);
+    check('the bot still follows the package', resolved.bot.commands.join(',') === 'workout,progress,pdf');
+    check('and the answer does not pretend an override decided the switch', resolved.reference.source === 'override');
+  }
+}
+
 // ------------------------------------------------------- HTTP surface ---
 function fakeRes() {
   const out: any = { statusCode: 0, body: null };
@@ -645,6 +734,7 @@ async function httpChecks() {
 async function main() {
   preparedFeatureChecks();
   boundaryChecks();
+  await panelStateChecks();
   policyChecks();
   await serverChecks();
   await httpChecks();
