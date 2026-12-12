@@ -11,7 +11,9 @@
 export const PRODUCTION_FIREBASE_PROJECT = 'gym-workout-d621e';
 
 /** Disposable Firebase projects a preview may use. Add one to make a data preview possible. */
-export const PREVIEW_ALLOWED_FIREBASE_PROJECTS: string[] = [];
+export const PREVIEW_ALLOWED_FIREBASE_PROJECTS: string[] = [
+  'backup-home-1f9c5',
+];
 
 /** Disposable Supabase projects a preview may use, by URL. */
 export const PREVIEW_ALLOWED_SUPABASE_URLS: string[] = [];

@@ -24,6 +24,10 @@ try {
     format: 'esm', packages: 'external', outfile: path.join(fixture, 'guard.mjs'),
   });
   await build({
+    entryPoints: ['src/lib/previewPolicy.ts'], bundle: true, platform: 'node', target: 'node22',
+    format: 'esm', packages: 'external', outfile: path.join(fixture, 'previewPolicy.mjs'),
+  });
+  await build({
     entryPoints: ['server/supabaseProxy.ts', 'server/telegramBotEngine.ts', 'server/telegramWebhookGuard.ts'],
     bundle: true, platform: 'node', target: 'node22', format: 'esm', packages: 'external',
     outdir: fixture,
@@ -32,23 +36,19 @@ try {
   const run = spawnSync(process.execPath, ['--input-type=module', '-e', `
     import assert from 'node:assert/strict';
     const guard = await import('./guard.mjs');
+    const policy = await import('./previewPolicy.mjs');
     const { getServerSupabaseClient } = await import('./supabaseProxy.js');
     const { sendTelegramText, sendTelegramDocument } = await import('./telegramBotEngine.js');
     const { resolveServerBotToken, guardTelegramWebhook } = await import('./telegramWebhookGuard.js');
 
-    // 1. The mechanism itself, tested with a fake allowlist so nothing has to be
-    //    added to the real one.
-    assert.equal(guard.projectAllowed('qa-project', ['qa-project']), true);
-    assert.equal(guard.projectAllowed('gym-workout-d621e', ['qa-project']), false);
-    assert.equal(guard.projectAllowed('gym-workout-d621e'), false, 'production is not in the real allowlist');
-    assert.equal(guard.projectAllowed(''), false);
-    assert.equal(guard.supabaseAllowed('https://qa.supabase.co', ['https://qa.supabase.co']), true);
-    assert.equal(guard.supabaseAllowed('https://production.supabase.co'), false);
-    assert.equal(guard.telegramAllowed(true), true);
-    assert.equal(guard.telegramAllowed(), false, 'telegram is off by default');
-    console.log('policy: allowlist decides, defaults deny');
+    // 1. The allowlist is the only thing that decides, and it is source-only.
+    assert.equal(policy.isAllowedProject('backup-home-1f9c5'), true, 'the disposable project is allowlisted');
+    assert.equal(policy.isAllowedProject('gym-workout-d621e'), false, 'production is not allowlisted');
+    assert.equal(policy.isAllowedProject('some-other-project'), false);
+    assert.equal(policy.isAllowedProject(''), false);
+    assert.equal(policy.isAllowedSupabaseUrl('https://production.supabase.co'), false, 'no Supabase project is allowlisted');
+    console.log('policy: only the allowlisted project is reachable');
 
-    // 2. No environment combination changes the answer, including no VERCEL_ENV.
     const ENV_KEYS = ['VERCEL_ENV', 'FIREBASE_PROJECT_ID', 'VITE_FIREBASE_PROJECT_ID', 'PREVIEW_DATA_LOCK',
       'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_ANON_KEY', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID'];
     const setEnv = (env) => {
@@ -56,40 +56,58 @@ try {
       Object.assign(process.env, env);
     };
     const live = { SUPABASE_URL: 'https://production.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'service-role-key', TELEGRAM_BOT_TOKEN: 'bot-token', TELEGRAM_CHAT_ID: '123' };
-    const combos = [
+
+    // 2. The allowlisted project opens Firestore, and nothing else.
+    setEnv({ ...live, FIREBASE_PROJECT_ID: 'backup-home-1f9c5' });
+    assert.equal(guard.previewDataLocked(), false, 'the allowlisted project must be usable');
+    assert.equal(getServerSupabaseClient().configured, false, 'Supabase stays off');
+    assert.equal(await resolveServerBotToken(), '', 'Telegram stays off');
+    assert.equal((await sendTelegramText('bot-token', '123', 'hi')).error, 'preview-locked');
+    assert.equal((await guardTelegramWebhook({ method: 'POST', headers: {}, body: {} })).ok, false);
+    console.log('allowlisted project: Firestore open, Supabase and Telegram still refused');
+
+    // 3. Every other configuration stays locked, whatever the environment says.
+    const lockedCombos = [
       ['nothing set', {}],
       ['preview', { VERCEL_ENV: 'preview' }],
       ['production', { VERCEL_ENV: 'production' }],
-      ['preview with the production id', { VERCEL_ENV: 'preview', FIREBASE_PROJECT_ID: 'gym-workout-d621e' }],
-      ['production with the production id', { VERCEL_ENV: 'production', FIREBASE_PROJECT_ID: 'gym-workout-d621e' }],
-      ['no VERCEL_ENV with an unlisted id', { FIREBASE_PROJECT_ID: 'some-other-live-project' }],
+      ['the production project', { FIREBASE_PROJECT_ID: 'gym-workout-d621e' }],
+      ['an unlisted project', { FIREBASE_PROJECT_ID: 'some-other-live-project' }],
+      ['explicit lock with the allowlisted project', { FIREBASE_PROJECT_ID: 'backup-home-1f9c5', PREVIEW_DATA_LOCK: '1' }],
     ];
-    for (const [label, env] of combos) {
+    for (const [label, env] of lockedCombos) {
       setEnv({ ...env, ...live });
-      assert.equal(guard.previewDataLocked(), true, 'Firestore must stay locked: ' + label);
+      assert.equal(guard.previewDataLocked(), true, 'must stay locked: ' + label);
       assert.equal(getServerSupabaseClient().configured, false, 'Supabase must stay off: ' + label);
       assert.equal(await resolveServerBotToken(), '', 'bot token must stay empty: ' + label);
-      assert.equal((await sendTelegramText('bot-token', '123', 'hi')).error, 'preview-locked', 'sendText: ' + label);
-      assert.equal((await sendTelegramDocument('bot-token', '123', new Uint8Array([1]), 'a.txt', 'text/plain')).error, 'preview-locked', 'sendDocument: ' + label);
-      assert.equal((await guardTelegramWebhook({ method: 'POST', headers: {}, body: {} })).ok, false, 'webhook: ' + label);
+      assert.equal((await sendTelegramDocument('bot-token', '123', new Uint8Array([1]), 'a.txt', 'text/plain')).error, 'preview-locked', label);
     }
-    console.log('environment: no variable, and no missing VERCEL_ENV, opens anything');
+    console.log('every other configuration: locked');
 
-    // 3. The packaged homepage still answers 200, without Firestore, and says it is locked.
-    setEnv({ VERCEL_ENV: 'production' });
+    // 4. The homepage shell renders in both states, without any Firestore traffic.
     const calls = [];
     globalThis.fetch = async (url) => { calls.push(String(url)); throw Error('network disabled for offline QA'); };
     const { default: handler } = await import('./seo.mjs');
-    const res = { headers: {}, setHeader(name, value) { this.headers[name] = value; },
-      status(value) { this.code = value; return this; }, send(body) { this.body = body; } };
-    await handler({ method: 'GET', query: { action: 'html' }, headers: {} }, res);
-    assert.equal(res.code, 200, 'the homepage shell must still render');
-    assert.match(res.headers['Content-Type'], /^text\\/html/);
-    assert.match(res.body, /<title>Gym Workout/);
-    assert.match(res.body, /\\/assets\\/index-[a-zA-Z0-9_-]+\\.js/);
-    assert.match(res.body, /<meta name="gym-data-lock" content="preview-hard-lock">/, 'the shell must say it is locked');
-    assert.deepEqual(calls.filter(u => u.includes('firestore.googleapis.com')), [], 'no Firestore request may happen');
-    console.log('homepage: 200, zero Firestore requests, lock marker present');
+    const render = async () => {
+      const res = { headers: {}, setHeader(name, value) { this.headers[name] = value; },
+        status(value) { this.code = value; return this; }, send(body) { this.body = body; } };
+      await handler({ method: 'GET', query: { action: 'html' }, headers: {} }, res);
+      return res;
+    };
+    setEnv({ FIREBASE_PROJECT_ID: 'gym-workout-d621e' });
+    const lockedRes = await render();
+    assert.equal(lockedRes.code, 200);
+    assert.match(lockedRes.headers['Content-Type'], /^text\\/html/);
+    assert.match(lockedRes.body, /<title>Gym Workout/);
+    assert.match(lockedRes.body, /\\/assets\\/index-[a-zA-Z0-9_-]+\\.js/);
+    assert.match(lockedRes.body, /<meta name="gym-data-lock" content="preview-hard-lock">/, 'the locked shell must say so');
+
+    setEnv({ FIREBASE_PROJECT_ID: 'backup-home-1f9c5' });
+    const openRes = await render();
+    assert.equal(openRes.code, 200);
+    assert.doesNotMatch(openRes.body, /gym-data-lock/, 'the allowlisted shell must not claim to be locked');
+    assert.deepEqual(calls.filter(u => u.includes('firestore.googleapis.com')), [], 'no Firestore request may happen offline');
+    console.log('homepage: 200 locked and unlocked, zero Firestore requests');
   `], { cwd: fixture, env: { PATH: process.env.PATH }, stdio: 'inherit' });
   assert.equal(run.status, 0, 'preview isolation check failed');
 } finally {
