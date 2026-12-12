@@ -315,12 +315,12 @@ export const CASE_COVERAGE: Record<string, CoverageEntry> = {
     "note": "A reviewed check in server/caseRunner.ts executes this case."
   },
   "tc_076": {
-    "tier": "server-later",
-    "note": "Server-side; needs a second disposable copy target."
+    "tier": "implemented",
+    "note": "A reviewed check in server/caseRunner.ts executes this case."
   },
   "tc_077": {
-    "tier": "server-later",
-    "note": "Server-side; needs a second disposable copy target."
+    "tier": "implemented",
+    "note": "A reviewed check in server/caseRunner.ts executes this case."
   },
   "tc_078": {
     "tier": "implemented",

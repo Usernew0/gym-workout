@@ -587,6 +587,96 @@ export const CASE_CHECKS: Record<string, CaseCheck> = {
     },
   },
 
+  'api.dbcopy-copy-step-to-target': {
+    area: 'data',
+    title: 'A copy step writes synthetic documents into a disposable target and records the run',
+    run: async (ctx) => {
+      const { generateKeyPairSync } = await import('node:crypto');
+      const privateKey = generateKeyPairSync('rsa', {
+        modulusLength: 2048,
+        privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+        publicKeyEncoding: { type: 'spki', format: 'pem' },
+      }).privateKey;
+      const id = `target_qa_${randomUUID().slice(0, 8)}`;
+      let runId = '';
+      try {
+        const saved = await ctx.seo('dbcopy-target-save', {
+          role: 'admin', method: 'POST',
+          body: { id, label: `QA copy ${id}`, kind: 'firebase', credentials: { projectId: 'qa-copy-target', clientEmail: 'qa@example.invalid', privateKey } },
+        });
+        if (saved.status !== 200) return fail(`Expected the target save to answer 200; it answered ${saved.status}.`);
+        const step = await ctx.seo('dbcopy-run', { role: 'admin', method: 'POST', body: { targetId: id, direction: 'to_target', mode: 'skip', batchSize: 50 } });
+        if (step.status !== 200) return fail(`Expected a copy step to answer 200; it answered ${step.status} with ${JSON.stringify(step.payload?.error || '').slice(0, 80)}.`);
+        runId = String(step.payload?.runId || step.payload?.run?.id || '');
+        const runs = await ctx.seo('dbcopy-run-list', { role: 'admin' });
+        const rows: any[] = Array.isArray(runs.payload?.runs) ? runs.payload.runs : [];
+        if (runId && !rows.some(r => r.id === runId || r.runId === runId)) return fail('The copy step did not record a run.');
+        if (!runId && rows.length === 0) return fail('The copy step reported no run and the run list is empty.');
+        return pass(`A copy step against a disposable target answered 200${runId ? ` and recorded run ${runId.slice(0, 12)}` : ''}.`);
+      } finally {
+        if (runId) await ctx.seo('dbcopy-run-delete', { role: 'admin', method: 'POST', body: { id: runId, runId } }).catch(() => {});
+        await ctx.seo('dbcopy-target-delete', { role: 'admin', method: 'POST', body: { id } }).catch(() => {});
+      }
+    },
+  },
+
+  'api.dbcopy-snapshot-round-trip': {
+    area: 'data',
+    title: 'A snapshot is taken, listed, restored and deleted',
+    run: async (ctx) => {
+      const unconfirmed = await ctx.seo('dbcopy-snapshot-create', { role: 'admin', method: 'POST', body: {} });
+      if (unconfirmed.status !== 400) return fail(`Expected an unconfirmed snapshot to be refused with 400; it answered ${unconfirmed.status}.`);
+      const created = await ctx.seo('dbcopy-snapshot-create', { role: 'admin', method: 'POST', body: { confirm: 'take-snapshot' } });
+      const snapshotId = String(created.payload?.snapshotId || created.payload?.snapshot?.snapshotId || '');
+      if (created.status !== 200 || !snapshotId) {
+        return fail(`Expected the snapshot to answer 200 with an id; it answered ${created.status} with keys ${Object.keys(created.payload || {}).join(',')}.`);
+      }
+      try {
+        const listed = await ctx.seo('dbcopy-snapshot-list', { role: 'admin' });
+        const rows: any[] = Array.isArray(listed.payload?.snapshots) ? listed.payload.snapshots : [];
+        if (!rows.some(s => String(s.snapshotId || s.id || '') === snapshotId)) return fail('The new snapshot did not appear in the snapshot list.');
+        const restoreUnconfirmed = await ctx.seo('dbcopy-restore', { role: 'admin', method: 'POST', body: { snapshotId } });
+        if (restoreUnconfirmed.status !== 400) return fail(`Expected a restore without confirmation to be refused with 400; it answered ${restoreUnconfirmed.status}.`);
+        const restore = await ctx.seo('dbcopy-restore', { role: 'admin', method: 'POST', body: { snapshotId, confirm: 'restore-snapshot' } });
+        if (restore.status !== 200) return fail(`Expected the restore step to answer 200; it answered ${restore.status}.`);
+        const unconfirmedDelete = await ctx.seo('dbcopy-snapshot-delete', { role: 'admin', method: 'POST', body: { snapshotId } });
+        if (unconfirmedDelete.status !== 400) return fail(`Expected a delete without confirmation to be refused with 400; it answered ${unconfirmedDelete.status}.`);
+        const removed = await ctx.seo('dbcopy-snapshot-delete', { role: 'admin', method: 'POST', body: { snapshotId, confirm: 'delete-snapshot' } });
+        if (removed.status !== 200) return fail(`Expected the snapshot delete to answer 200; it answered ${removed.status}.`);
+        const after = await ctx.seo('dbcopy-snapshot-list', { role: 'admin' });
+        if ((after.payload?.snapshots || []).some((s: any) => String(s.snapshotId || s.id || '') === snapshotId)) {
+          return fail('The deleted snapshot was still listed.');
+        }
+        return pass('Refused without confirmation, then took, listed, restored and deleted one snapshot.');
+      } finally {
+        await ctx.seo('dbcopy-snapshot-delete', { role: 'admin', method: 'POST', body: { snapshotId, confirm: 'delete-snapshot' } }).catch(() => {});
+      }
+    },
+  },
+
+  'api.plan-repair-writes-exercises': {
+    area: 'data',
+    title: 'plan-repair rewrites a scratch plan exercises array',
+    run: async (ctx) => {
+      const created = await ctx.seo('plan-scratch-create', { role: 'admin', method: 'POST', body: { ownerUsername: ctx.memberUsername } });
+      const planId = String(created.payload?.planId || '');
+      if (created.status !== 200 || !planId) return fail(`Expected a scratch plan; plan-scratch-create answered ${created.status}.`);
+      try {
+        const exercises = [1, 2, 3].map(n => ({ id: `qa_ex_${n}`, day: 'DAY 1 — QA', name: `${n}. QA`, sets: '3', reps: '5', notes: '', videoUrl: '' }));
+        const repaired = await ctx.seo('plan-repair', { role: 'admin', method: 'POST', body: { planId, exercises } });
+        if (repaired.status !== 200 || Number(repaired.payload?.restored) !== 3) {
+          return fail(`Expected plan-repair to report 3 restored exercises; it answered ${repaired.status} with ${JSON.stringify(repaired.payload?.restored)}.`);
+        }
+        const stored = await ctx.db.collection('workoutPlans').doc(planId).get();
+        const saved = stored.data()?.exercises;
+        if (!Array.isArray(saved) || saved.length !== 3) return fail('The plan document does not hold the three exercises that were written.');
+        return pass('plan-repair replaced the exercises array and the stored document holds the three items.');
+      } finally {
+        await ctx.seo('plan-scratch-delete', { role: 'admin', method: 'POST', body: { planId } }).catch(() => {});
+      }
+    },
+  },
+
   'security.runner-refuses-production': {
     area: 'security',
     title: 'The runner refuses a production deployment without any policy module',

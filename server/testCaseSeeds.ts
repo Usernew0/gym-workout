@@ -879,7 +879,8 @@ export default [
     "expected": "Each call writes one bounded batch, keeps a cursor, and the run finishes with a written count.",
     "expectedAr": "كل نداء بيكتب دفعة محدودة، بيحفظ المؤشر، والنسخ بيخلص بعدد مكتوب.",
     "priority": "medium",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.dbcopy-copy-step-to-target"
   },
   {
     "area": "api",
@@ -890,7 +891,8 @@ export default [
     "expected": "The snapshot lists its documents and the restore rewrites them.",
     "expectedAr": "السنابشوت بيسرد ملفاته والاسترجاع بيكتبهم تاني.",
     "priority": "medium",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.dbcopy-snapshot-round-trip"
   },
   {
     "area": "api",
