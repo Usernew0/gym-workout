@@ -7,7 +7,7 @@ import { useLang } from '../lib/lang';
 import { formatDateTime } from '../lib/i18n';
 import {
   TestArea, TestCaseRow, TestPriority, TestStatus,
-  CaseSuggestion, CaseRunRow, approveCaseSuggestion, deleteTestCase, fetchCaseSuggestions, fetchTestCases, runTestCases, saveTestCase,
+  CaseSuggestion, approveCaseSuggestion, deleteTestCase, fetchCaseSuggestions, fetchRunProgress, fetchTestCases, runTestCases, saveTestCase,
 } from '../lib/testCasesClient';
 import { runAutomatedWebsiteTests } from '../utils/autoTester';
 
@@ -110,7 +110,14 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
   const [running, setRunning] = useState(false);
   // Only a key the runner actually implements is runnable; anything else is a manual row.
   const [automationKeys, setAutomationKeys] = useState<string[]>([]);
-  const [runResults, setRunResults] = useState<CaseRunRow[] | null>(null);
+  const [previousStart, setPreviousStart] = useState<string | null>(null);
+  const [runError, setRunError] = useState('');
+  const [progress, setProgress] = useState<Awaited<ReturnType<typeof fetchRunProgress>> | null>(null);
+  const savedRun = progress?.run;
+  const active = savedRun?.status === 'running';
+  const waitingForStart = running && (!savedRun || savedRun.startedAt === previousStart);
+  const counts = !waitingForStart ? savedRun?.rows : null;
+  const hasSavedResults = cases.some((row) => Boolean(row.lastRun));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -129,6 +136,29 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const controller = new AbortController();
+    const poll = async () => {
+      let delay = running ? 4000 : 15000;
+      try {
+        const next = await fetchRunProgress(controller.signal);
+        if (controller.signal.aborted) return;
+        setProgress(next);
+        if (next.run?.status === 'running') delay = 4000;
+      } catch {
+        if (!controller.signal.aborted) setProgress({ available: false });
+      }
+      if (!controller.signal.aborted) timer = setTimeout(poll, delay);
+    };
+    void poll();
+    return () => { controller.abort(); if (timer) clearTimeout(timer); };
+  }, [running]);
+
+  useEffect(() => {
+    if (savedRun?.finishedAt) void load();
+  }, [savedRun?.finishedAt, load]);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -228,13 +258,14 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
   };
   const runAll = async () => {
     setRunning(true);
-    setRunResults(null);
+    setPreviousStart(savedRun?.startedAt ?? null);
+    setRunError('');
     try {
-      const run = await runTestCases();
-      setRunResults(run.results);
+      await runTestCases();
       await load();
       showToast('success', t('admin.tc.runDone'));
     } catch (err: any) {
+      setRunError(err?.message || t('admin.tc.runFailed'));
       showToast('error', err?.message || t('admin.tc.runFailed'));
     } finally {
       setRunning(false);
@@ -276,11 +307,11 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
         <div className="flex items-center gap-2 flex-wrap shrink-0">
           <button
             onClick={runAll}
-            disabled={running}
+            disabled={running || active}
             className="px-3 py-2 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 rounded-xl text-xs font-semibold text-emerald-100 transition-all flex items-center gap-1.5 disabled:opacity-50"
           >
-            {running ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 text-emerald-300" />}
-            <span>{running ? t('admin.tc.running') : t('admin.tc.runAuto')}</span>
+            {(running || active) ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 text-emerald-300" />}
+            <span>{(running || active) ? t('admin.tc.running') : t('admin.tc.runAuto')}</span>
           </button>
           <button
             onClick={quickCheck}
@@ -300,11 +331,32 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
         </div>
       </div>
 
-      {/* counters */}
+      <div aria-live="polite" className="mb-4 rounded-2xl border border-white/10 bg-neutral-950/50 px-3 py-2.5 relative z-10">
+        <p className="text-sm font-semibold text-white">
+          {waitingForStart ? t('admin.tc.runPanel.starting') : active ? t('admin.tc.running') : savedRun?.status === 'done' ? t('admin.tc.runPanel.completed') : savedRun?.status === 'failed' ? t('admin.tc.runPanel.failed') : savedRun?.status === 'stale' ? t('admin.tc.runPanel.stale') : loading || error ? t('admin.tc.runPanel.title') : hasSavedResults ? t('admin.tc.runPanel.saved') : t('admin.tc.runPanel.none')}
+        </p>
+        {waitingForStart && <p className="mt-1 text-xs text-neutral-300">{t('admin.tc.runPanel.wait')}</p>}
+        {!running && runError && <p className="mt-1 text-xs text-rose-300 break-words">{t('admin.tc.runPanel.error')}: {runError}</p>}
+        {counts && (
+          <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-300">
+            <span>{t('admin.tc.runPanel.planned')}: <bdi>{counts.planned}</bdi></span>
+            <span>{t('admin.tc.runPanel.remaining')}: <bdi>{counts.remaining}</bdi></span>
+            <span>{t('admin.tc.runPanel.outcomes')}: <bdi>{counts.pass} / {counts.fail} / {counts.blocked}</bdi></span>
+          </p>
+        )}
+        {!waitingForStart && savedRun?.finishedAt && <p className="mt-1 text-xs text-neutral-400">{t('admin.tc.runPanel.finished')}: <bdi>{formatDateTime(lang, savedRun.finishedAt)}</bdi></p>}
+        {!waitingForStart && savedRun && !counts && <p className="mt-1 text-xs text-neutral-400">{t('admin.tc.runPanel.legacy')}</p>}
+        {progress?.available === false && <p className="mt-1 text-xs text-neutral-400">{t('admin.tc.runPanel.unavailable')}</p>}
+      </div>
+
+      <p className="mb-1 relative z-10 text-[11px] font-mono text-neutral-400">
+        {t('admin.tc.runPanel.checklist')}
+        {(running || active) && <span className="ms-2 text-amber-300">{t('admin.tc.runPanel.previous')}</span>}
+      </p>
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-4 relative z-10">
         {counters.map((c) => (
           <div key={c.key} className={`min-w-0 rounded-xl border px-3 py-2 ${c.style}`}>
-            <div className="text-lg font-bold leading-tight">{c.value}</div>
+            <div className="text-lg font-bold leading-tight">{loading || error ? '\u2014' : c.value}</div>
             <div className="text-[10px] font-mono uppercase tracking-wider opacity-80 truncate">
               {c.key === 'total' ? t('admin.tc.total') : t(`admin.tc.st.${c.key}`)}
             </div>

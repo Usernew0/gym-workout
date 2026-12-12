@@ -58,6 +58,21 @@ async function readJson(res: Response): Promise<any> {
   return data;
 }
 
+export interface RunProgress {
+  available: boolean;
+  run?: null | {
+    status: 'running' | 'done' | 'failed' | 'stale' | 'unknown';
+    startedAt: string | null;
+    finishedAt: string | null;
+    rows: null | { planned: number; pass: number; fail: number; blocked: number; remaining: number };
+  };
+}
+
+export async function fetchRunProgress(signal?: AbortSignal): Promise<RunProgress> {
+  const res = await authFetch('/api/seo?action=test-case-run-progress', { cache: 'no-store', signal });
+  return (await readJson(res)).progress;
+}
+
 export async function fetchTestCases(): Promise<{ cases: TestCaseRow[]; summary: TestSummary; automationKeys: string[] }> {
   const data = await readJson(await authFetch('/api/seo?action=test-case-list', { cache: 'no-store' }));
   if (!Array.isArray(data.cases) || !data.summary || !['total', 'pass', 'fail', 'blocked', 'untested'].every(key => Number.isInteger(data.summary[key]))) {

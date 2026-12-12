@@ -8,7 +8,7 @@ import { enforceRateLimit } from '../server/apiRateLimit.js';
 import { listActivityLogs, writeActivityLog } from '../server/activityLog.js';
 import { bumpAccountTokenVersion, deleteUserAccountFields } from '../server/accountStore.js';
 import { loadUserSecret, saveUserSecret } from '../server/secretStore.js';
-import { AREAS as TEST_AREAS, PRIORITIES as TEST_PRIORITIES, STATUSES as TEST_STATUSES, acquireRunLock, approveSuggestion, deleteCase, finishRun, listCases, listSuggestions, recordRunResult, releaseRunLock, saveCase, startRun, summarize } from '../server/testCases.js';
+import { AREAS as TEST_AREAS, PRIORITIES as TEST_PRIORITIES, STATUSES as TEST_STATUSES, acquireRunLock, approveSuggestion, deleteCase, finishRun, listCases, listSuggestions, planRunRows, readRunProgress, recordRunResult, releaseRunLock, saveCase, startRun, summarize } from '../server/testCases.js';
 import { AUTOMATION_KEYS, runCaseChecks, runnerRefusal } from '../server/caseRunner.js';
 import restTimerHandler from './rest-timer.js';
 import { signToken } from '../server/security.js';
@@ -363,6 +363,12 @@ async function seoHandler(req: any, res: any) {
     }
 
     // ---- test cases: the manual checklist kept in the admin panel ----
+    if (action === 'test-case-run-progress') {
+      if (req.method !== 'GET') return res.status(405).json({ success: false, error: 'Use GET' });
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.status(200).json({ success: true, progress: await readRunProgress() });
+    }
+
     if (action === 'test-case-list') {
       const cases = await listCases();
       return res.status(200).json({
@@ -441,7 +447,8 @@ async function seoHandler(req: any, res: any) {
         // The checklist is seeded lazily on first read. Seed it before the run so the
         // first check's result has rows to land in, even if nobody has opened the panel.
         await listCases();
-        await startRun(runId, startedAt);
+        const plannedRows = await planRunRows(db);
+        await startRun(runId, startedAt, plannedRows.size);
         // A synthetic chat id lets the rest-timer case exercise the stored path; nothing is
         // sent anywhere, the id only satisfies the member-scope lookup.
         await db.collection('userAccounts').doc(fixtureUser).set({
@@ -479,7 +486,7 @@ async function seoHandler(req: any, res: any) {
           supabaseConfigured: Boolean(getServerSupabaseClient().configured),
           telegramConfigured: false,
         }, undefined, async (result) => {
-          const wrote = await recordRunResult(runId, startedAt, result);
+          const wrote = await recordRunResult(runId, startedAt, result, plannedRows);
           totals.updated += wrote.written;
           totals.fenced += wrote.fenced;
           if (wrote.written === 0 && wrote.fenced === 0) totals.skipped += 1;

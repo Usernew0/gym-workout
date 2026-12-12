@@ -280,13 +280,47 @@ export async function releaseRunLock(runId: string): Promise<boolean> {
   });
 }
 
+/** Snapshot the planned checklist rows without changing which checks or writes run. */
+export async function planRunRows(db: NonNullable<Awaited<ReturnType<typeof getAdminDb>>>): Promise<Set<string>> {
+  const snap = await db.collection(TEST_CASE_COLLECTION).select('automationKey').get();
+  return new Set<string>(snap.docs.filter((doc: any) => /^tc_[a-z0-9-]+$/.test(doc.id) && AUTOMATION_KEYS.includes(doc.get('automationKey'))).map((doc: any) => doc.id));
+}
+
 /** Opens the run record before the first check, so an interrupted run is still visible. */
-export async function startRun(runId: string, startedAt: string): Promise<void> {
+export async function startRun(runId: string, startedAt: string, plannedRows?: number): Promise<void> {
   const db = await getAdminDb();
   if (!db) return;
   await db.collection(TEST_CASE_RUN_COLLECTION).doc(runId).set({
     runId, status: 'running', startedAt, updatedAt: startedAt, counts: emptyCounts(), results: 0,
+    ...(plannedRows === undefined ? {} : { plannedRows, committedRows: emptyCounts() }),
   }, { merge: true });
+}
+
+const countValue = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
+
+/** Return a small allowlist, never the run document or per-check payload. */
+export async function readRunProgress(now = Date.now()) {
+  const db = await getAdminDb();
+  if (!db) return { available: false as const };
+  const snap = await db.collection(TEST_CASE_RUN_COLLECTION).orderBy('startedAt', 'desc').limit(1).get();
+  if (snap.empty) return { available: true as const, run: null };
+  const data = snap.docs[0].data();
+  const started = Date.parse(data.startedAt);
+  const finished = Date.parse(data.finishedAt);
+  const status = data.status === 'running' && Number.isFinite(started) && now - started >= RUN_LOCK_TTL_MS
+    ? 'stale' : ['running', 'done', 'failed'].includes(data.status) ? data.status : 'unknown';
+  const rows = data.committedRows;
+  const valid = countValue(data.plannedRows) && countValue(rows?.pass) && countValue(rows?.fail) && countValue(rows?.blocked)
+    && rows.pass + rows.fail + rows.blocked <= data.plannedRows;
+  return { available: true as const, run: {
+    status,
+    startedAt: Number.isFinite(started) ? new Date(started).toISOString() : null,
+    finishedAt: Number.isFinite(finished) ? new Date(finished).toISOString() : null,
+    rows: valid ? {
+      planned: data.plannedRows, pass: rows.pass, fail: rows.fail, blocked: rows.blocked,
+      remaining: data.plannedRows - rows.pass - rows.fail - rows.blocked,
+    } : null,
+  } };
 }
 
 /**
@@ -299,7 +333,8 @@ export async function startRun(runId: string, startedAt: string): Promise<void> 
 export async function recordRunResult(
   runId: string,
   startedAt: string,
-  result: RunResultRow
+  result: RunResultRow,
+  plannedRows?: ReadonlySet<string>
 ): Promise<{ written: number; fenced: number }> {
   const db = await getAdminDb();
   if (!db) return { written: 0, fenced: 0 };
@@ -308,20 +343,34 @@ export async function recordRunResult(
   const at = new Date().toISOString();
   let written = 0;
   let fenced = 0;
-  for (const doc of snap.docs) {
-    const existing: any = doc.data() || {};
-    const previousStart = String(existing?.lastRun?.startedAt || '');
-    if (previousStart && previousStart > startedAt) { fenced += 1; continue; }
-    await cases.doc(doc.id).set({
-      status: result.status,
-      note: result.note,
-      updatedBy: 'automation',
-      updatedAt: at,
-      lastRun: { runId, startedAt, at, status: result.status, note: result.note },
-    }, { merge: true });
-    written += 1;
-  }
   const runRef = db.collection(TEST_CASE_RUN_COLLECTION).doc(runId);
+  const patch = { status: result.status, note: result.note, updatedBy: 'automation', updatedAt: at,
+    lastRun: { runId, startedAt, at, status: result.status, note: result.note } };
+  for (const doc of snap.docs) {
+    if (!plannedRows?.has(doc.id)) {
+      const previousStart = String(doc.data()?.lastRun?.startedAt || '');
+      if (previousStart && previousStart > startedAt) { fenced += 1; continue; }
+      await doc.ref.set(patch, { merge: true });
+      written += 1;
+      continue;
+    }
+    // The counted outcome and its checklist write commit together. Read the row again
+    // in the transaction so a concurrent edit or newer result cannot invalidate the count.
+    const outcome = await db.runTransaction(async (tx: any) => {
+      const current = await tx.get(doc.ref);
+      const last = current.data()?.lastRun;
+      if (String(last?.startedAt || '') > startedAt) return 'fenced';
+      const savedRun = await tx.get(runRef);
+      const summary = savedRun.data()?.committedRows;
+      if (last?.runId !== runId && summary) {
+        tx.set(runRef, { committedRows: { ...summary, [result.status]: summary[result.status] + 1 } }, { merge: true });
+      }
+      tx.set(doc.ref, patch, { merge: true });
+      return 'written';
+    });
+    if (outcome === 'written') written += 1;
+    else if (outcome === 'fenced') fenced += 1;
+  }
   await db.runTransaction(async (tx: any) => {
     const runSnap = await tx.get(runRef);
     const counts: RunCounts = { ...emptyCounts(), ...((runSnap.exists && (runSnap.data() as any)?.counts) || {}) };
