@@ -15,7 +15,7 @@
  * anything: the caller passes the answer from `useMemberEntitlements`, and any endpoint
  * that returns catalogue rows must re-derive the same policy on the server.
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Activity, Info } from 'lucide-react';
 import type { WorkoutPlan } from '../../../types';
 import { useLang } from '../../../lib/lang';
@@ -24,9 +24,13 @@ import { buildCatalog } from '../../../lib/exerciseCatalog/catalog';
 import { aggregateMuscleFocus } from '../../../lib/exerciseCatalog/aggregate';
 import { resolveCatalogAccess } from '../../../lib/exerciseCatalog/access';
 import { SAMPLE_VIDEOS } from '../../../lib/exerciseCatalog/sampleVideos';
+import { localReferencePayload, referenceView } from '../../../lib/exerciseCatalog/referenceSource';
+import type { ReferencePayload } from '../../../lib/exerciseCatalog/referenceSource';
 import MuscleFocusCard from './MuscleFocusCard';
 import ExerciseReference from './ExerciseReference';
 import LockedSurface from './LockedSurface';
+import { useCatalogueReference } from './useCatalogueReference';
+import type { MuscleId } from '../../../lib/exerciseCatalog/taxonomy';
 
 /** The slice of the entitlements contract these two surfaces read. */
 export interface AnatomyEntitlements {
@@ -49,10 +53,18 @@ export interface AnatomyScreenProps {
   plans: WorkoutPlan[];
   /** The member's resolved entitlements. Defaults to the legacy full package. */
   entitlements?: AnatomyEntitlements;
+  /**
+   * The server's answer for the reference, when there is one. The fetch lives outside this
+   * component so the seam can be tested without a network: 403 closes the surface with the
+   * same card an entitlement does, and anything else falls back to the local bundle.
+   */
+  referenceResponse?: { status: number; payload?: ReferencePayload } | null;
   className?: string;
 }
 
-export default function AnatomyScreen({ plans, entitlements = FULL_ANATOMY_ENTITLEMENTS, className }: AnatomyScreenProps) {
+export default function AnatomyScreen({
+  plans, entitlements = FULL_ANATOMY_ENTITLEMENTS, referenceResponse = null, className,
+}: AnatomyScreenProps) {
   const { t } = useLang();
   const now = useMemo(() => new Date().toISOString(), []);
   const index = useMemo(() => buildCatalog(SEED_CATALOG), []);
@@ -69,6 +81,21 @@ export default function AnatomyScreen({ plans, entitlements = FULL_ANATOMY_ENTIT
       },
     }),
     [entitlements.reference.maxRegions, entitlements.reference.maxExercisesPerMuscle, entitlements.reference.maxVideosPerExercise],
+  );
+  const catalogue = useCatalogueReference();
+  const [referenceMuscle, setReferenceMuscle] = useState<MuscleId>('chest');
+  useEffect(() => {
+    if (!referenceResponse && entitlements.reference.enabled) catalogue.load(referenceMuscle);
+  }, [referenceMuscle, referenceResponse, entitlements.reference.enabled, catalogue]);
+
+  const reference = useMemo(
+    () => referenceView({
+      entitlementEnabled: entitlements.reference.enabled,
+      // The server answers per muscle; a test can pass the answer directly.
+      response: referenceResponse ?? catalogue.responseFor(referenceMuscle),
+      local: () => localReferencePayload(index, referencePolicy),
+    }),
+    [entitlements.reference.enabled, referenceResponse, catalogue, referenceMuscle, index, referencePolicy],
   );
   const week = useMemo(
     () => aggregateMuscleFocus(plans, { now, windowDays: 7, index }),
@@ -87,10 +114,21 @@ export default function AnatomyScreen({ plans, entitlements = FULL_ANATOMY_ENTIT
         <LockedSurface testId="charts-locked" titleKey="anatomy.locked" hintKey="anatomy.lockedHint" />
       )}
 
-      {entitlements.reference.enabled ? (
+      {reference.status === 'open' ? (
         // Sample videos from the approved roadmap examples; the reference workstream
         // replaces them with reviewed data.
-        <ExerciseReference index={index} policy={referencePolicy} initialMuscle="chest" videos={SAMPLE_VIDEOS} videosAreSample />
+        <ExerciseReference
+          index={index}
+          policy={referencePolicy}
+          initialMuscle="chest"
+          videos={SAMPLE_VIDEOS}
+          videosAreSample
+          sections={reference.payload.sections}
+          // Only a server answer states limits it applied; the local bundle is cut by the
+          // same policy, so it shows its cap note instead of claiming a package limit.
+          applied={reference.payload.source === 'server' ? reference.payload.applied : undefined}
+          onMuscleChange={setReferenceMuscle}
+        />
       ) : (
         <LockedSurface testId="reference-locked" titleKey="anatomy.referenceLocked" hintKey="anatomy.referenceLockedHint" />
       )}

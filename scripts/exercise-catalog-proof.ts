@@ -14,6 +14,11 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { stampPerformedAt } from '../src/lib/setTiming';
 import { exportWorkoutPlanToExcelBuffer } from '../src/lib/workoutExcelExport';
 import { parseSheetFile } from '../src/lib/sheetParser';
+import {
+  displayLimits, limitsFromPolicy, localReferencePayload, parseServerReference,
+  policyFromApplied, referenceView, sectionForMuscle,
+} from '../src/lib/exerciseCatalog/referenceSource';
+import { mergeUpdatedWorksheetIntoPlan } from '../src/lib/gymService';
 import { resolve } from 'node:path';
 import type { ExerciseLogEntry, WorkoutPlan } from '../src/types';
 import {
@@ -397,6 +402,107 @@ collect(parsedRows);
 eq('the exported sheet carries both performance times', stamps.length, 2);
 check('and the import reads them back unchanged', stamps.every((stamp) => stamp === daysAgo(2)), stamps);
 
+// An ordinary edit and a re-import on a set that already carries its time.
+const storedPlan = plan({
+  id: 'plan-merge', title: 'Merge', weeks: 2, createdAt: daysAgo(30),
+  exercises: [{ id: 'm1', name: 'Barbell Bench Press', day: 'Push', sets: '2', reps: '8' }],
+  exerciseLogs: {
+    w1: {
+      m1: {
+        sets: '2', weight: '80', reps: '8', unit: 'kg', updatedAt: daysAgo(20),
+        setEntries: [
+          { setNumber: 1, weight: '80', reps: '8', unit: 'kg', performedAt: daysAgo(20) },
+          { setNumber: 2, weight: '80', reps: '8', unit: 'kg', performedAt: daysAgo(20) },
+        ],
+      },
+    },
+  },
+});
+const imported = mergeUpdatedWorksheetIntoPlan(storedPlan, {
+  exercises: [{
+    id: 'm1', name: 'Barbell Bench Press', day: 'Push', sets: '2',
+    weeklyLogs: {
+      1: {
+        weekNumber: 1,
+        entries: [
+          // A sheet that carries a different time must not overwrite the stored one.
+          { setNumber: 1, weight: '90', reps: '5', unit: 'kg', performedAt: daysAgo(1) },
+          // A sheet without a time must not clear or invent one either.
+          { setNumber: 2, weight: '92.5', reps: '4', unit: 'kg' },
+        ],
+      },
+    },
+  }],
+});
+const mergedSets = imported.exerciseLogs?.w1?.m1?.setEntries || [];
+eq('the stored performance time wins over an imported one', mergedSets[0]?.performedAt, daysAgo(20));
+eq('an import never overwrites a member-logged value without an explicit replace', mergedSets[0]?.weight, '80');
+eq('a set imported without a time keeps the stored one', mergedSets[1]?.performedAt, daysAgo(20));
+eq('and keeps its own value', mergedSets[1]?.weight, '80');
+
+const replaced = mergeUpdatedWorksheetIntoPlan(storedPlan, {
+  replaceExistingWeekLogs: true,
+  exercises: [{
+    id: 'm1', name: 'Barbell Bench Press', day: 'Push', sets: '2',
+    weeklyLogs: {
+      1: {
+        weekNumber: 1,
+        entries: [
+          { setNumber: 1, weight: '90', reps: '5', unit: 'kg', performedAt: daysAgo(1) },
+          { setNumber: 2, weight: '92.5', reps: '4', unit: 'kg' },
+        ],
+      },
+    },
+  }],
+});
+const replacedSets = replaced.exerciseLogs?.w1?.m1?.setEntries || [];
+eq('an explicit replace does take the sheet value', replacedSets[0]?.weight, '90');
+eq('but never rewrites when the set was performed', replacedSets[0]?.performedAt, daysAgo(20));
+eq('and still keeps a time the sheet omitted', replacedSets[1]?.performedAt, daysAgo(20));
+
+// Round trip beyond the fixture: three weeks, RPE/RIR columns, a gap in the middle.
+const rt3 = plan({
+  id: 'plan-rt3', title: 'Round trip three weeks', weeks: 3, createdAt: daysAgo(30),
+  hasRpeColumn: true, hasRirColumn: true,
+  exercises: [{ id: 'r2', name: 'Back Squat', day: 'Legs', sets: '3', reps: '5' }],
+  exerciseLogs: {
+    w1: {
+      r2: {
+        sets: '3', weight: '100', reps: '5', unit: 'kg', updatedAt: daysAgo(10),
+        setEntries: [
+          { setNumber: 1, weight: '100', reps: '5', unit: 'kg', rpe: '8', performedAt: daysAgo(10) },
+          { setNumber: 2, weight: '', reps: '', unit: 'kg' },
+          { setNumber: 3, weight: '105', reps: '5', unit: 'kg', rpe: '9', performedAt: daysAgo(10.02) },
+        ],
+      },
+    },
+    w3: {
+      r2: {
+        sets: '3', weight: '110', reps: '5', unit: 'kg', updatedAt: daysAgo(3),
+        setEntries: [
+          { setNumber: 1, weight: '110', reps: '5', unit: 'kg', rir: '2', performedAt: daysAgo(3) },
+          { setNumber: 2, weight: '110', reps: '5', unit: 'kg', rir: '1', performedAt: daysAgo(3.01) },
+          { setNumber: 3, weight: '110', reps: '4', unit: 'kg', rir: '0', performedAt: daysAgo(3.02) },
+        ],
+      },
+    },
+  },
+});
+const rt3Export = await exportWorkoutPlanToExcelBuffer(rt3);
+const rt3Rows = await parseSheetFile(new File([rt3Export.buffer], rt3Export.filename));
+const rt3Stamps: string[] = [];
+const collect3 = (value: unknown) => {
+  if (!value || typeof value !== 'object') return;
+  if (Array.isArray(value)) { value.forEach(collect3); return; }
+  const record = value as Record<string, unknown>;
+  if (typeof record.performedAt === 'string') rt3Stamps.push(record.performedAt);
+  Object.values(record).forEach(collect3);
+};
+collect3(rt3Rows);
+const expectedStamps = [daysAgo(10), daysAgo(10.02), daysAgo(3), daysAgo(3.01), daysAgo(3.02)].sort();
+eq('three-week round trip keeps every stamp', rt3Stamps.slice().sort(), expectedStamps);
+check('the empty set in the middle exports no time', !rt3Stamps.includes(''), rt3Stamps);
+
 // ---------------------------------------------------------------- reference
 const chestRef = buildMuscleReference(index, 'chest', resolveCatalogAccess({}));
 eq('chest reference groups by region in vocabulary order', chestRef.regions.map((r) => r.region),
@@ -433,6 +539,124 @@ check('sample videos are marked as samples and dated', videoEntries.every(([, cl
   clips.every((clip) => clip.sample === true && /^\d{4}-\d{2}-\d{2}$/.test(clip.checkedAt))), null);
 check('sample videos only cover reviewed exercises', videoEntries.every(([id]) =>
   index.byId.get(id)!.review.status === 'reviewed'), null);
+
+// ---------------------------------------------------------------- reference source seam
+const requestedLimits = { regionsPerMuscle: 3, exercisesPerMuscle: 5, videosPerExercise: 2 };
+const serverLimits = { regionsPerMuscle: 1, exercisesPerMuscle: 2, videosPerExercise: 1 };
+eq('the applied limits win when they are tighter', displayLimits(requestedLimits, serverLimits), serverLimits);
+eq('a looser applied limit is not widened by the request',
+  displayLimits({ regionsPerMuscle: 1, exercisesPerMuscle: 2, videosPerExercise: 1 }, requestedLimits),
+  { regionsPerMuscle: 1, exercisesPerMuscle: 2, videosPerExercise: 1 });
+const localFor = () => localReferencePayload(index, resolveCatalogAccess({ packageLimits: serverLimits }));
+const forbidden = referenceView({ entitlementEnabled: true, response: { status: 403 }, local: localFor });
+eq('a 403 closes the surface', forbidden.status, 'closed');
+eq('with the same closed reason shape the entitlement uses', forbidden.status === 'closed' ? forbidden.reason : '', 'forbidden');
+const disabled = referenceView({ entitlementEnabled: false, response: null, local: localFor });
+eq('a disabled entitlement closes it too', disabled.status === 'closed' ? disabled.reason : '', 'entitlement');
+const failedFetch = referenceView({ entitlementEnabled: true, response: { status: 500 }, local: localFor });
+eq('a failed request falls back to the local bundle', failedFetch.status === 'open' ? failedFetch.payload.source : '', 'local');
+eq('and the fallback is cut by the same limits',
+  failedFetch.status === 'open' ? failedFetch.payload.applied.limits : null, serverLimits);
+const parsedBody = parseServerReference({
+  success: true,
+  muscle: 'chest',
+  section: { muscle: 'chest', regions: [], totalExercises: 0, hiddenByRegionCap: 0, hiddenByExerciseCap: 0, capped: false, source: 'default' },
+  applied: { limits: serverLimits, source: 'package' },
+});
+eq('a well-shaped body maps to the payload shape', parsedBody?.applied.limits, serverLimits);
+eq('and keeps the source the server named', parsedBody?.applied.source, 'package');
+eq('a server answer is used as it came', parsedBody?.source, 'server');
+const served = referenceView({ entitlementEnabled: true, response: { status: 200, payload: parsedBody! }, local: () => localReferencePayload(index, resolveCatalogAccess({})) });
+eq('and the view serves it, not the bundle', served.status === 'open' ? served.payload.source : '', 'server');
+eq('an unknown body is not mistaken for a server answer', parseServerReference({ hello: 'world' }), null);
+eq('a policy built from applied limits cuts locally to the same numbers',
+  limitsFromPolicy(policyFromApplied(serverLimits)), serverLimits);
+
+// The endpoint's captured bodies (docs/catalogue-api.md), bound to the adapter.
+const capturedCapped = {
+  success: true,
+  muscle: 'chest',
+  section: {
+    muscle: 'chest',
+    label: { en: 'Chest', ar: 'الصدر' },
+    labelKey: 'catalog.muscle.chest',
+    bodyView: 'front',
+    regions: [{
+      region: 'chest-upper',
+      label: { en: 'Upper chest', ar: 'أعلى الصدر' },
+      labelKey: 'catalog.region.chest-upper',
+      angles: [{
+        angle: 'incline',
+        label: { en: 'Incline', ar: 'مائل لأعلى' },
+        exercises: [{
+          id: 'ex.incline-barbell-bench-press',
+          name: { en: 'Incline Barbell Bench Press', ar: 'بنش برس مائل بالبار' },
+          region: 'chest-upper', angle: 'incline', pattern: 'press', equipment: 'barbell',
+          primaryForMuscle: true, videoSlots: 1,
+        }],
+      }],
+      exerciseCount: 1,
+    }],
+    hiddenByRegionCap: 1,
+    hiddenByExerciseCap: 3,
+    totalExercises: 3,
+    capped: true,
+    source: 'package',
+  },
+  applied: {
+    limits: { regionsPerMuscle: 2, exercisesPerMuscle: 3, videosPerExercise: 1 },
+    source: 'package',
+    packageId: 'capped',
+  },
+};
+const capturedUncapped = {
+  success: true,
+  muscle: 'chest',
+  section: {
+    ...capturedCapped.section,
+    hiddenByRegionCap: 0,
+    hiddenByExerciseCap: 0,
+    totalExercises: 7,
+    capped: false,
+    source: 'default',
+  },
+  applied: {
+    limits: { regionsPerMuscle: null, exercisesPerMuscle: null, videosPerExercise: null },
+    source: 'default',
+    packageId: 'legacy_full',
+  },
+};
+
+const parsedCapped = parseServerReference(capturedCapped);
+eq('the captured capped body parses', Boolean(parsedCapped), true);
+eq('applied limits come from the body', parsedCapped?.applied.limits, { regionsPerMuscle: 2, exercisesPerMuscle: 3, videosPerExercise: 1 });
+eq('applied source and package come from the body', [parsedCapped?.applied.source, parsedCapped?.applied.packageId], ['package', 'capped']);
+eq('the section keeps its muscle and counts',
+  [parsedCapped?.sections[0].muscle, parsedCapped?.sections[0].totalExercises, parsedCapped?.sections[0].hiddenByExerciseCap],
+  ['chest', 3, 3]);
+eq('the row keeps its identity and video slots',
+  parsedCapped?.sections[0].regions[0].angles[0].exercises[0],
+  capturedCapped.section.regions[0].angles[0].exercises[0]);
+eq('a section is addressable by muscle', sectionForMuscle(parsedCapped!, 'chest')?.muscle, 'chest');
+eq('and is absent for another muscle', sectionForMuscle(parsedCapped!, 'back'), null);
+
+const parsedUncapped = parseServerReference(capturedUncapped);
+eq('an uncapped body reports null, never the request number', parsedUncapped?.applied.limits,
+  { regionsPerMuscle: null, exercisesPerMuscle: null, videosPerExercise: null });
+eq('and keeps the legacy package id', parsedUncapped?.applied.packageId, 'legacy_full');
+eq('its rows are uncapped', parsedUncapped?.sections[0].regions[0].angles[0].exercises[0].videoSlots, 1);
+
+eq('a 403 body parses to nothing', parseServerReference({ success: false, error: 'The exercise reference is not part of your package.', code: 'reference_closed' }), null);
+eq('a 401 body parses to nothing', parseServerReference({ success: false, error: 'Unauthorized' }), null);
+eq('a 400 body parses to nothing', parseServerReference({ success: false, error: 'Unknown muscle.', code: 'unknown_muscle' }), null);
+const serverRequest = { regionsPerMuscle: 99, exercisesPerMuscle: 99, videosPerExercise: 99 };
+eq('a screen asking for 99 still shows what the server applied',
+  displayLimits(serverRequest, parsedCapped!.applied.limits), { regionsPerMuscle: 2, exercisesPerMuscle: 3, videosPerExercise: 1 });
+const unauthorized = referenceView({ entitlementEnabled: true, response: { status: 401 }, local: localFor });
+eq('a 401 falls back to the bundle rather than claiming the surface is closed',
+  unauthorized.status === 'open' ? unauthorized.payload.source : '', 'local');
+const unknownMuscle = referenceView({ entitlementEnabled: true, response: { status: 400 }, local: localFor });
+eq('a 400 falls back too', unknownMuscle.status === 'open' ? unknownMuscle.payload.source : '', 'local');
 
 // ---------------------------------------------------------------- package caps
 const packagePolicy = resolveCatalogAccess({ packageId: 'silver', packageLimits: { regionsPerMuscle: 2, exercisesPerMuscle: 2, videosPerExercise: 1 } });

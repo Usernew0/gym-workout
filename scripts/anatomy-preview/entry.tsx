@@ -19,6 +19,7 @@ import {
 import MuscleFocusCard from '../../src/components/gym/anatomy/MuscleFocusCard';
 import ExerciseReference from '../../src/components/gym/anatomy/ExerciseReference';
 import AnatomyScreen, { FULL_ANATOMY_ENTITLEMENTS } from '../../src/components/gym/anatomy/AnatomyScreen';
+import { localReferencePayload, parseServerReference } from '../../src/lib/exerciseCatalog/referenceSource';
 
 const hash = location.hash.toLowerCase();
 if (hash.includes('ar')) localStorage.setItem(LANG_STORAGE_KEY, 'ar');
@@ -26,6 +27,8 @@ if (hash.includes('ar')) localStorage.setItem(LANG_STORAGE_KEY, 'ar');
 const screenOnly = hash.includes('screen');
 /** `#stamped` renders only the member whose sets all carry their own time. */
 const stampedOnly = hash.includes('stamped');
+/** `#server` renders only the two server-answer fixtures. */
+const serverOnly = hash.includes('server');
 
 const NOW = new Date('2026-12-13T10:00:00+02:00').toISOString();
 const DAY = 86_400_000;
@@ -124,6 +127,28 @@ const stamped: WorkoutPlan = {
 const index = buildCatalog(SEED_CATALOG);
 const policy = resolveCatalogAccess({});
 const capped = resolveCatalogAccess({ packageLimits: { regionsPerMuscle: 2, exercisesPerMuscle: 3, videosPerExercise: 1 } });
+
+/**
+ * A server answer in the endpoint's own shape (docs/catalogue-api.md), cut by the package
+ * the server enforces. The screen asks for more than this, so the applied line has to show
+ * the server's numbers, not the request's.
+ */
+const serverCappedBody = {
+  success: true,
+  muscle: 'chest',
+  section: (() => {
+    const section = localReferencePayload(index, capped).sections.find((s) => s.muscle === 'chest');
+    // Counts stay exactly as the catalogue and the package produce them: 3 rows listed,
+    // 1 hidden by the region cap, 3 by the exercise cap, 7 in the catalogue.
+    return section ? { ...section, capped: true, source: 'package' } : null;
+  })(),
+  applied: {
+    limits: { regionsPerMuscle: 2, exercisesPerMuscle: 3, videosPerExercise: 1 },
+    source: 'package',
+    packageId: 'capped',
+  },
+};
+const serverCappedPayload = parseServerReference(serverCappedBody);
 const healthySummary = {
   week: aggregateMuscleFocus([healthy], { now: NOW, windowDays: 7, index }),
   month: aggregateMuscleFocus([healthy], { now: NOW, windowDays: 30, index }),
@@ -145,10 +170,30 @@ function Label({ children }: { children: React.ReactNode }) {
   return <p className="text-[10px] uppercase tracking-widest text-neutral-500 mt-6 mb-1">{children}</p>;
 }
 
+function ServerFixtures() {
+  return (
+    <>
+      <Label>Server answer · package applied 2 regions / 3 exercises / 1 video, the screen asked for more</Label>
+      <AnatomyScreen
+        plans={[healthy]}
+        entitlements={FULL_ANATOMY_ENTITLEMENTS}
+        referenceResponse={serverCappedPayload ? { status: 200, payload: serverCappedPayload } : null}
+      />
+      <Label>Server answer · 403 reference_closed (same closed card as entitlements off)</Label>
+      <AnatomyScreen
+        plans={[healthy]}
+        entitlements={FULL_ANATOMY_ENTITLEMENTS}
+        referenceResponse={{ status: 403 }}
+      />
+    </>
+  );
+}
+
 function App() {
   return (
     <LangProvider>
       <div className="min-h-screen bg-neutral-950 text-neutral-100 p-3 sm:p-6 max-w-[1100px] mx-auto">
+        {serverOnly ? <ServerFixtures /> : <>
         <h1 className="text-sm font-bold text-white">Anatomy components · fixture states</h1>
         <p className="text-[11px] text-neutral-500">
           Member-facing components only. Fixtures, no member data. Switch to #ar for Arabic.
@@ -216,6 +261,7 @@ function App() {
             <ExerciseReference index={index} policy={capped} initialMuscle="chest" />
           </div>
         </div>
+        </>}
       </div>
     </LangProvider>
   );

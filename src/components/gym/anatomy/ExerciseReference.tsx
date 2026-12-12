@@ -15,6 +15,8 @@ import type { MuscleId } from '../../../lib/exerciseCatalog/taxonomy';
 import type { CatalogIndex } from '../../../lib/exerciseCatalog/types';
 import type { CatalogAccessPolicy } from '../../../lib/exerciseCatalog/access';
 import { buildReference } from '../../../lib/exerciseCatalog/reference';
+import type { ReferenceMuscleSection } from '../../../lib/exerciseCatalog/reference';
+import type { AppliedLimits } from '../../../lib/exerciseCatalog/referenceSource';
 
 export interface ExerciseReferenceProps {
   index: CatalogIndex;
@@ -24,17 +26,34 @@ export interface ExerciseReferenceProps {
   videos?: Record<string, { title: string; url: string }[]>;
   /** True when those videos are roadmap samples rather than a reviewed library. */
   videosAreSample?: boolean;
+  /** Rows already cut by their source. Omitted means cut locally from `index` + `policy`. */
+  sections?: ReferenceMuscleSection[];
+  /** The limits the source says it applied. Rendered instead of the local policy's. */
+  applied?: { limits: AppliedLimits; source: string };
+  /** Called when the member picks another muscle, so the parent can fetch that one. */
+  onMuscleChange?: (muscle: MuscleId) => void;
   className?: string;
 }
 
 export default function ExerciseReference({
-  index, policy, initialMuscle = 'chest', videos, videosAreSample, className,
+  index, policy, initialMuscle = 'chest', videos, videosAreSample, sections: prepared, applied,
+  onMuscleChange, className,
 }: ExerciseReferenceProps) {
   const { t, lang } = useLang();
   const [muscle, setMuscle] = useState<MuscleId>(initialMuscle);
-  const sections = useMemo(() => buildReference(index, policy), [index, policy]);
+  const localSections = useMemo(() => buildReference(index, policy), [index, policy]);
+  // The server answers per muscle, so a section only applies to the muscle it names.
+  const served = prepared?.find((section) => section.muscle === muscle) || null;
+  const sections = served ? [served, ...localSections.filter((s) => s.muscle !== muscle)] : localSections;
+  const appliedForView = served ? applied : undefined;
+  const limitLabel = (value: number | null) =>
+    value === null ? t('anatomy.unlimited') : value === 0 ? t('anatomy.none') : String(value);
   const available = sections.filter((section) => section.totalExercises > 0);
   const section = sections.find((s) => s.muscle === muscle) || available[0];
+  // Both counts come from the section the screen is showing: rows it lists, and rows the
+  // package or region cap kept out. Never a number computed here.
+  const visibleCount = section?.totalExercises ?? 0;
+  const hiddenCount = section ? section.hiddenByRegionCap + section.hiddenByExerciseCap : 0;
   const muscleLabel = MUSCLES.find((m) => m.id === (section?.muscle ?? muscle))?.label;
 
   return (
@@ -58,7 +77,7 @@ export default function ExerciseReference({
             <button
               key={row.muscle}
               type="button"
-              onClick={() => setMuscle(row.muscle)}
+              onClick={() => { setMuscle(row.muscle); onMuscleChange?.(row.muscle); }}
               className={`px-2.5 py-1 rounded-full border text-[11px] font-semibold transition-colors ${
                 active
                   ? 'border-sky-400/50 bg-sky-500/15 text-sky-200'
@@ -124,9 +143,27 @@ export default function ExerciseReference({
             {t('anatomy.capped')}
           </p>
         )}
-        <p className="text-[10px] text-neutral-500">
-          {muscleLabel?.[lang]} · {section?.totalExercises ?? 0} {t('anatomy.exercises')}
+        <p className="text-[10px] text-neutral-500" data-testid="reference-count">
+          {muscleLabel?.[lang]} ·{' '}
+          {hiddenCount > 0
+            ? `${visibleCount} ${t('anatomy.of')} ${visibleCount + hiddenCount} ${t('anatomy.exercises')}`
+            : `${visibleCount} ${t('anatomy.exercises')}`}
         </p>
+        {appliedForView && (
+          <p className="text-[10px] text-neutral-500" data-testid="reference-applied">
+            {t('anatomy.applied')}:{' '}
+            {[
+              [t('anatomy.appliedRegions'), appliedForView.limits.regionsPerMuscle],
+              [t('anatomy.appliedExercises'), appliedForView.limits.exercisesPerMuscle],
+              [t('anatomy.appliedVideos'), appliedForView.limits.videosPerExercise],
+            ].map(([label, value], i) => (
+              <span key={String(label)}>
+                {i > 0 && ' · '}
+                {label} {limitLabel(value as number | null)}
+              </span>
+            ))}
+          </p>
+        )}
         <p className="text-[10px] text-neutral-500">
           {videosAreSample ? t('anatomy.sampleVideos') : t('anatomy.videosLater')}
         </p>
