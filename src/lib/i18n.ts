@@ -1382,6 +1382,11 @@ export const strings: Record<string, Entry> = {
   'anatomy.videosLater': { en: 'Technique videos are added with the reference library.', ar: 'فيديوهات الشرح هتتضاف مع مكتبة المرجع.' },
   'anatomy.watch': { en: 'Watch', ar: 'اتفرج' },
   'anatomy.noPlans': { en: 'You have no plan yet, so there is nothing to map. Upload or get a plan first.', ar: 'معندكش خطة لسه، فمفيش حاجة تتخريط. ارفع خطة أو خد خطة الأول.' },
+  'anatomy.locked': { en: 'Body map is not in your package', ar: 'خريطة الجسم مش في باقتك' },
+  'anatomy.lockedHint': { en: 'Your package does not open the body map. Nothing is missing from your logs.', ar: 'باقتك مش بتفتح خريطة الجسم. مفيش حاجة ناقصة في تسجيلاتك.' },
+  'anatomy.referenceLocked': { en: 'Exercise reference is not in your package', ar: 'مرجع التمارين مش في باقتك' },
+  'anatomy.referenceLockedHint': { en: 'Your package does not open the exercise reference.', ar: 'باقتك مش بتفتح مرجع التمارين.' },
+  'anatomy.regionsCapped': { en: 'Your package shows some regions for this muscle.', ar: 'باقتك بتظهر بعض مناطق العضلة دي.' },
   'anatomy.sampleVideos': { en: 'Sample technique videos from the approved examples. They are replaced by the reviewed library.', ar: 'فيديوهات شرح كعينات من الأمثلة المعتمدة. هتتبدل بمكتبة مراجَعة.' },
   'anatomy.footer': { en: 'Sets come from your own logs. Counts are completed sets, not measured activation.', ar: 'الأرقام من تسجيلاتك انت. دي مجموعات خلصتها، مش قياس تنشيط للعضلة.' },
 };

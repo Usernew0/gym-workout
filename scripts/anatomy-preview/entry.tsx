@@ -18,7 +18,7 @@ import {
 } from '../../src/lib/exerciseCatalog/index.js';
 import MuscleFocusCard from '../../src/components/gym/anatomy/MuscleFocusCard';
 import ExerciseReference from '../../src/components/gym/anatomy/ExerciseReference';
-import AnatomyScreen from '../../src/components/gym/anatomy/AnatomyScreen';
+import AnatomyScreen, { FULL_ANATOMY_ENTITLEMENTS } from '../../src/components/gym/anatomy/AnatomyScreen';
 
 const hash = location.hash.toLowerCase();
 if (hash.includes('ar')) localStorage.setItem(LANG_STORAGE_KEY, 'ar');
@@ -123,7 +123,7 @@ function App() {
           Member-facing components only. Fixtures, no member data. Switch to #ar for Arabic.
         </p>
 
-        {screenOnly && <AnatomyScreen plans={[healthy, legacy]} />}
+        {screenOnly && <AnatomyScreen plans={[healthy, legacy]} entitlements={FULL_ANATOMY_ENTITLEMENTS} />}
         <div className={screenOnly ? 'hidden' : 'grid grid-cols-1 lg:grid-cols-2 gap-4 mt-3'}>
           <div>
             <Label>Member with session records · 7 / 30 day toggle</Label>
@@ -140,7 +140,37 @@ function App() {
         </div>
 
         {!screenOnly && <Label>Integrated screen section (AnatomyScreen, as the app renders it in Progress)</Label>}
-        {!screenOnly && <AnatomyScreen plans={[healthy, legacy]} />}
+        {!screenOnly && <AnatomyScreen plans={[healthy, legacy]} entitlements={FULL_ANATOMY_ENTITLEMENTS} />}
+        {!screenOnly && <Label>Entitlements: map and reference capped (2 regions, 3 exercises, 1 video)</Label>}
+        {!screenOnly && (
+          <AnatomyScreen
+            plans={[healthy]}
+            entitlements={{
+              anatomy: { enabled: true, maxRegions: 2 },
+              reference: { enabled: true, maxRegions: 2, maxExercisesPerMuscle: 3, maxVideosPerExercise: 1 },
+            }}
+          />
+        )}
+        {!screenOnly && <Label>Capped region detail for one muscle (2 of 3 chest regions)</Label>}
+        {!screenOnly && (
+          <MuscleFocusCard
+            week={healthySummary.week}
+            month={healthySummary.month}
+            initialPeriod={7}
+            initialSelected="chest"
+            policy={resolveCatalogAccess({ packageLimits: { regionsPerMuscle: 2 } })}
+          />
+        )}
+        {!screenOnly && <Label>Entitlements: both surfaces closed (charts-locked state)</Label>}
+        {!screenOnly && (
+          <AnatomyScreen
+            plans={[healthy]}
+            entitlements={{
+              anatomy: { enabled: false, maxRegions: null },
+              reference: { enabled: false, maxRegions: null, maxExercisesPerMuscle: null, maxVideosPerExercise: null },
+            }}
+          />
+        )}
 
         <div className={screenOnly ? 'hidden' : 'grid grid-cols-1 lg:grid-cols-2 gap-4 mt-2'}>
           <div>

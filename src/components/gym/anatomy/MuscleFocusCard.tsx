@@ -11,8 +11,9 @@
 import { useMemo, useState } from 'react';
 import { Activity, Info } from 'lucide-react';
 import { useLang } from '../../../lib/lang';
-import { MUSCLE_BY_ID } from '../../../lib/exerciseCatalog/taxonomy';
 import type { MuscleId } from '../../../lib/exerciseCatalog/taxonomy';
+import { selectRegionsForMuscle } from '../../../lib/exerciseCatalog/access';
+import type { CatalogAccessPolicy } from '../../../lib/exerciseCatalog/access';
 import type { MuscleFocusSummary } from '../../../lib/exerciseCatalog/aggregate';
 import BodyMap from './BodyMap';
 
@@ -20,6 +21,10 @@ export interface MuscleFocusCardProps {
   week: MuscleFocusSummary;
   month: MuscleFocusSummary;
   initialPeriod?: 7 | 30;
+  /** Region detail the member's package allows. Unlimited when omitted. */
+  policy?: CatalogAccessPolicy;
+  /** Open the card with a muscle already selected. */
+  initialSelected?: MuscleId;
   className?: string;
 }
 
@@ -33,15 +38,27 @@ const REASON_KEY: Record<string, string> = {
   'no-logged-sets': 'anatomy.reason.noLogged',
 };
 
-export default function MuscleFocusCard({ week, month, initialPeriod = 7, className }: MuscleFocusCardProps) {
+export default function MuscleFocusCard({
+  week, month, initialPeriod = 7, policy, initialSelected, className,
+}: MuscleFocusCardProps) {
   const { t, lang } = useLang();
   const [period, setPeriod] = useState<7 | 30>(initialPeriod);
-  const [selected, setSelected] = useState<MuscleId | null>(null);
+  const [selected, setSelected] = useState<MuscleId | null>(initialSelected ?? null);
   const summary = period === 7 ? week : month;
   const max = useMemo(() => Math.max(...summary.muscles.map((m) => m.estimated), 0), [summary]);
   const top = summary.muscles.filter((m) => m.estimated > 0).slice(0, 6);
   const selectedRow = summary.muscles.find((m) => m.muscle === selected) || null;
-  const selectedRegions = summary.regions.filter((r) => r.muscle === selected && r.estimated > 0);
+  // A package cap is a fixed count of regions in the catalogue's own order, so the same
+  // member always sees the same subset and opening the card never spends anything.
+  const visibleRegions = selected && policy
+    ? new Set(selectRegionsForMuscle(selected, policy).map((region) => region.id))
+    : null;
+  const selectedRegions = summary.regions.filter(
+    (r) => r.muscle === selected && r.estimated > 0 && (!visibleRegions || visibleRegions.has(r.region)),
+  );
+  const hiddenRegionCount = selected && visibleRegions
+    ? summary.regions.filter((r) => r.muscle === selected && r.estimated > 0 && !visibleRegions.has(r.region)).length
+    : 0;
   const hasData = summary.totals.workingSets > 0;
   const confidence = summary.coverage.confidence;
 
@@ -137,6 +154,12 @@ export default function MuscleFocusCard({ week, month, initialPeriod = 7, classN
             </ul>
           ) : (
             <p className="text-[11px] text-neutral-500 mt-1">{t('anatomy.regionsNone')}</p>
+          )}
+          {hiddenRegionCount > 0 && (
+            <p className="text-[10px] text-amber-200/70 mt-1 flex items-center gap-1.5">
+              <Info className="w-3 h-3 shrink-0" />
+              {t('anatomy.regionsCapped')}
+            </p>
           )}
         </div>
       )}
