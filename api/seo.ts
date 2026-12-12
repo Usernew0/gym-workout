@@ -9,7 +9,7 @@ import { listActivityLogs, writeActivityLog } from '../server/activityLog.js';
 import { bumpAccountTokenVersion, deleteUserAccountFields } from '../server/accountStore.js';
 import { loadUserSecret, saveUserSecret } from '../server/secretStore.js';
 import { AREAS as TEST_AREAS, PRIORITIES as TEST_PRIORITIES, STATUSES as TEST_STATUSES, acquireRunLock, approveSuggestion, deleteCase, finishRun, listCases, listSuggestions, recordRunResult, releaseRunLock, saveCase, startRun, summarize } from '../server/testCases.js';
-import { runCaseChecks, runnerRefusal } from '../server/caseRunner.js';
+import { AUTOMATION_KEYS, runCaseChecks, runnerRefusal } from '../server/caseRunner.js';
 import restTimerHandler from './rest-timer.js';
 import { signToken } from '../server/security.js';
 import { getServerSupabaseClient } from '../server/supabaseProxy.js';
@@ -369,6 +369,7 @@ async function seoHandler(req: any, res: any) {
         success: true,
         cases,
         summary: summarize(cases),
+        automationKeys: AUTOMATION_KEYS,
         areas: TEST_AREAS,
         priorities: TEST_PRIORITIES,
         statuses: TEST_STATUSES,

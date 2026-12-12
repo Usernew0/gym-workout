@@ -58,7 +58,7 @@ async function readJson(res: Response): Promise<any> {
   return data;
 }
 
-export async function fetchTestCases(): Promise<{ cases: TestCaseRow[]; summary: TestSummary }> {
+export async function fetchTestCases(): Promise<{ cases: TestCaseRow[]; summary: TestSummary; automationKeys: string[] }> {
   const data = await readJson(await authFetch('/api/seo?action=test-case-list', { cache: 'no-store' }));
   if (!Array.isArray(data.cases) || !data.summary || !['total', 'pass', 'fail', 'blocked', 'untested'].every(key => Number.isInteger(data.summary[key]))) {
     throw new Error('The server did not return a valid case list and counters');
@@ -66,6 +66,7 @@ export async function fetchTestCases(): Promise<{ cases: TestCaseRow[]; summary:
   return {
     cases: data.cases,
     summary: data.summary,
+    automationKeys: Array.isArray(data.automationKeys) ? data.automationKeys : [],
   };
 }
 

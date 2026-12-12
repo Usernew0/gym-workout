@@ -108,6 +108,8 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
   };
   const [checking, setChecking] = useState(false);
   const [running, setRunning] = useState(false);
+  // Only a key the runner actually implements is runnable; anything else is a manual row.
+  const [automationKeys, setAutomationKeys] = useState<string[]>([]);
   const [runResults, setRunResults] = useState<CaseRunRow[] | null>(null);
 
   const load = useCallback(async () => {
@@ -116,6 +118,7 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
     try {
       const data = await fetchTestCases();
       setCases(data.cases);
+      setAutomationKeys(data.automationKeys);
     } catch (err: any) {
       setError(err?.message || t('admin.tc.loadFailed'));
     } finally {
@@ -457,6 +460,7 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
         )}
         {!loading && visible.map((row) => {
           const Icon = STATUS_ICON[row.status];
+          const isRunnable = Boolean(row.automationKey) && automationKeys.includes(String(row.automationKey));
           const open = expanded === row.id;
           const title = lang === 'ar' ? row.titleAr || row.title : row.title || row.titleAr;
           const steps = lang === 'ar' ? row.stepsAr || row.steps : row.steps || row.stepsAr;
@@ -476,8 +480,8 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
                       <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono border bg-white/5 text-neutral-300 border-white/10">{t(`admin.tc.area.${row.area}`)}</span>
                       <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono border ${PRIORITY_STYLE[row.priority]}`}>{t(`admin.tc.pri.${row.priority}`)}</span>
                       <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono border ${STATUS_STYLE[row.status]}`}>{t(`admin.tc.st.${row.status}`)}</span>
-                      <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono border ${row.automationKey ? 'bg-sky-500/10 text-sky-300 border-sky-500/30' : 'bg-white/5 text-neutral-400 border-white/10'}`}>
-                        {row.automationKey ? t('admin.tc.auto') : t('admin.tc.manual')}
+                      <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono border ${isRunnable ? 'bg-sky-500/10 text-sky-300 border-sky-500/30' : 'bg-white/5 text-neutral-400 border-white/10'}`}>
+                        {isRunnable ? t('admin.tc.auto') : t('admin.tc.notImplemented')}
                       </span>
                       {row.coverage && row.coverage.tier !== 'implemented' && (
                         <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono border bg-white/5 text-neutral-400 border-white/10">{t(`admin.tc.cov.${row.coverage.tier}`)}</span>
@@ -489,7 +493,11 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
                   </span>
                 </button>
                 <div className="flex items-center gap-1 shrink-0 flex-wrap">
-                  {STATUSES.map((status) => (
+                  {isRunnable ? (
+                    <span className="px-2 py-1 rounded-lg text-[10px] font-mono border bg-sky-500/10 text-sky-300 border-sky-500/30" title={t('admin.tc.autoLocked')}>
+                      {t('admin.tc.autoLocked')}
+                    </span>
+                  ) : STATUSES.map((status) => (
                     <button
                       key={status}
                       onClick={() => mark(row, status)}

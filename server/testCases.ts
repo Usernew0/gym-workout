@@ -15,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import seeds from './testCaseSeeds.js';
 import { CASE_COVERAGE, type CoverageEntry } from './caseCoverage.js';
 import { getAdminDb } from './firestoreAdmin.js';
+import { AUTOMATION_KEYS } from './caseRunner.js';
 
 export const TEST_CASE_COLLECTION = 'testCases';
 
@@ -140,8 +141,14 @@ export async function saveCase(input: any, actor: string): Promise<{ ok: boolean
     expectedAr: clean(input?.expectedAr ?? existing?.expectedAr, 2000),
     activityActions: existing?.activityActions || [],
     priority: PRIORITIES.includes(priority) ? priority : 'medium',
-    status: STATUSES.includes(status) ? status : (existing?.status as Status) || 'untested',
-    note: clean(input?.note, 1000),
+    // A row whose check exists takes its status from the runner. A manual mark must never
+    // masquerade as an automatic result, so the stored status and note are kept as they are.
+    status: existing?.automationKey && AUTOMATION_KEYS.includes(existing.automationKey)
+      ? (existing.status as Status)
+      : STATUSES.includes(status) ? status : (existing?.status as Status) || 'untested',
+    note: existing?.automationKey && AUTOMATION_KEYS.includes(existing.automationKey)
+      ? String(existing.note || '')
+      : clean(input?.note, 1000),
     updatedBy: clean(actor, 80),
     updatedAt: now,
     createdAt: existing?.createdAt || now,
