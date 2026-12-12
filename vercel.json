@@ -62,6 +62,10 @@
       "destination": "/api/entitlements?action=admin"
     },
     {
+      "source": "/api/catalogue/reference",
+      "destination": "/api/catalogue?action=reference"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },
@@ -102,4 +106,4 @@
       "includeFiles": "dist/app-shell.html"
     }
   }
-}
+}\n

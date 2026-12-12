@@ -24,6 +24,7 @@ import {
 import { handleAdminEntitlements, handleEntitlementsMe } from './server/entitlementApi.js';
 import { checkBotNotificationEntitlement, checkMemberSendEntitlement } from './server/entitlements.js';
 import { decideTelegramSend, normalizeSendKind } from './server/telegramSendPolicy.js';
+import { handleCatalogueReference } from './server/catalogueApi.js';
 import { handleSupabaseProxyAction } from './server/supabaseProxy';
 import { handle2FASetup, handleChangePassword, handleCheckPassword, handleLogin, handleLogoutAll, handlePasswordResetRequest, handleSession, handleVerify2FA } from './server/authService';
 import {
@@ -105,6 +106,10 @@ async function startServer() {
 
   // API health check
   // Package entitlements: the member's own answer, and the admin config.
+  // Catalogue rows are selected on the server, under the server's own policy.
+  // Mounted for every method so the handler answers 405 itself instead of Express
+  // answering 404, which keeps the contract identical to the Vercel function.
+  app.all('/api/catalogue/reference', handleCatalogueReference);
   app.get('/api/entitlements/me', handleEntitlementsMe);
   app.get('/api/admin/entitlements', handleAdminEntitlements);
   app.post('/api/admin/entitlements', handleAdminEntitlements);

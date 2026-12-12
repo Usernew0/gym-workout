@@ -33,6 +33,12 @@ import {
 import { handleAdminEntitlements, handleEntitlementsMe } from '../server/entitlementApi.js';
 import { decideTelegramSend, normalizeSendKind } from '../server/telegramSendPolicy.js';
 import { resolveTelegramChat } from '../server/telegramChat.js';
+import {
+  buildReferenceUnderPolicy,
+  cataloguePolicyFromEntitlements,
+  clampRequestedLimit,
+} from '../server/cataloguePolicy.js';
+import { handleCatalogueReference } from '../server/catalogueApi.js';
 import { signToken } from '../server/security.js';
 
 let passed = 0;
@@ -612,7 +618,14 @@ async function panelStateChecks() {
               nameEn: 'P',
               charts: { mode: 'all', allowed: ['volume'], max: null },
               themes: { mode: 'list', allowed: ['volt'], max: null },
-              bot: { enabled: false, commands: [], dailyMessages: null, dataScope: 'summary' },
+              bot: {
+              enabled: false,
+              commands: [],
+              dailyMessages: null,
+              dataScope: 'summary',
+              memberSend: { enabled: false, perDay: null },
+              notifications: { water: false, workout: false },
+            },
               anatomy: { enabled: anatomy, maxRegions: anatomy ? 2 : null },
               reference: { enabled: reference, maxRegions: reference ? 3 : null, maxExercisesPerMuscle: null, maxVideosPerExercise: null },
             },
@@ -655,6 +668,180 @@ async function panelStateChecks() {
     check('charts and themes still follow the package', resolved.charts.allowed.length === 2 && resolved.themes.allowed.length === ALL_THEMES.length);
     check('the bot still follows the package', resolved.bot.commands.join(',') === 'workout,progress,pdf');
     check('and the answer does not pretend an override decided the switch', resolved.reference.source === 'override');
+  }
+}
+
+// ------------------------------- catalogue rows are re-derived on the server ---
+async function catalogueChecks() {
+  section('20. Catalogue rows come from the server\'s policy, not the request');
+  {
+    const config = normalizeEntitlementConfig({
+      version: 1,
+      defaultPackageId: 'capped',
+      packages: [
+        {
+          id: 'capped',
+          nameEn: 'Capped',
+          nameAr: 'محدودة',
+          charts: { mode: 'all', allowed: ['volume'], max: null },
+          themes: { mode: 'all', allowed: [...ALL_THEMES], max: null },
+          bot: { enabled: false, commands: [], dailyMessages: null, dataScope: 'summary' },
+          anatomy: { enabled: true, maxRegions: 2 },
+          reference: { enabled: true, maxRegions: 2, maxExercisesPerMuscle: 3, maxVideosPerExercise: 1 },
+        },
+        {
+          id: 'closed',
+          nameEn: 'Closed',
+          nameAr: 'مقفولة',
+          charts: { mode: 'all', allowed: [], max: null },
+          themes: { mode: 'all', allowed: [...ALL_THEMES], max: null },
+          bot: { enabled: false, commands: [], dailyMessages: null, dataScope: 'summary' },
+          anatomy: { enabled: false, maxRegions: null },
+          reference: { enabled: false, maxRegions: null, maxExercisesPerMuscle: null, maxVideosPerExercise: null },
+        },
+      ],
+      assignments: { hassan: { packageId: 'capped' }, nour: { packageId: 'closed' } },
+    });
+
+    // a tampered request: the browser asks for everything
+    const tampered = cataloguePolicyFromEntitlements(resolveEntitlements(config, 'hassan'), {
+      regions: 99,
+      exercises: 99,
+      videos: 99,
+    });
+    check('a request cannot raise the region cap', tampered.limits.regionsPerMuscle === 2, String(tampered.limits.regionsPerMuscle));
+    check('a request cannot raise the exercise cap', tampered.limits.exercisesPerMuscle === 3, String(tampered.limits.exercisesPerMuscle));
+    check('a request cannot raise the video cap', tampered.limits.videosPerExercise === 1, String(tampered.limits.videosPerExercise));
+    check('the applied limits say the package decided', tampered.source === 'package');
+
+    // an honest request may ask for less
+    const narrow = cataloguePolicyFromEntitlements(resolveEntitlements(config, 'hassan'), { regions: 1 });
+    check('a request may narrow the answer', narrow.limits.regionsPerMuscle === 1);
+    check('and leaves the other caps alone', narrow.limits.exercisesPerMuscle === 3);
+
+    // with no config at all, a member keeps the legacy full view
+    const legacy = cataloguePolicyFromEntitlements(resolveEntitlements(emptyEntitlementConfig(), 'someone_new'), {
+      regions: 99,
+      exercises: 99,
+      videos: 99,
+    });
+    check('an unassigned member with no config has no policy cap', legacy.policy.limits.regionsPerMuscle === Infinity && legacy.policy.limits.exercisesPerMuscle === Infinity);
+    check('and the wire says unlimited with null, not the requested number', legacy.limits.regionsPerMuscle === null, String(legacy.limits.regionsPerMuscle));
+    const legacyRows = buildReferenceUnderPolicy(resolveEntitlements(emptyEntitlementConfig(), 'someone_new'), 'chest', { regions: 99, exercises: 99 });
+    check('their rows are not capped', legacyRows.section?.capped === false && (legacyRows.section?.totalExercises ?? 0) > 3, String(legacyRows.section?.totalExercises));
+    check('and the answer says it came from the default', legacy.source === 'default');
+    // with a saved config, an unassigned member follows that config's default package
+    const onDefault = cataloguePolicyFromEntitlements(resolveEntitlements(config, 'someone_new'), { regions: 99 });
+    check('an unassigned member follows the saved default package', onDefault.limits.regionsPerMuscle === 2, String(onDefault.limits.regionsPerMuscle));
+    check('and the answer says the default package decided', onDefault.source === 'default');
+
+    // a closed surface returns no rows at all
+    const closed = cataloguePolicyFromEntitlements(resolveEntitlements(config, 'nour'), {});
+    check('a closed reference is refused', closed.allowed === false && closed.reason === 'reference_closed');
+
+    // the rows themselves follow the policy
+    const rows = buildReferenceUnderPolicy(resolveEntitlements(config, 'hassan'), 'chest', {
+      regions: 99,
+      exercises: 99,
+    });
+    check('rows are built for the requested muscle', rows.allowed === true && rows.muscle === 'chest');
+    check('the row count stays inside the exercise cap', (rows.section?.totalExercises ?? 99) <= 3, String(rows.section?.totalExercises));
+    check('the section reports that a cap applied', rows.section?.capped === true);
+    check('the video slots per row follow the cap', (rows.section?.regions || []).every((r) => r.angles.every((a) => a.exercises.every((e) => e.videoSlots === 1))));
+    const unknown = buildReferenceUnderPolicy(resolveEntitlements(config, 'hassan'), 'not_a_muscle', {});
+    check('an unknown muscle is refused', unknown.allowed === false);
+
+    check('a negative requested cap is ignored', clampRequestedLimit(-5, 2) === 2);
+    check('a non-numeric requested cap is ignored', clampRequestedLimit('lots', 2) === 2);
+    check('a smaller requested cap wins', clampRequestedLimit(1, 2) === 1);
+  }
+
+  section('21. The catalogue endpoint re-derives per caller');
+  {
+    process.env.SESSION_SECRET = 'y'.repeat(48);
+    setEntitlementStore(memoryStore());
+    await saveEntitlementConfig(
+      {
+        version: 1,
+        defaultPackageId: 'capped',
+        packages: [
+          {
+            id: 'capped',
+            nameEn: 'Capped',
+            nameAr: 'محدودة',
+            charts: { mode: 'all', allowed: ['volume'], max: null },
+            themes: { mode: 'all', allowed: [...ALL_THEMES], max: null },
+            bot: {
+              enabled: false,
+              commands: [],
+              dailyMessages: null,
+              dataScope: 'summary',
+              memberSend: { enabled: false, perDay: null },
+              notifications: { water: false, workout: false },
+            },
+            anatomy: { enabled: true, maxRegions: 2 },
+            reference: { enabled: true, maxRegions: 2, maxExercisesPerMuscle: 3, maxVideosPerExercise: 1 },
+          },
+        ],
+        assignments: { hassan: { packageId: 'capped' } },
+        globalDisabled: [],
+      },
+      'admin'
+    );
+
+    const token = signToken({ typ: 'session', sub: 'acc-1', u: 'hassan', role: 'user', src: 'userAccount' });
+    const tampered = fakeRes();
+    await handleCatalogueReference(
+      { method: 'GET', headers: { authorization: `Bearer ${token}` }, query: { muscle: 'chest', regions: '99', exercises: '99', videos: '99' } },
+      tampered.res
+    );
+    check('the endpoint answers with rows', tampered.out.statusCode === 200 && tampered.out.body?.success === true);
+    check('the applied limits are the package\'s, not the request\'s', tampered.out.body?.applied?.limits?.regionsPerMuscle === 2 && tampered.out.body?.applied?.limits?.exercisesPerMuscle === 3, JSON.stringify(tampered.out.body?.applied?.limits));
+    check('the endpoint reports the package that decided', tampered.out.body?.applied?.packageId === 'capped');
+
+    const anon = fakeRes();
+    await handleCatalogueReference({ method: 'GET', headers: {}, query: { muscle: 'chest' } }, anon.res);
+    check('no session is refused', anon.out.statusCode === 401, String(anon.out.statusCode));
+
+    const globalVeto = await saveEntitlementConfig(
+      {
+        version: 2,
+        defaultPackageId: 'capped',
+        packages: [
+          {
+            id: 'capped',
+            nameEn: 'Capped',
+            nameAr: 'محدودة',
+            charts: { mode: 'all', allowed: ['volume'], max: null },
+            themes: { mode: 'all', allowed: [...ALL_THEMES], max: null },
+            bot: {
+              enabled: false,
+              commands: [],
+              dailyMessages: null,
+              dataScope: 'summary',
+              memberSend: { enabled: false, perDay: null },
+              notifications: { water: false, workout: false },
+            },
+            anatomy: { enabled: true, maxRegions: 2 },
+            reference: { enabled: true, maxRegions: 2, maxExercisesPerMuscle: 3, maxVideosPerExercise: 1 },
+          },
+        ],
+        assignments: { hassan: { packageId: 'capped' } },
+        globalDisabled: ['reference'],
+      },
+      'admin'
+    );
+    check('the veto config saves', globalVeto.ok === true);
+    const vetoed = fakeRes();
+    await handleCatalogueReference(
+      { method: 'GET', headers: { authorization: `Bearer ${token}` }, query: { muscle: 'chest' } },
+      vetoed.res
+    );
+    check('a globally vetoed reference returns no rows', vetoed.out.statusCode === 403 && vetoed.out.body?.code === 'reference_closed', String(vetoed.out.statusCode));
+
+    const badMethod = fakeRes();
+    await handleCatalogueReference({ method: 'POST', headers: { authorization: `Bearer ${token}` } }, badMethod.res);
+    check('the endpoint is GET only', badMethod.out.statusCode === 405);
   }
 }
 
@@ -737,6 +924,7 @@ async function main() {
   await panelStateChecks();
   policyChecks();
   await serverChecks();
+  await catalogueChecks();
   await httpChecks();
   setEntitlementStore(null);
   console.log(`\n${passed} checks passed, ${failures.length} failed`);
