@@ -98,7 +98,8 @@ export default [
     "verified": false,
     "activityActions": [
       "logout_all"
-    ]
+    ],
+    "automationKey": "api.logout-all-revokes-sessions"
   },
   {
     "area": "auth",

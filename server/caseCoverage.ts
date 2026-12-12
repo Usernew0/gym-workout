@@ -43,8 +43,8 @@ export const CASE_COVERAGE: Record<string, CoverageEntry> = {
     "note": "Browser flow; needs a headless browser against an isolated build."
   },
   "tc_008": {
-    "tier": "browser-later",
-    "note": "Browser flow; needs a headless browser against an isolated build."
+    "tier": "implemented",
+    "note": "A reviewed check in server/caseRunner.ts executes this case."
   },
   "tc_009": {
     "tier": "browser-later",
@@ -212,7 +212,7 @@ export const CASE_COVERAGE: Record<string, CoverageEntry> = {
   },
   "tc_050": {
     "tier": "server-later",
-    "note": "Mostly server contracts; automatable, not written yet."
+    "note": "The sign-in path writes no activity row (verified on the loopback emulator), so this case cannot pass until the product writes one."
   },
   "tc_051": {
     "tier": "server-later",

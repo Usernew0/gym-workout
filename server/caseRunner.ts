@@ -770,6 +770,22 @@ export const CASE_CHECKS: Record<string, CaseCheck> = {
     },
   },
 
+  'api.logout-all-revokes-sessions': {
+    area: 'auth',
+    title: 'Sign out everywhere ends the sessions that were open',
+    run: async (ctx) => {
+      const before = await ctx.auth('session', { role: 'user', method: 'GET' });
+      if (before.status !== 200) return fail(`Expected the fixture session to work before signing out; it answered ${before.status}.`);
+      const out = await ctx.auth('logout-all', { role: 'user', method: 'POST' });
+      if (out.status !== 200) return fail(`Expected logout-all to answer 200; it answered ${out.status}.`);
+      const after = await ctx.auth('session', { role: 'user', method: 'GET' });
+      if (after.status !== 401) return fail(`Expected the old session to be refused after logout-all; it answered ${after.status}.`);
+      const stored = await ctx.db.collection('userAccounts').doc(ctx.memberUsername).get();
+      if (Number(stored.data()?.tokenVersion) < 1) return fail('The member token version did not move, so other devices would not be signed out.');
+      return pass('Session worked, logout-all answered 200, the old session was refused with 401 and the token version moved.');
+    },
+  },
+
   'security.runner-refuses-production': {
     area: 'security',
     title: 'The runner refuses a production deployment without any policy module',
