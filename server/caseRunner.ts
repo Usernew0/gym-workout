@@ -786,6 +786,32 @@ export const CASE_CHECKS: Record<string, CaseCheck> = {
     },
   },
 
+  'api.test-case-manual-mark-cannot-override': {
+    area: 'panel',
+    title: 'A manual mark cannot overwrite the result of an automatic run',
+    run: async (ctx) => {
+      const list = await ctx.seo('test-case-list', { role: 'admin' });
+      const rows: any[] = Array.isArray(list.payload?.cases) ? list.payload.cases : [];
+      const target = rows.find(row => row.automationKey && row.lastRun);
+      if (!target) return fail('No automated row carries a run result, so the guard cannot be exercised.');
+      const beforeStatus = String(target.status || '');
+      const beforeNote = String(target.note || '');
+      const beforeRun = String(target.lastRun?.runId || '');
+      const attempt = await ctx.seo('test-case-save', {
+        role: 'admin', method: 'POST',
+        body: { case: { id: target.id, area: target.area, title: target.title, priority: target.priority, status: beforeStatus === 'pass' ? 'fail' : 'pass', note: 'manual mark that must not stick' } },
+      });
+      if (attempt.status !== 200) return fail(`Expected the save to be accepted with 200; it answered ${attempt.status}.`);
+      const after = await ctx.seo('test-case-list', { role: 'admin' });
+      const saved = (after.payload?.cases || []).find((row: any) => row.id === target.id);
+      if (!saved) return fail('The row disappeared after the save.');
+      if (String(saved.status || '') !== beforeStatus) return fail(`A manual mark changed the automatic status from ${beforeStatus} to ${saved.status}.`);
+      if (String(saved.note || '') !== beforeNote) return fail('A manual mark replaced the note written by the run.');
+      if (String(saved.lastRun?.runId || '') !== beforeRun) return fail('A manual mark replaced the run stamp on the row.');
+      return pass(`A manual mark against ${target.id} was accepted but left status ${beforeStatus}, the run note and the run stamp untouched.`);
+    },
+  },
+
   'security.runner-refuses-production': {
     area: 'security',
     title: 'The runner refuses a production deployment without any policy module',

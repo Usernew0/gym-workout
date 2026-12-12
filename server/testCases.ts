@@ -149,6 +149,9 @@ export async function saveCase(input: any, actor: string): Promise<{ ok: boolean
     note: existing?.automationKey && AUTOMATION_KEYS.includes(existing.automationKey)
       ? String(existing.note || '')
       : clean(input?.note, 1000),
+    // The key and the run stamp belong to the runner; an edit must not drop either.
+    ...(existing?.automationKey ? { automationKey: existing.automationKey } : {}),
+    ...(existing?.lastRun ? { lastRun: existing.lastRun } : {}),
     updatedBy: clean(actor, 80),
     updatedAt: now,
     createdAt: existing?.createdAt || now,
