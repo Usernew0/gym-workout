@@ -1,0 +1,457 @@
+# Catalogue API
+
+The endpoint the reference screen reads. The server resolves the member's package
+itself and returns the rows that package allows; a count or a list in the request can
+only narrow that, never raise it.
+
+```
+GET /api/catalogue/reference?muscle=chest[&regions=n&exercises=n&videos=n]
+Authorization: Bearer <session token>
+```
+
+- The member comes from the session token. There is no username parameter and the
+  request cannot name another account.
+- `regions`, `exercises`, `videos` are optional requests. Each is clamped to the
+  package limit, so asking for 99 against a cap of 2 returns 2. A negative or
+  non-numeric value is ignored.
+- An uncapped package reports `null` (unlimited) in `applied.limits`, never the
+  number the client asked for, so a screen cannot mistake its own request for a
+  package limit.
+- Nothing here is metered. Opening or refreshing the reference spends nothing; the
+  only counters in the system are the bot reply budget and the member-send budget.
+
+## Where the rows sit
+
+```
+body.section.regions[]                          region, label {en,ar}, labelKey, angles[], exerciseCount
+body.section.regions[].angles[]                 angle, label {en,ar}, exercises[]
+body.section.regions[].angles[].exercises[]     the exercise row
+```
+
+Muscle is on the section (`body.section.muscle`), repeated at the top as
+`body.muscle`; it is not repeated on every row.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | string | catalogue id, e.g. `ex.barbell-bench-press` |
+| `name` | `{ en, ar }` | display name in both languages |
+| `region` | string | the region this exercise trains for this muscle |
+| `angle` | string | e.g. `flat`, `incline`, `decline`, `horizontal` |
+| `pattern` | string | e.g. `press`, `fly` |
+| `equipment` | string | e.g. `barbell`, `dumbbell`, `machine`, `cable`, `bodyweight` |
+| `primaryForMuscle` | boolean | true when this muscle is the exercise's primary |
+| `videoSlots` | number \| null | videos this row may show: `null` = unlimited, `0` = none, `n` = that many |
+
+Section-level values a screen can quote: `totalExercises`, `hiddenByRegionCap`,
+`hiddenByExerciseCap`, `capped` (boolean), `source` (`package` | `member-override` |
+`default`).
+
+`applied` states what the server enforced: `applied.limits.regionsPerMuscle`,
+`applied.limits.exercisesPerMuscle`, `applied.limits.videosPerExercise`,
+`applied.source`, `applied.packageId`.
+
+## Status codes
+
+| Status | When | `code` |
+| --- | --- | --- |
+| 200 | rows returned | — |
+| 400 | `muscle` is missing or unknown | `unknown_muscle` |
+| 401 | no session token, or an invalid one | — |
+| 403 | the package closes the reference, or an admin closed it globally | `reference_closed` |
+| 405 | any method other than GET | — |
+
+A refusal carries no `section` and no `applied`: there is nothing to render and
+nothing to leak.
+
+## Captured bodies
+
+Every block below is the literal response body from a running Express server over
+real HTTP, with real signed session tokens. The capped, unassigned and vetoed cases
+use an in-memory entitlement fixture, because the package config lives in Firestore
+and this environment has no live Firebase.
+
+### 1. Capped package (2 regions / 3 exercises / 1 video), request asks 99/99/99
+
+```json
+{
+  "status": 200,
+  "body": {
+    "success": true,
+    "muscle": "chest",
+    "section": {
+      "muscle": "chest",
+      "label": {
+        "en": "Chest",
+        "ar": "الصدر"
+      },
+      "labelKey": "catalog.muscle.chest",
+      "bodyView": "front",
+      "regions": [
+        {
+          "region": "chest-upper",
+          "label": {
+            "en": "Upper chest",
+            "ar": "أعلى الصدر"
+          },
+          "labelKey": "catalog.region.chest-upper",
+          "angles": [
+            {
+              "angle": "incline",
+              "label": {
+                "en": "Incline",
+                "ar": "مائل لأعلى"
+              },
+              "exercises": [
+                {
+                  "id": "ex.incline-barbell-bench-press",
+                  "name": {
+                    "en": "Incline Barbell Bench Press",
+                    "ar": "بنش برس مائل بالبار"
+                  },
+                  "region": "chest-upper",
+                  "angle": "incline",
+                  "pattern": "press",
+                  "equipment": "barbell",
+                  "primaryForMuscle": true,
+                  "videoSlots": 1
+                },
+                {
+                  "id": "ex.incline-dumbbell-press",
+                  "name": {
+                    "en": "Incline Dumbbell Press",
+                    "ar": "بنش برس مائل بالدمبل"
+                  },
+                  "region": "chest-upper",
+                  "angle": "incline",
+                  "pattern": "press",
+                  "equipment": "dumbbell",
+                  "primaryForMuscle": true,
+                  "videoSlots": 1
+                }
+              ]
+            }
+          ],
+          "exerciseCount": 2
+        },
+        {
+          "region": "chest-mid",
+          "label": {
+            "en": "Mid chest",
+            "ar": "منتصف الصدر"
+          },
+          "labelKey": "catalog.region.chest-mid",
+          "angles": [
+            {
+              "angle": "flat",
+              "label": {
+                "en": "Flat",
+                "ar": "مستوي"
+              },
+              "exercises": [
+                {
+                  "id": "ex.barbell-bench-press",
+                  "name": {
+                    "en": "Barbell Bench Press",
+                    "ar": "بنش برس بالبار"
+                  },
+                  "region": "chest-mid",
+                  "angle": "flat",
+                  "pattern": "press",
+                  "equipment": "barbell",
+                  "primaryForMuscle": true,
+                  "videoSlots": 1
+                }
+              ]
+            }
+          ],
+          "exerciseCount": 1
+        }
+      ],
+      "hiddenByRegionCap": 1,
+      "hiddenByExerciseCap": 3,
+      "totalExercises": 3,
+      "capped": true,
+      "source": "package"
+    },
+    "applied": {
+      "limits": {
+        "regionsPerMuscle": 2,
+        "exercisesPerMuscle": 3,
+        "videosPerExercise": 1
+      },
+      "source": "package",
+      "packageId": "capped"
+    }
+  }
+}
+```
+
+### 2. Member with no assignment and no config (uncapped)
+
+```json
+{
+  "status": 200,
+  "body": {
+    "success": true,
+    "muscle": "chest",
+    "section": {
+      "muscle": "chest",
+      "label": {
+        "en": "Chest",
+        "ar": "الصدر"
+      },
+      "labelKey": "catalog.muscle.chest",
+      "bodyView": "front",
+      "regions": [
+        {
+          "region": "chest-upper",
+          "label": {
+            "en": "Upper chest",
+            "ar": "أعلى الصدر"
+          },
+          "labelKey": "catalog.region.chest-upper",
+          "angles": [
+            {
+              "angle": "incline",
+              "label": {
+                "en": "Incline",
+                "ar": "مائل لأعلى"
+              },
+              "exercises": [
+                {
+                  "id": "ex.incline-barbell-bench-press",
+                  "name": {
+                    "en": "Incline Barbell Bench Press",
+                    "ar": "بنش برس مائل بالبار"
+                  },
+                  "region": "chest-upper",
+                  "angle": "incline",
+                  "pattern": "press",
+                  "equipment": "barbell",
+                  "primaryForMuscle": true,
+                  "videoSlots": null
+                },
+                {
+                  "id": "ex.incline-dumbbell-press",
+                  "name": {
+                    "en": "Incline Dumbbell Press",
+                    "ar": "بنش برس مائل بالدمبل"
+                  },
+                  "region": "chest-upper",
+                  "angle": "incline",
+                  "pattern": "press",
+                  "equipment": "dumbbell",
+                  "primaryForMuscle": true,
+                  "videoSlots": null
+                }
+              ]
+            }
+          ],
+          "exerciseCount": 2
+        },
+        {
+          "region": "chest-mid",
+          "label": {
+            "en": "Mid chest",
+            "ar": "منتصف الصدر"
+          },
+          "labelKey": "catalog.region.chest-mid",
+          "angles": [
+            {
+              "angle": "flat",
+              "label": {
+                "en": "Flat",
+                "ar": "مستوي"
+              },
+              "exercises": [
+                {
+                  "id": "ex.barbell-bench-press",
+                  "name": {
+                    "en": "Barbell Bench Press",
+                    "ar": "بنش برس بالبار"
+                  },
+                  "region": "chest-mid",
+                  "angle": "flat",
+                  "pattern": "press",
+                  "equipment": "barbell",
+                  "primaryForMuscle": true,
+                  "videoSlots": null
+                },
+                {
+                  "id": "ex.pec-deck",
+                  "name": {
+                    "en": "Pec Deck",
+                    "ar": "بيك ديك"
+                  },
+                  "region": "chest-mid",
+                  "angle": "flat",
+                  "pattern": "fly",
+                  "equipment": "machine",
+                  "primaryForMuscle": true,
+                  "videoSlots": null
+                },
+                {
+                  "id": "ex.push-up",
+                  "name": {
+                    "en": "Push-Up",
+                    "ar": "بوش أب"
+                  },
+                  "region": "chest-mid",
+                  "angle": "flat",
+                  "pattern": "press",
+                  "equipment": "bodyweight",
+                  "primaryForMuscle": true,
+                  "videoSlots": null
+                }
+              ]
+            },
+            {
+              "angle": "horizontal",
+              "label": {
+                "en": "Horizontal",
+                "ar": "أفقي"
+              },
+              "exercises": [
+                {
+                  "id": "ex.cable-fly",
+                  "name": {
+                    "en": "Cable Fly",
+                    "ar": "فتح بالكابل"
+                  },
+                  "region": "chest-mid",
+                  "angle": "horizontal",
+                  "pattern": "fly",
+                  "equipment": "cable",
+                  "primaryForMuscle": true,
+                  "videoSlots": null
+                }
+              ]
+            }
+          ],
+          "exerciseCount": 4
+        },
+        {
+          "region": "chest-lower",
+          "label": {
+            "en": "Lower chest",
+            "ar": "أسفل الصدر"
+          },
+          "labelKey": "catalog.region.chest-lower",
+          "angles": [
+            {
+              "angle": "decline",
+              "label": {
+                "en": "Decline",
+                "ar": "مائل لأسفل"
+              },
+              "exercises": [
+                {
+                  "id": "ex.decline-bench-press",
+                  "name": {
+                    "en": "Decline Bench Press",
+                    "ar": "بنش برس منحدر بالبار"
+                  },
+                  "region": "chest-lower",
+                  "angle": "decline",
+                  "pattern": "press",
+                  "equipment": "barbell",
+                  "primaryForMuscle": true,
+                  "videoSlots": null
+                }
+              ]
+            }
+          ],
+          "exerciseCount": 1
+        }
+      ],
+      "hiddenByRegionCap": 0,
+      "hiddenByExerciseCap": 0,
+      "totalExercises": 7,
+      "capped": false,
+      "source": "default"
+    },
+    "applied": {
+      "limits": {
+        "regionsPerMuscle": null,
+        "exercisesPerMuscle": null,
+        "videosPerExercise": null
+      },
+      "source": "default",
+      "packageId": "legacy_full"
+    }
+  }
+}
+```
+
+### 3. Global veto on the reference
+
+```json
+{
+  "status": 403,
+  "body": {
+    "success": false,
+    "error": "The exercise reference is not part of your package.",
+    "code": "reference_closed"
+  }
+}
+```
+
+### 4. No session
+
+```json
+{
+  "status": 401,
+  "body": {
+    "success": false,
+    "error": "Unauthorized"
+  }
+}
+```
+
+### 5. Unknown muscle
+
+```json
+{
+  "status": 400,
+  "body": {
+    "success": false,
+    "error": "Unknown muscle.",
+    "code": "unknown_muscle"
+  }
+}
+```
+
+### 6. Non-GET method
+
+```json
+{
+  "status": 405,
+  "body": {
+    "success": false,
+    "error": "Method not allowed"
+  }
+}
+```
+
+## Route proof on the real server
+
+Booted `server.ts` itself (production mode, `SESSION_SECRET` set, no Firestore
+config, so the caller resolves to `legacy_full`) and called the mounted route:
+
+| Request | Result |
+| --- | --- |
+| `GET /api/catalogue/reference?muscle=chest&regions=99&exercises=99` with a member token | `200`, `applied.packageId` = `legacy_full`, `applied.limits` = `{"regionsPerMuscle": null, "exercisesPerMuscle": null, "videosPerExercise": null}`, `section.totalExercises` = 7 |
+| `POST /api/catalogue/reference?muscle=chest` | `405 {"success":false,"error":"Method not allowed"}` |
+| `GET ...?muscle=nope` | `400 {"code":"unknown_muscle"}` |
+| `GET ...` with no token | `401 {"success":false,"error":"Unauthorized"}` |
+
+The route is mounted with `app.all` in `server.ts`, so Express answers 405 itself
+instead of 404, and `vercel.json` rewrites `/api/catalogue/reference` to the same
+handler in `api/catalogue.ts`.
+
+## Reproducing the capture
+
+```
+npx tsx scripts/catalogue-response-shapes.ts     # prints every body above
+npx tsx scripts/catalogue-endpoint-live.ts       # 18 checks against a live Express app
+```
