@@ -30,6 +30,8 @@ const sampleConfig = normalizeEntitlementConfig({
         memberSend: { enabled: true, perDay: 2 },
         notifications: { water: true, workout: false },
       },
+      anatomy: { enabled: true, maxRegions: 2 },
+      reference: { enabled: false, maxRegions: null, maxExercisesPerMuscle: null, maxVideosPerExercise: null },
     },
     {
       id: 'pro',
@@ -45,6 +47,8 @@ const sampleConfig = normalizeEntitlementConfig({
         memberSend: { enabled: true, perDay: null },
         notifications: { water: true, workout: true },
       },
+      anatomy: { enabled: true, maxRegions: null },
+      reference: { enabled: true, maxRegions: 4, maxExercisesPerMuscle: 3, maxVideosPerExercise: 1 },
     },
   ],
   assignments: {

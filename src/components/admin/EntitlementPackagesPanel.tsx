@@ -128,6 +128,29 @@ const Toggle: React.FC<{
   </button>
 );
 
+/** A fixed-count control: empty = unlimited (null), 0 = none, n = that many. */
+const CapInput: React.FC<{
+  label: string;
+  value: number | null;
+  onChange: (next: number | null) => void;
+  lang: EntitlementsLang;
+  testId?: string;
+  placeholder?: string;
+}> = ({ label, value, onChange, lang, testId, placeholder }) => (
+  <label className="space-y-1 block">
+    <span className="text-[10px] text-neutral-400 block">{label}</span>
+    <input
+      type="number"
+      min={0}
+      data-testid={testId}
+      placeholder={placeholder || t(lang, 'All', 'الكل')}
+      value={value === null ? '' : value}
+      onChange={(e) => onChange(e.target.value === '' ? null : Math.max(0, Number(e.target.value)))}
+      className="w-full rounded-lg border border-white/10 bg-neutral-900 px-1.5 py-1 text-[11px] text-white outline-none focus:border-amber-500/50"
+    />
+  </label>
+);
+
 export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> = ({
   config,
   members,
@@ -609,6 +632,59 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                 </label>
               </div>
             </div>
+
+            {/* Anatomy and the exercise reference: separate switches, separate caps.
+                Same control as charts and themes: empty = unlimited, 0 = none, n = fixed. */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="rounded-xl border border-white/10 bg-neutral-950/60 px-3 py-2 space-y-1.5">
+                <Toggle
+                  testId={`anatomy-${pkg.id}`}
+                  on={pkg.anatomy.enabled}
+                  label={t(lang, 'Body map', 'خريطة الجسم')}
+                  hint={t(lang, 'Independent of charts. Not built yet.', 'مستقلة عن الرسوم. لسه مش مبنية.')}
+                  onChange={(next) => updatePackage(pkg.id, (p) => ({ ...p, anatomy: { ...p.anatomy, enabled: next } }))}
+                />
+                <CapInput
+                  lang={lang}
+                  testId={`anatomy-regions-${pkg.id}`}
+                  label={t(lang, 'Regions', 'المناطق')}
+                  value={pkg.anatomy.maxRegions}
+                  onChange={(next) => updatePackage(pkg.id, (p) => ({ ...p, anatomy: { ...p.anatomy, maxRegions: next } }))}
+                />
+              </div>
+              <div className="rounded-xl border border-white/10 bg-neutral-950/60 px-3 py-2 space-y-1.5">
+                <Toggle
+                  testId={`reference-${pkg.id}`}
+                  on={pkg.reference.enabled}
+                  label={t(lang, 'Exercise reference', 'مرجع التمارين')}
+                  hint={t(lang, 'Independent of the map. Not built yet.', 'مستقل عن الخريطة. لسه مش مبني.')}
+                  onChange={(next) => updatePackage(pkg.id, (p) => ({ ...p, reference: { ...p.reference, enabled: next } }))}
+                />
+                <div className="grid grid-cols-3 gap-1.5">
+                  <CapInput
+                  lang={lang}
+                    testId={`reference-regions-${pkg.id}`}
+                    label={t(lang, 'Regions', 'المناطق')}
+                    value={pkg.reference.maxRegions}
+                    onChange={(next) => updatePackage(pkg.id, (p) => ({ ...p, reference: { ...p.reference, maxRegions: next } }))}
+                  />
+                  <CapInput
+                  lang={lang}
+                    testId={`reference-exercises-${pkg.id}`}
+                    label={t(lang, 'Per muscle', 'لكل عضلة')}
+                    value={pkg.reference.maxExercisesPerMuscle}
+                    onChange={(next) => updatePackage(pkg.id, (p) => ({ ...p, reference: { ...p.reference, maxExercisesPerMuscle: next } }))}
+                  />
+                  <CapInput
+                  lang={lang}
+                    testId={`reference-videos-${pkg.id}`}
+                    label={t(lang, 'Videos', 'فيديوهات')}
+                    value={pkg.reference.maxVideosPerExercise}
+                    onChange={(next) => updatePackage(pkg.id, (p) => ({ ...p, reference: { ...p.reference, maxVideosPerExercise: next } }))}
+                  />
+                </div>
+              </div>
+            </div>
           </div>
         ))}
       </div>
@@ -778,6 +854,82 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                         })}
                       </div>
                     )}
+                    <label className="text-[10px] text-neutral-400 space-y-1 block">
+                      <span className="block">{t(lang, 'Body map', 'خريطة الجسم')}</span>
+                      <select
+                        value={
+                          typeof overrides.anatomyEnabled === 'boolean'
+                            ? overrides.anatomyEnabled
+                              ? 'on'
+                              : 'off'
+                            : 'inherit'
+                        }
+                        onChange={(e) =>
+                          setOverride(key, {
+                            anatomyEnabled:
+                              e.target.value === 'inherit' ? undefined : e.target.value === 'on',
+                          })
+                        }
+                        className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
+                      >
+                        <option value="inherit">{t(lang, 'Follow package', 'زي الباقة')}</option>
+                        <option value="on">{t(lang, 'On', 'مفتوح')}</option>
+                        <option value="off">{t(lang, 'Off', 'مقفول')}</option>
+                      </select>
+                      <CapInput
+                  lang={lang}
+                        label={t(lang, 'Regions', 'المناطق')}
+                        value={typeof overrides.anatomyMaxRegions === 'undefined' ? null : overrides.anatomyMaxRegions}
+                        placeholder={t(lang, 'Follow package', 'زي الباقة')}
+                        onChange={(next) => setOverride(key, { anatomyMaxRegions: next === null ? undefined : next })}
+                      />
+                    </label>
+                    <label className="text-[10px] text-neutral-400 space-y-1 block">
+                      <span className="block">{t(lang, 'Exercise reference', 'مرجع التمارين')}</span>
+                      <select
+                        value={
+                          typeof overrides.referenceEnabled === 'boolean'
+                            ? overrides.referenceEnabled
+                              ? 'on'
+                              : 'off'
+                            : 'inherit'
+                        }
+                        onChange={(e) =>
+                          setOverride(key, {
+                            referenceEnabled:
+                              e.target.value === 'inherit' ? undefined : e.target.value === 'on',
+                          })
+                        }
+                        className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
+                      >
+                        <option value="inherit">{t(lang, 'Follow package', 'زي الباقة')}</option>
+                        <option value="on">{t(lang, 'On', 'مفتوح')}</option>
+                        <option value="off">{t(lang, 'Off', 'مقفول')}</option>
+                      </select>
+                      <span className="grid grid-cols-3 gap-1.5">
+                        <CapInput
+                  lang={lang}
+                          label={t(lang, 'Regions', 'المناطق')}
+                          value={typeof overrides.referenceMaxRegions === 'undefined' ? null : overrides.referenceMaxRegions}
+                          placeholder={t(lang, 'Follow package', 'زي الباقة')}
+                          onChange={(next) => setOverride(key, { referenceMaxRegions: next === null ? undefined : next })}
+                        />
+                        <CapInput
+                  lang={lang}
+                          label={t(lang, 'Per muscle', 'لكل عضلة')}
+                          value={typeof overrides.referenceMaxExercises === 'undefined' ? null : overrides.referenceMaxExercises}
+                          placeholder={t(lang, 'Follow package', 'زي الباقة')}
+                          onChange={(next) => setOverride(key, { referenceMaxExercises: next === null ? undefined : next })}
+                        />
+                        <CapInput
+                  lang={lang}
+                          label={t(lang, 'Videos', 'فيديوهات')}
+                          value={typeof overrides.referenceMaxVideos === 'undefined' ? null : overrides.referenceMaxVideos}
+                          placeholder={t(lang, 'Follow package', 'زي الباقة')}
+                          onChange={(next) => setOverride(key, { referenceMaxVideos: next === null ? undefined : next })}
+                        />
+                      </span>
+                    </label>
                     <label className="text-[10px] text-neutral-400 space-y-1 block">
                       <span className="block">{t(lang, 'App messages', 'رسائل التطبيق')}</span>
                       <select

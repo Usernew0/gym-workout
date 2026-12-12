@@ -32,6 +32,7 @@ import {
 } from '../server/entitlements.js';
 import { handleAdminEntitlements, handleEntitlementsMe } from '../server/entitlementApi.js';
 import { decideTelegramSend, normalizeSendKind } from '../server/telegramSendPolicy.js';
+import { resolveTelegramChat } from '../server/telegramChat.js';
 import { signToken } from '../server/security.js';
 
 let passed = 0;
@@ -524,6 +525,50 @@ function preparedFeatureChecks() {
   }
 }
 
+// ------------------------------------------------ sender boundary proof ---
+function boundaryChecks() {
+  section('16. Who a message can reach, and which category it is');
+  {
+    const cfg = {
+      chatId: '900',
+      authorizedUsers: [
+        { chatId: '111', appUsername: 'hassan', telegramUsername: '@hassan', confirmed: true, isActive: true },
+        { chatId: '222', appUsername: 'mariem', telegramUsername: '@mariem', confirmed: true, isActive: true },
+      ],
+    };
+    const member = { u: 'hassan', role: 'user' as const };
+    const own = resolveTelegramChat(cfg, member, '222', undefined);
+    check('a member cannot address another member\'s chat', own.ok === true && own.chatId === '111', String(own.chatId));
+    check('the body chat id is ignored for a member', own.reason === 'linked');
+    const admin = resolveTelegramChat(cfg, { u: 'admin', role: 'admin' as const }, '222', undefined);
+    check('an admin may name a linked chat', admin.ok === true && admin.chatId === '222');
+    const adminOutside = resolveTelegramChat(cfg, { u: 'admin', role: 'admin' as const }, '999', undefined);
+    check('an admin may not name a chat outside the allowlist', adminOutside.ok === false && adminOutside.status === 403);
+    const unlinked = resolveTelegramChat(cfg, { u: 'nour', role: 'user' as const }, '111', undefined);
+    check('a member with no linked chat cannot send at all', unlinked.ok === false && unlinked.status === 403);
+    const paused = resolveTelegramChat(
+      { authorizedUsers: [{ chatId: '333', appUsername: 'hassan', confirmed: true, isActive: false }] },
+      member,
+      '333',
+      undefined
+    );
+    check('a paused link stops the send', paused.ok === false);
+
+    // the category is read from the server's own answer, never from the label alone
+    const proMember = resolveEntitlements(baseConfig(), 'mariem');
+    const memberGate = gateMemberSend(proMember, 0);
+    check('a member message needs the right to send', decideTelegramSend({ kind: 'member', isAdmin: false, sendGate: memberGate }).allow === true);
+    check('a water label cannot exceed the right to send',
+      decideTelegramSend({ kind: 'water', isAdmin: false, sendGate: { allowed: false, reason: 'send_disabled', limit: null, used: 0, remaining: null }, notificationAllowed: true }).allow === false);
+    check('a water label still obeys the package category',
+      decideTelegramSend({ kind: 'water', isAdmin: false, sendGate: memberGate, notificationAllowed: false }).allow === false);
+    check('the same request passes when both the right and the category hold',
+      decideTelegramSend({ kind: 'water', isAdmin: false, sendGate: memberGate, notificationAllowed: true }).allow === true);
+    check('a security label is read as an ordinary member message', normalizeSendKind('security') === 'member');
+    check('an account label is read the same way', normalizeSendKind('account') === 'member');
+  }
+}
+
 // ------------------------------------------------------- HTTP surface ---
 function fakeRes() {
   const out: any = { statusCode: 0, body: null };
@@ -599,6 +644,7 @@ async function httpChecks() {
 
 async function main() {
   preparedFeatureChecks();
+  boundaryChecks();
   policyChecks();
   await serverChecks();
   await httpChecks();
