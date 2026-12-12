@@ -1,0 +1,101 @@
+{
+  "root": "dist-preview",
+  "shots": [
+    {
+      "name": "m1-progress-charts-locked",
+      "url": "/scripts/theme-preview/index.html",
+      "lang": "ar",
+      "w": 390,
+      "scenario": {
+        "username": "instinct",
+        "entitlementsConfig": {
+          "version": 1,
+          "defaultPackageId": "starter",
+          "packages": [
+            { "id": "starter", "nameEn": "Starter", "nameAr": "ستارتر", "charts": false, "themes": { "mode": "list", "allowed": ["volt", "calm"] }, "bot": { "enabled": true, "commands": ["workout", "water"], "dailyMessages": 3, "dataScope": "summary" } }
+          ],
+          "assignments": { "instinct": { "packageId": "starter" } }
+        }
+      },
+      "tab": "التقدم",
+      "scrollTo": "الرسوم مش ضمن باقتك",
+      "wait": 900
+    },
+    {
+      "name": "m2-profile-package-card",
+      "url": "/scripts/theme-preview/index.html",
+      "lang": "ar",
+      "w": 390,
+      "scenario": {
+        "username": "instinct",
+        "entitlementsConfig": {
+          "version": 1,
+          "defaultPackageId": "starter",
+          "packages": [
+            { "id": "starter", "nameEn": "Starter", "nameAr": "ستارتر", "charts": false, "themes": { "mode": "list", "allowed": ["volt", "calm"] }, "bot": { "enabled": true, "commands": ["workout", "water"], "dailyMessages": 3, "dataScope": "summary" } }
+          ],
+          "assignments": { "instinct": { "packageId": "starter" } }
+        }
+      },
+      "tab": "الملف الشخصي",
+      "scrollTo": "باقتك",
+      "wait": 900
+    },
+    {
+      "name": "m3-theme-clamped",
+      "url": "/scripts/theme-preview/index.html",
+      "lang": "ar",
+      "w": 390,
+      "storedTheme": "poster",
+      "scenario": {
+        "username": "instinct",
+        "accounts": [{ "id": "user_instinct", "username": "instinct", "displayName": "instinct", "role": "member", "theme": "poster" }],
+        "entitlementsConfig": {
+          "version": 1,
+          "defaultPackageId": "starter",
+          "packages": [
+            { "id": "starter", "nameEn": "Starter", "nameAr": "ستارتر", "charts": false, "themes": { "mode": "list", "allowed": ["volt", "calm"] }, "bot": { "enabled": true, "commands": ["workout", "water"], "dailyMessages": 3, "dataScope": "summary" } }
+          ],
+          "assignments": { "instinct": { "packageId": "starter" } }
+        }
+      },
+      "tab": "الملف الشخصي",
+      "scrollTo": "الشكل",
+      "wait": 900
+    },
+    {
+      "name": "m4-legacy-full-unchanged",
+      "url": "/scripts/theme-preview/index.html",
+      "lang": "ar",
+      "w": 390,
+      "scenario": { "username": "instinct" },
+      "tab": "الملف الشخصي",
+      "scrollTo": "باقتك",
+      "wait": 900
+    },
+    {
+      "name": "a1-packages-top",
+      "url": "/scripts/entitlements-preview/index.html",
+      "lang": "ar",
+      "w": 390,
+      "wait": 900
+    },
+    {
+      "name": "a2-package-editor",
+      "url": "/scripts/entitlements-preview/index.html",
+      "lang": "ar",
+      "w": 390,
+      "scrollTo": "رسائل / يوم",
+      "wait": 900
+    },
+    {
+      "name": "a3-members-and-exceptions",
+      "url": "/scripts/entitlements-preview/index.html",
+      "lang": "ar",
+      "w": 390,
+      "click": "استثناءات",
+      "scrollTo": "معينين",
+      "wait": 900
+    }
+  ]
+}

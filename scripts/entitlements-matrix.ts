@@ -1,0 +1,401 @@
+/**
+ * Package entitlements — local verification matrix.
+ *
+ * Run with:  npx tsx scripts/entitlements-matrix.ts
+ *
+ * Covers the pure resolver, the bot gate, the server gates and the admin HTTP
+ * surface. No Firebase, no network: the store is in memory and the requests are
+ * plain objects. Anything that fails prints and sets a non-zero exit code.
+ */
+import {
+  ALL_THEMES,
+  EntitlementConfig,
+  LEGACY_FULL_PACKAGE,
+  emptyEntitlementConfig,
+  gateBotCommand,
+  normalizeEntitlementConfig,
+  resolveEntitlements,
+  canonicalBotCommand,
+  countsTowardBotQuota,
+} from '../src/lib/entitlements.js';
+import {
+  EntitlementStore,
+  checkBotCommandEntitlement,
+  dayKeyFor,
+  loadEntitlementConfig,
+  readBotUsageToday,
+  resolveMemberEntitlements,
+  saveEntitlementConfig,
+  setEntitlementStore,
+} from '../server/entitlements.js';
+import { handleAdminEntitlements, handleEntitlementsMe } from '../server/entitlementApi.js';
+import { signToken } from '../server/security.js';
+
+let passed = 0;
+const failures: string[] = [];
+
+function check(name: string, condition: boolean, detail?: string) {
+  if (condition) {
+    passed += 1;
+    console.log(`  ok   ${name}`);
+  } else {
+    failures.push(`${name}${detail ? ` — ${detail}` : ''}`);
+    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
+  }
+}
+
+function section(title: string) {
+  console.log(`\n${title}`);
+}
+
+// ---------------------------------------------------------------- fixtures ---
+const starter = {
+  id: 'starter',
+  nameEn: 'Starter',
+  nameAr: 'ستارتر',
+  charts: false,
+  themes: { mode: 'list' as const, allowed: ['volt' as const] },
+  bot: { enabled: true, commands: ['workout' as const], dailyMessages: 2, dataScope: 'summary' as const },
+};
+
+const pro = {
+  id: 'pro',
+  nameEn: 'Pro',
+  nameAr: 'برو',
+  charts: true,
+  themes: { mode: 'all' as const, allowed: [...ALL_THEMES] },
+  bot: {
+    enabled: true,
+    commands: ['workout' as const, 'progress' as const, 'pdf' as const],
+    dailyMessages: null,
+    dataScope: 'full' as const,
+  },
+};
+
+function baseConfig(): EntitlementConfig {
+  return normalizeEntitlementConfig({
+    version: 3,
+    defaultPackageId: 'starter',
+    packages: [starter, pro],
+    globalDisabled: [],
+    assignments: {
+      mariem: { packageId: 'pro' },
+      'ehab': { packageId: 'starter', overrides: { charts: true } },
+    },
+  });
+}
+
+// ------------------------------------------------------- pure resolution ---
+section('1. A member with no assignment keeps exactly what the app does today');
+{
+  const resolved = resolveEntitlements(emptyEntitlementConfig(), 'anyone');
+  check('package is the legacy full package', resolved.packageId === LEGACY_FULL_PACKAGE.id, resolved.packageId);
+  check('charts are on', resolved.charts.enabled === true);
+  check('every theme is allowed', resolved.themes.allowed.length === ALL_THEMES.length);
+  check('theme choice is open', resolved.themes.choiceOpen === true);
+  check('bot is on with all gated commands', resolved.bot.enabled && resolved.bot.commands.length === 5);
+  check('no daily cap', resolved.bot.dailyMessages === null);
+  check('full data detail', resolved.bot.dataScope === 'full');
+  check('flagged as legacy', resolved.isLegacyDefault === true);
+}
+
+section('2. An assigned package decides, and the default package catches the rest');
+{
+  const config = baseConfig();
+  const onStarter = resolveEntitlements(config, 'hassan');
+  check('unassigned member lands on the default package', onStarter.packageId === 'starter', onStarter.packageId);
+  check('charts off on starter', onStarter.charts.enabled === false);
+  check('one theme on starter', onStarter.themes.allowed.join(',') === 'volt', onStarter.themes.allowed.join(','));
+  check('one bot command on starter', onStarter.bot.commands.join(',') === 'workout');
+  check('daily cap of 2', onStarter.bot.dailyMessages === 2);
+  check('summary detail', onStarter.bot.dataScope === 'summary');
+  const onPro = resolveEntitlements(config, 'MARIEM');
+  check('assignment is case-insensitive', onPro.packageId === 'pro', onPro.packageId);
+  check('pro opens charts', onPro.charts.enabled === true);
+}
+
+section('3. An individual exception beats the package');
+{
+  const resolved = resolveEntitlements(baseConfig(), 'ehab');
+  check('override opens charts on starter', resolved.charts.enabled === true);
+  check('the answer says the override decided', resolved.charts.source === 'override', resolved.charts.source);
+  check('untouched fields still follow the package', resolved.bot.commands.join(',') === 'workout');
+  check('themes still follow the package', resolved.themes.allowed.join(',') === 'volt');
+}
+
+section('4. The global hard disable is a veto, not a layer');
+{
+  const config = normalizeEntitlementConfig({
+    ...baseConfig(),
+    globalDisabled: ['charts', 'themes', 'bot'],
+  });
+  const resolved = resolveEntitlements(config, 'ehab'); // has an explicit charts:true override
+  check('an override cannot open a globally closed feature', resolved.charts.enabled === false);
+  check('the source says global', resolved.charts.source === 'global', resolved.charts.source);
+  check('theme choice is closed globally', resolved.themes.choiceOpen === false);
+  check('bot is closed globally', resolved.bot.enabled === false && resolved.bot.commands.length === 0);
+}
+
+section('5. A deleted package falls back instead of stranding a member');
+{
+  const config = baseConfig();
+  config.assignments['old_member'] = { packageId: 'package_that_was_deleted' };
+  const resolved = resolveEntitlements(config, 'old_member');
+  check('falls back to the default package', resolved.packageId === 'starter', resolved.packageId);
+  const config2 = { ...config, defaultPackageId: 'also_gone' };
+  const resolved2 = resolveEntitlements(config2, 'old_member');
+  check('a missing default falls back to legacy full', resolved2.packageId === LEGACY_FULL_PACKAGE.id);
+}
+
+section('6. Malformed stored data cannot open a feature');
+{
+  const junk = normalizeEntitlementConfig({
+    version: 'not a number',
+    defaultPackageId: 'x',
+    packages: [
+      { id: 'x', nameEn: 'X', charts: 'yes', themes: { mode: 'list', allowed: ['volt', 'not_a_theme'] }, bot: { enabled: true, commands: ['workout', 'nope'], dailyMessages: -4, dataScope: 'everything' } },
+      { nameEn: 'no id' },
+      null,
+    ],
+    globalDisabled: ['charts', 'nonsense'],
+    assignments: { someone: { packageId: 'x', overrides: { themes: ['calm', 'bogus'], botCommands: ['pdf', 'evil'] } } },
+  });
+  const resolved = resolveEntitlements(junk, 'someone');
+  check('non-boolean charts does not open charts', resolved.charts.enabled === false);
+  check('unknown theme ids are dropped', resolved.themes.allowed.join(',') === 'calm', resolved.themes.allowed.join(','));
+  check('unknown bot commands are dropped', resolved.bot.commands.join(',') === 'pdf', resolved.bot.commands.join(','));
+  check('a negative cap is not treated as a cap', resolved.bot.dailyMessages === null);
+  check('unknown data scope becomes full', resolved.bot.dataScope === 'full');
+  check('unknown global flags are dropped', resolved.globalDisabled.join(',') === 'charts');
+  check('a package with no id is dropped', junk.packages.length === 1, String(junk.packages.length));
+}
+
+section('7. The bot gate: commands, aliases and the daily budget');
+{
+  const config = baseConfig();
+  const starterMember = resolveEntitlements(config, 'hassan');
+  check('allowed command passes', gateBotCommand(starterMember, 'workout').allowed === true);
+  check('/workouts alias is the same command', canonicalBotCommand('workouts') === 'workout');
+  check('alias on the allowed command passes', gateBotCommand(starterMember, 'workouts').allowed === true);
+  const blocked = gateBotCommand(starterMember, 'progress');
+  check('command outside the package is refused', blocked.allowed === false && blocked.reason === 'command_not_in_package');
+  check('refusal names the command', blocked.canonical === 'progress');
+  check('free commands are never gated', gateBotCommand(starterMember, 'help').allowed === true);
+  check('/id is free', gateBotCommand(starterMember, 'id').allowed === true);
+  check('quota under the cap passes', gateBotCommand(starterMember, 'workout', 1).allowed === true);
+  const spent = gateBotCommand(starterMember, 'workout', 2);
+  check('quota at the cap is refused', spent.allowed === false && spent.reason === 'quota_exhausted');
+  check('remaining is reported as zero', spent.remaining === 0);
+  check('a spent budget does not block /help', gateBotCommand(starterMember, 'help', 99).allowed === true);
+  check('workout spends the budget', countsTowardBotQuota('workout') === true);
+  check('/water does not spend the budget', countsTowardBotQuota('water') === false);
+  const botOff = resolveEntitlements(normalizeEntitlementConfig({ ...config, globalDisabled: ['bot'] }), 'hassan');
+  check('a globally closed bot refuses member data', gateBotCommand(botOff, 'workout').allowed === false && gateBotCommand(botOff, 'workout').reason === 'bot_disabled');
+}
+
+// --------------------------------------------------- server store + gates ---
+function memoryStore(seed?: any): EntitlementStore {
+  let config = seed ?? null;
+  const usage: Record<string, number> = {};
+  return {
+    async readConfig() {
+      return config;
+    },
+    async writeConfig(next) {
+      config = next;
+    },
+    async readUsage(username, day) {
+      return usage[`${username}_${day}`] || 0;
+    },
+    async addUsage(username, day, delta) {
+      usage[`${username}_${day}`] = (usage[`${username}_${day}`] || 0) + delta;
+    },
+    async reserveUsage(username, day, limit) {
+      // No await between the read and the write: this is the atomic step the Firestore
+      // transaction gives production, so the concurrency case is real here too.
+      const key = `${username}_${day}`;
+      const used = usage[key] || 0;
+      if (used >= limit) return { granted: false, used };
+      usage[key] = used + 1;
+      return { granted: true, used: used + 1 };
+    },
+  };
+}
+
+async function serverChecks() {
+  section('8. The server gate counts only answers, and only metered ones');
+  setEntitlementStore(memoryStore());
+  const saved = await saveEntitlementConfig(
+    {
+      version: 1,
+      defaultPackageId: 'starter',
+      packages: [starter, pro],
+      globalDisabled: [],
+      assignments: { hassan: { packageId: 'starter' } },
+    },
+    'admin'
+  );
+  check('admin save accepted', saved.ok === true, saved.ok ? '' : (saved as any).error);
+
+  const day = new Date('2026-12-13T10:00:00Z');
+  const first = await checkBotCommandEntitlement('hassan', 'workout', { day });
+  check('first command of the day is allowed', first.gate.allowed === true);
+  check('day key is the UTC day', first.dayKey === '2026-12-13', first.dayKey);
+  check('the answer spends one', first.gate.used === 1, String(first.gate.used));
+  check('one reply left after the first', first.gate.remaining === 1, String(first.gate.remaining));
+
+  const second = await checkBotCommandEntitlement('hassan', 'workout', { day });
+  check('second command is allowed', second.gate.allowed === true);
+  check('usage reads back as two', second.gate.used === 2, String(second.gate.used));
+
+  const third = await checkBotCommandEntitlement('hassan', 'workout', { day });
+  check('third command hits the cap of two', third.gate.allowed === false && third.gate.reason === 'quota_exhausted');
+  check('a refused command does not spend more', (await readBotUsageToday('hassan', day)) === 2, String(await readBotUsageToday('hassan', day)));
+
+  const freebie = await checkBotCommandEntitlement('hassan', 'help', { day });
+  check('/help still answers with the cap spent', freebie.gate.allowed === true);
+  check('/help does not spend the cap', (await readBotUsageToday('hassan', day)) === 2);
+
+  const denied = await checkBotCommandEntitlement('hassan', 'pdf', { day });
+  check('/pdf is refused by the package', denied.gate.allowed === false && denied.gate.reason === 'command_not_in_package');
+  check('a refused command is never counted', (await readBotUsageToday('hassan', day)) === 2, String(await readBotUsageToday('hassan', day)));
+
+  const nextDay = new Date('2026-12-14T00:05:00Z');
+  const tomorrow = await checkBotCommandEntitlement('hassan', 'workout', { day: nextDay });
+  check('the budget resets the next UTC day', tomorrow.gate.allowed === true);
+  check('tomorrow starts its own counter', tomorrow.gate.used === 1 && tomorrow.gate.remaining === 1, `${tomorrow.gate.used}/${tomorrow.gate.remaining}`);
+
+  section('8b. Two commands arriving together cannot both take the last slot');
+  {
+    const burstDay = new Date('2026-12-15T12:00:00Z');
+    const results = await Promise.all(
+      Array.from({ length: 8 }, () => checkBotCommandEntitlement('hassan', 'workout', { day: burstDay }))
+    );
+    const granted = results.filter((r) => r.gate.allowed).length;
+    const refused = results.filter((r) => !r.gate.allowed).length;
+    check('exactly the cap of two commands is granted', granted === 2, String(granted));
+    check('the rest are refused with the quota reason', refused === 6 && results.filter((r) => r.gate.reason === 'quota_exhausted').length === 6);
+    check('the counter never passes the cap', (await readBotUsageToday('hassan', burstDay)) === 2, String(await readBotUsageToday('hassan', burstDay)));
+  }
+
+  section('9. A member with no assignment is untouched by a saved config');
+  const legacy = await resolveMemberEntitlements('someone_new');
+  check('still on the default package', legacy.packageId === 'starter');
+  const noConfig = memoryStore(null);
+  setEntitlementStore(noConfig);
+  const untouched = await resolveMemberEntitlements('someone_new');
+  check('with no config at all they keep full access', untouched.packageId === LEGACY_FULL_PACKAGE.id && untouched.charts.enabled === true);
+
+  section('10. The admin save refuses configs that would strand members');
+  setEntitlementStore(memoryStore());
+  const badPackage = await saveEntitlementConfig(
+    { version: 1, defaultPackageId: 'starter', packages: [starter], assignments: { hassan: { packageId: 'ghost' } } },
+    'admin'
+  );
+  check('an assignment to an unknown package is refused', badPackage.ok === false, JSON.stringify(badPackage));
+  const badDefault = await saveEntitlementConfig({ version: 1, defaultPackageId: 'nope', packages: [starter] }, 'admin');
+  check('a default outside the saved packages is refused', badDefault.ok === false);
+  const dupes = await saveEntitlementConfig(
+    { version: 1, defaultPackageId: 'starter', packages: [starter, { ...starter }] },
+    'admin'
+  );
+  check('duplicate package ids are refused', dupes.ok === false);
+  const good = await saveEntitlementConfig(
+    { version: 2, defaultPackageId: 'starter', packages: [starter, pro], assignments: { hassan: { packageId: 'pro' } } },
+    'admin'
+  );
+  check('a valid save is accepted', good.ok === true);
+  const stored = await loadEntitlementConfig({ fresh: true });
+  check('the saved version is what the server reads back', stored.config.version === 2, String(stored.config.version));
+  check('the assignment survived the round trip', stored.config.assignments['hassan']?.packageId === 'pro');
+  check('the save records who made it', Boolean(stored.config.updatedAt));
+}
+
+// ------------------------------------------------------- HTTP surface ---
+function fakeRes() {
+  const out: any = { statusCode: 0, body: null };
+  const res: any = {
+    status(code: number) {
+      out.statusCode = code;
+      return res;
+    },
+    json(body: any) {
+      out.body = body;
+      return res;
+    },
+  };
+  return { res, out };
+}
+
+async function httpChecks() {
+  section('11. The HTTP surface refuses the wrong caller');
+  process.env.SESSION_SECRET = 'x'.repeat(48);
+  setEntitlementStore(memoryStore());
+  await saveEntitlementConfig(
+    { version: 1, defaultPackageId: 'starter', packages: [starter, pro], assignments: { hassan: { packageId: 'starter' } } },
+    'admin'
+  );
+
+  const anon = fakeRes();
+  await handleEntitlementsMe({ method: 'GET', headers: {} }, anon.res);
+  check('no session is refused on /api/entitlements/me', anon.out.statusCode === 401, String(anon.out.statusCode));
+
+  const memberToken = signToken({ typ: 'session', sub: 'acc-1', u: 'hassan', role: 'user', src: 'userAccount' });
+  const member = fakeRes();
+  await handleEntitlementsMe({ method: 'GET', headers: { authorization: `Bearer ${memberToken}` } }, member.res);
+  check('a member gets their own resolved answer', member.out.statusCode === 200 && member.out.body?.entitlements?.packageId === 'starter', JSON.stringify(member.out.body?.entitlements?.packageId));
+  check('the answer carries the usage counter', member.out.body?.usage?.remaining === 2, JSON.stringify(member.out.body?.usage));
+
+  const memberAdmin = fakeRes();
+  await handleAdminEntitlements({ method: 'GET', headers: { authorization: `Bearer ${memberToken}` } }, memberAdmin.res);
+  check('a member session cannot read the admin config', memberAdmin.out.statusCode === 403, String(memberAdmin.out.statusCode));
+
+  const memberWrite = fakeRes();
+  await handleAdminEntitlements(
+    { method: 'POST', headers: { authorization: `Bearer ${memberToken}` }, body: { config: { packages: [pro], defaultPackageId: 'pro' } } },
+    memberWrite.res
+  );
+  check('a member session cannot write packages', memberWrite.out.statusCode === 403, String(memberWrite.out.statusCode));
+
+  const adminToken = signToken({ typ: 'session', sub: 'acc-0', u: 'admin', role: 'admin', src: 'adminAccount' });
+  const adminRead = fakeRes();
+  await handleAdminEntitlements({ method: 'GET', headers: { authorization: `Bearer ${adminToken}` } }, adminRead.res);
+  check('an admin reads the config', adminRead.out.statusCode === 200 && adminRead.out.body?.config?.packages?.length === 2);
+  check('the read is not degraded', adminRead.out.body?.degraded === false);
+
+  const adminWrite = fakeRes();
+  await handleAdminEntitlements(
+    {
+      method: 'POST',
+      headers: { authorization: `Bearer ${adminToken}` },
+      body: { config: { version: 9, defaultPackageId: 'pro', packages: [starter, pro], globalDisabled: ['themes'], assignments: {} } },
+    },
+    adminWrite.res
+  );
+  check('an admin save goes through', adminWrite.out.statusCode === 200 && adminWrite.out.body?.config?.version === 9, JSON.stringify(adminWrite.out.body));
+  const afterVeto = await resolveMemberEntitlements('hassan');
+  check('the saved global veto is what members now get', afterVeto.themes.choiceOpen === false && afterVeto.packageId === 'pro', `${afterVeto.packageId}/${afterVeto.themes.choiceOpen}`);
+
+  const badMethod = fakeRes();
+  await handleEntitlementsMe({ method: 'POST', headers: { authorization: `Bearer ${memberToken}` } }, badMethod.res);
+  check('the member endpoint is GET only', badMethod.out.statusCode === 405, String(badMethod.out.statusCode));
+
+  const dayKey = dayKeyFor(new Date('2026-12-13T23:59:59Z'));
+  check('the day key rolls over at UTC midnight', dayKey === '2026-12-13', dayKey);
+}
+
+async function main() {
+  await serverChecks();
+  await httpChecks();
+  setEntitlementStore(null);
+  console.log(`\n${passed} checks passed, ${failures.length} failed`);
+  if (failures.length) {
+    failures.forEach((f) => console.log(`  FAILED: ${f}`));
+    process.exit(1);
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

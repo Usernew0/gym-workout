@@ -54,6 +54,14 @@
       "destination": "/api/seo?action=account-list"
     },
     {
+      "source": "/api/entitlements/me",
+      "destination": "/api/entitlements?action=me"
+    },
+    {
+      "source": "/api/admin/entitlements",
+      "destination": "/api/entitlements?action=admin"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },

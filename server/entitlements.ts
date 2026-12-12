@@ -1,0 +1,307 @@
+/**
+ * Server side of package entitlements: the reads, the writes and the gates.
+ *
+ * All the decision logic lives in `src/lib/entitlements.ts` and is pure. This file
+ * only answers "where is the config stored", "how much has this member spent
+ * today", and "who may change it". The bot and the API call the gates here, so a
+ * hidden button in the browser is never what stops a member: the server refuses.
+ *
+ * Storage:
+ *   adminSettings/entitlements   packages, default package, global disable list and
+ *                                the per-member assignments. Admin-only in the
+ *                                published rules and written only through the server.
+ *   entitlementUsage/{user}_{day} one counter per member per UTC day.
+ *
+ * A member document cannot open anything: the browser never reads this config and
+ * never writes it, so editing your own account in devtools changes nothing.
+ */
+import { getAdminDb } from './firestoreAdmin.js';
+import {
+  EntitlementConfig,
+  EntitlementFeature,
+  PackageDefinition,
+  ResolvedEntitlements,
+  emptyEntitlementConfig,
+  gateBotCommand,
+  normalizeEntitlementConfig,
+  normalizeOverride,
+  normalizePackage,
+  resolveEntitlements,
+  BotGateResult,
+} from '../src/lib/entitlements.js';
+
+export const ENTITLEMENT_SETTINGS_DOC = 'entitlements';
+export const ENTITLEMENT_USAGE_COLLECTION = 'entitlementUsage';
+
+export interface EntitlementStore {
+  readConfig(): Promise<any | null>;
+  writeConfig(next: any): Promise<void>;
+  readUsage(username: string, dayKey: string): Promise<number>;
+  addUsage(username: string, dayKey: string, delta: number): Promise<void>;
+  /**
+   * Atomically takes one reply from today's budget. `granted` is false when the
+   * budget is already spent, and `used` is the count after the attempt. Two commands
+   * arriving at the same moment cannot both pass a cap of one: the read and the write
+   * happen in one transaction.
+   */
+  reserveUsage?(username: string, dayKey: string, limit: number): Promise<{ granted: boolean; used: number }>;
+}
+
+/** UTC day key. The bot is a server process; one day is one UTC day. */
+export function dayKeyFor(date: Date = new Date()): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function usageDocId(username: string, dayKey: string): string {
+  return `${username.trim().toLowerCase()}_${dayKey}`;
+}
+
+/** Firestore-backed store. Falls back to "no data" when the admin SDK is absent. */
+export function firestoreEntitlementStore(): EntitlementStore {
+  return {
+    async readConfig() {
+      const db = await getAdminDb();
+      if (!db) return null;
+      const snap = await db.collection('adminSettings').doc(ENTITLEMENT_SETTINGS_DOC).get();
+      return snap.exists ? snap.data() : null;
+    },
+    async writeConfig(next) {
+      const db = await getAdminDb();
+      if (!db) throw new Error('Database unavailable');
+      await db.collection('adminSettings').doc(ENTITLEMENT_SETTINGS_DOC).set(next, { merge: false });
+    },
+    async readUsage(username, dayKey) {
+      const db = await getAdminDb();
+      if (!db) return 0;
+      const snap = await db.collection(ENTITLEMENT_USAGE_COLLECTION).doc(usageDocId(username, dayKey)).get();
+      if (!snap.exists) return 0;
+      const value = Number(snap.data()?.count);
+      return Number.isFinite(value) ? value : 0;
+    },
+    async reserveUsage(username, dayKey, limit) {
+      const db = await getAdminDb();
+      if (!db) return { granted: true, used: 0 };
+      const ref = db.collection(ENTITLEMENT_USAGE_COLLECTION).doc(usageDocId(username, dayKey));
+      return db.runTransaction(async (tx: any) => {
+        const snap = await tx.get(ref);
+        const used = snap.exists ? Number(snap.data()?.count) || 0 : 0;
+        if (used >= limit) return { granted: false, used };
+        tx.set(ref, { count: used + 1, username: username.toLowerCase(), day: dayKey }, { merge: true });
+        return { granted: true, used: used + 1 };
+      });
+    },
+    async addUsage(username, dayKey, delta) {
+      const db = await getAdminDb();
+      if (!db) return;
+      const FieldValue = (await import('firebase-admin/firestore')).FieldValue;
+      await db
+        .collection(ENTITLEMENT_USAGE_COLLECTION)
+        .doc(usageDocId(username, dayKey))
+        .set({ count: FieldValue.increment(delta), username: username.toLowerCase(), day: dayKey }, { merge: true });
+    },
+  };
+}
+
+let activeStore: EntitlementStore | null = null;
+
+/** Tests point this at an in-memory store; production never calls it. */
+export function setEntitlementStore(store: EntitlementStore | null): void {
+  activeStore = store;
+  cachedConfig = null;
+  cachedAt = 0;
+}
+
+function store(): EntitlementStore {
+  if (!activeStore) activeStore = firestoreEntitlementStore();
+  return activeStore;
+}
+
+// A bot message must not cost a Firestore read for the config every time. 30s is
+// short enough that an admin's save is visible almost immediately (and a save
+// through this module clears the cache outright).
+const CONFIG_TTL_MS = 30_000;
+let cachedConfig: EntitlementConfig | null = null;
+let cachedAt = 0;
+
+export async function loadEntitlementConfig(options: { fresh?: boolean } = {}): Promise<{
+  config: EntitlementConfig;
+  /** True when the document could not be read: members keep the legacy full package. */
+  degraded: boolean;
+}> {
+  const now = Date.now();
+  if (!options.fresh && cachedConfig && now - cachedAt < CONFIG_TTL_MS) {
+    return { config: cachedConfig, degraded: false };
+  }
+  try {
+    const raw = await store().readConfig();
+    const config = normalizeEntitlementConfig(raw || emptyEntitlementConfig());
+    cachedConfig = config;
+    cachedAt = now;
+    return { config, degraded: false };
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.warn('[entitlements] config read failed, members keep the legacy package', err);
+    return { config: normalizeEntitlementConfig(emptyEntitlementConfig()), degraded: true };
+  }
+}
+
+export function invalidateEntitlementCache(): void {
+  cachedConfig = null;
+  cachedAt = 0;
+}
+
+/** What this member's package allows, resolved for one username. */
+export async function resolveMemberEntitlements(
+  username: string | null | undefined
+): Promise<ResolvedEntitlements> {
+  const { config } = await loadEntitlementConfig();
+  return resolveEntitlements(config, username);
+}
+
+export interface BotEntitlementDecision {
+  gate: BotGateResult;
+  entitlements: ResolvedEntitlements;
+  dayKey: string;
+}
+
+/**
+ * The gate the bot asks before it answers a command. Free commands skip the usage
+ * read entirely, so /id and /help never cost a Firestore read.
+ */
+export async function checkBotCommandEntitlement(
+  username: string | null | undefined,
+  command: string,
+  options: { day?: Date } = {}
+): Promise<BotEntitlementDecision> {
+  const dayKey = dayKeyFor(options.day);
+  const entitlements = await resolveMemberEntitlements(username);
+  const probe = gateBotCommand(entitlements, command, 0);
+
+  // Free commands, refused commands and packages with no cap never touch the counter.
+  if (!probe.metered || !probe.allowed || entitlements.bot.dailyMessages === null) {
+    return { gate: probe, entitlements, dayKey };
+  }
+
+  const limit = entitlements.bot.dailyMessages;
+  const who = String(username || '');
+  let granted = true;
+  let used = 0;
+  try {
+    const current = store();
+    if (current.reserveUsage) {
+      const reservation = await current.reserveUsage(who, dayKey, limit);
+      granted = reservation.granted;
+      used = reservation.used;
+    } else {
+      // No atomic path on this store (in-memory tests): read then add.
+      used = (await current.readUsage(who, dayKey)) + 1;
+      granted = used <= limit;
+      if (granted) await current.addUsage(who, dayKey, 1);
+    }
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.warn('[entitlements] usage reservation failed, treating the day as unspent', err);
+    granted = true;
+    used = 0;
+  }
+
+  if (!granted) {
+    return {
+      gate: {
+        allowed: false,
+        reason: 'quota_exhausted',
+        canonical: probe.canonical,
+        metered: true,
+        limit,
+        used,
+        remaining: 0,
+      },
+      entitlements,
+      dayKey,
+    };
+  }
+
+  return {
+    gate: {
+      allowed: true,
+      canonical: probe.canonical,
+      metered: true,
+      limit,
+      used,
+      remaining: Math.max(0, limit - used),
+    },
+    entitlements,
+    dayKey,
+  };
+}
+
+/** How many metered replies this member has spent today (UTC). */
+export async function readBotUsageToday(username: string | null | undefined, day: Date = new Date()): Promise<number> {
+  if (!username) return 0;
+  try {
+    return await store().readUsage(String(username), dayKeyFor(day));
+  } catch {
+    return 0;
+  }
+}
+
+export interface EntitlementConfigInput {
+  version?: number;
+  defaultPackageId?: string;
+  packages?: PackageDefinition[];
+  globalDisabled?: EntitlementFeature[];
+  assignments?: Record<string, { packageId?: string; overrides?: any }>;
+}
+
+/**
+ * Validates and stores a config sent by the admin panel. Invalid packages are
+ * dropped rather than saved half-formed, and an assignment that names a package
+ * which is not in the same payload is refused, so the panel cannot strand members
+ * on a package that does not exist.
+ */
+export async function saveEntitlementConfig(
+  input: EntitlementConfigInput,
+  updatedBy: string
+): Promise<{ ok: true; config: EntitlementConfig } | { ok: false; error: string }> {
+  const packages = Array.isArray(input.packages)
+    ? (input.packages.map(normalizePackage).filter(Boolean) as PackageDefinition[])
+    : [];
+  const ids = new Set(packages.map((p) => p.id));
+  if (ids.size !== packages.length) {
+    return { ok: false, error: 'Two packages share the same id.' };
+  }
+  const defaultPackageId = String(input.defaultPackageId || '').trim();
+  if (!defaultPackageId || !ids.has(defaultPackageId)) {
+    return { ok: false, error: 'The default package must be one of the saved packages.' };
+  }
+  const assignments: Record<string, any> = {};
+  const rawAssignments = input.assignments && typeof input.assignments === 'object' ? input.assignments : {};
+  for (const key of Object.keys(rawAssignments)) {
+    const username = String(key || '').trim().toLowerCase();
+    const entry = rawAssignments[key];
+    if (!username || !entry) continue;
+    const packageId = String(entry.packageId || '').trim();
+    if (!packageId) continue; // no package named = remove the assignment
+    if (!ids.has(packageId)) {
+      return { ok: false, error: `The package "${packageId}" assigned to ${username} is not in this save.` };
+    }
+    assignments[username] = {
+      packageId,
+      overrides: normalizeOverride(entry.overrides),
+      updatedAt: new Date().toISOString(),
+      updatedBy,
+    };
+  }
+  const next = {
+    version: Number(input.version) || 0,
+    defaultPackageId,
+    packages,
+    globalDisabled: Array.isArray(input.globalDisabled) ? input.globalDisabled : [],
+    assignments,
+    updatedAt: new Date().toISOString(),
+    updatedBy,
+  };
+  await store().writeConfig(next);
+  invalidateEntitlementCache();
+  return { ok: true, config: normalizeEntitlementConfig(next) };
+}

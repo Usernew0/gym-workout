@@ -111,20 +111,37 @@ export interface MemberThemeApi {
   hasOwnChoice: boolean;
   /** So the profile copy can say something true about where the pick went. */
   saveState: ThemeSaveState;
+  /**
+   * True when the package this member is on does not include the theme they saved, so
+   * the gym default is what renders. Their saved pick is left on the account and comes
+   * back if the package changes: a package change never rewrites the member's data.
+   */
+  clampedByPackage: boolean;
 }
 
 export function useMemberTheme(
   username: string,
   adminSettings: AdminSetting[] = [],
   account: UserAccount | null = null,
+  options: { allowedThemes?: ThemeId[] | null } = {},
 ): MemberThemeApi {
   const adminDefault = useMemo(() => getAdminDefaultTheme(adminSettings), [adminSettings]);
   const accountTheme = getAccountTheme(account);
 
-  const [theme, setThemeState] = useState<ThemeId>(() =>
+  const [themeState, setThemeState] = useState<ThemeId>(() =>
     resolveMemberTheme(username, account, adminSettings),
   );
   const [saveState, setSaveState] = useState<ThemeSaveState>('idle');
+
+  // A package may open only some themes. The clamp is applied to what renders, not to
+  // what is stored: the member's own pick stays on their account and on this device.
+  const allowedThemes = options.allowedThemes ?? null;
+  const clampToPackage = allowedThemes !== null && allowedThemes.length > 0 && !allowedThemes.includes(themeState);
+  const theme: ThemeId = clampToPackage
+    ? allowedThemes.includes(adminDefault)
+      ? adminDefault
+      : allowedThemes[0]
+    : themeState;
 
   // The member's own account document and the settings mirror both arrive a moment
   // after the shell mounts. A member who has not picked a theme on this device must
@@ -188,6 +205,9 @@ export function useMemberTheme(
 
   const setTheme = useCallback(
     (next: ThemeId) => {
+      // A theme the package does not open is refused here as well as hidden in the
+      // picker, so a stale screen cannot write one either.
+      if (allowedThemes && allowedThemes.length > 0 && !allowedThemes.includes(next)) return;
       setThemeState(next);
       storeTheme(username, next);
       if (!pushToAccount(next)) {
@@ -196,10 +216,10 @@ export function useMemberTheme(
         setSaveState('saving');
       }
     },
-    [username, pushToAccount],
+    [username, pushToAccount, allowedThemes],
   );
 
   const hasOwnChoice = Boolean(readStoredTheme(username) || accountTheme);
 
-  return { theme, setTheme, adminDefault, hasOwnChoice, saveState };
+  return { theme, setTheme, adminDefault, hasOwnChoice, saveState, clampedByPackage: clampToPackage };
 }

@@ -1,0 +1,142 @@
+/**
+ * Admin panel section wrapper: loads the package config from the server, hands it
+ * to the presentational panel, and saves it back through the same API.
+ *
+ * All reads and writes go through the server (`/api/admin/entitlements`), never
+ * through a client Firestore write, so the config cannot be edited by anything
+ * holding only a member session.
+ */
+import React, { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, Crown, Loader2, RefreshCw } from 'lucide-react';
+import { useLang } from '../../lib/lang';
+import { EntitlementConfig, emptyEntitlementConfig } from '../../lib/entitlements';
+import {
+  loadAdminEntitlementConfig,
+  saveAdminEntitlementConfig,
+} from '../../lib/entitlementsClient';
+import { EntitlementPackagesPanel, PackageMember } from './EntitlementPackagesPanel';
+
+export interface AdminPackagesSectionProps {
+  members: PackageMember[];
+}
+
+export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ members }) => {
+  const { lang } = useLang();
+  const [config, setConfig] = useState<EntitlementConfig>(emptyEntitlementConfig());
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    const result = await loadAdminEntitlementConfig();
+    if (result.success && result.config) {
+      setConfig(result.config);
+      if (result.degraded) {
+        setStatus({
+          kind: 'error',
+          text:
+            lang === 'ar'
+              ? 'قريت الإعدادات من غير ما أوصل للتخزين. الأعضاء على الوصول الكامل لحد ما يتحفظ إعداد صحيح.'
+              : 'The config could not be read from storage. Members stay on full access until a valid config is saved.',
+        });
+      }
+    } else {
+      setLoadError(result.error || 'Could not load the package config');
+    }
+    setLoading(false);
+  }, [lang]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleSave = async (next: EntitlementConfig) => {
+    setSaving(true);
+    setStatus(null);
+    const result = await saveAdminEntitlementConfig(next);
+    setSaving(false);
+    if (result.success && result.config) {
+      setConfig(result.config);
+      setStatus({
+        kind: 'ok',
+        text:
+          lang === 'ar'
+            ? 'اتحفظت الباقات. القرار الجديد بيتطبق على السيرفر والبوت فورًا.'
+            : 'Packages saved. The server and the bot resolve the new config immediately.',
+      });
+    } else {
+      setStatus({
+        kind: 'error',
+        text:
+          (lang === 'ar' ? 'ماتحفظتش: ' : 'Not saved: ') + (result.error || 'unknown error'),
+      });
+    }
+  };
+
+  return (
+    <div
+      id="packages_section"
+      className="bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 bg-gradient-to-br from-amber-500/20 to-orange-500/20 border border-amber-500/30 rounded-2xl text-amber-300 shadow-inner">
+            <Crown className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-lg font-serif font-bold text-white tracking-wide">
+              {lang === 'ar' ? 'الباقات والصلاحيات' : 'Packages & entitlements'}
+            </h2>
+            <p className="text-[11px] text-neutral-400 font-mono mt-0.5">
+              {lang === 'ar'
+                ? 'الرسوم · الثيمات · أوامر البوت · الحدود · استثناءات فردية'
+                : 'charts · themes · bot commands · limits · individual exceptions'}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => void load()}
+          disabled={loading || saving}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-semibold text-neutral-200 hover:bg-white/10 disabled:opacity-40 cursor-pointer"
+        >
+          {loading ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <RefreshCw className="w-3.5 h-3.5" />
+          )}
+          {lang === 'ar' ? 'حدّث' : 'Reload'}
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="flex items-center gap-2 text-[12px] text-neutral-400 py-6 justify-center">
+          <Loader2 className="w-4 h-4 animate-spin" />
+          {lang === 'ar' ? 'بيحمّل الباقات…' : 'Loading packages…'}
+        </div>
+      ) : loadError ? (
+        <div className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[11px] text-red-200">
+          <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+          <span>
+            {lang === 'ar' ? 'مقدرتش أقرأ الإعدادات: ' : 'Could not read the config: '}
+            {loadError}
+          </span>
+        </div>
+      ) : (
+        <EntitlementPackagesPanel
+          config={config}
+          members={members}
+          lang={lang}
+          saving={saving}
+          status={status}
+          onSave={handleSave}
+        />
+      )}
+    </div>
+  );
+};
+
+export default AdminPackagesSection;

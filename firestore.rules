@@ -98,6 +98,15 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Package entitlements. The config (packages, default package, global disable
+    // list and per-member assignments) lives in adminSettings/entitlements and is
+    // written only by the server through /api/admin/entitlements, so a member cannot
+    // grant themselves a package by editing their own account document. The browser
+    // reads its resolved answer from /api/entitlements/me instead.
+    match /entitlementUsage/{docId} {
+      allow read, write: if false;
+    }
+
     // Audit trail: readable by admins, written by the server only (api/seo
     // activity-log-create, which holds the service account). A signed-in member used to
     // be able to append entries, which let them forge the log.

@@ -51,6 +51,7 @@ import {
 import { HorizontalScrollWrapper } from './HorizontalScrollWrapper';
 import { SecurityLogsDashboard } from './SecurityLogsDashboard';
 import { AdminWorkoutManager } from './gym/AdminWorkoutManager';
+import { AdminPackagesSection } from './admin/AdminPackagesSection';
 import { TwoFactorSetupModal } from './TwoFactorSetupModal';
 import { saveUserAccountDoc, 
   deleteUserAccountDoc, 
@@ -1250,6 +1251,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       'security_threats_section',
       'security_favicon_section',
       'telegram_alerts_section',
+      'packages_section',
       'credentials_section',
       'db_diagnostics_section',
       'test_report_section',
@@ -1292,6 +1294,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     { id: 'activity_logs_section', label: t('admin.sec.logs'), icon: Activity, badge: t('admin.badge.logs') },
     { id: 'security_threats_section', label: t('admin.sec.security'), icon: ShieldAlert, badge: t('admin.badge.threats') },
     { id: 'security_favicon_section', label: t('admin.sec.settingsFavicon'), icon: ShieldCheck, badge: t('admin.badge.settings') },
+    { id: 'packages_section', label: t('admin.sec.packages'), icon: Crown, badge: t('admin.badge.packages') },
     { id: 'telegram_alerts_section', label: t('admin.sec.telegram'), icon: Send, badge: t('admin.badge.telegram') },
     { id: 'credentials_section', label: t('admin.sec.credentials'), icon: KeyRound, badge: t('admin.badge.auth') },
     { id: 'db_diagnostics_section', label: t('admin.sec.diagnostics'), icon: Database, badge: t('admin.badge.sync') },
@@ -3813,7 +3816,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {/* ========================================================= */}
           {/* UNIFIED TELEGRAM & SECURITY HUB                            */}
           {/* ========================================================= */}
-          <div id="telegram_alerts_section" className="bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24 space-y-6">
+          {/* PACKAGES & ENTITLEMENTS */}
+        <AdminPackagesSection
+          members={userAccounts.map((u) => ({ username: u.username, displayName: u.displayName }))}
+        />
+
+        <div id="telegram_alerts_section" className="bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24 space-y-6">
             
             {/* Header: Title, KPI Badges, Master Switch & Quick Diagnostic */}
             <div className="flex items-center justify-between flex-wrap gap-4 border-b border-white/5 pb-5">

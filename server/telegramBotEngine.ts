@@ -1,6 +1,15 @@
 import fs from 'fs';
 import path from 'path';
 import { getAdminDb } from './firestoreAdmin.js';
+import {
+  checkBotCommandEntitlement,
+  readBotUsageToday,
+} from './entitlements.js';
+import {
+  BotGateResult,
+  FREE_BOT_COMMANDS,
+  ResolvedEntitlements,
+} from '../src/lib/entitlements.js';
 import type { WorkoutPlan } from '../src/types.js';
 
 export interface BotCommandSpec {
@@ -882,6 +891,43 @@ export function resolveTelegramAccess(
   return { authorized: true, linkedAccount: null };
 }
 
+/**
+ * The reply a member gets when their package does not open this command, or when
+ * they have spent the day's budget. Built here (not in the browser) so the same
+ * wording applies on Express and on Vercel.
+ */
+export function buildEntitlementDenyReply(
+  gate: BotGateResult,
+  entitlements: ResolvedEntitlements,
+  memberLabel: string
+): string {
+  const who = memberLabel ? ` — ${escapeHtml(memberLabel)}` : '';
+  const packageName = escapeHtml(entitlements.packageNameEn);
+  const command = escapeHtml(`/${gate.canonical}`);
+
+  if (gate.reason === 'quota_exhausted') {
+    const limit = gate.limit === null ? '' : String(gate.limit);
+    return (
+      `⏳ <b>Daily limit reached${who}</b>\n\n` +
+      `Your package (<b>${packageName}</b>) allows <b>${limit}</b> bot replies a day and you have used all of them.\n` +
+      `The counter starts again at midnight UTC.\n\n` +
+      `<i>Nothing was logged and no plan data was sent. Your plan is still in the app.</i>`
+    );
+  }
+
+  const available = entitlements.bot.enabled
+    ? entitlements.bot.commands.map((c) => `<code>/${escapeHtml(c)}</code>`).join(', ')
+    : '';
+  return (
+    `🔒 <b>Not in your package${who}</b>\n\n` +
+    `${command} is not part of your current package (<b>${packageName}</b>).\n` +
+    (available
+      ? `Available on your package: ${available}\n\n`
+      : `The bot does not send member data on your current package.\n\n`) +
+    `<i>Ask your coach or admin to move you to a package that includes it.</i>`
+  );
+}
+
 export async function buildTelegramCommandReply(params: {
   chatId: string;
   tgUsername: string;
@@ -956,6 +1002,25 @@ export async function buildTelegramCommandReply(params: {
     );
   }
 
+  // Package gate. Resolved on the server from the member's own username before any
+  // plan data reaches a reply, so a package that excludes a command cannot leak its
+  // content. Free commands (/id, /status, /help, /start) are never gated: they carry
+  // no member data.
+  const entitlementDecision = await checkBotCommandEntitlement(linkedAccount?.username, command);
+  const entitlementGate = entitlementDecision.gate;
+  const memberEntitlements = entitlementDecision.entitlements;
+
+  // `summary` packages get counts and completion only: no per-exercise detail.
+  const summaryOnly = memberEntitlements.bot.dataScope === 'summary';
+
+  if (!entitlementGate.allowed) {
+    return buildEntitlementDenyReply(entitlementGate, memberEntitlements, memberLabel);
+  }
+
+  // A metered command spends one reply from today's budget inside the gate itself
+  // (one transaction), so a retry cannot be charged twice and two commands arriving
+  // together cannot both pass the last slot.
+
   // 1. /id or /chatid — ALWAYS checked BEFORE /start & /confirm so it is never shadowed
   if (command === 'id' || command === 'chatid') {
     return (
@@ -970,20 +1035,44 @@ export async function buildTelegramCommandReply(params: {
     );
   }
 
-  // 2. /help or /commands
+  // 2. /help or /commands — only the commands this member's package opens
   if (command === 'help' || command === 'commands') {
+    const allowed = new Set<string>([
+      ...FREE_BOT_COMMANDS,
+      ...(memberEntitlements.bot.commands as string[]),
+    ]);
+    const has = (cmd: string) => allowed.has(cmd);
+    const lines: string[] = [];
+    if (has('start') || has('confirm')) lines.push(`• <code>/start</code> or <code>/confirm</code> — Confirm access &amp; link alerts`);
+    if (has('id')) lines.push(`• <code>/id</code> or <code>/chatid</code> — Show your Telegram Chat ID`);
+    if (has('status')) lines.push(`• <code>/status</code> — Check bot connection, package &amp; alert settings`);
+    if (has('workout')) lines.push(`• <code>/workout</code> or <code>/workouts</code> — View workout details, done &amp; remaining weeks`);
+    if (has('progress')) lines.push(`• <code>/progress</code> — View weekly completion, done &amp; remaining weeks`);
+    if (has('pdf')) lines.push(`• <code>/pdf</code> — Download your workout sheet as a PDF file 📄`);
+    if (has('excel')) lines.push(`• <code>/excel</code> — Download your workout sheet as an Excel (.xlsx) file 📊`);
+    if (has('water')) lines.push(`• <code>/water</code> — Check water intake goal &amp; hydration reminder 💧`);
+    if (has('help')) lines.push(`• <code>/help</code> — Show this command reference`);
+
+    let quotaLine = '';
+    if (memberEntitlements.bot.dailyMessages !== null) {
+      const usedToday = await readBotUsageToday(linkedAccount?.username);
+      const left = Math.max(0, memberEntitlements.bot.dailyMessages - usedToday);
+      quotaLine = `\n<b>Daily replies left:</b> ${left} of ${memberEntitlements.bot.dailyMessages} (resets at midnight UTC)`;
+    }
+    const hiddenCount = TELEGRAM_BOT_COMMANDS
+      .filter((spec) => !has(spec.command))
+      .length;
+    const hiddenLine = hiddenCount > 0
+      ? `\n<i>${hiddenCount} command${hiddenCount === 1 ? '' : 's'} outside your package stay hidden. Ask your coach if you need one.</i>`
+      : '';
+
     return (
       `🏋️ <b>Gym Workout Bot — Available Commands</b>\n\n` +
-      `• <code>/start</code> or <code>/confirm</code> — Confirm access &amp; link alerts\n` +
-      `• <code>/id</code> or <code>/chatid</code> — Show your Telegram Chat ID\n` +
-      `• <code>/status</code> — Check bot connection &amp; alert settings\n` +
-      `• <code>/workout</code> or <code>/workouts</code> — View workout details, done &amp; remaining weeks\n` +
-      `• <code>/progress</code> — View weekly completion, done &amp; remaining weeks\n` +
-      `• <code>/pdf</code> — Download your workout sheet as a PDF file 📄\n` +
-      `• <code>/excel</code> — Download your workout sheet as an Excel (.xlsx) file 📊\n` +
-      `• <code>/water</code> — Check water intake goal &amp; hydration reminder 💧\n` +
-      `• <code>/help</code> — Show this command reference\n\n` +
-      `<i>Tip: Send <code>/workout 2</code>, <code>/pdf 2</code>, or <code>/excel 2</code> to focus on a specific workout plan!</i>`
+      lines.join('\n') +
+      `\n\n<b>Package:</b> ${escapeHtml(memberEntitlements.packageNameEn)}` +
+      quotaLine +
+      hiddenLine +
+      `\n\n<i>Tip: Send <code>/workout 2</code> to focus on a specific workout plan!</i>`
     );
   }
 
@@ -1003,6 +1092,7 @@ export async function buildTelegramCommandReply(params: {
           : `Not linked to a member profile yet 🟡`
       }\n` +
       `• <b>Notifications:</b> ${notificationsOn ? 'Enabled 🔔' : 'Paused 🔕'}\n` +
+      `• <b>Package:</b> ${escapeHtml(memberEntitlements.packageNameEn)}\n` +
       `• <b>Your Assigned Plans:</b> <b>${memberPlans.length}</b>\n` +
       `• <b>Server Time:</b> <i>${escapeHtml(new Date().toLocaleString())}</i>`
     );
@@ -1085,7 +1175,7 @@ export async function buildTelegramCommandReply(params: {
       const { doneText, remText } = formatWeekTags(stats);
       const unitLabel = (plan.defaultWeightUnit || 'kg').toUpperCase();
       const dayText =
-        stats.days.length > 0
+        !summaryOnly && stats.days.length > 0
           ? `\n   • <b>Split / Days:</b> ${stats.days.slice(0, 6).map(escapeHtml).join(', ')}${stats.days.length > 6 ? '…' : ''}`
           : '';
       const metaParts = [
@@ -1120,7 +1210,7 @@ export async function buildTelegramCommandReply(params: {
     };
 
     // Detailed single-plan mode when user sends `/workout 2`, `/workout push`, or has only 1 plan
-    if (args.trim() || sortedPlans.length === 1) {
+    if (!summaryOnly && (args.trim() || sortedPlans.length === 1)) {
       const picked = args.trim() ? pickMemberPlan(sortedPlans, args) : sortedPlans[0];
       if (picked) {
         const pickedIndex = Math.max(0, sortedPlans.findIndex((p) => p.id === picked.id));
@@ -1209,10 +1299,12 @@ export async function buildTelegramCommandReply(params: {
       `• <b>Program Weeks Summary:</b> ✅ <b>${totalDoneWeeksAll}</b> done / ⏳ <b>${totalRemainingWeeksAll}</b> remaining (of ${totalWeeksAll}w)\n` +
       `• <b>Overall Completion:</b>\n` +
       `  <code>${buildProgressBar(overallPct)}</code> (${totalDone}/${totalChecks} checks)\n\n` +
-      `🔥 <b>Latest Plan: ${escapeHtml(latest.title)}</b>\n` +
-      `  <code>${buildProgressBar(latestStats.pct)}</code> (${latestStats.weeks}w • ${latestStats.totalSetsLogged} sets)\n` +
-      `  • ✅ <b>Done Weeks:</b> ${latestDoneWeeksText}\n` +
-      `  • ⏳ <b>Remaining Weeks:</b> ${latestRemainingWeeksText}\n\n` +
+      (summaryOnly
+        ? ''
+        : `🔥 <b>Latest Plan: ${escapeHtml(latest.title)}</b>\n` +
+          `  <code>${buildProgressBar(latestStats.pct)}</code> (${latestStats.weeks}w • ${latestStats.totalSetsLogged} sets)\n` +
+          `  • ✅ <b>Done Weeks:</b> ${latestDoneWeeksText}\n` +
+          `  • ⏳ <b>Remaining Weeks:</b> ${latestRemainingWeeksText}\n\n`) +
       `<i>Send <code>/workout</code> for full week breakdown or <code>/pdf</code> / <code>/excel</code> for your latest sheet!</i> 💪`
     );
   }
@@ -1323,6 +1415,19 @@ export async function replyToTelegramMessage(
     }
 
     const linkedAccount = access.linkedAccount;
+
+    // Same package gate as the text commands: /pdf and /excel send the member's own
+    // sheet, so they are refused before the file is built, not after.
+    const exportDecision = await checkBotCommandEntitlement(linkedAccount?.username, command);
+    if (!exportDecision.gate.allowed) {
+      return sendTextFallback(
+        buildEntitlementDenyReply(
+          exportDecision.gate,
+          exportDecision.entitlements,
+          linkedAccount?.displayName?.trim() || linkedAccount?.username || ''
+        )
+      );
+    }
     if (!linkedAccount) {
       return sendTextFallback(
         `📄 <b>Workout Sheet Export</b>\n\n` +

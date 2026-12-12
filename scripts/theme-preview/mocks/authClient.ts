@@ -11,3 +11,5 @@ export const LoginResponse = undefined;
 
 /* Auto-added stubs so the preview bundle resolves every import. */
 export const getAuthToken = (..._a: any[]) => undefined;
+export async function apiTwoFactorSetup() { return { success: true }; }
+export async function apiLogoutAll() { return { success: true }; }

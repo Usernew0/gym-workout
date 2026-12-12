@@ -3,6 +3,7 @@ import ProgressTrends, { planLoggedTotals } from './ProgressTrends';
 import SessionList from './SessionList';
 import { useLang } from '../../lib/lang';
 import { THEME_IDS, THEME_META, useMemberTheme } from '../../lib/theme';
+import { useMemberEntitlements } from '../../lib/entitlementsClient';
 import { StatGrid, ThemePicker, ThemedNav, TodayBar, WaterCounter, WaterTicks } from './themed';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -14,7 +15,8 @@ import {
   ChevronDown, ChevronUp, Plus, Minus, Zap, Pencil,
   FileSpreadsheet, Maximize2, ShieldCheck, Loader2, Download,
   User, KeyRound, Eye, EyeOff, Send, ShieldAlert, AlertCircle, Bell, Palette,
-  Droplets, RotateCcw, Clock, Timer, Volume2, Scale, Image as ImageIcon, Layers, Search, CloudOff, Globe
+  Droplets, RotateCcw, Clock, Timer, Volume2, Scale, Image as ImageIcon, Layers, Search, CloudOff, Globe,
+  Lock, Crown
 } from 'lucide-react';
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip
@@ -999,7 +1001,17 @@ export const GymApp: React.FC<GymAppProps> = ({
   const resolvedDisplayName = matchedAccount?.displayName?.trim() || currentUser;
   // The theme resolves from this device, then the member's own account document, then the
   // gym default the admin picked (which reaches a member through the settings mirror).
-  const { theme, setTheme, adminDefault, hasOwnChoice, saveState } = useMemberTheme(currentUser, adminSettings, matchedAccount);
+  // What this member's package opens. The browser only uses this to decide what to
+  // show: the server and the bot enforce the same answer, so hiding a control here
+  // is convenience, never the lock.
+  const { entitlements, loading: entitlementsLoading } = useMemberEntitlements(currentUser);
+  const { theme, setTheme, adminDefault, hasOwnChoice, saveState, clampedByPackage } = useMemberTheme(
+    currentUser,
+    adminSettings,
+    matchedAccount,
+    { allowedThemes: entitlements.themes.choiceOpen ? entitlements.themes.allowed : null },
+  );
+
   const matchedAccountRef = useRef<UserAccount | null>(matchedAccount);
   matchedAccountRef.current = matchedAccount;
   const resolvedDisplayNameRef = useRef<string>(resolvedDisplayName);
@@ -7749,7 +7761,18 @@ export const GymApp: React.FC<GymAppProps> = ({
                   })}
                 </div>
                 <SessionList plan={plan} />
-                <ProgressTrends plan={plan} />
+                {entitlements.charts.enabled ? (
+                  <ProgressTrends plan={plan} />
+                ) : (
+                  <div
+                    data-testid="charts-locked"
+                    className="gym-card h-48 rounded-xl border border-dashed border-white/10 bg-neutral-950/50 flex flex-col items-center justify-center text-center p-4 gap-1.5"
+                  >
+                    <Lock className="w-6 h-6 text-neutral-600" />
+                    <p className="text-xs font-semibold text-neutral-300">{t('pkg.chartsLocked')}</p>
+                    <p className="text-[11px] text-neutral-500 max-w-xs">{t('pkg.chartsLockedHint')}</p>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -7801,6 +7824,60 @@ export const GymApp: React.FC<GymAppProps> = ({
           </div>
         </div>
 
+        {/* Package — what this account's plan opens */}
+        <div
+          data-testid="member-package"
+          className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-5 space-y-2.5"
+        >
+          <div className="flex items-center gap-2.5 border-b border-white/10 pb-3">
+            <div className="p-2 rounded-xl bg-white/5 border border-white/10 text-amber-300">
+              <Crown className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-white">{t('pkg.title')}</h3>
+              <p className="text-[11px] text-neutral-400">{t('pkg.sub')}</p>
+            </div>
+          </div>
+          <p data-testid="member-package-name" className="text-sm font-bold text-white">
+            {lang === 'ar' ? entitlements.packageNameAr : entitlements.packageNameEn}
+          </p>
+          <ul className="text-[11px] text-neutral-400 space-y-1">
+            <li>
+              • {t('pkg.charts')}:{' '}
+              <span className="text-neutral-200">{entitlements.charts.enabled ? t('pkg.on') : t('pkg.off')}</span>
+            </li>
+            <li>
+              • {t('pkg.themes')}:{' '}
+              <span className="text-neutral-200">
+                {entitlements.themes.choiceOpen
+                  ? entitlements.themes.allowed
+                      .map((id) => (lang === 'ar' ? THEME_META[id].ar : THEME_META[id].en))
+                      .join(' · ')
+                  : t('pkg.themesLockedShort')}
+              </span>
+            </li>
+            <li>
+              • {t('pkg.bot')}:{' '}
+              <span className="text-neutral-200">
+                {entitlements.bot.enabled ? (
+                  <bdi dir="ltr">{entitlements.bot.commands.map((c) => `/${c}`).join(' ')}</bdi>
+                ) : (
+                  t('pkg.off')
+                )}
+              </span>
+            </li>
+            {entitlements.bot.dailyMessages !== null && (
+              <li>
+                • {t('pkg.botLimit')}:{' '}
+                <span className="text-neutral-200">{entitlements.bot.dailyMessages}</span>
+              </li>
+            )}
+          </ul>
+          {entitlements.isLegacyDefault && !entitlementsLoading && (
+            <p className="text-[10px] text-neutral-500">{t('pkg.legacy')}</p>
+          )}
+        </div>
+
         {/* Appearance — the member's theme */}
         <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-5 space-y-3.5">
           <div className="flex items-center gap-2.5 border-b border-white/10 pb-3">
@@ -7813,21 +7890,29 @@ export const GymApp: React.FC<GymAppProps> = ({
             </div>
           </div>
 
-          <ThemePicker
-            theme={theme}
-            selected={theme}
-            adminDefault={adminDefault}
-            onSelect={(id) => setTheme(id)}
-            labels={{ gymDefault: t('theme.gymDefault') }}
-            options={THEME_IDS.map((id) => ({
-              id,
-              name: lang === 'ar' ? THEME_META[id].ar : THEME_META[id].en,
-              swatch: THEME_META[id].swatch,
-            }))}
-          />
+          {entitlements.themes.choiceOpen ? (
+            <ThemePicker
+              theme={theme}
+              selected={theme}
+              adminDefault={adminDefault}
+              onSelect={(id) => setTheme(id)}
+              labels={{ gymDefault: t('theme.gymDefault') }}
+              options={THEME_IDS.filter((id) => entitlements.themes.allowed.includes(id)).map((id) => ({
+                id,
+                name: lang === 'ar' ? THEME_META[id].ar : THEME_META[id].en,
+                swatch: THEME_META[id].swatch,
+              }))}
+            />
+          ) : (
+            <p data-testid="theme-locked" className="text-[11px] text-neutral-400 leading-relaxed rounded-xl border border-dashed border-white/10 bg-neutral-950/50 p-3">
+              {t('pkg.themesLocked')}
+            </p>
+          )}
 
           <p data-theme-note="true" className="text-[11px] text-neutral-500">
-            {saveState === 'device-only' ? (
+            {clampedByPackage ? (
+              <span data-testid="theme-clamped">{t('pkg.themeClamped')}</span>
+            ) : saveState === 'device-only' ? (
               t('theme.savedDeviceOnly')
             ) : saveState === 'saving' ? (
               t('theme.saving')

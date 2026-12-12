@@ -1,7 +1,7 @@
 /**
- * Dev-only config for the theme screenshot harness (scripts/theme-preview).
- * It swaps the data services for stubs so the member screens render without a
- * live backend. Never used by the production build.
+ * Dev-only config for the screenshot harness (member shell) and the package panel
+ * proof (admin screen). It swaps the data services for stubs so the screens render
+ * without a live backend. Never used by the production build.
  */
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -12,6 +12,7 @@ const MOCKED = new Set([
   'gymService', 'syncService', 'authClient', 'telegramService',
   'workoutPdfExport', 'workoutExcelExport',
   'firebase', 'firebaseService', 'supabaseService', 'supabase',
+  'entitlementsClient',
 ]);
 const mockDir = path.resolve(__dirname, 'scripts/theme-preview/mocks');
 
@@ -33,7 +34,12 @@ export default defineConfig({
   ],
   build: {
     outDir: 'dist-preview',
-    rollupOptions: { input: path.resolve(__dirname, 'scripts/theme-preview/index.html') },
+    rollupOptions: {
+      input: {
+        theme: path.resolve(__dirname, 'scripts/theme-preview/index.html'),
+        packages: path.resolve(__dirname, 'scripts/entitlements-preview/index.html'),
+      },
+    },
   },
   server: { port: 5199, strictPort: true, host: '127.0.0.1' },
 });

@@ -21,6 +21,7 @@ import {
   resolveTelegramAccess,
   sendTelegramDocument,
 } from './server/telegramBotEngine';
+import { handleAdminEntitlements, handleEntitlementsMe } from './server/entitlementApi.js';
 import { handleSupabaseProxyAction } from './server/supabaseProxy';
 import { handle2FASetup, handleChangePassword, handleCheckPassword, handleLogin, handleLogoutAll, handlePasswordResetRequest, handleSession, handleVerify2FA } from './server/authService';
 import {
@@ -101,6 +102,11 @@ async function startServer() {
   });
 
   // API health check
+  // Package entitlements: the member's own answer, and the admin config.
+  app.get('/api/entitlements/me', handleEntitlementsMe);
+  app.get('/api/admin/entitlements', handleAdminEntitlements);
+  app.post('/api/admin/entitlements', handleAdminEntitlements);
+
   app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
   });

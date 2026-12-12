@@ -19,11 +19,31 @@ type Entry = { en: string; ar: string };
 export const strings: Record<string, Entry> = {
   // Login screen
   'nav.dashboard': { en: 'Dashboard', ar: 'الرئيسية' },
+  // Packages & entitlements (admin)
+  'admin.sec.packages': { en: 'Packages & Entitlements', ar: 'الباقات والصلاحيات' },
+  'admin.badge.packages': { en: 'Access', ar: 'الوصول' },
+  'admin.h.packages': { en: 'Packages & member entitlements', ar: 'الباقات وصلاحيات الأعضاء' },
+  'admin.sub.packages': { en: 'charts · themes · bot commands · limits · exceptions', ar: 'الرسوم · الثيمات · أوامر البوت · الحدود · الاستثناءات' },
   'nav.workouts': { en: 'My Workouts', ar: 'تماريني' },
   'nav.weight': { en: 'Body Weight', ar: 'وزن الجسم' },
   'nav.upload': { en: 'Upload Sheet', ar: 'رفع شيت' },
   'nav.progress': { en: 'Progress', ar: 'التقدم' },
   'nav.profile': { en: 'Profile', ar: 'الملف الشخصي' },
+  // Member package (what the account's package opens)
+  'pkg.title': { en: 'Your package', ar: 'باقتك' },
+  'pkg.sub': { en: 'What your account opens. Your coach sets this.', ar: 'اللي حسابك بياخده. الكوتش هو اللي بيحدده.' },
+  'pkg.charts': { en: 'Progress charts', ar: 'رسوم التقدم' },
+  'pkg.themes': { en: 'Themes', ar: 'الثيمات' },
+  'pkg.bot': { en: 'Telegram bot', ar: 'بوت تليجرام' },
+  'pkg.botLimit': { en: 'Bot replies a day', ar: 'رسائل البوت في اليوم' },
+  'pkg.on': { en: 'Open', ar: 'مفتوح' },
+  'pkg.off': { en: 'Not included', ar: 'مش ضمن الباقة' },
+  'pkg.legacy': { en: 'No package is assigned to this account yet, so it keeps full access.', ar: 'مفيش باقة معينة للحساب ده لسه، فبيفضل على الوصول الكامل.' },
+  'pkg.themeClamped': { en: 'Your saved theme is not in your package, so the gym default is showing. Your pick is still saved and comes back if your package changes.', ar: 'الشكل اللي اخترته مش ضمن باقتك، فبيظهر افتراضي الجيم. اختيارك لسه محفوظ وهيرجع لو الباقة اتغيرت.' },
+  'pkg.themesLocked': { en: 'Theme choice is not part of your package. The gym default applies.', ar: 'اختيار الشكل مش ضمن باقتك. بيتطبق افتراضي الجيم.' },
+  'pkg.themesLockedShort': { en: 'Gym default only', ar: 'افتراضي الجيم بس' },
+  'pkg.chartsLocked': { en: 'Charts are not part of your package', ar: 'الرسوم مش ضمن باقتك' },
+  'pkg.chartsLockedHint': { en: 'Your logged sets and sessions are all still saved. Ask your coach to add charts to your package.', ar: 'كل المجموعات والجلسات اللي سجلتها محفوظة زي ما هي. اطلب من الكوتش يضيف الرسوم لباقتك.' },
   // Member themes
   'theme.title': { en: 'Appearance', ar: 'الشكل' },
   'theme.sub': { en: 'Pick the theme this account uses. It applies to your screens only.', ar: 'اختار الشكل اللي حسابك يستخدمه. بيتطبق على شاشاتك بس.' },

@@ -1,0 +1,716 @@
+/**
+ * Admin panel: packages.
+ *
+ * One screen that answers three questions an admin actually asks:
+ *   - what does each package open? (charts, themes, bot commands, daily replies, data detail)
+ *   - who is on which package, and what exceptions does one member have?
+ *   - what is closed for everyone, whatever the package says?
+ *
+ * The component is props-driven and does no data access of its own, so the same
+ * markup can be rendered in the screenshot harness and in the panel. The server
+ * owns validation: this screen cannot save a config the API would refuse, and an
+ * error from the API is shown instead of being swallowed.
+ */
+import React, { useMemo, useState } from 'react';
+import { AlertCircle, Check, Crown, Plus, Search, ShieldOff, Trash2, Users } from 'lucide-react';
+import {
+  ALL_THEMES,
+  EntitlementConfig,
+  EntitlementFeature,
+  GATED_BOT_COMMANDS,
+  MemberOverride,
+  PackageDefinition,
+  emptyEntitlementConfig,
+} from '../../lib/entitlements';
+
+export type EntitlementsLang = 'en' | 'ar';
+
+export interface PackageMember {
+  username: string;
+  displayName?: string;
+}
+
+export interface EntitlementPackagesPanelProps {
+  config: EntitlementConfig;
+  members: PackageMember[];
+  lang: EntitlementsLang;
+  saving?: boolean;
+  status?: { kind: 'ok' | 'error'; text: string } | null;
+  onSave: (config: EntitlementConfig) => void;
+  /** Panel chrome (the outer section header) is drawn by the caller. */
+  compact?: boolean;
+}
+
+const THEME_LABELS: Record<string, { en: string; ar: string }> = {
+  volt: { en: 'Volt', ar: 'فولت' },
+  calm: { en: 'Calm', ar: 'هدوء' },
+  scoreboard: { en: 'Scoreboard', ar: 'سكوربورد' },
+  poster: { en: 'Poster', ar: 'بوستر' },
+  current: { en: 'Classic', ar: 'الحالي' },
+};
+
+const COMMAND_LABELS: Record<string, { en: string; ar: string }> = {
+  workout: { en: '/workout', ar: '/workout' },
+  progress: { en: '/progress', ar: '/progress' },
+  pdf: { en: '/pdf', ar: '/pdf' },
+  excel: { en: '/excel', ar: '/excel' },
+  water: { en: '/water', ar: '/water' },
+};
+
+const FEATURE_LABELS: Record<EntitlementFeature, { en: string; ar: string }> = {
+  charts: { en: 'Progress charts', ar: 'رسوم التقدم' },
+  themes: { en: 'Theme choice', ar: 'اختيار الشكل' },
+  bot: { en: 'Telegram bot', ar: 'بوت تليجرام' },
+};
+
+const t = (lang: EntitlementsLang, en: string, ar: string) => (lang === 'ar' ? ar : en);
+
+function blankPackage(index: number): PackageDefinition {
+  return {
+    id: `package_${Date.now().toString(36)}_${index}`,
+    nameEn: `Package ${index + 1}`,
+    nameAr: `باقة ${index + 1}`,
+    charts: false,
+    themes: { mode: 'list', allowed: ['volt'] },
+    bot: { enabled: false, commands: [], dailyMessages: null, dataScope: 'summary' },
+  };
+}
+
+const Toggle: React.FC<{
+  on: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  hint?: string;
+  testId?: string;
+}> = ({ on, onChange, label, hint, testId }) => (
+  <button
+    type="button"
+    data-testid={testId}
+    onClick={() => onChange(!on)}
+    className={`w-full flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-start transition-colors cursor-pointer ${
+      on ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-white/10 bg-neutral-950/60'
+    }`}
+  >
+    <span className="min-w-0">
+      <span className="block text-[12px] font-semibold text-neutral-100">{label}</span>
+      {hint && <span className="block text-[10px] text-neutral-500 mt-0.5">{hint}</span>}
+    </span>
+    <span
+      className={`shrink-0 w-9 h-5 rounded-full relative transition-colors ${
+        on ? 'bg-emerald-500' : 'bg-neutral-700'
+      }`}
+    >
+      <span
+        className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${
+          on ? 'start-[18px]' : 'start-0.5'
+        }`}
+      />
+    </span>
+  </button>
+);
+
+export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> = ({
+  config,
+  members,
+  lang,
+  saving = false,
+  status = null,
+  onSave,
+  compact = false,
+}) => {
+  const [draft, setDraft] = useState<EntitlementConfig>(config);
+  const [dirty, setDirty] = useState(false);
+  const [search, setSearch] = useState('');
+  const [openMember, setOpenMember] = useState<string | null>(null);
+
+  // The panel is remounted by the caller when a save returns, so a fresh config
+  // replaces the draft. Until then the admin's edits are kept.
+  const configVersion = config.version;
+  const [seenVersion, setSeenVersion] = useState(configVersion);
+  if (configVersion !== seenVersion) {
+    setSeenVersion(configVersion);
+    setDraft(config);
+    setDirty(false);
+  }
+
+  const update = (next: Partial<EntitlementConfig>) => {
+    setDraft((prev) => ({ ...prev, ...next }));
+    setDirty(true);
+  };
+
+  const updatePackage = (id: string, patch: (pkg: PackageDefinition) => PackageDefinition) => {
+    setDraft((prev) => ({
+      ...prev,
+      packages: prev.packages.map((pkg) => (pkg.id === id ? patch(pkg) : pkg)),
+    }));
+    setDirty(true);
+  };
+
+  const removePackage = (id: string) => {
+    setDraft((prev) => {
+      const packages = prev.packages.filter((pkg) => pkg.id !== id);
+      const assignments: EntitlementConfig['assignments'] = {};
+      Object.keys(prev.assignments).forEach((key) => {
+        if (prev.assignments[key].packageId !== id) assignments[key] = prev.assignments[key];
+      });
+      return {
+        ...prev,
+        packages,
+        assignments,
+        defaultPackageId:
+          prev.defaultPackageId === id ? packages[0]?.id || '' : prev.defaultPackageId,
+      };
+    });
+    setDirty(true);
+  };
+
+  const setAssignment = (username: string, packageId: string) => {
+    setDraft((prev) => {
+      const assignments = { ...prev.assignments };
+      const key = username.toLowerCase();
+      if (!packageId) delete assignments[key];
+      else assignments[key] = { ...(assignments[key] || {}), packageId };
+      return { ...prev, assignments };
+    });
+    setDirty(true);
+  };
+
+  const setOverride = (username: string, patch: MemberOverride) => {
+    setDraft((prev) => {
+      const key = username.toLowerCase();
+      const current = prev.assignments[key];
+      if (!current) return prev;
+      const overrides: MemberOverride = { ...(current.overrides || {}), ...patch };
+      Object.keys(patch).forEach((k) => {
+        const value = (patch as any)[k];
+        if (value === undefined) delete (overrides as any)[k];
+      });
+      return { ...prev, assignments: { ...prev.assignments, [key]: { ...current, overrides } } };
+    });
+    setDirty(true);
+  };
+
+  const filteredMembers = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    const list = needle
+      ? members.filter(
+          (m) =>
+            m.username.toLowerCase().includes(needle) ||
+            (m.displayName || '').toLowerCase().includes(needle)
+        )
+      : members;
+    return [...list].sort((a, b) => a.username.localeCompare(b.username));
+  }, [members, search]);
+
+  const assignedCount = Object.keys(draft.assignments).length;
+  const globalSet = new Set(draft.globalDisabled);
+
+  return (
+    <div className="space-y-4" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+      {!compact && (
+        <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4 sm:p-5">
+          <div className="flex items-start gap-3">
+            <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300">
+              <Crown className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-white">
+                {t(lang, 'Packages & member entitlements', 'الباقات وصلاحيات الأعضاء')}
+              </h2>
+              <p className="text-[11px] text-neutral-400 mt-1 leading-relaxed">
+                {t(
+                  lang,
+                  'Each package decides what a member gets: charts, which themes, which bot commands, how many bot replies a day, and whether the bot shows full detail. A member with no package stays on full access, exactly as today.',
+                  'كل باقة بتحدد العضو بياخد إيه: الرسوم، أنهي ثيمات، أنهي أوامر بوت، كام رسالة بوت في اليوم، وهل البوت يعرض التفاصيل كاملة. العضو اللي من غير باقة بيفضل على الوصول الكامل زي دلوقتي.'
+                )}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Global hard disable */}
+      <div className="gym-card rounded-2xl border border-red-500/20 bg-red-500/5 p-4 space-y-2.5">
+        <div className="flex items-center gap-2">
+          <ShieldOff className="w-4 h-4 text-red-300" />
+          <h3 className="text-[12px] font-bold text-red-200">
+            {t(lang, 'Closed for everyone (hard disable)', 'مقفول للكل (تعطيل كامل)')}
+          </h3>
+        </div>
+        <p className="text-[10px] text-neutral-400 leading-relaxed">
+          {t(
+            lang,
+            'Applied after the package and the individual exception: nothing below can open it.',
+            'بيتطبق بعد الباقة والاستثناء الفردي: مفيش حاجة تحته تقدر تفتحه.'
+          )}
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {(Object.keys(FEATURE_LABELS) as EntitlementFeature[]).map((feature) => (
+            <Toggle
+              key={feature}
+              testId={`global-${feature}`}
+              on={globalSet.has(feature)}
+              label={t(lang, FEATURE_LABELS[feature].en, FEATURE_LABELS[feature].ar)}
+              onChange={(next) => {
+                const list = new Set(draft.globalDisabled);
+                if (next) list.add(feature);
+                else list.delete(feature);
+                update({ globalDisabled: [...list] });
+              }}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* Packages */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-[12px] font-bold text-neutral-200">
+            {t(lang, 'Packages', 'الباقات')}{' '}
+            <span className="text-neutral-500 font-normal">({draft.packages.length})</span>
+          </h3>
+          <button
+            type="button"
+            onClick={() => {
+              const pkg = blankPackage(draft.packages.length);
+              update({
+                packages: [...draft.packages, pkg],
+                defaultPackageId: draft.defaultPackageId || pkg.id,
+              });
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-semibold text-neutral-200 hover:bg-white/10 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            {t(lang, 'Add package', 'أضف باقة')}
+          </button>
+        </div>
+
+        {draft.packages.length === 0 && (
+          <p className="text-[11px] text-neutral-500 rounded-xl border border-dashed border-white/10 p-4 text-center">
+            {t(
+              lang,
+              'No packages yet. Everyone is on full access until you add one and assign it.',
+              'مفيش باقات لسه. الكل على الوصول الكامل لحد ما تضيف باقة وتعينها.'
+            )}
+          </p>
+        )}
+
+        {draft.packages.map((pkg) => (
+          <div
+            key={pkg.id}
+            data-testid={`package-${pkg.id}`}
+            className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4 space-y-3"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                value={lang === 'ar' ? pkg.nameAr : pkg.nameEn}
+                onChange={(e) =>
+                  updatePackage(pkg.id, (p) =>
+                    lang === 'ar' ? { ...p, nameAr: e.target.value } : { ...p, nameEn: e.target.value }
+                  )
+                }
+                className="flex-1 min-w-[140px] rounded-lg border border-white/10 bg-neutral-950/70 px-2.5 py-1.5 text-[12px] font-bold text-white outline-none focus:border-amber-500/50"
+                aria-label={t(lang, 'Package name', 'اسم الباقة')}
+              />
+              <label className="inline-flex items-center gap-1.5 text-[10px] text-neutral-400">
+                <input
+                  type="radio"
+                  name="defaultPackage"
+                  checked={draft.defaultPackageId === pkg.id}
+                  onChange={() => update({ defaultPackageId: pkg.id })}
+                />
+                {t(lang, 'default', 'الافتراضية')}
+              </label>
+              <button
+                type="button"
+                onClick={() => removePackage(pkg.id)}
+                className="p-1.5 rounded-lg text-neutral-500 hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
+                aria-label={t(lang, 'Delete package', 'احذف الباقة')}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <Toggle
+                testId={`charts-${pkg.id}`}
+                on={pkg.charts}
+                label={t(lang, 'Progress charts', 'رسوم التقدم')}
+                hint={t(lang, 'Volume, sets, completion, top-set trend', 'الحجم، المجموعات، الإنجاز، تطور أعلى وزن')}
+                onChange={(next) => updatePackage(pkg.id, (p) => ({ ...p, charts: next }))}
+              />
+              <Toggle
+                testId={`bot-${pkg.id}`}
+                on={pkg.bot.enabled}
+                label={t(lang, 'Telegram bot data', 'بيانات بوت تليجرام')}
+                hint={t(lang, 'Off = the bot sends this member nothing but /id and /help', 'مقفول = مش بيبعت للعضو غير /id و/help')}
+                onChange={(next) =>
+                  updatePackage(pkg.id, (p) => ({ ...p, bot: { ...p.bot, enabled: next } }))
+                }
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide">
+                {t(lang, 'Bot commands', 'أوامر البوت')}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {GATED_BOT_COMMANDS.map((cmd) => {
+                  const on = pkg.bot.commands.includes(cmd);
+                  return (
+                    <button
+                      key={cmd}
+                      type="button"
+                      data-testid={`cmd-${pkg.id}-${cmd}`}
+                      onClick={() =>
+                        updatePackage(pkg.id, (p) => ({
+                          ...p,
+                          bot: {
+                            ...p.bot,
+                            commands: on
+                              ? p.bot.commands.filter((c) => c !== cmd)
+                              : [...p.bot.commands, cmd],
+                          },
+                        }))
+                      }
+                      dir="ltr"
+                      className={`rounded-lg border px-2 py-1 text-[11px] font-mono cursor-pointer ${
+                        on
+                          ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
+                          : 'border-white/10 bg-neutral-950/60 text-neutral-500'
+                      }`}
+                    >
+                      <bdi dir="ltr">{COMMAND_LABELS[cmd][lang]}</bdi>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide">
+                  {t(lang, 'Themes', 'الثيمات')}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {ALL_THEMES.map((theme) => {
+                    const on =
+                      pkg.themes.mode === 'all' || pkg.themes.allowed.includes(theme);
+                    return (
+                      <button
+                        key={theme}
+                        type="button"
+                        onClick={() =>
+                          updatePackage(pkg.id, (p) => {
+                            const current =
+                              p.themes.mode === 'all' ? [...ALL_THEMES] : [...p.themes.allowed];
+                            const next = on
+                              ? current.filter((x) => x !== theme)
+                              : [...current, theme];
+                            return { ...p, themes: { mode: 'list', allowed: next } };
+                          })
+                        }
+                        className={`rounded-lg border px-2 py-1 text-[11px] cursor-pointer ${
+                          on
+                            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
+                            : 'border-white/10 bg-neutral-950/60 text-neutral-500'
+                        }`}
+                      >
+                        {THEME_LABELS[theme][lang]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1 block">
+                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
+                    {t(lang, 'Replies / day', 'رسائل / يوم')}
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder={t(lang, 'No cap', 'بلا سقف')}
+                    value={pkg.bot.dailyMessages === null ? '' : pkg.bot.dailyMessages}
+                    onChange={(e) =>
+                      updatePackage(pkg.id, (p) => ({
+                        ...p,
+                        bot: {
+                          ...p.bot,
+                          dailyMessages:
+                            e.target.value === '' ? null : Math.max(0, Number(e.target.value)),
+                        },
+                      }))
+                    }
+                    className="w-full rounded-lg border border-white/10 bg-neutral-950/70 px-2 py-1.5 text-[12px] text-white outline-none focus:border-amber-500/50"
+                  />
+                </label>
+                <label className="space-y-1 block">
+                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
+                    {t(lang, 'Bot detail', 'تفاصيل البوت')}
+                  </span>
+                  <select
+                    value={pkg.bot.dataScope}
+                    onChange={(e) =>
+                      updatePackage(pkg.id, (p) => ({
+                        ...p,
+                        bot: { ...p.bot, dataScope: e.target.value as 'full' | 'summary' },
+                      }))
+                    }
+                    className="w-full rounded-lg border border-white/10 bg-neutral-950/70 px-2 py-1.5 text-[12px] text-white outline-none focus:border-amber-500/50"
+                  >
+                    <option value="full">{t(lang, 'Full detail', 'تفاصيل كاملة')}</option>
+                    <option value="summary">{t(lang, 'Counts only', 'أرقام بس')}</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Members */}
+      <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Users className="w-4 h-4 text-neutral-400" />
+            <h3 className="text-[12px] font-bold text-neutral-200">
+              {t(lang, 'Members', 'الأعضاء')}{' '}
+              <span className="text-neutral-500 font-normal">
+                ({assignedCount} {t(lang, 'assigned', 'معينين')})
+              </span>
+            </h3>
+          </div>
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-neutral-500 absolute start-2 top-1/2 -translate-y-1/2" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t(lang, 'Search members', 'ابحث عن عضو')}
+              className="rounded-lg border border-white/10 bg-neutral-950/70 ps-7 pe-2 py-1.5 text-[11px] text-white outline-none focus:border-amber-500/50 w-40"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          {filteredMembers.slice(0, 60).map((member) => {
+            const key = member.username.toLowerCase();
+            const assignment = draft.assignments[key];
+            const open = openMember === key;
+            const overrides = assignment?.overrides || {};
+            return (
+              <div
+                key={key}
+                data-testid={`member-${key}`}
+                className="rounded-xl border border-white/10 bg-neutral-950/60"
+              >
+                <div className="px-3 py-2 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[12px] font-semibold text-neutral-100 truncate min-w-0">
+                      {member.displayName || member.username}
+                      <span className="text-neutral-500 font-normal"> · {member.username}</span>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!assignment}
+                      onClick={() => setOpenMember(open ? null : key)}
+                      className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-semibold cursor-pointer disabled:opacity-40 ${
+                        Object.keys(overrides).length > 0
+                          ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+                          : 'border-white/10 bg-white/5 text-neutral-300'
+                      }`}
+                    >
+                      {t(lang, 'Exceptions', 'استثناءات')}
+                      {Object.keys(overrides).length > 0 ? ` (${Object.keys(overrides).length})` : ''}
+                    </button>
+                  </div>
+                  <select
+                    value={assignment?.packageId || ''}
+                    onChange={(e) => setAssignment(key, e.target.value)}
+                    className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1.5 text-[11px] text-white outline-none focus:border-amber-500/50"
+                    aria-label={t(lang, 'Package', 'الباقة')}
+                  >
+                    <option value="">
+                      {t(lang, 'No package (full access)', 'من غير باقة (وصول كامل)')}
+                    </option>
+                    {draft.packages.map((pkg) => (
+                      <option key={pkg.id} value={pkg.id}>
+                        {lang === 'ar' ? pkg.nameAr : pkg.nameEn}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {open && assignment && (
+                  <div className="border-t border-white/10 px-3 py-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <label className="text-[10px] text-neutral-400 space-y-1 block">
+                      <span className="block">{t(lang, 'Charts', 'الرسوم')}</span>
+                      <select
+                        value={
+                          typeof overrides.charts === 'boolean'
+                            ? overrides.charts
+                              ? 'on'
+                              : 'off'
+                            : 'inherit'
+                        }
+                        onChange={(e) =>
+                          setOverride(key, {
+                            charts:
+                              e.target.value === 'inherit'
+                                ? undefined
+                                : e.target.value === 'on',
+                          })
+                        }
+                        className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
+                      >
+                        <option value="inherit">{t(lang, 'Follow package', 'زي الباقة')}</option>
+                        <option value="on">{t(lang, 'On', 'مفتوح')}</option>
+                        <option value="off">{t(lang, 'Off', 'مقفول')}</option>
+                      </select>
+                    </label>
+                    <label className="text-[10px] text-neutral-400 space-y-1 block">
+                      <span className="block">{t(lang, 'Bot detail', 'تفاصيل البوت')}</span>
+                      <select
+                        value={overrides.botDataScope || 'inherit'}
+                        onChange={(e) =>
+                          setOverride(key, {
+                            botDataScope:
+                              e.target.value === 'inherit'
+                                ? undefined
+                                : (e.target.value as 'full' | 'summary'),
+                          })
+                        }
+                        className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
+                      >
+                        <option value="inherit">{t(lang, 'Follow package', 'زي الباقة')}</option>
+                        <option value="full">{t(lang, 'Full detail', 'تفاصيل كاملة')}</option>
+                        <option value="summary">{t(lang, 'Counts only', 'أرقام بس')}</option>
+                      </select>
+                    </label>
+                    <label className="text-[10px] text-neutral-400 space-y-1 block">
+                      <span className="block">{t(lang, 'Bot commands', 'أوامر البوت')}</span>
+                      <select
+                        value={Array.isArray(overrides.botCommands) ? 'custom' : 'inherit'}
+                        onChange={(e) =>
+                          setOverride(key, {
+                            botCommands: e.target.value === 'inherit' ? undefined : [],
+                          })
+                        }
+                        className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
+                      >
+                        <option value="inherit">{t(lang, 'Follow package', 'زي الباقة')}</option>
+                        <option value="custom">{t(lang, 'Custom list', 'قائمة مخصصة')}</option>
+                      </select>
+                    </label>
+                    {Array.isArray(overrides.botCommands) && (
+                      <div className="flex flex-wrap gap-1.5 items-center">
+                        {GATED_BOT_COMMANDS.map((cmd) => {
+                          const on = (overrides.botCommands || []).includes(cmd);
+                          return (
+                            <button
+                              key={cmd}
+                              type="button"
+                              onClick={() =>
+                                setOverride(key, {
+                                  botCommands: on
+                                    ? (overrides.botCommands || []).filter((c) => c !== cmd)
+                                    : [...(overrides.botCommands || []), cmd],
+                                })
+                              }
+                              dir="ltr"
+                              className={`rounded-lg border px-2 py-1 text-[10px] font-mono cursor-pointer ${
+                                on
+                                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
+                                  : 'border-white/10 bg-neutral-900 text-neutral-500'
+                              }`}
+                            >
+                              <bdi dir="ltr">{COMMAND_LABELS[cmd][lang]}</bdi>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <label className="text-[10px] text-neutral-400 space-y-1 block">
+                      <span className="block">{t(lang, 'Replies / day', 'رسائل / يوم')}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        placeholder={t(lang, 'Follow package', 'زي الباقة')}
+                        value={
+                          typeof overrides.botDailyMessages === 'number'
+                            ? overrides.botDailyMessages
+                            : ''
+                        }
+                        onChange={(e) =>
+                          setOverride(key, {
+                            botDailyMessages:
+                              e.target.value === ''
+                                ? undefined
+                                : Math.max(0, Number(e.target.value)),
+                          })
+                        }
+                        className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
+                      />
+                    </label>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {filteredMembers.length === 0 && (
+            <p className="text-[11px] text-neutral-500 text-center py-3">
+              {t(lang, 'No member matches that search.', 'مفيش عضو بالبحث ده.')}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          data-testid="save-entitlements"
+          disabled={!dirty || saving}
+          onClick={() => onSave({ ...draft, version: (draft.version || 0) + 1 })}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-[12px] font-bold text-black hover:bg-amber-400 disabled:opacity-40 cursor-pointer"
+        >
+          <Check className="w-4 h-4" />
+          {saving
+            ? t(lang, 'Saving…', 'بيتحفظ…')
+            : t(lang, 'Save packages', 'احفظ الباقات')}
+        </button>
+        <button
+          type="button"
+          disabled={!dirty || saving}
+          onClick={() => {
+            setDraft(config);
+            setDirty(false);
+          }}
+          className="rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-[12px] font-semibold text-neutral-200 disabled:opacity-40 cursor-pointer"
+        >
+          {t(lang, 'Discard changes', 'الغي التعديلات')}
+        </button>
+        <span className="text-[10px] text-neutral-500">
+          {dirty ? t(lang, 'Unsaved changes', 'تعديلات مش متحفظة') : t(lang, 'Saved', 'متحفظ')}
+        </span>
+      </div>
+
+      {status && (
+        <div
+          data-testid="entitlements-status"
+          className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-[11px] ${
+            status.kind === 'ok'
+              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
+              : 'border-red-500/30 bg-red-500/10 text-red-200'
+          }`}
+        >
+          <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+          <span>{status.text}</span>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default EntitlementPackagesPanel;
+export { emptyEntitlementConfig };
