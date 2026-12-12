@@ -1,0 +1,87 @@
+/**
+ * One decision for /api/telegram/send: may this caller send this message now?
+ *
+ * The route used to be one thing ("send text to my chat"). It now carries a kind,
+ * because the app uses the same endpoint for three different jobs:
+ *
+ *   member    a message the member composed. Package-controlled, and it spends the
+ *             member-send budget.
+ *   water     a hydration reminder the app fires. Package-controlled.
+ *   workout   a workout/session reminder the app fires. Package-controlled.
+ *   security  account and security notices. NEVER package-controlled: a member who
+ *             is on a package with no bot must still be told their password changed.
+ *
+ * Admins are never gated here: the panel's own test sends and broadcasts are
+ * operations, not member traffic. Nothing in this module widens a payload; it only
+ * decides yes or no for a request that already carries its own text.
+ */
+import { MemberSendGate } from '../src/lib/entitlements.js';
+
+export type TelegramSendKind = 'member' | 'water' | 'workout' | 'security';
+
+export const TELEGRAM_SEND_KINDS: TelegramSendKind[] = ['member', 'water', 'workout', 'security'];
+
+export function normalizeSendKind(raw: unknown): TelegramSendKind {
+  const value = String(raw || '').trim().toLowerCase();
+  if (value === 'water' || value === 'hydration') return 'water';
+  if (value === 'workout' || value === 'session') return 'workout';
+  if (value === 'security' || value === 'account') return 'security';
+  return 'member';
+}
+
+export interface TelegramSendDecisionInput {
+  kind: TelegramSendKind;
+  isAdmin: boolean;
+  /** Resolved member-send gate, required for `member`. */
+  sendGate?: MemberSendGate | null;
+  /** Whether the package includes this notification kind, for water/workout. */
+  notificationAllowed?: boolean;
+}
+
+export interface TelegramSendDecision {
+  allow: boolean;
+  status?: number;
+  error?: string;
+  reason?: 'admin' | 'security' | 'package' | 'quota' | 'notification';
+}
+
+export function decideTelegramSend(input: TelegramSendDecisionInput): TelegramSendDecision {
+  const { kind, isAdmin, sendGate, notificationAllowed } = input;
+
+  if (isAdmin) return { allow: true, reason: 'admin' };
+
+  // Account and security notices are outside packages on purpose.
+  if (kind === 'security') return { allow: true, reason: 'security' };
+
+  if (kind === 'water' || kind === 'workout') {
+    if (notificationAllowed === false) {
+      return {
+        allow: false,
+        status: 403,
+        reason: 'notification',
+        error:
+          'This notification is not part of your package. Account and security notices are still delivered.',
+      };
+    }
+    return { allow: true, reason: 'package' };
+  }
+
+  if (!sendGate || !sendGate.allowed) {
+    if (sendGate?.reason === 'send_quota_exhausted') {
+      return {
+        allow: false,
+        status: 429,
+        reason: 'quota',
+        error: "You have used today's Telegram messages for your package. The counter resets at midnight UTC.",
+      };
+    }
+    return {
+      allow: false,
+      status: 403,
+      reason: 'package',
+      error: 'Sending Telegram messages from the app is not part of your package.',
+    };
+  }
+
+  return { allow: true, reason: 'package' };
+}

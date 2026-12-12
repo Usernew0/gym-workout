@@ -4,6 +4,7 @@ import {
 } from 'recharts';
 import { TrendingUp, BarChart3, Dumbbell } from 'lucide-react';
 import { WorkoutPlan, WeightUnit } from '../../types';
+import { CHART_IDS, ChartId } from '../../lib/entitlements';
 import { useLang } from '../../lib/lang';
 
 const weekKey = (weekIdx: number) => `w${weekIdx + 1}`;
@@ -63,7 +64,15 @@ export function planLoggedTotals(plan: WorkoutPlan): { volumeKg: number; sets: n
   return { volumeKg, sets };
 }
 
-export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
+export default function ProgressTrends({
+  plan,
+  allowedCharts,
+}: {
+  plan: WorkoutPlan;
+  /** Charts the member's package opens. Omitted means all of them. */
+  allowedCharts?: ChartId[];
+}) {
+  const shows = (id: ChartId) => !allowedCharts || allowedCharts.includes(id);
   const { t, rtl } = useLang();
   const weeks = Math.max(1, plan.weeks || 1);
   const displayUnit: WeightUnit = plan.defaultWeightUnit || 'kg';
@@ -178,7 +187,8 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
         ))}
       </div>
 
-      <div className="gym-card rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
+      {shows('volume') && (
+      <div data-chart="volume" className="gym-card rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
         <h4 className="text-xs font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
           <BarChart3 className="chart-icon w-3.5 h-3.5 text-neutral-500" /> {t('trends.weeklyVolume')} ({displayUnit})
         </h4>
@@ -210,8 +220,10 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
           </div>
         )}
       </div>
+      )}
 
-      <div className="gym-card rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
+      {shows('topSet') && (
+      <div data-chart="topSet" className="gym-card rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-xs font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
             <TrendingUp className="chart-icon w-3.5 h-3.5 text-neutral-500" /> {t('trends.topSetPerWeek')}
@@ -300,6 +312,7 @@ export default function ProgressTrends({ plan }: { plan: WorkoutPlan }) {
           </>
         )}
       </div>
+      )}
     </div>
   );
 }

@@ -22,6 +22,8 @@ import {
   sendTelegramDocument,
 } from './server/telegramBotEngine';
 import { handleAdminEntitlements, handleEntitlementsMe } from './server/entitlementApi.js';
+import { checkBotNotificationEntitlement, checkMemberSendEntitlement } from './server/entitlements.js';
+import { decideTelegramSend, normalizeSendKind } from './server/telegramSendPolicy.js';
 import { handleSupabaseProxyAction } from './server/supabaseProxy';
 import { handle2FASetup, handleChangePassword, handleCheckPassword, handleLogin, handleLogoutAll, handlePasswordResetRequest, handleSession, handleVerify2FA } from './server/authService';
 import {
@@ -604,6 +606,25 @@ async function startServer() {
 
       if (!text || typeof text !== 'string') {
         return res.status(400).json({ success: false, error: 'Message text is required.' });
+      }
+
+      // Package gate for member traffic. Security and account notices are never
+      // gated; admins are never gated. Nothing here changes the text being sent.
+      const sendKind = normalizeSendKind((req.body || {}).kind);
+      const sendDecision = decideTelegramSend({
+        kind: sendKind,
+        isAdmin: claims.role === 'admin',
+        sendGate:
+          sendKind === 'member'
+            ? (await checkMemberSendEntitlement(claims.u)).gate
+            : null,
+        notificationAllowed:
+          sendKind === 'water' || sendKind === 'workout'
+            ? (await checkBotNotificationEntitlement(claims.u, sendKind)).allowed
+            : undefined,
+      });
+      if (!sendDecision.allow) {
+        return res.status(sendDecision.status || 403).json({ success: false, error: sendDecision.error });
       }
 
       const telegramUrl = `https://api.telegram.org/bot${token}/sendMessage`;

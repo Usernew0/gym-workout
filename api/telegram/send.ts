@@ -4,6 +4,8 @@ import { checkTelegramChatRate, TELEGRAM_RATE_LIMIT_PER_MINUTE } from '../../ser
 import { requireLiveAuth } from '../../server/sessionGuard.js';
 import { enforceRateLimit } from '../../server/apiRateLimit.js';
 import { resolveTelegramChat } from '../../server/telegramChat.js';
+import { checkBotNotificationEntitlement, checkMemberSendEntitlement } from '../../server/entitlements.js';
+import { decideTelegramSend, normalizeSendKind } from '../../server/telegramSendPolicy.js';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
@@ -45,6 +47,23 @@ export default async function handler(req: any, res: any) {
 
     if (!text || typeof text !== 'string') {
       return res.status(400).json({ success: false, error: 'Message text is required.' });
+    }
+
+    // Package gate for member traffic. Security and account notices are never gated;
+    // admins are never gated. The text being sent is not modified here.
+    const sendKind = normalizeSendKind((req.body || {}).kind);
+    const sendDecision = decideTelegramSend({
+      kind: sendKind,
+      isAdmin: claims.role === 'admin',
+      sendGate:
+        sendKind === 'member' ? (await checkMemberSendEntitlement(claims.u)).gate : null,
+      notificationAllowed:
+        sendKind === 'water' || sendKind === 'workout'
+          ? (await checkBotNotificationEntitlement(claims.u, sendKind)).allowed
+          : undefined,
+    });
+    if (!sendDecision.allow) {
+      return res.status(sendDecision.status || 403).json({ success: false, error: sendDecision.error });
     }
 
     // Per-chat cap so a member cannot loop alerts at one chat. Prefixed so alerts

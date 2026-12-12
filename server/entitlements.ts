@@ -27,6 +27,10 @@ import {
   normalizeOverride,
   normalizePackage,
   resolveEntitlements,
+  gateMemberSend,
+  gateBotNotification,
+  MemberSendGate,
+  GatedNotificationKind,
   BotGateResult,
 } from '../src/lib/entitlements.js';
 
@@ -45,6 +49,9 @@ export interface EntitlementStore {
    * happen in one transaction.
    */
   reserveUsage?(username: string, dayKey: string, limit: number): Promise<{ granted: boolean; used: number }>;
+  /** Same reservation, on the member-send counter (a separate budget). */
+  reserveSend?(username: string, dayKey: string, limit: number): Promise<{ granted: boolean; used: number }>;
+  readSendUsage?(username: string, dayKey: string): Promise<number>;
 }
 
 /** UTC day key. The bot is a server process; one day is one UTC day. */
@@ -89,6 +96,25 @@ export function firestoreEntitlementStore(): EntitlementStore {
         tx.set(ref, { count: used + 1, username: username.toLowerCase(), day: dayKey }, { merge: true });
         return { granted: true, used: used + 1 };
       });
+    },
+    async reserveSend(username, dayKey, limit) {
+      const db = await getAdminDb();
+      if (!db) return { granted: true, used: 0 };
+      const ref = db.collection(ENTITLEMENT_USAGE_COLLECTION).doc(usageDocId(username, dayKey));
+      return db.runTransaction(async (tx: any) => {
+        const snap = await tx.get(ref);
+        const used = snap.exists ? Number(snap.data()?.sends) || 0 : 0;
+        if (used >= limit) return { granted: false, used };
+        tx.set(ref, { sends: used + 1, username: username.toLowerCase(), day: dayKey }, { merge: true });
+        return { granted: true, used: used + 1 };
+      });
+    },
+    async readSendUsage(username, dayKey) {
+      const db = await getAdminDb();
+      if (!db) return 0;
+      const snap = await db.collection(ENTITLEMENT_USAGE_COLLECTION).doc(usageDocId(username, dayKey)).get();
+      const value = snap.exists ? Number(snap.data()?.sends) : 0;
+      return Number.isFinite(value) ? value : 0;
     },
     async addUsage(username, dayKey, delta) {
       const db = await getAdminDb();
@@ -243,6 +269,66 @@ export async function readBotUsageToday(username: string | null | undefined, day
   } catch {
     return 0;
   }
+}
+
+export interface MemberSendDecision {
+  gate: MemberSendGate;
+  entitlements: ResolvedEntitlements;
+  dayKey: string;
+}
+
+/**
+ * The gate behind /api/telegram/send for a message the member sends themselves.
+ * The counter is the member-send budget, not the reply budget: a member asking the
+ * bot for something does not use up their own outbound messages, or the reverse.
+ */
+export async function checkMemberSendEntitlement(
+  username: string | null | undefined,
+  options: { day?: Date } = {}
+): Promise<MemberSendDecision> {
+  const dayKey = dayKeyFor(options.day);
+  const entitlements = await resolveMemberEntitlements(username);
+  const probe = gateMemberSend(entitlements, 0);
+  if (!probe.allowed || entitlements.bot.memberSend.perDay === null) {
+    return { gate: probe, entitlements, dayKey };
+  }
+  const limit = entitlements.bot.memberSend.perDay;
+  const who = String(username || '');
+  try {
+    const current = store();
+    if (current.reserveSend) {
+      const reservation = await current.reserveSend(who, dayKey, limit);
+      return {
+        gate: reservation.granted
+          ? { allowed: true, limit, used: reservation.used, remaining: Math.max(0, limit - reservation.used) }
+          : { allowed: false, reason: 'send_quota_exhausted', limit, used: reservation.used, remaining: 0 },
+        entitlements,
+        dayKey,
+      };
+    }
+    const used = (await current.readSendUsage?.(who, dayKey) ?? 0) + 1;
+    const granted = used <= limit;
+    return {
+      gate: granted
+        ? { allowed: true, limit, used, remaining: Math.max(0, limit - used) }
+        : { allowed: false, reason: 'send_quota_exhausted', limit, used, remaining: 0 },
+      entitlements,
+      dayKey,
+    };
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.warn('[entitlements] send reservation failed, allowing the send', err);
+    return { gate: { allowed: true, limit, used: 0, remaining: limit }, entitlements, dayKey };
+  }
+}
+
+/** Is this bot push part of the member's package? Security/account pushes never ask. */
+export async function checkBotNotificationEntitlement(
+  username: string | null | undefined,
+  kind: GatedNotificationKind
+): Promise<{ allowed: boolean; entitlements: ResolvedEntitlements }> {
+  const entitlements = await resolveMemberEntitlements(username);
+  return { allowed: gateBotNotification(entitlements, kind).allowed, entitlements };
 }
 
 export interface EntitlementConfigInput {

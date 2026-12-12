@@ -24,6 +24,13 @@ export type EntitlementFeature = (typeof ENTITLEMENT_FEATURES)[number];
 
 export type EntitlementSource = 'default' | 'package' | 'override' | 'global';
 
+/**
+ * The charts a package can open, one by one. These are the charts the Progress tab
+ * actually draws; the stat numbers beside them are not charts and stay visible.
+ */
+export const CHART_IDS = ['volume', 'topSet'] as const;
+export type ChartId = (typeof CHART_IDS)[number];
+
 /** Commands a package can allow. Everything else in the bot stays free. */
 export const GATED_BOT_COMMANDS = ['workout', 'progress', 'pdf', 'excel', 'water'] as const;
 export type GatedBotCommand = (typeof GATED_BOT_COMMANDS)[number];
@@ -64,8 +71,12 @@ export const BOT_COMMAND_ALIASES: Record<string, string> = {
 export type BotDataScope = 'full' | 'summary';
 
 export interface PackageEntitlements {
-  /** Progress charts (volume, sets, completion, top-set trend). */
-  charts: boolean;
+  /**
+   * Which progress charts are open. `max` is a fixed count: when set, the member gets
+   * the first `max` charts of the allowed list in CHART_IDS order, the same ones every
+   * time. Opening a chart never spends anything and a refresh never changes the set.
+   */
+  charts: { mode: 'all' | 'list'; allowed: ChartId[]; max: number | null };
   /** `all` opens every theme; `list` opens only the listed ones. */
   themes: { mode: 'all' | 'list'; allowed: ThemeId[] };
   bot: {
@@ -76,6 +87,13 @@ export interface PackageEntitlements {
     dailyMessages: number | null;
     /** `summary` hides per-exercise detail in /workout and /progress. */
     dataScope: BotDataScope;
+    /** A message the member sends from the app to their own Telegram chat. */
+    memberSend: { enabled: boolean; perDay: number | null };
+    /**
+     * Bot-initiated notifications this package receives. Account and security
+     * notifications are never listed here: they are always delivered.
+     */
+    notifications: { water: boolean; workout: boolean };
   };
 }
 
@@ -89,13 +107,19 @@ export interface PackageDefinition extends PackageEntitlements {
 
 /** Per-member exceptions. A key that is absent is not an override. */
 export interface MemberOverride {
-  charts?: boolean;
+  /** Explicit chart list for this member; an empty list closes charts. */
+  charts?: ChartId[];
+  chartsMax?: number | null;
   /** Explicit theme list for this member; an empty list closes theme choice. */
   themes?: ThemeId[];
   botEnabled?: boolean;
   botCommands?: GatedBotCommand[];
   botDailyMessages?: number | null;
   botDataScope?: BotDataScope;
+  botMemberSendEnabled?: boolean;
+  botMemberSendPerDay?: number | null;
+  botWaterNotifications?: boolean;
+  botWorkoutNotifications?: boolean;
 }
 
 export interface EntitlementAssignment {
@@ -124,7 +148,14 @@ export interface ResolvedEntitlements {
   /** True when nothing is assigned: the member is on the built-in legacy package. */
   isLegacyDefault: boolean;
   version: number;
-  charts: { enabled: boolean; source: EntitlementSource };
+  charts: {
+    /** Charts this member may see, already cut to the package's fixed count. */
+    allowed: ChartId[];
+    max: number | null;
+    /** Convenience: true when at least one chart is open. */
+    enabled: boolean;
+    source: EntitlementSource;
+  };
   themes: {
     /** Themes this member may pick. Empty means theme choice is closed. */
     allowed: ThemeId[];
@@ -137,6 +168,8 @@ export interface ResolvedEntitlements {
     commands: GatedBotCommand[];
     dailyMessages: number | null;
     dataScope: BotDataScope;
+    memberSend: { enabled: boolean; perDay: number | null };
+    notifications: { water: boolean; workout: boolean };
     source: EntitlementSource;
   };
   globalDisabled: EntitlementFeature[];
@@ -149,13 +182,15 @@ export const LEGACY_FULL_PACKAGE: PackageDefinition = {
   id: 'legacy_full',
   nameEn: 'Full access (legacy)',
   nameAr: 'وصول كامل (الوضع الحالي)',
-  charts: true,
+  charts: { mode: 'all', allowed: [...CHART_IDS], max: null },
   themes: { mode: 'all', allowed: [...ALL_THEMES] },
   bot: {
     enabled: true,
     commands: [...GATED_BOT_COMMANDS],
     dailyMessages: null,
     dataScope: 'full',
+    memberSend: { enabled: true, perDay: null },
+    notifications: { water: true, workout: true },
   },
   note: 'The behaviour the app has today. Members with no assignment stay on this.',
 };
@@ -176,6 +211,9 @@ const isThemeId = (value: unknown): value is ThemeId =>
 const isGatedCommand = (value: unknown): value is GatedBotCommand =>
   typeof value === 'string' && (GATED_BOT_COMMANDS as readonly string[]).includes(value);
 
+const isChartId = (value: unknown): value is ChartId =>
+  typeof value === 'string' && (CHART_IDS as readonly string[]).includes(value);
+
 const isFeature = (value: unknown): value is EntitlementFeature =>
   typeof value === 'string' && (ENTITLEMENT_FEATURES as readonly string[]).includes(value);
 
@@ -190,6 +228,21 @@ function normalizeDailyLimit(value: unknown): number | null {
 
 function normalizeScope(value: unknown): BotDataScope {
   return value === 'summary' ? 'summary' : 'full';
+}
+
+/**
+ * Charts, from stored data. A boolean is accepted for configs written before charts
+ * were granular: `true` opened every chart, `false` opened none.
+ */
+function normalizeCharts(raw: any): PackageEntitlements['charts'] {
+  if (raw === true) return { mode: 'all', allowed: [...CHART_IDS], max: null };
+  if (raw === false) return { mode: 'list', allowed: [], max: null };
+  if (!raw || typeof raw !== 'object') return { mode: 'list', allowed: [], max: null };
+  const mode = raw.mode === 'all' ? 'all' : 'list';
+  const listed: ChartId[] = Array.isArray(raw.allowed) ? (raw.allowed as unknown[]).filter(isChartId) : [];
+  const max = raw.max === null || typeof raw.max === 'undefined' ? null : normalizeDailyLimit(raw.max);
+  if (mode === 'all') return { mode: 'all', allowed: [...CHART_IDS], max };
+  return { mode: 'list', allowed: [...new Set(listed)], max };
 }
 
 function normalizeThemes(raw: any): PackageEntitlements['themes'] {
@@ -218,13 +271,21 @@ export function normalizePackage(raw: any): PackageDefinition | null {
     nameEn: String(raw.nameEn || raw.name || id).slice(0, 80),
     nameAr: String(raw.nameAr || raw.name || id).slice(0, 80),
     note: typeof raw.note === 'string' ? raw.note.slice(0, 400) : undefined,
-    charts: raw.charts === true,
+    charts: normalizeCharts(raw.charts),
     themes: normalizeThemes(raw.themes),
     bot: {
       enabled: raw.bot?.enabled === true,
       commands,
       dailyMessages: normalizeDailyLimit(raw.bot?.dailyMessages),
       dataScope: normalizeScope(raw.bot?.dataScope),
+      memberSend: {
+        enabled: raw.bot?.memberSend?.enabled === true,
+        perDay: normalizeDailyLimit(raw.bot?.memberSend?.perDay),
+      },
+      notifications: {
+        water: raw.bot?.notifications?.water === true,
+        workout: raw.bot?.notifications?.workout === true,
+      },
     },
   };
 }
@@ -232,7 +293,18 @@ export function normalizePackage(raw: any): PackageDefinition | null {
 export function normalizeOverride(raw: any): MemberOverride {
   if (!raw || typeof raw !== 'object') return {};
   const out: MemberOverride = {};
-  if (typeof raw.charts === 'boolean') out.charts = raw.charts;
+  if (Array.isArray(raw.charts)) {
+    out.charts = [...new Set((raw.charts as unknown[]).filter(isChartId))] as ChartId[];
+  }
+  if (raw.chartsMax === null) out.chartsMax = null;
+  else if (Number.isFinite(Number(raw.chartsMax))) out.chartsMax = normalizeDailyLimit(raw.chartsMax);
+  if (typeof raw.botMemberSendEnabled === 'boolean') out.botMemberSendEnabled = raw.botMemberSendEnabled;
+  if (raw.botMemberSendPerDay === null) out.botMemberSendPerDay = null;
+  else if (Number.isFinite(Number(raw.botMemberSendPerDay))) {
+    out.botMemberSendPerDay = normalizeDailyLimit(raw.botMemberSendPerDay);
+  }
+  if (typeof raw.botWaterNotifications === 'boolean') out.botWaterNotifications = raw.botWaterNotifications;
+  if (typeof raw.botWorkoutNotifications === 'boolean') out.botWorkoutNotifications = raw.botWorkoutNotifications;
   if (Array.isArray(raw.themes)) {
     out.themes = [...new Set((raw.themes as unknown[]).filter(isThemeId))] as ThemeId[];
   }
@@ -321,15 +393,39 @@ export function resolveEntitlements(
   const override: MemberOverride = assignment?.overrides || {};
 
   // 1-3: override, then package, then default package.
-  const chartsEnabled = typeof override.charts === 'boolean' ? override.charts : pkg.charts;
+  const packageCharts = pkg.charts.mode === 'all' ? [...CHART_IDS] : [...pkg.charts.allowed];
+  const listedCharts = Array.isArray(override.charts) ? [...override.charts] : packageCharts;
+  const chartsMax =
+    typeof override.chartsMax !== 'undefined' ? override.chartsMax : pkg.charts.max;
+  // A fixed count is applied in CHART_IDS order, so the same member always gets the
+  // same charts and a refresh never reshuffles them.
+  const orderedCharts = CHART_IDS.filter((id) => listedCharts.includes(id));
+  const allowedCharts =
+    chartsMax === null ? orderedCharts : orderedCharts.slice(0, Math.max(0, chartsMax));
   const chartsSource: EntitlementSource =
-    typeof override.charts === 'boolean' ? 'override' : source;
+    Array.isArray(override.charts) || typeof override.chartsMax !== 'undefined' ? 'override' : source;
 
   const packageThemes = pkg.themes.mode === 'all' ? [...ALL_THEMES] : [...pkg.themes.allowed];
   const allowedThemes = Array.isArray(override.themes) ? [...override.themes] : packageThemes;
   const themesSource: EntitlementSource = Array.isArray(override.themes) ? 'override' : source;
 
   const botEnabled = typeof override.botEnabled === 'boolean' ? override.botEnabled : pkg.bot.enabled;
+  const memberSendEnabled =
+    typeof override.botMemberSendEnabled === 'boolean'
+      ? override.botMemberSendEnabled
+      : pkg.bot.memberSend.enabled;
+  const memberSendPerDay =
+    typeof override.botMemberSendPerDay !== 'undefined'
+      ? override.botMemberSendPerDay
+      : pkg.bot.memberSend.perDay;
+  const waterNotifications =
+    typeof override.botWaterNotifications === 'boolean'
+      ? override.botWaterNotifications
+      : pkg.bot.notifications.water;
+  const workoutNotifications =
+    typeof override.botWorkoutNotifications === 'boolean'
+      ? override.botWorkoutNotifications
+      : pkg.bot.notifications.workout;
   const botCommands = Array.isArray(override.botCommands) ? [...override.botCommands] : [...pkg.bot.commands];
   const botDailyMessages =
     typeof override.botDailyMessages !== 'undefined' ? override.botDailyMessages : pkg.bot.dailyMessages;
@@ -338,13 +434,17 @@ export function resolveEntitlements(
     typeof override.botEnabled === 'boolean' ||
     Array.isArray(override.botCommands) ||
     typeof override.botDailyMessages !== 'undefined' ||
-    typeof override.botDataScope !== 'undefined'
+    typeof override.botDataScope !== 'undefined' ||
+    typeof override.botMemberSendEnabled === 'boolean' ||
+    typeof override.botMemberSendPerDay !== 'undefined' ||
+    typeof override.botWaterNotifications === 'boolean' ||
+    typeof override.botWorkoutNotifications === 'boolean'
       ? 'override'
       : source;
 
   // 4: the global veto, applied last and impossible to override.
   const veto = new Set(config.globalDisabled);
-  const charts = veto.has('charts') ? false : chartsEnabled;
+  const finalCharts = veto.has('charts') ? [] : allowedCharts;
   const themeChoiceOpen = !veto.has('themes') && allowedThemes.length > 0;
   const bot = veto.has('bot') ? false : botEnabled;
 
@@ -354,7 +454,12 @@ export function resolveEntitlements(
     packageNameAr: pkg.nameAr,
     isLegacyDefault,
     version: config.version,
-    charts: { enabled: charts, source: veto.has('charts') ? 'global' : chartsSource },
+    charts: {
+      allowed: finalCharts,
+      max: chartsMax,
+      enabled: finalCharts.length > 0,
+      source: veto.has('charts') ? 'global' : chartsSource,
+    },
     themes: {
       allowed: themeChoiceOpen ? allowedThemes : [],
       choiceOpen: themeChoiceOpen,
@@ -365,6 +470,17 @@ export function resolveEntitlements(
       commands: bot ? botCommands : [],
       dailyMessages: botDailyMessages,
       dataScope: botDataScope,
+      // Sending from the app is a bot surface too, so a closed bot closes it.
+      memberSend: {
+        enabled: bot && memberSendEnabled,
+        perDay: memberSendPerDay,
+      },
+      notifications: {
+        // A closed bot stops its own pushes; account and security notices are never
+        // part of this answer and are delivered regardless.
+        water: bot && waterNotifications,
+        workout: bot && workoutNotifications,
+      },
       source: veto.has('bot') ? 'global' : botSource,
     },
     globalDisabled: [...config.globalDisabled],
@@ -426,6 +542,50 @@ export function gateBotCommand(
     return { allowed: false, reason: 'quota_exhausted', ...base };
   }
   return { allowed: true, ...base };
+}
+
+export type SendDenyReason = 'send_disabled' | 'send_quota_exhausted';
+
+export interface MemberSendGate {
+  allowed: boolean;
+  reason?: SendDenyReason;
+  limit: number | null;
+  used: number;
+  remaining: number | null;
+}
+
+/** May this member send a message from the app to their own Telegram chat now? */
+export function gateMemberSend(
+  entitlements: ResolvedEntitlements,
+  usedToday = 0
+): MemberSendGate {
+  const limit = entitlements.bot.memberSend.perDay;
+  const used = Math.max(0, Math.floor(usedToday));
+  const remaining = limit === null ? null : Math.max(0, limit - used);
+  if (!entitlements.bot.memberSend.enabled) {
+    return { allowed: false, reason: 'send_disabled', limit, used, remaining };
+  }
+  if (limit !== null && used >= limit) {
+    return { allowed: false, reason: 'send_quota_exhausted', limit, used, remaining };
+  }
+  return { allowed: true, limit, used, remaining };
+}
+
+/** Bot pushes a package can switch off. Security and account notices are not here. */
+export type GatedNotificationKind = 'water' | 'workout';
+
+export function gateBotNotification(
+  entitlements: ResolvedEntitlements,
+  kind: GatedNotificationKind
+): { allowed: boolean; reason?: 'notification_not_in_package' } {
+  if (kind === 'water') {
+    return entitlements.bot.notifications.water
+      ? { allowed: true }
+      : { allowed: false, reason: 'notification_not_in_package' };
+  }
+  return entitlements.bot.notifications.workout
+    ? { allowed: true }
+    : { allowed: false, reason: 'notification_not_in_package' };
 }
 
 /** The commands a member's package actually opens, for the member's own screen. */

@@ -15,6 +15,8 @@ import React, { useMemo, useState } from 'react';
 import { AlertCircle, Check, Crown, Plus, Search, ShieldOff, Trash2, Users } from 'lucide-react';
 import {
   ALL_THEMES,
+  CHART_IDS,
+  ChartId,
   EntitlementConfig,
   EntitlementFeature,
   GATED_BOT_COMMANDS,
@@ -57,6 +59,11 @@ const COMMAND_LABELS: Record<string, { en: string; ar: string }> = {
   water: { en: '/water', ar: '/water' },
 };
 
+const CHART_LABELS: Record<ChartId, { en: string; ar: string }> = {
+  volume: { en: 'Weekly volume', ar: 'الحجم الأسبوعي' },
+  topSet: { en: 'Top set per week', ar: 'أعلى وزن أسبوعي' },
+};
+
 const FEATURE_LABELS: Record<EntitlementFeature, { en: string; ar: string }> = {
   charts: { en: 'Progress charts', ar: 'رسوم التقدم' },
   themes: { en: 'Theme choice', ar: 'اختيار الشكل' },
@@ -70,9 +77,16 @@ function blankPackage(index: number): PackageDefinition {
     id: `package_${Date.now().toString(36)}_${index}`,
     nameEn: `Package ${index + 1}`,
     nameAr: `باقة ${index + 1}`,
-    charts: false,
+    charts: { mode: 'list', allowed: [], max: null },
     themes: { mode: 'list', allowed: ['volt'] },
-    bot: { enabled: false, commands: [], dailyMessages: null, dataScope: 'summary' },
+    bot: {
+      enabled: false,
+      commands: [],
+      dailyMessages: null,
+      dataScope: 'summary',
+      memberSend: { enabled: false, perDay: null },
+      notifications: { water: false, workout: false },
+    },
   };
 }
 
@@ -332,13 +346,57 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <Toggle
-                testId={`charts-${pkg.id}`}
-                on={pkg.charts}
-                label={t(lang, 'Progress charts', 'رسوم التقدم')}
-                hint={t(lang, 'Volume, sets, completion, top-set trend', 'الحجم، المجموعات، الإنجاز، تطور أعلى وزن')}
-                onChange={(next) => updatePackage(pkg.id, (p) => ({ ...p, charts: next }))}
-              />
+              <div className="rounded-xl border border-white/10 bg-neutral-950/60 px-3 py-2 space-y-1.5">
+                <p className="text-[12px] font-semibold text-neutral-100">
+                  {t(lang, 'Progress charts', 'رسوم التقدم')}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {CHART_IDS.map((chart) => {
+                    const on = pkg.charts.mode === 'all' || pkg.charts.allowed.includes(chart);
+                    return (
+                      <button
+                        key={chart}
+                        type="button"
+                        data-testid={`chart-${pkg.id}-${chart}`}
+                        onClick={() =>
+                          updatePackage(pkg.id, (p) => {
+                            const current = p.charts.mode === 'all' ? [...CHART_IDS] : [...p.charts.allowed];
+                            const next = on ? current.filter((c) => c !== chart) : [...current, chart];
+                            return { ...p, charts: { ...p.charts, mode: 'list', allowed: next } };
+                          })
+                        }
+                        className={`rounded-lg border px-2 py-1 text-[11px] cursor-pointer ${
+                          on
+                            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
+                            : 'border-white/10 bg-neutral-900 text-neutral-500'
+                        }`}
+                      >
+                        {CHART_LABELS[chart][lang]}
+                      </button>
+                    );
+                  })}
+                </div>
+                <label className="flex items-center gap-1.5 text-[10px] text-neutral-400">
+                  <span>{t(lang, 'Fixed count', 'عدد ثابت')}</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={CHART_IDS.length}
+                    placeholder={t(lang, 'All', 'الكل')}
+                    value={pkg.charts.max === null ? '' : pkg.charts.max}
+                    onChange={(e) =>
+                      updatePackage(pkg.id, (p) => ({
+                        ...p,
+                        charts: {
+                          ...p.charts,
+                          max: e.target.value === '' ? null : Math.max(0, Number(e.target.value)),
+                        },
+                      }))
+                    }
+                    className="w-16 rounded-lg border border-white/10 bg-neutral-900 px-1.5 py-1 text-[11px] text-white outline-none focus:border-amber-500/50"
+                  />
+                </label>
+              </div>
               <Toggle
                 testId={`bot-${pkg.id}`}
                 on={pkg.bot.enabled}
@@ -384,6 +442,66 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                     </button>
                   );
                 })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <Toggle
+                testId={`send-${pkg.id}`}
+                on={pkg.bot.memberSend.enabled}
+                label={t(lang, 'Messages from the app', 'رسائل من التطبيق')}
+                hint={t(lang, 'Member sends their own message to their chat', 'العضو يبعت رسالة لحسابه')}
+                onChange={(next) =>
+                  updatePackage(pkg.id, (p) => ({ ...p, bot: { ...p.bot, memberSend: { ...p.bot.memberSend, enabled: next } } }))
+                }
+              />
+              <label className="space-y-1 block">
+                <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
+                  {t(lang, 'App messages / day', 'رسائل التطبيق / يوم')}
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  placeholder={t(lang, 'No cap', 'بلا سقف')}
+                  value={pkg.bot.memberSend.perDay === null ? '' : pkg.bot.memberSend.perDay}
+                  onChange={(e) =>
+                    updatePackage(pkg.id, (p) => ({
+                      ...p,
+                      bot: {
+                        ...p.bot,
+                        memberSend: {
+                          ...p.bot.memberSend,
+                          perDay: e.target.value === '' ? null : Math.max(0, Number(e.target.value)),
+                        },
+                      },
+                    }))
+                  }
+                  className="w-full rounded-lg border border-white/10 bg-neutral-950/70 px-2 py-1.5 text-[12px] text-white outline-none focus:border-amber-500/50"
+                />
+              </label>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide">
+                {t(lang, 'Bot notifications (account & security are always sent)', 'إشعارات البوت (الحساب والأمان دايمًا بيتبعتوا)')}
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <Toggle
+                  testId={`water-${pkg.id}`}
+                  on={pkg.bot.notifications.water}
+                  label={t(lang, 'Water reminders', 'تذكير المية')}
+                  onChange={(next) =>
+                    updatePackage(pkg.id, (p) => ({ ...p, bot: { ...p.bot, notifications: { ...p.bot.notifications, water: next } } }))
+                  }
+                />
+                <Toggle
+                  testId={`workout-${pkg.id}`}
+                  on={pkg.bot.notifications.workout}
+                  label={t(lang, 'Workout reminders', 'تذكير التمرين')}
+                  onChange={(next) =>
+                    updatePackage(pkg.id, (p) => ({ ...p, bot: { ...p.bot, notifications: { ...p.bot.notifications, workout: next } } }))
+                  }
+                />
               </div>
             </div>
 
@@ -544,31 +662,35 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
 
                 {open && assignment && (
                   <div className="border-t border-white/10 px-3 py-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <label className="text-[10px] text-neutral-400 space-y-1 block">
+                    <div className="text-[10px] text-neutral-400 space-y-1">
                       <span className="block">{t(lang, 'Charts', 'الرسوم')}</span>
-                      <select
-                        value={
-                          typeof overrides.charts === 'boolean'
+                      <div className="flex flex-wrap gap-1.5">
+                        {CHART_IDS.map((chart) => {
+                          const list = Array.isArray(overrides.charts)
                             ? overrides.charts
-                              ? 'on'
-                              : 'off'
-                            : 'inherit'
-                        }
-                        onChange={(e) =>
-                          setOverride(key, {
-                            charts:
-                              e.target.value === 'inherit'
-                                ? undefined
-                                : e.target.value === 'on',
-                          })
-                        }
-                        className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
-                      >
-                        <option value="inherit">{t(lang, 'Follow package', 'زي الباقة')}</option>
-                        <option value="on">{t(lang, 'On', 'مفتوح')}</option>
-                        <option value="off">{t(lang, 'Off', 'مقفول')}</option>
-                      </select>
-                    </label>
+                            : draft.packages.find((x) => x.id === assignment.packageId)?.charts.allowed || [];
+                          const on = list.includes(chart);
+                          return (
+                            <button
+                              key={chart}
+                              type="button"
+                              onClick={() =>
+                                setOverride(key, {
+                                  charts: on ? list.filter((c) => c !== chart) : [...list, chart],
+                                })
+                              }
+                              className={`rounded-lg border px-2 py-1 text-[10px] cursor-pointer ${
+                                on
+                                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
+                                  : 'border-white/10 bg-neutral-900 text-neutral-500'
+                              }`}
+                            >
+                              {CHART_LABELS[chart][lang]}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                     <label className="text-[10px] text-neutral-400 space-y-1 block">
                       <span className="block">{t(lang, 'Bot detail', 'تفاصيل البوت')}</span>
                       <select
@@ -631,6 +753,29 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                         })}
                       </div>
                     )}
+                    <label className="text-[10px] text-neutral-400 space-y-1 block">
+                      <span className="block">{t(lang, 'App messages', 'رسائل التطبيق')}</span>
+                      <select
+                        value={
+                          typeof overrides.botMemberSendEnabled === 'boolean'
+                            ? overrides.botMemberSendEnabled
+                              ? 'on'
+                              : 'off'
+                            : 'inherit'
+                        }
+                        onChange={(e) =>
+                          setOverride(key, {
+                            botMemberSendEnabled:
+                              e.target.value === 'inherit' ? undefined : e.target.value === 'on',
+                          })
+                        }
+                        className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
+                      >
+                        <option value="inherit">{t(lang, 'Follow package', 'زي الباقة')}</option>
+                        <option value="on">{t(lang, 'On', 'مفتوح')}</option>
+                        <option value="off">{t(lang, 'Off', 'مقفول')}</option>
+                      </select>
+                    </label>
                     <label className="text-[10px] text-neutral-400 space-y-1 block">
                       <span className="block">{t(lang, 'Replies / day', 'رسائل / يوم')}</span>
                       <input

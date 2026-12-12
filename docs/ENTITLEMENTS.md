@@ -10,12 +10,14 @@ A package decides five things:
 
 | Field | Meaning |
 | --- | --- |
-| `charts` | progress charts (volume, sets, completion, top-set trend) |
+| `charts` | which charts: `volume` (weekly volume) and/or `topSet` (top set per week), plus an optional fixed count |
 | `themes` | `all`, or a list of theme ids |
 | `bot.enabled` | whether the bot sends this member any member data |
 | `bot.commands` | which of `/workout /progress /pdf /excel /water` are allowed |
 | `bot.dailyMessages` | replies per member per UTC day; `null` = no cap |
 | `bot.dataScope` | `full`, or `summary` (counts and completion only) |
+| `bot.memberSend` | whether the member may send a message from the app, and how many per day |
+| `bot.notifications` | bot pushes: `water` reminders, `workout` reminders |
 
 Resolution order, highest first:
 
@@ -69,11 +71,26 @@ Browser, presentation only:
 Hiding a control in the browser is convenience, never the lock. The theme is CSS, so
 a theme is a presentation choice by nature: nothing server-side reads it.
 
+## Telegram sends and notifications
+
+`/api/telegram/send` carries a `kind`, and `server/telegramSendPolicy.ts` decides:
+
+| kind | gated by | notes |
+| --- | --- | --- |
+| `member` | `bot.memberSend` + its daily cap | the member-send counter is separate from the reply counter |
+| `water` | `bot.notifications.water` | |
+| `workout` | `bot.notifications.workout` | |
+| `security` | never | account and security notices are delivered on every package |
+
+Admins are never gated on this route (panel test sends and broadcasts are
+operations, not member traffic). The policy decides yes or no only; it never
+changes, adds or widens the text being sent.
+
 ## Not covered by this slice
 
-- `/api/telegram/send` (a member sending a message from the app) and
-  `/api/telegram/send-document` (admin) are not gated by a package.
-- Bot-initiated notifications (water reminders, alerts) are not gated.
+- `/api/telegram/send-document` (admin only) is not gated.
+- Bot-initiated notifications the server schedules itself (outside this route) are
+  not gated yet.
 - No billing, no pricing, no payment.
 
 ## Admin panel
@@ -91,5 +108,6 @@ npx tsx scripts/entitlements-matrix.ts      # 85 checks
 
 The matrix covers the resolution order, the veto, deleted-package fallback,
 malformed-config safety, command aliases, the daily counter (including a burst of
-concurrent commands), admin-save validation, and the HTTP guards (no session 401,
-member 403 on the admin routes, admin 200).
+concurrent commands), per-chart allowlists and fixed counts, member sends and their
+cap, notification categories, the security exemption, admin-save validation, and
+the HTTP guards (no session 401, member 403 on the admin routes, admin 200).

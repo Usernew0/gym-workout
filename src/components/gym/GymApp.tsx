@@ -7762,7 +7762,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 </div>
                 <SessionList plan={plan} />
                 {entitlements.charts.enabled ? (
-                  <ProgressTrends plan={plan} />
+                  <ProgressTrends plan={plan} allowedCharts={entitlements.charts.allowed} />
                 ) : (
                   <div
                     data-testid="charts-locked"
@@ -7844,7 +7844,13 @@ export const GymApp: React.FC<GymAppProps> = ({
           <ul className="text-[11px] text-neutral-400 space-y-1">
             <li>
               • {t('pkg.charts')}:{' '}
-              <span className="text-neutral-200">{entitlements.charts.enabled ? t('pkg.on') : t('pkg.off')}</span>
+              <span className="text-neutral-200">
+                {entitlements.charts.enabled
+                  ? entitlements.charts.allowed
+                      .map((id) => t(`pkg.chart.${id}`))
+                      .join(' · ')
+                  : t('pkg.off')}
+              </span>
             </li>
             <li>
               • {t('pkg.themes')}:{' '}
@@ -7872,6 +7878,16 @@ export const GymApp: React.FC<GymAppProps> = ({
                 <span className="text-neutral-200">{entitlements.bot.dailyMessages}</span>
               </li>
             )}
+            <li>
+              • {t('pkg.memberSend')}:{' '}
+              <span className="text-neutral-200">
+                {entitlements.bot.memberSend.enabled
+                  ? entitlements.bot.memberSend.perDay === null
+                    ? t('pkg.on')
+                    : `${entitlements.bot.memberSend.perDay} ${t('pkg.perDay')}`
+                  : t('pkg.off')}
+              </span>
+            </li>
           </ul>
           {entitlements.isLegacyDefault && !entitlementsLoading && (
             <p className="text-[10px] text-neutral-500">{t('pkg.legacy')}</p>

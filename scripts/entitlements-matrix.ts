@@ -13,6 +13,8 @@ import {
   LEGACY_FULL_PACKAGE,
   emptyEntitlementConfig,
   gateBotCommand,
+  gateMemberSend,
+  gateBotNotification,
   normalizeEntitlementConfig,
   resolveEntitlements,
   canonicalBotCommand,
@@ -29,6 +31,7 @@ import {
   setEntitlementStore,
 } from '../server/entitlements.js';
 import { handleAdminEntitlements, handleEntitlementsMe } from '../server/entitlementApi.js';
+import { decideTelegramSend, normalizeSendKind } from '../server/telegramSendPolicy.js';
 import { signToken } from '../server/security.js';
 
 let passed = 0;
@@ -53,22 +56,31 @@ const starter = {
   id: 'starter',
   nameEn: 'Starter',
   nameAr: 'ستارتر',
-  charts: false,
+  charts: { mode: 'list' as const, allowed: ['volume' as const], max: null },
   themes: { mode: 'list' as const, allowed: ['volt' as const] },
-  bot: { enabled: true, commands: ['workout' as const], dailyMessages: 2, dataScope: 'summary' as const },
+  bot: {
+    enabled: true,
+    commands: ['workout' as const],
+    dailyMessages: 2,
+    dataScope: 'summary' as const,
+    memberSend: { enabled: true, perDay: 1 },
+    notifications: { water: false, workout: false },
+  },
 };
 
 const pro = {
   id: 'pro',
   nameEn: 'Pro',
   nameAr: 'برو',
-  charts: true,
+  charts: { mode: 'all' as const, allowed: ['volume' as const, 'topSet' as const], max: null },
   themes: { mode: 'all' as const, allowed: [...ALL_THEMES] },
   bot: {
     enabled: true,
     commands: ['workout' as const, 'progress' as const, 'pdf' as const],
     dailyMessages: null,
     dataScope: 'full' as const,
+    memberSend: { enabled: true, perDay: null },
+    notifications: { water: true, workout: true },
   },
 };
 
@@ -80,7 +92,7 @@ function baseConfig(): EntitlementConfig {
     globalDisabled: [],
     assignments: {
       mariem: { packageId: 'pro' },
-      'ehab': { packageId: 'starter', overrides: { charts: true } },
+      'ehab': { packageId: 'starter', overrides: { charts: ['volume', 'topSet'] } },
     },
   });
 }
@@ -90,7 +102,7 @@ section('1. A member with no assignment keeps exactly what the app does today');
 {
   const resolved = resolveEntitlements(emptyEntitlementConfig(), 'anyone');
   check('package is the legacy full package', resolved.packageId === LEGACY_FULL_PACKAGE.id, resolved.packageId);
-  check('charts are on', resolved.charts.enabled === true);
+  check('charts are on', resolved.charts.enabled === true && resolved.charts.allowed.length === 2);
   check('every theme is allowed', resolved.themes.allowed.length === ALL_THEMES.length);
   check('theme choice is open', resolved.themes.choiceOpen === true);
   check('bot is on with all gated commands', resolved.bot.enabled && resolved.bot.commands.length === 5);
@@ -104,7 +116,7 @@ section('2. An assigned package decides, and the default package catches the res
   const config = baseConfig();
   const onStarter = resolveEntitlements(config, 'hassan');
   check('unassigned member lands on the default package', onStarter.packageId === 'starter', onStarter.packageId);
-  check('charts off on starter', onStarter.charts.enabled === false);
+  check('only the listed chart on starter', onStarter.charts.allowed.join(',') === 'volume', onStarter.charts.allowed.join(','));
   check('one theme on starter', onStarter.themes.allowed.join(',') === 'volt', onStarter.themes.allowed.join(','));
   check('one bot command on starter', onStarter.bot.commands.join(',') === 'workout');
   check('daily cap of 2', onStarter.bot.dailyMessages === 2);
@@ -161,7 +173,7 @@ section('6. Malformed stored data cannot open a feature');
     assignments: { someone: { packageId: 'x', overrides: { themes: ['calm', 'bogus'], botCommands: ['pdf', 'evil'] } } },
   });
   const resolved = resolveEntitlements(junk, 'someone');
-  check('non-boolean charts does not open charts', resolved.charts.enabled === false);
+  check('a malformed charts value opens no chart', resolved.charts.enabled === false, JSON.stringify(resolved.charts.allowed));
   check('unknown theme ids are dropped', resolved.themes.allowed.join(',') === 'calm', resolved.themes.allowed.join(','));
   check('unknown bot commands are dropped', resolved.bot.commands.join(',') === 'pdf', resolved.bot.commands.join(','));
   check('a negative cap is not treated as a cap', resolved.bot.dailyMessages === null);
@@ -311,6 +323,85 @@ async function serverChecks() {
   check('the save records who made it', Boolean(stored.config.updatedAt));
 }
 
+// ------------------------------------------- charts, sends, notifications ---
+function policyChecks() {
+  section('12. Charts: an allowlist and a fixed count, not one switch');
+  {
+    const config = normalizeEntitlementConfig({
+      version: 1,
+      defaultPackageId: 'p',
+      packages: [
+        {
+          id: 'p',
+          nameEn: 'P',
+          charts: { mode: 'list', allowed: ['topSet', 'volume'], max: 1 },
+          themes: { mode: 'all', allowed: [...ALL_THEMES] },
+          bot: { enabled: true, commands: ['workout'], dailyMessages: null, dataScope: 'full' },
+        },
+      ],
+    });
+    const resolved = resolveEntitlements(config, 'x');
+    check('the fixed count cuts the list', resolved.charts.allowed.length === 1, String(resolved.charts.allowed.length));
+    check('the fixed count follows CHART_IDS order, not the order typed', resolved.charts.allowed[0] === 'volume', resolved.charts.allowed.join(','));
+    const again = resolveEntitlements(config, 'x');
+    check('the same member gets the same chart every time', again.charts.allowed.join(',') === resolved.charts.allowed.join(','));
+    const two = resolveEntitlements(
+      normalizeEntitlementConfig({ ...config, packages: [{ ...config.packages[0], charts: { mode: 'list', allowed: ['topSet', 'volume'], max: null } }] }),
+      'x'
+    );
+    check('no count opens everything listed', two.charts.allowed.join(',') === 'volume,topSet', two.charts.allowed.join(','));
+    const none = resolveEntitlements(
+      normalizeEntitlementConfig({ ...config, packages: [{ ...config.packages[0], charts: { mode: 'list', allowed: [], max: null } }] }),
+      'x'
+    );
+    check('an empty list opens nothing', none.charts.enabled === false);
+    const legacyBool = normalizeEntitlementConfig({
+      version: 1,
+      defaultPackageId: 'old',
+      packages: [{ id: 'old', nameEn: 'Old', charts: true, themes: { mode: 'all' }, bot: { enabled: true, commands: ['workout'] } }],
+    });
+    const legacyResolved = resolveEntitlements(legacyBool, 'x');
+    check('a config written with charts:true still opens every chart', legacyResolved.charts.allowed.length === 2);
+    check('charts:true keeps the legacy default for sends', legacyResolved.bot.memberSend.enabled === false);
+  }
+
+  section('13. Member sends from the app, and the notification categories');
+  {
+    const config = baseConfig();
+    const starterMember = resolveEntitlements(config, 'hassan'); // memberSend perDay 1
+    check('starter allows app messages', starterMember.bot.memberSend.enabled === true);
+    check('starter caps them at one a day', starterMember.bot.memberSend.perDay === 1);
+    check('water notifications are off on starter', starterMember.bot.notifications.water === false);
+    check('workout notifications are off on starter', starterMember.bot.notifications.workout === false);
+    check('a send under the cap is allowed', gateMemberSend(starterMember, 0).allowed === true);
+    const spent = gateMemberSend(starterMember, 1);
+    check('a send at the cap is refused', spent.allowed === false && spent.reason === 'send_quota_exhausted');
+    const proMember = resolveEntitlements(config, 'mariem');
+    check('pro allows notifications', gateBotNotification(proMember, 'water').allowed === true);
+    const botOff = resolveEntitlements(normalizeEntitlementConfig({ ...config, globalDisabled: ['bot'] }), 'mariem');
+    check('a closed bot closes app messages', botOff.bot.memberSend.enabled === false);
+    check('a closed bot closes notifications', gateBotNotification(botOff, 'workout').allowed === false);
+
+    // the route decision
+    check('a member send under the cap is allowed by the policy',
+      decideTelegramSend({ kind: 'member', isAdmin: false, sendGate: gateMemberSend(starterMember, 0) }).allow === true);
+    const overCap = decideTelegramSend({ kind: 'member', isAdmin: false, sendGate: spent });
+    check('a member send over the cap is refused with 429', overCap.allow === false && overCap.status === 429);
+    const disabled = decideTelegramSend({ kind: 'member', isAdmin: false, sendGate: gateMemberSend(botOff, 0) });
+    check('a package without app messages is refused with 403', disabled.allow === false && disabled.status === 403);
+    check('security notices are never gated by a package',
+      decideTelegramSend({ kind: 'security', isAdmin: false, sendGate: gateMemberSend(botOff, 99) }).allow === true);
+    check('a water reminder follows the package',
+      decideTelegramSend({ kind: 'water', isAdmin: false, notificationAllowed: false }).allow === false);
+    check('a workout reminder follows the package',
+      decideTelegramSend({ kind: 'workout', isAdmin: false, notificationAllowed: true }).allow === true);
+    check('an admin send is never gated',
+      decideTelegramSend({ kind: 'member', isAdmin: true }).allow === true);
+    check('an unknown kind is treated as a member message', normalizeSendKind('something') === 'member');
+    check('hydration is a water notification', normalizeSendKind('hydration') === 'water');
+  }
+}
+
 // ------------------------------------------------------- HTTP surface ---
 function fakeRes() {
   const out: any = { statusCode: 0, body: null };
@@ -385,6 +476,7 @@ async function httpChecks() {
 }
 
 async function main() {
+  policyChecks();
   await serverChecks();
   await httpChecks();
   setEntitlementStore(null);

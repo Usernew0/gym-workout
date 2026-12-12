@@ -12,7 +12,7 @@
           "version": 1,
           "defaultPackageId": "starter",
           "packages": [
-            { "id": "starter", "nameEn": "Starter", "nameAr": "ستارتر", "charts": false, "themes": { "mode": "list", "allowed": ["volt", "calm"] }, "bot": { "enabled": true, "commands": ["workout", "water"], "dailyMessages": 3, "dataScope": "summary" } }
+            { "id": "starter", "nameEn": "Starter", "nameAr": "ستارتر", "charts": { "mode": "list", "allowed": [], "max": null }, "themes": { "mode": "list", "allowed": ["volt", "calm"] }, "bot": { "enabled": true, "commands": ["workout", "water"], "dailyMessages": 3, "dataScope": "summary", "memberSend": { "enabled": true, "perDay": 2 }, "notifications": { "water": true, "workout": false } } }
           ],
           "assignments": { "instinct": { "packageId": "starter" } }
         }
@@ -32,13 +32,13 @@
           "version": 1,
           "defaultPackageId": "starter",
           "packages": [
-            { "id": "starter", "nameEn": "Starter", "nameAr": "ستارتر", "charts": false, "themes": { "mode": "list", "allowed": ["volt", "calm"] }, "bot": { "enabled": true, "commands": ["workout", "water"], "dailyMessages": 3, "dataScope": "summary" } }
+            { "id": "starter", "nameEn": "Starter", "nameAr": "ستارتر", "charts": { "mode": "list", "allowed": ["volume"], "max": null }, "themes": { "mode": "list", "allowed": ["volt", "calm"] }, "bot": { "enabled": true, "commands": ["workout", "water"], "dailyMessages": 3, "dataScope": "summary", "memberSend": { "enabled": true, "perDay": 2 }, "notifications": { "water": true, "workout": false } } }
           ],
           "assignments": { "instinct": { "packageId": "starter" } }
         }
       },
       "tab": "الملف الشخصي",
-      "scrollTo": "باقتك",
+      "scrollTo": "الكوتش هو اللي بيحدده",
       "wait": 900
     },
     {
@@ -54,7 +54,7 @@
           "version": 1,
           "defaultPackageId": "starter",
           "packages": [
-            { "id": "starter", "nameEn": "Starter", "nameAr": "ستارتر", "charts": false, "themes": { "mode": "list", "allowed": ["volt", "calm"] }, "bot": { "enabled": true, "commands": ["workout", "water"], "dailyMessages": 3, "dataScope": "summary" } }
+            { "id": "starter", "nameEn": "Starter", "nameAr": "ستارتر", "charts": { "mode": "list", "allowed": ["volume"], "max": null }, "themes": { "mode": "list", "allowed": ["volt", "calm"] }, "bot": { "enabled": true, "commands": ["workout", "water"], "dailyMessages": 3, "dataScope": "summary", "memberSend": { "enabled": true, "perDay": 2 }, "notifications": { "water": true, "workout": false } } }
           ],
           "assignments": { "instinct": { "packageId": "starter" } }
         }
@@ -70,7 +70,7 @@
       "w": 390,
       "scenario": { "username": "instinct" },
       "tab": "الملف الشخصي",
-      "scrollTo": "باقتك",
+      "scrollTo": "الكوتش هو اللي بيحدده",
       "wait": 900
     },
     {
@@ -95,6 +95,53 @@
       "w": 390,
       "click": "استثناءات",
       "scrollTo": "معينين",
+      "wait": 900
+    },
+    {
+      "name": "m5-progress-one-chart",
+      "url": "/scripts/theme-preview/index.html",
+      "lang": "ar",
+      "w": 390,
+      "scenario": {
+        "username": "instinct",
+        "entitlementsConfig": {
+          "version": 1,
+          "defaultPackageId": "starter",
+          "packages": [
+            { "id": "starter", "nameEn": "Starter", "nameAr": "ستارتر", "charts": { "mode": "list", "allowed": ["volume"], "max": null }, "themes": { "mode": "list", "allowed": ["volt", "calm"] }, "bot": { "enabled": true, "commands": ["workout", "water"], "dailyMessages": 3, "dataScope": "summary", "memberSend": { "enabled": true, "perDay": 2 }, "notifications": { "water": true, "workout": false } } }
+          ],
+          "assignments": { "instinct": { "packageId": "starter" } }
+        }
+      },
+      "tab": "التقدم",
+      "wait": 900
+    },
+    {
+      "name": "m6-profile-package-detail",
+      "url": "/scripts/theme-preview/index.html",
+      "lang": "ar",
+      "w": 390,
+      "scenario": {
+        "username": "instinct",
+        "entitlementsConfig": {
+          "version": 1,
+          "defaultPackageId": "starter",
+          "packages": [
+            { "id": "starter", "nameEn": "Starter", "nameAr": "ستارتر", "charts": { "mode": "list", "allowed": ["volume"], "max": null }, "themes": { "mode": "list", "allowed": ["volt", "calm"] }, "bot": { "enabled": true, "commands": ["workout", "water"], "dailyMessages": 3, "dataScope": "summary", "memberSend": { "enabled": true, "perDay": 2 }, "notifications": { "water": true, "workout": false } } }
+          ],
+          "assignments": { "instinct": { "packageId": "starter" } }
+        }
+      },
+      "tab": "الملف الشخصي",
+      "scrollTo": "الكوتش هو اللي بيحدده",
+      "wait": 900
+    },
+    {
+      "name": "a4-charts-sends-notifications",
+      "url": "/scripts/entitlements-preview/index.html",
+      "lang": "ar",
+      "w": 390,
+      "scrollTo": "رسائل التطبيق",
       "wait": 900
     }
   ]

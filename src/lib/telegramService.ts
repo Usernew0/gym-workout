@@ -601,7 +601,10 @@ export async function sendTelegramAlert(
           botToken: cleanToken,
           chatId: targetChatId,
           text: message,
-          parseMode: 'HTML'
+          parseMode: 'HTML',
+          // The server decides whether this category is part of the member's package.
+          // `security` is never gated there.
+          kind: type
         })
       });
 

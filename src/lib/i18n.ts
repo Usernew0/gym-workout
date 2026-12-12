@@ -32,6 +32,10 @@ export const strings: Record<string, Entry> = {
   // Member package (what the account's package opens)
   'pkg.title': { en: 'Your package', ar: 'باقتك' },
   'pkg.sub': { en: 'What your account opens. Your coach sets this.', ar: 'اللي حسابك بياخده. الكوتش هو اللي بيحدده.' },
+  'pkg.chart.volume': { en: 'weekly volume', ar: 'الحجم الأسبوعي' },
+  'pkg.chart.topSet': { en: 'top set per week', ar: 'أعلى وزن أسبوعي' },
+  'pkg.memberSend': { en: 'Messages from the app', ar: 'رسائل من التطبيق' },
+  'pkg.perDay': { en: '/ day', ar: '/ يوم' },
   'pkg.charts': { en: 'Progress charts', ar: 'رسوم التقدم' },
   'pkg.themes': { en: 'Themes', ar: 'الثيمات' },
   'pkg.bot': { en: 'Telegram bot', ar: 'بوت تليجرام' },
