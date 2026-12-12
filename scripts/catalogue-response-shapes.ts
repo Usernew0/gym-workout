@@ -78,9 +78,27 @@ async function main() {
   const anonRes = await hit('muscle=chest');
   fs.writeFileSync('/tmp/shapes/4-no-session.json', JSON.stringify({ status: anonRes.status, body: anonRes.body }, null, 2));
 
+  // 5. unknown muscle, on a package that does open the reference
+  setEntitlementStore(memoryStore());
+  await saveEntitlementConfig(
+    { version: 3, defaultPackageId: 'capped', packages: [capped as any], assignments: { hassan: { packageId: 'capped' } }, globalDisabled: [] },
+    'admin'
+  );
+  const unknownRes = await hit('muscle=not_a_muscle', 'hassan');
+  fs.writeFileSync('/tmp/shapes/5-unknown-muscle.json', JSON.stringify({ status: unknownRes.status, body: unknownRes.body }, null, 2));
+
+  // 6. non-GET
+  const postRes = await fetch(`${base}/api/catalogue/reference?muscle=chest`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token('hassan')}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ muscle: 'chest' }),
+  });
+  const postBody = await postRes.json().catch(() => null);
+  fs.writeFileSync('/tmp/shapes/6-non-get.json', JSON.stringify({ status: postRes.status, body: postBody }, null, 2));
+
   server.close();
 
-  for (const f of ['1-capped', '2-unassigned', '3-veto', '4-no-session']) {
+  for (const f of ['1-capped', '2-unassigned', '3-veto', '4-no-session', '5-unknown-muscle', '6-non-get']) {
     const text = fs.readFileSync(`/tmp/shapes/${f}.json`, 'utf8');
     console.log(`\n===== ${f} (${text.split('\n').length} lines) =====`);
     console.log(text);
