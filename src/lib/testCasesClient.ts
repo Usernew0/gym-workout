@@ -10,6 +10,17 @@ export type TestArea = 'auth' | 'member' | 'progress' | 'panel' | 'api' | 'secur
 export type TestPriority = 'high' | 'medium' | 'low';
 export type TestStatus = 'untested' | 'pass' | 'fail' | 'blocked';
 
+export type CoverageTier = 'implemented' | 'server-later' | 'browser-later' | 'needs-fixture' | 'needs-device' | 'human-review';
+
+export interface CaseRunRow {
+  key: string;
+  area: string;
+  title: string;
+  status: 'pass' | 'fail' | 'blocked';
+  note: string;
+  ms: number;
+}
+
 export interface TestCaseRow {
   id: string;
   area: TestArea;
@@ -26,9 +37,14 @@ export interface TestCaseRow {
   updatedAt: string;
   createdAt: string;
   verified?: boolean;
+  automationKey?: string;
+  lastRun?: { runId: string; at: string; status: string; note: string };
+  coverage?: { tier: CoverageTier; note: string };
 }
 
 export interface TestSummary {
+  automated?: number;
+  notRun?: number;
   total: number;
   pass: number;
   fail: number;
@@ -86,4 +102,16 @@ export async function approveCaseSuggestion(actionKey: string, input: Partial<Te
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ actionKey, confirmed: true, case: input }),
   }));
+}
+
+
+/**
+ * Runs the reviewed checks on the server and returns one outcome per key.
+ * The server refuses this on any deployment that is not the isolated QA project.
+ */
+export async function runTestCases(): Promise<{ runId: string; results: CaseRunRow[]; persisted: { updated: number; skipped: number } }> {
+  const res = await authFetch('/api/seo?action=test-case-run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  const data = await readJson(res);
+  if (!Array.isArray(data.results)) throw new Error('The server did not return run results');
+  return { runId: data.runId, results: data.results, persisted: data.persisted || { updated: 0, skipped: 0 } };
 }

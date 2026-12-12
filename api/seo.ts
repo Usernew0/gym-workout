@@ -8,7 +8,12 @@ import { enforceRateLimit } from '../server/apiRateLimit.js';
 import { listActivityLogs, writeActivityLog } from '../server/activityLog.js';
 import { bumpAccountTokenVersion, deleteUserAccountFields } from '../server/accountStore.js';
 import { loadUserSecret, saveUserSecret } from '../server/secretStore.js';
-import { AREAS as TEST_AREAS, PRIORITIES as TEST_PRIORITIES, STATUSES as TEST_STATUSES, approveSuggestion, deleteCase, listCases, listSuggestions, saveCase, summarize } from '../server/testCases.js';
+import { AREAS as TEST_AREAS, PRIORITIES as TEST_PRIORITIES, STATUSES as TEST_STATUSES, approveSuggestion, applyRunResults, deleteCase, listCases, listSuggestions, saveCase, summarize } from '../server/testCases.js';
+import { runCaseChecks } from '../server/caseRunner.js';
+import { signToken } from '../server/security.js';
+import { getServerSupabaseClient } from '../server/supabaseProxy.js';
+import { randomUUID } from 'node:crypto';
+import authHandler from './auth-actions.js';
 import { runQuickCheck } from '../server/quickCheck.js';
 import { listTargets, saveTarget, deleteTarget, testTarget, runDryRun, runCopyStep, listSnapshots, restoreSnapshotStep, cleanupCopyData, deleteRun, listRuns, createSnapshot, deleteSnapshot } from '../server/dbCopy.js';
 
@@ -302,7 +307,7 @@ function readShell(): string | null {
   return null;
 }
 
-export default async function handler(req: any, res: any) {
+async function seoHandler(req: any, res: any) {
   const action = String(req.query?.action || req.body?.action || '').trim();
 
   if (action === 'html') {
@@ -399,6 +404,61 @@ export default async function handler(req: any, res: any) {
     if (action === 'test-case-quick-check') {
       if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Use POST' });
       return res.status(200).json({ success: true, checks: await runQuickCheck() });
+    }
+
+    // Runs the reviewed checks in server/caseRunner.ts and writes each outcome onto
+    // the cases that carry the matching key. Refused wherever data access is locked,
+    // which includes production, so a test run can never touch the live site.
+    if (action === 'test-case-run') {
+      if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Use POST' });
+      if (previewDataLocked()) {
+        return res.status(503).json({ success: false, error: 'Automatic test runs are disabled on this deployment' });
+      }
+      const db = await getAdminDb();
+      if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
+      const adminAuth = String(req.headers?.authorization || '');
+      const fixtureUser = `qa_automation_${randomUUID().slice(0, 8)}`;
+      await db.collection('userAccounts').doc(fixtureUser).set({
+        id: fixtureUser, username: fixtureUser, role: 'user', tokenVersion: 0,
+      });
+      const call = async (fn: any, target: string, options: { role?: 'admin' | 'user' | 'none'; method?: string; body?: any } = {}) => {
+        let status = 0;
+        let payload: any;
+        const role = options.role || 'none';
+        const headers: Record<string, string> = {};
+        if (role === 'admin') headers.authorization = adminAuth;
+        if (role === 'user') {
+          headers.authorization = `Bearer ${signToken({ typ: 'session', sub: fixtureUser, u: fixtureUser, role: 'user', src: 'userAccount', tv: 0 }, 300)}`;
+        }
+        const fakeReq: any = {
+          method: options.method || (options.body ? 'POST' : 'GET'),
+          query: { action: target }, headers, body: options.body, url: `/api/seo?action=${target}`,
+        };
+        const fakeRes: any = {
+          setHeader() {},
+          status(code: number) { status = code; return this; },
+          json(data: any) { status ||= 200; payload = data; return this; },
+          send(data: any) { status ||= 200; payload = data; return this; },
+        };
+        await fn(fakeReq, fakeRes);
+        return { status, payload };
+      };
+      const runId = `run_${randomUUID()}`;
+      try {
+        const results = await runCaseChecks({
+          db,
+          adminUsername: String(claims.u || ''),
+          memberUsername: fixtureUser,
+          seo: (target, options) => call(seoHandler, target, options),
+          auth: (target, options) => call(authHandler, target, options),
+          supabaseConfigured: Boolean(getServerSupabaseClient().configured),
+          telegramConfigured: false,
+        });
+        const persisted = await applyRunResults(results, runId);
+        return res.status(200).json({ success: true, runId, results, persisted });
+      } finally {
+        await db.collection('userAccounts').doc(fixtureUser).delete().catch(() => {});
+      }
     }
 
     if (action === 'activity-log-list') {
@@ -746,3 +806,5 @@ export default async function handler(req: any, res: any) {
     return res.status(500).json({ success: false, error: publicError(err, 'SEO settings error') });
   }
 }
+
+export default seoHandler;

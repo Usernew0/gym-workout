@@ -7,7 +7,7 @@ import { useLang } from '../lib/lang';
 import { formatDateTime } from '../lib/i18n';
 import {
   TestArea, TestCaseRow, TestPriority, TestStatus,
-  CaseSuggestion, approveCaseSuggestion, deleteTestCase, fetchCaseSuggestions, fetchTestCases, saveTestCase,
+  CaseSuggestion, CaseRunRow, approveCaseSuggestion, deleteTestCase, fetchCaseSuggestions, fetchTestCases, runTestCases, saveTestCase,
 } from '../lib/testCasesClient';
 import { runAutomatedWebsiteTests } from '../utils/autoTester';
 
@@ -107,6 +107,8 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
     requestAnimationFrame(() => document.getElementById('qa-edit-case')?.scrollIntoView({ block: 'start' }));
   };
   const [checking, setChecking] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [runResults, setRunResults] = useState<CaseRunRow[] | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -136,17 +138,25 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
   }, [cases, areaFilter, statusFilter, query]);
 
   const summary = useMemo(() => {
-    const counts = { total: cases.length, pass: 0, fail: 0, blocked: 0, untested: 0 };
-    for (const row of cases) counts[row.status]++;
+    const counts = { total: cases.length, pass: 0, fail: 0, blocked: 0, untested: 0, automated: 0, notRun: 0 };
+    for (const row of cases) {
+      counts[row.status]++;
+      if (row.automationKey) {
+        counts.automated++;
+        if (!row.lastRun) counts.notRun++;
+      }
+    }
     return counts;
   }, [cases]);
 
-  const counters: { key: TestStatus | 'total'; value: number; style: string }[] = [
+  const counters: { key: string; value: number; style: string }[] = [
     { key: 'total', value: summary.total, style: 'bg-white/5 text-white border-white/15' },
     { key: 'pass', value: summary.pass, style: STATUS_STYLE.pass },
     { key: 'fail', value: summary.fail, style: STATUS_STYLE.fail },
     { key: 'blocked', value: summary.blocked, style: STATUS_STYLE.blocked },
     { key: 'untested', value: summary.untested, style: STATUS_STYLE.untested },
+    { key: 'automated', value: summary.automated, style: 'bg-sky-500/10 text-sky-300 border-sky-500/30' },
+    { key: 'notRun', value: summary.notRun, style: 'bg-white/5 text-neutral-300 border-white/10' },
   ];
 
   const submit = async (event?: React.FormEvent) => {
@@ -213,6 +223,20 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
     catch { showToast('error', t('admin.tc.checkFailed')); }
     finally { setChecking(false); }
   };
+  const runAll = async () => {
+    setRunning(true);
+    setRunResults(null);
+    try {
+      const run = await runTestCases();
+      setRunResults(run.results);
+      await load();
+      showToast('success', t('admin.tc.runDone'));
+    } catch (err: any) {
+      showToast('error', err?.message || t('admin.tc.runFailed'));
+    } finally {
+      setRunning(false);
+    }
+  };
   const checkLabel = (name: string) => t(`admin.tc.chk.${name}`);
   const statusLabel = (status: string) => t(`admin.tc.result.${status}`);
   const download = () => {
@@ -247,6 +271,14 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <button
+            onClick={runAll}
+            disabled={running}
+            className="px-3 py-2 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 rounded-xl text-xs font-semibold text-emerald-100 transition-all flex items-center gap-1.5 disabled:opacity-50"
+          >
+            {running ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 text-emerald-300" />}
+            <span>{running ? t('admin.tc.running') : t('admin.tc.runAuto')}</span>
+          </button>
           <button
             onClick={quickCheck}
             disabled={checking}
@@ -444,6 +476,12 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
                       <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono border bg-white/5 text-neutral-300 border-white/10">{t(`admin.tc.area.${row.area}`)}</span>
                       <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono border ${PRIORITY_STYLE[row.priority]}`}>{t(`admin.tc.pri.${row.priority}`)}</span>
                       <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono border ${STATUS_STYLE[row.status]}`}>{t(`admin.tc.st.${row.status}`)}</span>
+                      <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono border ${row.automationKey ? 'bg-sky-500/10 text-sky-300 border-sky-500/30' : 'bg-white/5 text-neutral-400 border-white/10'}`}>
+                        {row.automationKey ? t('admin.tc.auto') : t('admin.tc.manual')}
+                      </span>
+                      {row.coverage && row.coverage.tier !== 'implemented' && (
+                        <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono border bg-white/5 text-neutral-400 border-white/10">{t(`admin.tc.cov.${row.coverage.tier}`)}</span>
+                      )}
                       {row.verified && (
                         <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono border bg-emerald-500/10 text-emerald-300 border-emerald-500/30">{t('admin.tc.verified')}</span>
                       )}
@@ -491,6 +529,12 @@ export function AdminTestCases({ showToast }: { showToast: (type: 'error' | 'suc
                     <span className="block font-mono uppercase tracking-wider text-[10px] text-neutral-500">{t('admin.tc.fExpected')}</span>
                     <p dir="auto" className="whitespace-pre-wrap break-words">{expected || '-'}</p>
                   </div>
+                  {row.lastRun && (
+                    <div className="min-w-0">
+                      <span className="block font-mono uppercase tracking-wider text-[10px] text-neutral-500">{t('admin.tc.lastRun')}</span>
+                      <p className="break-words">{row.lastRun.status} · <bdi>{formatDateTime(lang, row.lastRun.at)}</bdi> · {row.lastRun.note}</p>
+                    </div>
+                  )}
                   {row.note && (
                     <div className="min-w-0">
                       <span className="block font-mono uppercase tracking-wider text-[10px] text-neutral-500">{t('admin.tc.fNote')}</span>

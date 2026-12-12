@@ -21,6 +21,16 @@ import {
 
 export { PRODUCTION_FIREBASE_PROJECT };
 
+/**
+ * True only for a loopback Firestore emulator. It cannot reach a real project, so
+ * local proofs and the emulator suite are allowed to use it; anything else stays
+ * subject to the allowlist.
+ */
+export function isLocalEmulator(): boolean {
+  const host = (process.env.FIRESTORE_EMULATOR_HOST || '').trim();
+  return /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(host);
+}
+
 export function isPreviewDeployment(): boolean {
   // Informational only: the lock below never depends on it.
   return (process.env.VERCEL_ENV || '').trim() === 'preview';
@@ -39,12 +49,14 @@ export function projectAllowed(projectId: string, allowed: string[] = PREVIEW_AL
 
 /** True when Firestore must not be touched at all. */
 export function previewDataLocked(): boolean {
+  if (isLocalEmulator()) return false;
   if ((process.env.PREVIEW_DATA_LOCK || '').trim() === '1') return true;
   return !projectAllowed(firebaseProjectId());
 }
 
 /** True when the configured service account may be used. */
 export function serviceAccountAllowed(serviceAccountProjectId: string): boolean {
+  if (isLocalEmulator()) return true;
   return projectAllowed(serviceAccountProjectId);
 }
 

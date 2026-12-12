@@ -696,7 +696,8 @@ export default [
     "expected": "For a valid account without 2FA, the response includes a session and account role. For an account with 2FA it returns a challenge instead.",
     "expectedAr": "للحساب السليم من غير تحقق بخطوتين، الرد فيه جلسة ودور الحساب. لو التحقق شغال، بيرجع تحدي بدل الجلسة.",
     "priority": "high",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.login-returns-session"
   },
   {
     "area": "api",
@@ -707,7 +708,8 @@ export default [
     "expected": "200 with username and role for the token; 401 without one.",
     "expectedAr": "200 بالاسم والدور مع التوكن، و401 من غيره.",
     "priority": "high",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.session-returns-user"
   },
   {
     "area": "api",
@@ -729,7 +731,8 @@ export default [
     "expected": "A wrong current password is refused; the right one changes it and returns a new session.",
     "expectedAr": "الكلمة الغلط بترفض، والصح بتغيّر وبترجع جلسة جديدة.",
     "priority": "high",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.change-password-needs-current"
   },
   {
     "area": "api",
@@ -740,7 +743,8 @@ export default [
     "expected": "200 for the caller and every older token is rejected afterwards.",
     "expectedAr": "200 للطالب وكل التوكنات الأقدم بتترفض بعد كده.",
     "priority": "high",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.logout-all-needs-token"
   },
   {
     "area": "api",
@@ -762,7 +766,8 @@ export default [
     "expected": "The admin gets every account, the member gets one, and neither payload carries a hash or a 2FA secret.",
     "expectedAr": "الأدمن بياخد كل الحسابات، والعضو بياخد واحد، ومفيش هاش ولا سر تحقق في الرد.",
     "priority": "high",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.account-list-scope"
   },
   {
     "area": "api",
@@ -773,7 +778,8 @@ export default [
     "expected": "The member is denied. The admin response identifies the deleted disposable account record; it no longer appears in the account list. Separate secret-row cleanup is not asserted.",
     "expectedAr": "العضو بيترفض. رد الأدمن بيحدد سجل الحساب التجريبي المحذوف، والحساب ما بيظهرش تاني في القايمة. الحالة دي ما بتأكدش حذف صف الأسرار.",
     "priority": "high",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.account-delete-admin-only"
   },
   {
     "area": "api",
@@ -806,7 +812,8 @@ export default [
     "expected": "403 for the member and 200 with recent rows for the admin.",
     "expectedAr": "403 للعضو و200 بصفوف حديثة للأدمن.",
     "priority": "medium",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.activity-log-list-admin-only"
   },
   {
     "area": "api",
@@ -817,7 +824,8 @@ export default [
     "expected": "The saved title comes back and appears in the served HTML.",
     "expectedAr": "العنوان المحفوظ بيرجع وبيظهر في الـHTML.",
     "priority": "medium",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.seo-round-trip"
   },
   {
     "area": "api",
@@ -894,7 +902,8 @@ export default [
     "expected": "The GET status response exposes only the configured boolean. The data actions require a live session.",
     "expectedAr": "رد GET فيه مؤشر الإعداد بس. إجراءات البيانات بتطلب جلسة شغالة.",
     "priority": "high",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.supabase-proxy-anonymous"
   },
   {
     "area": "api",
@@ -905,7 +914,8 @@ export default [
     "expected": "403 for the member and 200 with the webhook state for the admin.",
     "expectedAr": "403 للعضو و200 بحالة الويب هوك للأدمن.",
     "priority": "medium",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.telegram-webhook-admin-only"
   },
   {
     "area": "api",
@@ -916,7 +926,8 @@ export default [
     "expected": "The handler requires a live session and an admin role before it reads or changes QA data. The ordinary member UI has no QA controls.",
     "expectedAr": "المسار بيطلب جلسة شغالة ودور أدمن قبل قراءة أو تعديل بيانات الاختبار. واجهة العضو العادي مفيهاش الأدوات دي.",
     "priority": "high",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.test-case-admin-only"
   },
   {
     "area": "security",
@@ -1015,7 +1026,8 @@ export default [
     "expected": "The check confirms it read the same value it wrote and removed that record. Unrelated records are unchanged.",
     "expectedAr": "الفحص بيأكد إنه قرا نفس القيمة اللي كتبها ومسح السجل ده. السجلات التانية ما بتتغيرش.",
     "priority": "medium",
-    "verified": false
+    "verified": false,
+    "automationKey": "data.scratch-cleaned"
   },
   {
     "area": "auth",
@@ -1206,7 +1218,8 @@ export default [
     "expected": "The alert and file are delivered to the fixture chat. The UI reports failures instead of confirming undelivered messages.",
     "expectedAr": "التنبيه والملف بيوصلوا لشات الاختبار. الواجهة بتعرض الفشل بدل تأكيد رسالة ما وصلتش.",
     "priority": "medium",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.telegram-send"
   },
   {
     "area": "api",
@@ -1217,7 +1230,8 @@ export default [
     "expected": "The test sender appears in the admin views, and reading those views does not change webhook registration.",
     "expectedAr": "المرسل التجريبي بيظهر في شاشات الأدمن، وقراءتهم ما بتغيرش تسجيل الويب هوك.",
     "priority": "medium",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.telegram-updates"
   },
   {
     "area": "api",
@@ -1228,7 +1242,8 @@ export default [
     "expected": "The expected bot identity and command list are returned by the test bot. No production bot is changed.",
     "expectedAr": "هوية البوت وقايمة الأوامر المتوقعة بترجع من بوت الاختبار. بوت الإنتاج ما بيتغيرش.",
     "priority": "medium",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.telegram-command-sync"
   },
   {
     "area": "api",
@@ -1250,7 +1265,8 @@ export default [
     "expected": "The member sees their own records in the ordinary UI; the admin sees the available admin inventory. Anonymous data requests require a session. Record separately what each role actually returned.",
     "expectedAr": "العضو بيشوف بياناته في الواجهة العادية، والأدمن بيشوف القايمة المتاحة له. طلبات البيانات من الزائر محتاجة جلسة. سجّل نتيجة كل دور لوحده.",
     "priority": "medium",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.supabase-fixtures"
   },
   {
     "area": "api",
@@ -1261,7 +1277,8 @@ export default [
     "expected": "There is one record after insert and still one after upsert. The changed field is visible on readback, then the test record is gone after cleanup.",
     "expectedAr": "بيظهر سجل واحد بعد الإضافة ويفضل واحد بعد التحديث. الخانة المعدلة بتظهر عند القراءة، وبعد التنظيف سجل الاختبار بيختفي.",
     "priority": "medium",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.supabase-writes"
   },
   {
     "area": "api",
@@ -1272,7 +1289,8 @@ export default [
     "expected": "Only the selected fixture disappears. The other stays. The role review names any tables reserved for administrators or the service.",
     "expectedAr": "السجل المختار بس بيختفي. التاني بيفضل. مراجعة الأدوار بتحدد الجداول المحجوزة للأدمن أو للسيرفر.",
     "priority": "medium",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.supabase-delete"
   },
   {
     "area": "data",
@@ -1393,7 +1411,8 @@ export default [
     "expected": "Public entry points, signed-in member scope, admin-only features and service-owned calls match the matrix. Any mismatch is a finding. No test against production and no credential disclosure in evidence.",
     "expectedAr": "المسارات العامة والحاجات الخاصة بالعضو والأدمن والخدمات تطابق الجدول. أي اختلاف يتسجل كمشكلة. الاختبار مش على الإنتاج وبيانات الدخول ما تظهرش في التقرير.",
     "priority": "high",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.endpoint-roles-contract"
   },
   {
     "area": "security",
@@ -1428,4 +1447,4 @@ export default [
     "priority": "high",
     "verified": false
   }
-]
+];

@@ -13,6 +13,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import seeds from './testCaseSeeds.js';
+import { CASE_COVERAGE, type CoverageEntry } from './caseCoverage.js';
 import { getAdminDb } from './firestoreAdmin.js';
 
 export const TEST_CASE_COLLECTION = 'testCases';
@@ -42,9 +43,15 @@ export interface TestCase {
   createdAt: string;
   /** True when the flow was opened and seen working in a real browser, not written from memory. */
   verified?: boolean;
+  /** Key of a reviewed check in server/caseRunner.ts. Absent means the case is manual. */
+  automationKey?: string;
+  /** Last automatic run that touched this case. */
+  lastRun?: { runId: string; at: string; status: string; note: string };
+  /** How this case can be exercised. Attached at read time from the coverage map. */
+  coverage?: CoverageEntry;
 }
 
-const SEED = seeds as Array<Pick<TestCase, 'area' | 'title' | 'steps' | 'expected' | 'priority' | 'verified' | 'titleAr' | 'stepsAr' | 'expectedAr' | 'activityActions'>>;
+const SEED = seeds as Array<Pick<TestCase, 'area' | 'title' | 'steps' | 'expected' | 'priority' | 'verified' | 'titleAr' | 'stepsAr' | 'expectedAr' | 'activityActions' | 'automationKey'>>;
 
 async function ensureSeeded(db: NonNullable<Awaited<ReturnType<typeof getAdminDb>>>) {
   const cases = db.collection(TEST_CASE_COLLECTION);
@@ -71,11 +78,21 @@ export interface TestCaseSummary {
   fail: number;
   blocked: number;
   untested: number;
+  /** Cases a reviewed check can execute. */
+  automated: number;
+  /** Automated cases that have not been run since they were added. */
+  notRun: number;
 }
 
 export function summarize(cases: TestCase[]): TestCaseSummary {
-  const summary: TestCaseSummary = { total: cases.length, pass: 0, fail: 0, blocked: 0, untested: 0 };
-  for (const item of cases) summary[item.status] = (summary[item.status] || 0) + 1;
+  const summary: TestCaseSummary = { total: cases.length, pass: 0, fail: 0, blocked: 0, untested: 0, automated: 0, notRun: 0 };
+  for (const item of cases) {
+    summary[item.status] = (summary[item.status] || 0) + 1;
+    if (item.automationKey) {
+      summary.automated += 1;
+      if (!item.lastRun) summary.notRun += 1;
+    }
+  }
   return summary;
 }
 
@@ -84,7 +101,8 @@ export async function listCases(): Promise<TestCase[]> {
   if (!db) throw new Error('Database unavailable');
   await ensureSeeded(db);
   const snap = await db.collection(TEST_CASE_COLLECTION).get();
-  const rows = snap.docs.filter(d => /^tc_[a-z0-9-]+$/.test(d.id)).map(d => ({ ...(d.data() || {}), id: d.id })) as TestCase[];
+  const rows = snap.docs.filter(d => /^tc_[a-z0-9-]+$/.test(d.id))
+    .map(d => ({ ...(d.data() || {}), id: d.id, coverage: CASE_COVERAGE[d.id] })) as TestCase[];
   const order = (value: string) => {
     const index = AREAS.indexOf(value as Area);
     return index === -1 ? AREAS.length : index;
@@ -198,4 +216,45 @@ export async function approveSuggestion(action: string, input: any, actor: strin
     tx.create(ref, item);
     return item;
   });
+}
+
+
+/**
+ * Writes the outcome of one automatic run onto the cases that carry the keys.
+ *
+ * Only status, note and the run stamp change: a run never edits the case text, and
+ * a case with no automationKey is left exactly as it was.
+ */
+export async function applyRunResults(
+  results: Array<{ key: string; status: 'pass' | 'fail' | 'blocked'; note: string }>,
+  runId: string
+): Promise<{ updated: number; skipped: number }> {
+  const db = await getAdminDb();
+  if (!db) return { updated: 0, skipped: results.length };
+  const cases = db.collection(TEST_CASE_COLLECTION);
+  const snap = await cases.get();
+  const byKey = new Map<string, string[]>();
+  for (const doc of snap.docs) {
+    const key = (doc.data() as any)?.automationKey;
+    if (!key) continue;
+    byKey.set(key, [...(byKey.get(key) || []), doc.id]);
+  }
+  const at = new Date().toISOString();
+  let updated = 0;
+  let skipped = 0;
+  for (const result of results) {
+    const ids = byKey.get(result.key) || [];
+    if (!ids.length) { skipped += 1; continue; }
+    for (const id of ids) {
+      await cases.doc(id).set({
+        status: result.status,
+        note: result.note,
+        updatedBy: 'automation',
+        updatedAt: at,
+        lastRun: { runId, at, status: result.status, note: result.note },
+      }, { merge: true });
+      updated += 1;
+    }
+  }
+  return { updated, skipped };
 }
