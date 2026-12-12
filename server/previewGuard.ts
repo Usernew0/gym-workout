@@ -1,24 +1,28 @@
 /**
- * PREVIEW-ONLY BRANCH: HARD DATA LOCK. Do not merge this commit to main.
- *
  * Fail-closed data isolation for preview deployments.
  *
- * The client config and the server REST fallbacks both default to the production
- * Firebase project. A preview deployment that is not explicitly pointed at a
- * disposable project would therefore read (and, through the admin SDK, write)
- * live gym data. This guard makes the safe answer the default: on a Vercel
- * preview, anything that resolves to the production project is treated as
- * unavailable instead of trusted.
+ * The rule is one sentence: this build may only talk to a backend named in
+ * src/lib/previewPolicy.ts. Everything else, including the production project,
+ * is treated as unavailable. There is no environment variable, inherited or
+ * set, and no platform flag that can widen it, because the decision never reads
+ * one. Changing what this build may reach is a reviewed source change.
  *
- * The lock is compiled in: PREVIEW_HARD_LOCK is a source constant, so no
- * environment variable, inherited or set, can turn it off. The env checks below
- * only widen it. A preview that needs real data would need a different build,
- * not a setting.
+ * Consequence, deliberate: this branch is preview-only. It locks production too,
+ * so it must never be merged to main as-is.
  */
-export const PREVIEW_HARD_LOCK = true;
-export const PRODUCTION_FIREBASE_PROJECT = 'gym-workout-d621e';
+import {
+  PREVIEW_ALLOWED_FIREBASE_PROJECTS,
+  PREVIEW_ALLOWED_SUPABASE_URLS,
+  PREVIEW_ALLOW_TELEGRAM,
+  PRODUCTION_FIREBASE_PROJECT,
+  isAllowedProject,
+  isAllowedSupabaseUrl,
+} from '../src/lib/previewPolicy.js';
+
+export { PRODUCTION_FIREBASE_PROJECT };
 
 export function isPreviewDeployment(): boolean {
+  // Informational only: the lock below never depends on it.
   return (process.env.VERCEL_ENV || '').trim() === 'preview';
 }
 
@@ -29,9 +33,27 @@ export function firebaseProjectId(): string {
   );
 }
 
+export function projectAllowed(projectId: string, allowed: string[] = PREVIEW_ALLOWED_FIREBASE_PROJECTS): boolean {
+  return isAllowedProject(projectId, allowed);
+}
+
+/** True when Firestore must not be touched at all. */
 export function previewDataLocked(): boolean {
-  if (PREVIEW_HARD_LOCK) return true;
   if ((process.env.PREVIEW_DATA_LOCK || '').trim() === '1') return true;
-  if (!isPreviewDeployment()) return false;
-  return firebaseProjectId() === PRODUCTION_FIREBASE_PROJECT;
+  return !projectAllowed(firebaseProjectId());
+}
+
+/** True when the configured service account may be used. */
+export function serviceAccountAllowed(serviceAccountProjectId: string): boolean {
+  return projectAllowed(serviceAccountProjectId);
+}
+
+/** True when the browser or server may talk to this Supabase project. */
+export function supabaseAllowed(url: string, allowed: string[] = PREVIEW_ALLOWED_SUPABASE_URLS): boolean {
+  return isAllowedSupabaseUrl(url, allowed);
+}
+
+/** True when Telegram sends and webhooks may run. */
+export function telegramAllowed(allow: boolean = PREVIEW_ALLOW_TELEGRAM): boolean {
+  return allow === true;
 }

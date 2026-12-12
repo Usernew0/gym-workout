@@ -1,15 +1,12 @@
 import { authFetch } from './authClient.js';
 import { createClient } from '@supabase/supabase-js';
+import { isAllowedSupabaseUrl } from './previewPolicy.js';
 
 const env = (import.meta as any).env || {};
 // A preview build must not silently inherit the production Supabase project, so
 // it only connects when the build explicitly opts in.
 type PreviewEnv = { env: Record<string, string | undefined> };
-const previewBuild = String((import.meta as unknown as PreviewEnv).env.VITE_VERCEL_ENV || '').trim() === 'preview';
-const previewSupabaseOptIn = String((import.meta as unknown as PreviewEnv).env.VITE_PREVIEW_ALLOW_SUPABASE || '') === '1';
-// PREVIEW-ONLY BRANCH: hard lock, compiled in.
-const PREVIEW_HARD_LOCK = true;
-const allowSupabase = !PREVIEW_HARD_LOCK && (!previewBuild || previewSupabaseOptIn);
+const allowSupabase = isAllowedSupabaseUrl(String(env.VITE_SUPABASE_URL || ''));
 const supabaseUrl = allowSupabase ? env.VITE_SUPABASE_URL || '' : '';
 const supabaseAnonKey = allowSupabase ? env.VITE_SUPABASE_ANON_KEY || '' : '';
 

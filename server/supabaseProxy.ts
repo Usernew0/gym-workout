@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { AuthClaims } from './security.js';
-import { previewDataLocked } from './previewGuard.js';
+import { supabaseAllowed } from './previewGuard.js';
 
 export const ALLOWED_SUPABASE_TABLES = new Set([
   'user_accounts',
@@ -19,9 +19,6 @@ function resolveServerSupabaseEnv(): {
   keySource: string;
   configured: boolean;
 } {
-  if (previewDataLocked()) {
-    return { url: '', key: '', keySource: 'preview-locked', configured: false };
-  }
   const url = (
     process.env.SUPABASE_URL ||
     process.env.NEXT_PUBLIC_SUPABASE_URL ||
@@ -52,6 +49,10 @@ function resolveServerSupabaseEnv(): {
   } else if (process.env.VITE_SUPABASE_ANON_KEY?.trim()) {
     key = process.env.VITE_SUPABASE_ANON_KEY.trim();
     keySource = 'VITE_SUPABASE_ANON_KEY';
+  }
+
+  if (!supabaseAllowed(url)) {
+    return { url: '', key: '', keySource: 'preview-locked', configured: false };
   }
 
   const configured = Boolean(

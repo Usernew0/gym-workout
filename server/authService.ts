@@ -3,7 +3,7 @@
  * Every function returns { status, json } so both runtimes answer identically.
  */
 import crypto from 'crypto';
-import { previewDataLocked } from './previewGuard.js';
+import { telegramAllowed } from './previewGuard.js';
 import {
   CHALLENGE_TTL_SECONDS,
   hashPasswordScrypt,
@@ -183,7 +183,7 @@ async function issue(f: Found, tokenVersion?: number): Promise<Record<string, an
 /** Security alerts used to be sent from the browser before login. They are sent here now. */
 async function securityAlert(data: AuthData | null, username: string, action: string, details: string) {
   try {
-    if (previewDataLocked()) return;
+    if (!telegramAllowed()) return;
     const cfg = data?.telegramConfig as any;
     if (!cfg?.enabled || !String(cfg.botToken || '').trim() || cfg.notifySecurity === false) return;
     const target = norm(username);

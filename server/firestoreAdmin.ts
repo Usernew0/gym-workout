@@ -7,7 +7,7 @@
  * When it is not set, every helper returns null and callers fall back to the
  * old behaviour (public REST reads). Nothing here ever throws to the caller.
  */
-import { previewDataLocked } from './previewGuard.js';
+import { previewDataLocked, serviceAccountAllowed } from './previewGuard.js';
 
 let initPromise: Promise<{ db: any; auth: any } | null> | null = null;
 
@@ -37,6 +37,12 @@ async function init(): Promise<{ db: any; auth: any } | null> {
   }
   const sa = parseServiceAccount();
   if (!sa) return null;
+  if (!serviceAccountAllowed(String(sa.project_id || ''))) {
+    // An inherited service account for a project the preview is not allowed to
+    // use is refused here, not trusted because it parsed.
+    console.warn('[firebase-admin] service account project is not allowlisted for previews');
+    return null;
+  }
   try {
     const appMod: any = await import('firebase-admin/app');
     const fsMod: any = await import('firebase-admin/firestore');
