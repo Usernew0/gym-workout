@@ -1,0 +1,531 @@
+/**
+ * Turns what a member actually logged into per-muscle and per-region working-set
+ * estimates for a 7 or 30 day window.
+ *
+ * What this is: a count of completed sets, attributed to muscles through the
+ * reviewed catalogue. What this is not: a measurement of muscle activation, and
+ * never a statement that an exercise isolated a muscle. A set of bench press counts
+ * once for the chest and a half for each assisting muscle; the half is a bookkeeping
+ * convention the caller sets, not a finding.
+ *
+ * Dating is the honest weak point, so it is graded and reported rather than assumed.
+ * A plan stores logs per week key (`w1`, `w2`...) with no timestamp per set, and a log
+ * entry's `updatedAt` is when the entry was last *edited*, not when the set was
+ * performed: fixing a typo in week 2 today would otherwise make three-week-old work
+ * look like this week's. So:
+ *
+ *   - A real session record wins: sessions carry the plan week and day they trained, so
+ *     exactly one session in that week for that plan day dates the set from the session
+ *     start. That is the only date a member-facing headline counts by default.
+ *   - Otherwise the last-edit time is used as an upper bound, never later than the
+ *     first edit recorded in a *later* plan week. Plan weeks are sequential, so work
+ *     filed under week 2 cannot have been performed after week 3 started: editing
+ *     week 2 today cannot make it look like this week's training.
+ *   - The newest week with logs has no later week to bound it, so its last-edit time
+ *     stands. Those sets are reported as edit-dated, and the confidence drops when
+ *     there are enough of them.
+ *   - Two sessions on the same plan day are ambiguous, so the set stays undated.
+ *   - With no edit time, the set is undated.
+ *
+ * `dateBasis: 'session-only'` (the default, and what the member-facing map uses) counts
+ * only sets with a real session date. Sets that only have an edit time are excluded and
+ * reported as `editDatedSets`; they never colour the dated headline. `'graded'` is the
+ * diagnostics basis: it keeps the bounded edit times in the counts so a developer or the
+ * admin can see an estimate, and it must not be presented as the member's training dates.
+ */
+import type { ExerciseLogEntry, WorkoutPlan } from '../../types';
+import { parseSetsCount } from '../sheetParser.js';
+import { matchExercise } from './catalog.js';
+import { MUSCLE_BY_ID, MUSCLES, REGIONS } from './taxonomy.js';
+import type { BodyView, MuscleId, RegionId } from './taxonomy.js';
+import type { CatalogIndex } from './types.js';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** An assisting muscle is credited with this share of a set by default. */
+export const DEFAULT_SECONDARY_WEIGHT = 0.5;
+/** Below this many mapped, dated sets the map says so instead of colouring. */
+export const LOW_CONFIDENCE_SETS = 6;
+/** Below this share of sets resolving to a reviewed exercise the map is low confidence. */
+export const LOW_CONFIDENCE_MAPPED_SHARE = 0.6;
+
+const num = (value?: string): number => {
+  const parsed = parseFloat(String(value ?? '').replace(',', '.'));
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+export interface FocusCounts {
+  /** Sets whose primary muscle is this one. */
+  direct: number;
+  /** Sets credited to this muscle as an assisting muscle, before weighting. */
+  assisted: number;
+  /** direct + assisted * secondaryWeight. The number the map colours by. */
+  estimated: number;
+}
+
+export interface MuscleFocusRow extends FocusCounts {
+  muscle: MuscleId;
+  labelKey: string;
+  label: { en: string; ar: string };
+  bodyView: BodyView;
+  /** Share of the window's attributed sets, 0..1. */
+  share: number;
+  lastLoggedAt?: string;
+}
+
+export interface RegionFocusRow extends FocusCounts {
+  muscle: MuscleId;
+  region: RegionId;
+  labelKey: string;
+  label: { en: string; ar: string };
+  share: number;
+}
+
+export interface UnmappedExerciseRow {
+  name: string;
+  nameKey: string;
+  /** Completed sets in the window this name accounts for. */
+  sets: number;
+  /** Why it is not on the map: no catalogue entry, or an entry nobody reviewed. */
+  reason: 'not-in-catalogue' | 'pending-review' | 'retired';
+  plans: string[];
+}
+
+/** How a set got its date. Reported so a screen never implies more than it knows. */
+export type SetDateSource =
+  | 'session'
+  | 'session-late'
+  | 'contradicted-session'
+  | 'edit-bounded'
+  | 'ambiguous-sessions'
+  | 'no-date'
+  | 'no-anchor';
+
+/** A log written this long after the session it is filed under is a late log, not proof
+ *  it was performed then. Kept as a separate counter so the link can be audited. */
+export const LATE_LOG_HOURS = 36;
+
+export type Confidence = 'none' | 'low' | 'medium' | 'high';
+
+export interface MuscleFocusSummary {
+  windowDays: number;
+  fromISO: string;
+  toISO: string;
+  generatedAtISO: string;
+  totals: {
+    /** Completed sets inside the window. */
+    workingSets: number;
+    /** Of those, sets that resolved to a reviewed catalogue entry. */
+    mappedSets: number;
+    /** Completed sets with no usable date, excluded from the window. */
+    undatedSets: number;
+    /** Completed sets dated outside the window. */
+    outsideWindowSets: number;
+    /** Sets dated from a real session record. */
+    datedBySessionSets: number;
+    /** Sets dated from the entry's last-edit time, capped at its plan week. */
+    datedByEditSets: number;
+    /** Of those, sets whose edit time was later than their plan week (a back-edit). */
+    clampedSets: number;
+    /** Sets left undated because two sessions trained the same plan week and day. */
+    ambiguousDateSets: number;
+    /** Sets with only an edit time. Excluded from the headline; kept for diagnostics. */
+    editDatedSets: number;
+    /** Sets logged at exercise level (a "3" in the sets column) with no per-set rows. */
+    unstructuredSets: number;
+    /** Per-set rows that carry reps but no weight, normal for bodyweight work. */
+    unloadedSets: number;
+  };
+  muscles: MuscleFocusRow[];
+  regions: RegionFocusRow[];
+  unmapped: UnmappedExerciseRow[];
+  coverage: {
+    /** mappedSets / workingSets, 0 when the window is empty. */
+    mappedShare: number;
+    confidence: Confidence;
+    /** Short, non-technical reasons behind the confidence, in order of weight. */
+    reasons: string[];
+  };
+  /**
+   * How safely the logged sets could be tied to a session. A session is identified by
+   * plan week plus plan day, so a match is a week/day match, never a per-set link.
+   */
+  dateLink: {
+    /** Sets dated from one session in that week and day, written at or after it started. */
+    linkedBySession: number;
+    /** Of those, sets written more than LATE_LOG_HOURS after the session started. */
+    lateLogged: number;
+    /** Sets whose log was written before the session it would be tied to: not usable. */
+    contradictedByEdit: number;
+    /** Sets with more than one session in that week and day. */
+    ambiguousWeekDay: number;
+    /** Sets with no session at all for that week and day. */
+    noSessionForWeekDay: number;
+  };
+  inputs: { plans: number; exercisesSeen: number; secondaryWeight: number; editDatePolicy: EditDatePolicy; dateBasis: DateBasis };
+  /** Fixed statements a screen must keep next to the numbers. */
+  caveats: string[];
+}
+
+/**
+ * How much to trust an entry's last-edit time when no session record explains it.
+ *   - `sequence-bound` (default): use it, but never later than the first edit recorded
+ *     in a later plan week. Prevents a back-edited older week from landing in the
+ *     current window.
+ *   - `calendar-clamp`: bound it by the end of the week's calendar span instead
+ *     (anchor + 7 days per week). Stricter when a member stays on one week for weeks,
+ *     so it undercounts; useful only for a plan that keeps a strict weekly rhythm.
+ *   - `exclude`: drop edit-dated sets entirely; the most conservative reading.
+ *   - `trust`: take the edit time as the workout time. Only for a caller that knows
+ *     edits happen at the gym, and it will misdate back-edited weeks.
+ */
+export type EditDatePolicy = 'sequence-bound' | 'calendar-clamp' | 'exclude' | 'trust';
+
+/**
+ * What a window's counts are allowed to be dated by.
+ *   - `session-only` (default): only a real session record dates a set. Anything else is
+ *     excluded from the headline and reported. Use this for anything a member sees.
+ *   - `graded`: also count sets dated from a bounded edit time. Diagnostics only.
+ */
+export type DateBasis = 'session-only' | 'graded';
+
+export interface AggregateOptions {
+  /** "Now" for the window. Passed in so a test and the screen agree. */
+  now: string | Date;
+  windowDays?: number;
+  index: CatalogIndex;
+  /** Share of an assisting set credited to the assisting muscle. Default 0.5. */
+  secondaryWeight?: number;
+  /** Default `sequence-bound`. Only used by the `graded` basis. See EditDatePolicy. */
+  editDatePolicy?: EditDatePolicy;
+  /** Default `session-only`: only real session dates count. See DateBasis. */
+  dateBasis?: DateBasis;
+  /**
+   * Include exercise-level logs (no per-set rows) in the counts. Off by default: the
+   * app cannot tell how many of those sets were completed, so they are reported
+   * separately and never colour the body on their own.
+   */
+  includeUnstructured?: boolean;
+}
+
+const isoOf = (value: string | Date): string => (value instanceof Date ? value.toISOString() : new Date(value).toISOString());
+
+const parseIso = (value?: string): number | null => {
+  if (!value) return null;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : null;
+};
+
+/** `w3` -> 2. Anything else has no week position and cannot be bounded. */
+const weekIndex = (weekKey: string): number | null => {
+  const match = /^w(\d+)$/i.exec((weekKey || '').trim());
+  if (!match) return null;
+  const index = parseInt(match[1], 10) - 1;
+  return index >= 0 ? index : null;
+};
+
+/**
+ * Where the plan's week 1 sits: the earliest session the member started, else the day
+ * the plan was created. Without one of those there is nothing to bound an edit time
+ * against, and edit-dated sets stay undated.
+ */
+const planAnchor = (plan: WorkoutPlan): number | null => {
+  const sessionDates = (plan.sessions || [])
+    .map((session) => parseIso(session.startedAt))
+    .filter((value): value is number => value !== null);
+  if (sessionDates.length > 0) return Math.min(...sessionDates);
+  return parseIso(plan.createdAt);
+};
+
+/** End of the plan week a set is filed under, measured from the plan anchor. */
+const weekEnd = (plan: WorkoutPlan, weekKey: string, anchor: number | null): number | null => {
+  if (anchor === null) return null;
+  const index = weekIndex(weekKey);
+  if (index === null) return null;
+  return anchor + (index + 1) * 7 * DAY_MS;
+};
+
+/**
+ * The first edit recorded in any week after `weekKey`. This is the honest upper bound
+ * for that week: once the member moved on to a later week, a later edit is a
+ * correction, not a workout.
+ */
+function laterWeekBound(plan: WorkoutPlan, weekKey: string): number | null {
+  const target = weekIndex(weekKey);
+  if (target === null) return null;
+  let bound: number | null = null;
+  for (const [otherKey, logs] of Object.entries(plan.exerciseLogs || {})) {
+    const otherIndex = weekIndex(otherKey);
+    if (otherIndex === null || otherIndex <= target) continue;
+    for (const entry of Object.values(logs || {})) {
+      const edited = parseIso(entry?.updatedAt);
+      if (edited === null) continue;
+      if (bound === null || edited < bound) bound = edited;
+    }
+  }
+  return bound;
+}
+
+interface ResolvedDate {
+  at: number | null;
+  source: SetDateSource;
+  clamped: boolean;
+}
+
+/**
+ * The date one week's log entry belongs to, or null when the app cannot tell.
+ * A single matching session is accepted; several sessions on that plan day are
+ * ambiguous, so the entry stays undated rather than borrowing the wrong one.
+ */
+function resolveEntryDate(
+  plan: WorkoutPlan,
+  day: string | undefined,
+  weekKey: string,
+  entry: ExerciseLogEntry,
+  policy: EditDatePolicy,
+  anchor: number | null,
+): ResolvedDate {
+  const wanted = (day || '').trim().toLowerCase();
+  // A session records the plan week and the plan day it trained, so the week's session
+  // for this day is a real activity date rather than an inference. An exercise with no
+  // day falls back to "the one session in that week".
+  const sessionDates = (plan.sessions || [])
+    .filter((session) => (session.weekKey || '').trim() === (weekKey || '').trim())
+    .filter((session) => !wanted || (session.day || '').trim().toLowerCase() === wanted)
+    .map((session) => parseIso(session.startedAt))
+    .filter((value): value is number => value !== null);
+  if (sessionDates.length === 1) {
+    const startedAt = sessionDates[0];
+    const edited = parseIso(entry.updatedAt);
+    // A log written before the session started cannot be the record of that session, so
+    // it is not a date: a later edit of an older week looks exactly like this.
+    if (edited !== null && edited < startedAt - 60_000) {
+      return { at: null, source: 'contradicted-session', clamped: false };
+    }
+    const endedAt = (plan.sessions || [])
+      .filter((session) => (session.weekKey || '').trim() === (weekKey || '').trim())
+      .map((session) => parseIso(session.endedAt))
+      .find((value): value is number => value !== null);
+    const lateAfter = (endedAt ?? startedAt) + LATE_LOG_HOURS * 60 * 60 * 1000;
+    if (edited !== null && edited > lateAfter) {
+      return { at: startedAt, source: 'session-late', clamped: false };
+    }
+    return { at: startedAt, source: 'session', clamped: false };
+  }
+  if (sessionDates.length > 1) return { at: null, source: 'ambiguous-sessions', clamped: false };
+
+  const edited = parseIso(entry.updatedAt);
+  if (edited === null) return { at: null, source: 'no-date', clamped: false };
+  if (policy === 'exclude') return { at: null, source: 'no-anchor', clamped: false };
+  if (policy === 'trust') return { at: edited, source: 'edit-bounded', clamped: false };
+
+  const bound = policy === 'calendar-clamp' ? weekEnd(plan, weekKey, anchor) : laterWeekBound(plan, weekKey);
+  if (policy === 'calendar-clamp' && bound === null) return { at: null, source: 'no-anchor', clamped: false };
+  if (bound === null) return { at: edited, source: 'edit-bounded', clamped: false };
+  const at = Math.min(edited, bound);
+  return { at, source: 'edit-bounded', clamped: at !== edited };
+}
+
+const completedSets = (entry: ExerciseLogEntry) =>
+  (entry.setEntries || []).filter((s) => num(s.reps) > 0);
+
+export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOptions): MuscleFocusSummary {
+  const nowMs = Date.parse(isoOf(options.now));
+  const windowDays = Math.max(1, Math.round(options.windowDays ?? 30));
+  const fromMs = nowMs - windowDays * DAY_MS;
+  const secondaryWeight = options.secondaryWeight ?? DEFAULT_SECONDARY_WEIGHT;
+  const editDatePolicy: EditDatePolicy = options.editDatePolicy ?? 'sequence-bound';
+  const dateBasis: DateBasis = options.dateBasis ?? 'session-only';
+  const sessionOnly = dateBasis === 'session-only';
+
+  const muscleTotals = new Map<MuscleId, { direct: number; assisted: number; last?: number }>();
+  const regionTotals = new Map<RegionId, { direct: number; assisted: number }>();
+  const unmapped = new Map<string, UnmappedExerciseRow>();
+  const dateLink = {
+    linkedBySession: 0, lateLogged: 0, contradictedByEdit: 0, ambiguousWeekDay: 0, noSessionForWeekDay: 0,
+  };
+  const totals = {
+    workingSets: 0, mappedSets: 0, undatedSets: 0, outsideWindowSets: 0,
+    datedBySessionSets: 0, datedByEditSets: 0, clampedSets: 0, ambiguousDateSets: 0, editDatedSets: 0,
+    unstructuredSets: 0, unloadedSets: 0,
+  };
+  const exercisesSeen = new Set<string>();
+  const seenPlanIds = new Set<string>();
+
+  const bumpMuscle = (muscle: MuscleId, kind: 'direct' | 'assisted', at?: number) => {
+    const row = muscleTotals.get(muscle) || { direct: 0, assisted: 0 };
+    row[kind] += 1;
+    if (at !== undefined) row.last = Math.max(row.last || 0, at);
+    muscleTotals.set(muscle, row);
+  };
+  const bumpRegion = (region: RegionId, kind: 'direct' | 'assisted') => {
+    const row = regionTotals.get(region) || { direct: 0, assisted: 0 };
+    row[kind] += 1;
+    regionTotals.set(region, row);
+  };
+
+  for (const plan of plans) {
+    if (!plan || !plan.id || seenPlanIds.has(plan.id)) continue;
+    seenPlanIds.add(plan.id);
+    const exercises = plan.exercises || [];
+    const byId = new Map(exercises.map((e) => [e.id, e]));
+    const anchor = planAnchor(plan);
+
+    for (const [weekKey, weekLogs] of Object.entries(plan.exerciseLogs || {})) {
+      for (const [exerciseId, entry] of Object.entries(weekLogs || {})) {
+        if (!entry) continue;
+        const exercise = byId.get(exerciseId);
+        const name = exercise?.name || '';
+        exercisesSeen.add(name || exerciseId);
+
+        const sets = completedSets(entry);
+        const resolved = resolveEntryDate(plan, exercise?.day, weekKey, entry, editDatePolicy, anchor);
+        const inWindow = resolved.at !== null && resolved.at >= fromMs && resolved.at <= nowMs;
+
+        if (sets.length === 0) {
+          const legacyCount = parseSetsCount(entry.sets);
+          const datedForHeadline = !sessionOnly || resolved.source === 'session';
+          if (legacyCount > 0 && inWindow && datedForHeadline) totals.unstructuredSets += legacyCount;
+          continue;
+        }
+        if (resolved.source === 'ambiguous-sessions') {
+          totals.ambiguousDateSets += sets.length;
+          dateLink.ambiguousWeekDay += sets.length;
+        }
+        if (resolved.source === 'contradicted-session') dateLink.contradictedByEdit += sets.length;
+        if (resolved.source === 'session' || resolved.source === 'session-late') {
+          dateLink.linkedBySession += sets.length;
+          if (resolved.source === 'session-late') dateLink.lateLogged += sets.length;
+        }
+        if (resolved.source === 'edit-bounded') dateLink.noSessionForWeekDay += sets.length;
+        if (resolved.at === null) { totals.undatedSets += sets.length; continue; }
+        if (sessionOnly && resolved.source !== 'session' && resolved.source !== 'session-late') {
+          // An edit time is not a training date: keep it out of the headline entirely.
+          totals.editDatedSets += sets.length;
+          if (resolved.clamped) totals.clampedSets += sets.length;
+          continue;
+        }
+        if (!inWindow) { totals.outsideWindowSets += sets.length; continue; }
+
+        totals.workingSets += sets.length;
+        totals.unloadedSets += sets.filter((s) => num(s.weight) <= 0).length;
+        if (resolved.source === 'session') totals.datedBySessionSets += sets.length;
+        else totals.datedByEditSets += sets.length;
+        if (resolved.clamped) totals.clampedSets += sets.length;
+
+        const match = matchExercise(options.index, name);
+        if (match.status === 'unmapped') {
+          const row = unmapped.get(match.nameKey) || {
+            name: name || '(unnamed exercise)', nameKey: match.nameKey, sets: 0,
+            reason: 'not-in-catalogue' as const, plans: [],
+          };
+          row.sets += sets.length;
+          if (!row.plans.includes(plan.id)) row.plans.push(plan.id);
+          unmapped.set(match.nameKey, row);
+          continue;
+        }
+
+        const { entry: catalogEntry } = match;
+        if (catalogEntry.review.status !== 'reviewed') {
+          const row = unmapped.get(catalogEntry.id) || {
+            name: name || catalogEntry.name.en, nameKey: catalogEntry.id, sets: 0,
+            reason: catalogEntry.review.status === 'retired' ? ('retired' as const) : ('pending-review' as const),
+            plans: [],
+          };
+          row.sets += sets.length;
+          if (!row.plans.includes(plan.id)) row.plans.push(plan.id);
+          unmapped.set(catalogEntry.id, row);
+          continue;
+        }
+
+        totals.mappedSets += sets.length;
+        const at = resolved.at ?? undefined;
+        for (let i = 0; i < sets.length; i += 1) {
+          bumpMuscle(catalogEntry.primary.muscle, 'direct', at);
+          bumpRegion(catalogEntry.primary.region, 'direct');
+          for (const secondary of catalogEntry.secondary) {
+            bumpMuscle(secondary.muscle, 'assisted', at);
+            bumpRegion(secondary.region, 'assisted');
+          }
+        }
+      }
+    }
+  }
+
+  const attributedTotal = [...muscleTotals.values()].reduce(
+    (sum, row) => sum + row.direct + row.assisted * secondaryWeight, 0,
+  );
+  const share = (value: number) => (attributedTotal > 0 ? value / attributedTotal : 0);
+
+  const muscles: MuscleFocusRow[] = MUSCLES.map((muscle) => {
+    const row = muscleTotals.get(muscle.id) || { direct: 0, assisted: 0 };
+    const estimated = row.direct + row.assisted * secondaryWeight;
+    return {
+      muscle: muscle.id,
+      labelKey: muscle.labelKey,
+      label: muscle.label,
+      bodyView: muscle.bodyView,
+      direct: row.direct,
+      assisted: row.assisted,
+      estimated: Math.round(estimated * 100) / 100,
+      share: Math.round(share(estimated) * 1000) / 1000,
+      lastLoggedAt: row.last ? new Date(row.last).toISOString() : undefined,
+    };
+  }).sort((a, b) => b.estimated - a.estimated || a.muscle.localeCompare(b.muscle));
+
+  const regions: RegionFocusRow[] = REGIONS.map((region) => {
+    const row = regionTotals.get(region.id) || { direct: 0, assisted: 0 };
+    const estimated = row.direct + row.assisted * secondaryWeight;
+    return {
+      muscle: region.muscle,
+      region: region.id,
+      labelKey: region.labelKey,
+      label: region.label,
+      direct: row.direct,
+      assisted: row.assisted,
+      estimated: Math.round(estimated * 100) / 100,
+      share: Math.round(share(estimated) * 1000) / 1000,
+    };
+  }).sort((a, b) => b.estimated - a.estimated || a.region.localeCompare(b.region));
+
+  const mappedShare = totals.workingSets > 0 ? totals.mappedSets / totals.workingSets : 0;
+  const reasons: string[] = [];
+  let confidence: Confidence;
+  if (totals.workingSets === 0) {
+    confidence = 'none';
+    reasons.push(totals.undatedSets > 0 ? 'no-dated-sets' : 'no-logged-sets');
+    if (totals.editDatedSets > 0) reasons.push('some-sets-have-no-training-date');
+  } else {
+    if (mappedShare < LOW_CONFIDENCE_MAPPED_SHARE) reasons.push('many-unmapped-exercises');
+    if (totals.workingSets < LOW_CONFIDENCE_SETS) reasons.push('few-sets');
+    if (totals.undatedSets > 0) reasons.push('some-sets-undated');
+    if (totals.clampedSets > 0) reasons.push('some-sets-dated-from-edit');
+    if (totals.editDatedSets > 0) reasons.push('some-sets-have-no-training-date');
+    confidence = reasons.length === 0 ? (totals.workingSets >= LOW_CONFIDENCE_SETS * 2.5 ? 'high' : 'medium')
+      : 'low';
+  }
+
+  return {
+    windowDays,
+    fromISO: new Date(fromMs).toISOString(),
+    toISO: new Date(nowMs).toISOString(),
+    generatedAtISO: new Date(nowMs).toISOString(),
+    totals,
+    muscles,
+    regions,
+    unmapped: [...unmapped.values()].sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name)),
+    dateLink,
+    coverage: { mappedShare: Math.round(mappedShare * 1000) / 1000, confidence, reasons },
+    inputs: { plans: seenPlanIds.size, exercisesSeen: exercisesSeen.size, secondaryWeight, editDatePolicy, dateBasis },
+    caveats: [
+      'counts-completed-sets-not-activation',
+      'assisting-muscles-are-attribution-not-isolation',
+      'edit-times-are-not-workout-times',
+      'headline-counts-only-session-dated-sets',
+      'edit-times-bounded-by-the-next-plan-week',
+      'unmapped-exercises-stay-off-the-map',
+    ],
+  };
+}
+
+/** The one muscle name a screen shows, in the member's language. */
+export const muscleLabel = (muscle: MuscleId, lang: 'en' | 'ar') => MUSCLE_BY_ID[muscle].label[lang];

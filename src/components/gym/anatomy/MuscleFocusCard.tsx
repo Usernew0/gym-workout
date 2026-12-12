@@ -1,0 +1,193 @@
+/**
+ * The member-facing body map card: what the last 7 or 30 days of logged work went to,
+ * muscle by muscle, with the caveats the numbers need beside them.
+ *
+ * The headline counts only sets dated by a real session record. A set that only has a
+ * last-edit time is excluded from the map and reported underneath, because an edit is
+ * not a workout date: correcting an old week must never move work into this week.
+ *
+ * Data comes from `aggregateMuscleFocus`; this file holds no counting logic of its own.
+ */
+import { useMemo, useState } from 'react';
+import { Activity, Info } from 'lucide-react';
+import { useLang } from '../../../lib/lang';
+import { MUSCLE_BY_ID } from '../../../lib/exerciseCatalog/taxonomy';
+import type { MuscleId } from '../../../lib/exerciseCatalog/taxonomy';
+import type { MuscleFocusSummary } from '../../../lib/exerciseCatalog/aggregate';
+import BodyMap from './BodyMap';
+
+export interface MuscleFocusCardProps {
+  week: MuscleFocusSummary;
+  month: MuscleFocusSummary;
+  initialPeriod?: 7 | 30;
+  className?: string;
+}
+
+const REASON_KEY: Record<string, string> = {
+  'many-unmapped-exercises': 'anatomy.reason.unmapped',
+  'few-sets': 'anatomy.reason.fewSets',
+  'some-sets-undated': 'anatomy.reason.undated',
+  'some-sets-dated-from-edit': 'anatomy.reason.edited',
+  'some-sets-have-no-training-date': 'anatomy.reason.edited',
+  'no-dated-sets': 'anatomy.reason.noDated',
+  'no-logged-sets': 'anatomy.reason.noLogged',
+};
+
+export default function MuscleFocusCard({ week, month, initialPeriod = 7, className }: MuscleFocusCardProps) {
+  const { t, lang } = useLang();
+  const [period, setPeriod] = useState<7 | 30>(initialPeriod);
+  const [selected, setSelected] = useState<MuscleId | null>(null);
+  const summary = period === 7 ? week : month;
+  const max = useMemo(() => Math.max(...summary.muscles.map((m) => m.estimated), 0), [summary]);
+  const top = summary.muscles.filter((m) => m.estimated > 0).slice(0, 6);
+  const selectedRow = summary.muscles.find((m) => m.muscle === selected) || null;
+  const selectedRegions = summary.regions.filter((r) => r.muscle === selected && r.estimated > 0);
+  const hasData = summary.totals.workingSets > 0;
+  const confidence = summary.coverage.confidence;
+
+  return (
+    <section
+      className={`gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-3 sm:p-4 space-y-3 ${className || ''}`}
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
+    >
+      <header className="flex items-start justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+            <Activity className="w-4 h-4 text-emerald-400" />
+            {t('anatomy.title')}
+          </h3>
+          <p className="text-[11px] text-neutral-400 mt-0.5">{t('anatomy.sub')}</p>
+        </div>
+        <div className="flex shrink-0 rounded-lg border border-white/10 bg-black/40 p-0.5" role="tablist">
+          {([7, 30] as const).map((days) => (
+            <button
+              key={days}
+              type="button"
+              role="tab"
+              aria-selected={period === days}
+              onClick={() => setPeriod(days)}
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${
+                period === days ? 'bg-emerald-500/20 text-emerald-300' : 'text-neutral-400'
+              }`}
+            >
+              {days === 7 ? t('anatomy.period7') : t('anatomy.period30')}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <div className="flex items-center gap-3 flex-wrap text-[11px] text-neutral-400">
+        <span className="text-white font-bold gym-num">{summary.totals.workingSets}</span>
+        <span>{t('anatomy.sets')}</span>
+        <span className="text-neutral-600">·</span>
+        <span>
+          {summary.totals.datedBySessionSets} {t('anatomy.fromSessions')}
+        </span>
+        <span className={`ms-auto px-2 py-0.5 rounded-full border text-[10px] font-semibold ${
+          confidence === 'none'
+            ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+            : confidence === 'low'
+              ? 'border-amber-500/30 bg-amber-500/5 text-amber-200'
+              : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+        }`}>
+          {t(`anatomy.confidence.${confidence}`)}
+        </span>
+      </div>
+
+      <BodyMap
+        summary={summary}
+        lang={lang}
+        selected={selected}
+        onSelect={setSelected}
+        labels={{ front: t('anatomy.front'), back: t('anatomy.back') }}
+      />
+
+      {!hasData && (
+        <div className="rounded-xl border border-dashed border-amber-500/30 bg-amber-500/5 p-3">
+          <p className="text-xs font-semibold text-amber-200">{t('anatomy.empty.title')}</p>
+          <p className="text-[11px] text-amber-200/70 mt-1">{t('anatomy.empty.hint')}</p>
+        </div>
+      )}
+
+      {selectedRow && (
+        <div className="rounded-xl border border-white/10 bg-black/30 p-2.5">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-bold text-white">{selectedRow.label[lang]}</p>
+            <p className="text-[11px] text-neutral-400">
+              <span className="gym-num text-emerald-300 font-bold">{selectedRow.estimated}</span> {t('anatomy.sets')}
+              {selectedRow.assisted > 0 && (
+                <span className="text-neutral-500"> · {t('anatomy.assistsAt')} {selectedRow.assisted}</span>
+              )}
+            </p>
+          </div>
+          {selectedRegions.length > 0 ? (
+            <ul className="mt-1.5 space-y-1">
+              {selectedRegions.map((region) => (
+                <li key={region.region} className="flex items-center gap-2 text-[11px] text-neutral-300">
+                  <span className="w-28 truncate">{region.label[lang]}</span>
+                  <span className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                    <span
+                      className="block h-full bg-emerald-400/80"
+                      style={{ width: `${selectedRow.estimated > 0 ? Math.round((region.estimated / selectedRow.estimated) * 100) : 0}%` }}
+                    />
+                  </span>
+                  <span className="gym-num text-neutral-400 w-8 text-end">{region.estimated}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-[11px] text-neutral-500 mt-1">{t('anatomy.regionsNone')}</p>
+          )}
+        </div>
+      )}
+
+      {top.length > 0 && (
+        <ul className="space-y-1">
+          {top.map((row) => (
+            <li key={row.muscle}>
+              <button
+                type="button"
+                onClick={() => setSelected(selected === row.muscle ? null : row.muscle)}
+                className="w-full flex items-center gap-2 text-[11px] text-neutral-300"
+              >
+                <span className="w-24 truncate text-start">{row.label[lang]}</span>
+                <span className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">
+                  <span className="block h-full bg-emerald-400/70" style={{ width: `${max > 0 ? Math.round((row.estimated / max) * 100) : 0}%` }} />
+                </span>
+                <span className="gym-num w-9 text-end text-neutral-400">{row.estimated}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="rounded-xl bg-black/25 border border-white/5 p-2.5 space-y-1">
+        {summary.totals.editDatedSets > 0 && (
+          <p className="text-[11px] text-amber-200/80 flex items-start gap-1.5">
+            <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+            <span>
+              <b className="gym-num">{summary.totals.editDatedSets}</b> {t('anatomy.excludedEdit')}
+            </span>
+          </p>
+        )}
+        {summary.totals.ambiguousDateSets > 0 && (
+          <p className="text-[11px] text-neutral-400">
+            <b className="gym-num">{summary.totals.ambiguousDateSets}</b> {t('anatomy.ambiguous')}
+          </p>
+        )}
+        {summary.unmapped.length > 0 && (
+          <p className="text-[11px] text-neutral-400">
+            <b className="gym-num">{summary.unmapped.reduce((sum, row) => sum + row.sets, 0)}</b> {t('anatomy.unmapped')}
+            <span className="text-neutral-500"> · {summary.unmapped.map((row) => row.name).join(', ')}</span>
+          </p>
+        )}
+        {summary.coverage.reasons.length > 0 && (
+          <p className="text-[10px] text-neutral-500">
+            {summary.coverage.reasons.map((reason) => t(REASON_KEY[reason] || reason)).join(' · ')}
+          </p>
+        )}
+        <p className="text-[10px] text-neutral-500">{t('anatomy.notActivation')}</p>
+      </div>
+    </section>
+  );
+}

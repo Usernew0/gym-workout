@@ -1,0 +1,160 @@
+/**
+ * Visual proof harness for the member-facing anatomy components.
+ *
+ * Renders the real components against fixture summaries only: a member with session
+ * records, a member whose whole history is legacy (edit times, no sessions), and an empty
+ * member. Load with `#ar` to render the same screens in Arabic with RTL.
+ *
+ * Not part of the app bundle: nothing imports this file.
+ */
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import '../../src/index.css';
+import { LangProvider } from '../../src/lib/lang';
+import { LANG_STORAGE_KEY } from '../../src/lib/i18n';
+import type { WorkoutPlan } from '../../src/types';
+import {
+  SEED_CATALOG, aggregateMuscleFocus, buildCatalog, resolveCatalogAccess,
+} from '../../src/lib/exerciseCatalog/index.js';
+import MuscleFocusCard from '../../src/components/gym/anatomy/MuscleFocusCard';
+import ExerciseReference from '../../src/components/gym/anatomy/ExerciseReference';
+import AnatomyScreen from '../../src/components/gym/anatomy/AnatomyScreen';
+
+const hash = location.hash.toLowerCase();
+if (hash.includes('ar')) localStorage.setItem(LANG_STORAGE_KEY, 'ar');
+/** `#screen` renders only the integrated section, for a readable phone-sized shot. */
+const screenOnly = hash.includes('screen');
+
+const NOW = new Date('2026-12-13T10:00:00+02:00').toISOString();
+const DAY = 86_400_000;
+const ago = (days: number) => new Date(Date.parse(NOW) - days * DAY).toISOString();
+const sets = (count: number, weight = '80', reps = '8') =>
+  Array.from({ length: count }, (_, i) => ({ setNumber: i + 1, weight, reps, unit: 'kg' as const }));
+
+const base: Omit<WorkoutPlan, 'id' | 'title' | 'exercises' | 'exerciseLogs' | 'sessions'> = {
+  ownerUsername: 'member', weeks: 4, createdBy: 'coach', createdAt: ago(40),
+};
+
+const healthy: WorkoutPlan = {
+  ...base, id: 'healthy', title: 'Upper Lower',
+  exercises: [
+    { id: 'q1', name: 'Barbell Bench Press', day: 'Push' },
+    { id: 'q2', name: 'Seated Cable Row', day: 'Pull' },
+    { id: 'q3', name: 'Back Squat', day: 'Legs' },
+    { id: 'q4', name: 'Lateral Raise', day: 'Push' },
+    { id: 'q5', name: 'Lat Pulldown', day: 'Pull' },
+    { id: 'q6', name: 'Romanian Deadlift', day: 'Legs' },
+    { id: 'q7', name: 'Cable Triceps Pushdown', day: 'Push' },
+  ],
+  exerciseLogs: {
+    w1: {
+      q1: { setEntries: sets(4), updatedAt: ago(16) },
+      q4: { setEntries: sets(3, '12'), updatedAt: ago(16) },
+      q2: { setEntries: sets(4, '60'), updatedAt: ago(18) },
+      q5: { setEntries: sets(3, '55'), updatedAt: ago(18) },
+    },
+    w2: {
+      q3: { setEntries: sets(4, '100'), updatedAt: ago(11) },
+      q6: { setEntries: sets(3, '90'), updatedAt: ago(11) },
+      q2: { setEntries: sets(4, '62'), updatedAt: ago(9) },
+      q7: { setEntries: sets(3, '25'), updatedAt: ago(9) },
+    },
+    w3: {
+      q1: { setEntries: sets(3, '85'), updatedAt: ago(2) },
+      q4: { setEntries: sets(3, '14'), updatedAt: ago(2) },
+      q7: { setEntries: sets(3, '27'), updatedAt: ago(2) },
+      q3: { setEntries: sets(5, '105'), updatedAt: ago(6) },
+      q6: { setEntries: sets(3, '95'), updatedAt: ago(6) },
+      q5: { setEntries: sets(3, '57'), updatedAt: ago(4) },
+      q2: { setEntries: sets(4, '64'), updatedAt: ago(4) },
+    },
+  },
+  sessions: [
+    { id: 'a', weekKey: 'w1', startedAt: ago(16), day: 'Push' },
+    { id: 'b', weekKey: 'w1', startedAt: ago(18), day: 'Pull' },
+    { id: 'c', weekKey: 'w2', startedAt: ago(9), day: 'Push' },
+    { id: 'd', weekKey: 'w2', startedAt: ago(11), day: 'Legs' },
+    { id: 'e', weekKey: 'w3', startedAt: ago(2), day: 'Push' },
+    { id: 'f', weekKey: 'w3', startedAt: ago(4), day: 'Pull' },
+    { id: 'g', weekKey: 'w3', startedAt: ago(6), day: 'Legs' },
+  ],
+};
+
+const legacy: WorkoutPlan = {
+  ...base, id: 'legacy', title: 'Old imported sheet', createdAt: ago(120),
+  exercises: [
+    { id: 'l1', name: 'Barbell Bench Press', day: 'Day 1' },
+    { id: 'l2', name: 'Cable Y-Raise', day: 'Day 1' },
+    { id: 'l3', name: 'Machine Chest Press', day: 'Day 1' },
+  ],
+  exerciseLogs: {
+    w1: { l1: { setEntries: sets(4), updatedAt: ago(30) }, l2: { setEntries: sets(4, '10'), updatedAt: ago(30) } },
+    w2: { l1: { setEntries: sets(3), updatedAt: ago(3) }, l3: { setEntries: sets(2, '60'), updatedAt: ago(3) } },
+  },
+  sessions: [],
+};
+
+const index = buildCatalog(SEED_CATALOG);
+const policy = resolveCatalogAccess({});
+const capped = resolveCatalogAccess({ packageLimits: { regionsPerMuscle: 2, exercisesPerMuscle: 3, videosPerExercise: 1 } });
+const healthySummary = {
+  week: aggregateMuscleFocus([healthy], { now: NOW, windowDays: 7, index }),
+  month: aggregateMuscleFocus([healthy], { now: NOW, windowDays: 30, index }),
+};
+const legacySummary = {
+  week: aggregateMuscleFocus([legacy], { now: NOW, windowDays: 7, index }),
+  month: aggregateMuscleFocus([legacy], { now: NOW, windowDays: 30, index }),
+};
+const emptySummary = {
+  week: aggregateMuscleFocus([], { now: NOW, windowDays: 7, index }),
+  month: aggregateMuscleFocus([], { now: NOW, windowDays: 30, index }),
+};
+
+function Label({ children }: { children: React.ReactNode }) {
+  return <p className="text-[10px] uppercase tracking-widest text-neutral-500 mt-6 mb-1">{children}</p>;
+}
+
+function App() {
+  return (
+    <LangProvider>
+      <div className="min-h-screen bg-neutral-950 text-neutral-100 p-3 sm:p-6 max-w-[1100px] mx-auto">
+        <h1 className="text-sm font-bold text-white">Anatomy components · fixture states</h1>
+        <p className="text-[11px] text-neutral-500">
+          Member-facing components only. Fixtures, no member data. Switch to #ar for Arabic.
+        </p>
+
+        {screenOnly && <AnatomyScreen plans={[healthy, legacy]} />}
+        <div className={screenOnly ? 'hidden' : 'grid grid-cols-1 lg:grid-cols-2 gap-4 mt-3'}>
+          <div>
+            <Label>Member with session records · 7 / 30 day toggle</Label>
+            <MuscleFocusCard week={healthySummary.week} month={healthySummary.month} initialPeriod={7} />
+            <Label>Same member, 30 days selected</Label>
+            <MuscleFocusCard week={healthySummary.week} month={healthySummary.month} initialPeriod={30} />
+          </div>
+          <div>
+            <Label>Legacy history: edit times only, no sessions</Label>
+            <MuscleFocusCard week={legacySummary.week} month={legacySummary.month} initialPeriod={7} />
+            <Label>Member with nothing logged</Label>
+            <MuscleFocusCard week={emptySummary.week} month={emptySummary.month} initialPeriod={7} />
+          </div>
+        </div>
+
+        {!screenOnly && <Label>Integrated screen section (AnatomyScreen, as the app renders it in Progress)</Label>}
+        {!screenOnly && <AnatomyScreen plans={[healthy, legacy]} />}
+
+        <div className={screenOnly ? 'hidden' : 'grid grid-cols-1 lg:grid-cols-2 gap-4 mt-2'}>
+          <div>
+            <Label>Reference · full catalogue</Label>
+            <ExerciseReference index={index} policy={policy} initialMuscle="chest" />
+          </div>
+          <div>
+            <Label>Reference · package cap (2 regions, 3 exercises)</Label>
+            <ExerciseReference index={index} policy={capped} initialMuscle="chest" />
+          </div>
+        </div>
+      </div>
+    </LangProvider>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(<App />);

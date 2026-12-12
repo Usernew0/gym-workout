@@ -1,0 +1,213 @@
+# Exercise catalogue, body map and reference foundation
+
+`src/lib/exerciseCatalog/` is the shared foundation under two features the member asked
+for: a body map that shows where his logged work went, and a reference of exercises per
+muscle and angle. It is data and pure functions only: no React, no Firestore, no DOM, so
+the map screen, the reference screen, the admin review flow and a server-side reply all
+read the same definitions.
+
+Run the proof (fixtures only, no member data):
+
+```
+npx tsx scripts/exercise-catalog-proof.ts
+```
+
+It asserts the behaviour below and writes `tmp/catalog-proof/report.json` plus
+`tmp/catalog-proof/preview.html`.
+
+## Vocabulary (`taxonomy.ts`)
+
+- `MuscleId` is the coarse level the map launches on: chest, back, shoulders, biceps,
+  triceps, forearms, core, glutes, quads, hamstrings, calves, traps, adductors, neck.
+- `RegionId` is a part of one muscle (`chest-upper`, `back-lats`, `delt-rear`...). A region
+  carries its muscle, so a region can never be attributed to the wrong muscle.
+- `AngleId` is where the resistance comes from relative to the torso (flat, incline,
+  decline, vertical, horizontal, overhead, high-to-low, low-to-high, neutral).
+  `PatternId` is the movement (press, fly, row, curl...). The reference groups by muscle,
+  then region, then angle.
+- Labels ship in both languages as data, because the vocabulary is data and not screen
+  copy. `labelKey` is provided for screens that prefer `t()`.
+
+## Catalogue (`catalog.seed.ts`, `catalog.ts`)
+
+- An entry has a stable `id` (`ex.barbell-bench-press`) that never changes or gets reused,
+  a bilingual name, reviewed aliases, one primary muscle+region, assisting muscles+regions,
+  angle, pattern and equipment.
+- **Only `review.status === 'reviewed'` entries feed the map.** A `draft` entry is
+  invisible to the body map even when its mapping is obvious; a `retired` entry still
+  matches old logs but is reported as retired.
+- Matching uses `normalizeExerciseMatchKey` from `sheetParser.ts`, so casing, dashes, list
+  numbers and Arabic names resolve the same way the rest of the app matches sheets to
+  plans. There is no fuzzy, substring or keyword fallback: an unknown name is `unmapped`
+  and is listed for the admin. A guessed muscle is worse than an uncoloured one.
+- `buildCatalog` returns validation `issues` (duplicate id, duplicate name, unknown muscle
+  or region, region/muscle mismatch, unknown angle). Treat any issue as "do not ship".
+- The seed holds 40 reviewed entries across 12 muscles and 2 deliberate drafts, and leaves
+  neck and adductors with no entries so the "no data" state is reachable.
+
+## Aggregation (`aggregate.ts`)
+
+`aggregateMuscleFocus(plans, { now, windowDays, index, secondaryWeight })` returns, for a
+7 or 30 day window:
+
+- `muscles[]` and `regions[]` with `direct`, `assisted` and `estimated`
+  (`direct + assisted * secondaryWeight`, default 0.5), plus `share`.
+- `totals`: `workingSets`, `mappedSets`, `undatedSets`, `outsideWindowSets`,
+  `unstructuredSets` (exercise-level logs with no per-set rows), `unloadedSets`
+  (reps logged without weight, normal for bodyweight work).
+- `unmapped[]`: every exercise whose sets did not reach the map, with
+  `reason: 'not-in-catalogue' | 'pending-review' | 'retired'`, its set count and plans.
+- `coverage`: `mappedShare`, `confidence` (`none`/`low`/`medium`/`high`) and short
+  `reasons` (`many-unmapped-exercises`, `few-sets`, `some-sets-undated`, `no-logged-sets`).
+- `caveats`: fixed statements a screen must keep beside the numbers.
+
+Definitions that matter:
+
+- A **completed working set** is a per-set row with `reps > 0`. Volume is not used, so a
+  bodyweight set counts the same as a loaded one.
+- An **assisting set** is credited at `secondaryWeight`. That is bookkeeping, not a
+  measurement, and nothing in the output claims activation or isolation.
+- **Only a real session dates a set in anything a member sees.** `dateBasis:
+  'session-only'` is the default: the headline counts sets dated by a session record, and
+  everything else is excluded and reported. A log entry's `updatedAt` is when the entry was
+  last *edited*, not when the set was performed, so it never colours the dated headline.
+  For diagnostics, `dateBasis: 'graded'` also counts bounded edit times, with this order:
+  1. a session record wins: sessions store the plan week and day they trained, so exactly
+     one session in that week for that plan day dates the set from the session start;
+  2. otherwise the edit time is used as an upper bound, never later than the first edit
+     recorded in a *later* plan week. Weeks are sequential, so week 2 cannot contain work
+     performed after week 3 started;
+  3. the newest week with logs has no later week to bound it, so its edit time stands. Those
+     sets are counted as `datedByEditSets`;
+  4. two sessions in the same week and day are ambiguous, so the set stays undated
+     (`ambiguousDateSets`);
+  5. no edit time at all means undated.
+  `totals` reports `datedBySessionSets`, `datedByEditSets`, `clampedSets` (edit times that
+  had to be capped at their week, i.e. a back-edit), `editDatedSets` (excluded from the
+  headline), `undatedSets` and `outsideWindowSets`, so a screen can say how solid its dates
+  are. `editDatePolicy` only affects the graded basis: `sequence-bound` (default),
+  `calendar-clamp` (stricter, anchored weekly grid, undercounts a member who stays on one
+  week), `exclude` or `trust` (take the edit time as the workout time, which is what the
+  default exists to avoid).
+
+### Prospective set timing (proposal, not built)
+
+The real fix is to stop inferring. When the set-logging path next changes, store
+`performedAt` on each logged set (ISO, written once when the set is saved and never
+rewritten by an edit), and keep `updatedAt` as the edit stamp it is. Then:
+
+1. the map dates sets from `performedAt` and nothing else;
+2. `WorkoutSession.startedAt` stays the fallback for sets written before the change;
+3. an edit updates `updatedAt` only, so it can never move a set between windows;
+4. existing rows stay as they are: they keep resolving through the session rule, and the
+   ones with no session remain honestly excluded rather than back-filled with a guess.
+
+This needs a schema addition (`setEntries[].performedAt`), a write-path change and an
+export/import contract update. It is deliberately not part of this foundation.
+- Plans are de-duplicated by `plan.id`, so passing the same plan twice cannot double count.
+
+## Reference grouping (`reference.ts`)
+
+`buildMuscleReference(index, muscle, policy)` returns one muscle's section: its visible
+regions in vocabulary order, each with its angles, each with its exercises. An exercise
+appears once per muscle, under the region it trains for that muscle, and `primaryForMuscle`
+says whether it leads or assists there. `buildReference` covers every muscle;
+`musclesWithReference` drops the empty ones. Exercises whose region falls outside the
+package's region cap are counted in `hiddenByRegionCap` rather than dropped silently, and
+`hiddenByExerciseCap` does the same for the exercise cap.
+
+Videos are not stored here. Each exercise carries `videoSlots`, the number of video entries
+the package allows for it; the reference workstream fills those from its own reviewed list,
+and a missing video degrades to a link.
+
+## Package caps (`access.ts`)
+
+`resolveCatalogAccess({ packageLimits, memberOverride, packageId, memberUsername })` turns a
+package's numbers into a policy: `regionsPerMuscle`, `exercisesPerMuscle`,
+`videosPerExercise`. `null`/missing means everything, `0` means none, and a member override
+replaces the package limits. `selectRegionsForMuscle`, `selectExercisesForMuscle` and
+`muscleAccessView` apply it.
+
+A cap is a **fixed visible subset, not a meter**: the same first N entries every time, in
+catalogue order, and opening or refreshing the page consumes nothing. If a package later
+needs a per-period cap, that counter belongs to the package workstream and must count the
+intentional action that actually happened (an export, a message), never a page view or a
+retry.
+
+**This is a local selector, not enforcement.** `selectRegionsForMuscle`,
+`selectExercisesForMuscle` and `buildMuscleReference` decide what a screen *shows*. Hiding a
+region or an exercise is not what stops a member reaching the data: any endpoint that
+returns catalogue rows or aggregation output has to re-derive the same policy server-side
+from the member's package and override, exactly as the roadmap says ("hiding a button is not
+what prevents use"). The server-side check is the package workstream's, on the same
+`CatalogAccessPolicy` shape.
+
+This module deliberately does not read a package document and is not wired into the admin
+panel, the bot or the themes: the package workstream calls it with limits it already
+resolved.
+
+## Member-facing components (`src/components/gym/anatomy/`)
+
+- `BodyMap.tsx` renders the front and back diagrams, shading each muscle by the window's
+  attributed sets. A muscle with no counted sets stays an outline, never a zero, and the
+  shading is relative to the largest muscle in the window. It is a diagram, not an
+  anatomical illustration, and it makes no claim about activation.
+- `MuscleFocusCard.tsx` is the member card: 7/30 day toggle, body map, top muscles with
+  bars, the selected muscle's regions, and a footer that reports the sets excluded for
+  having only an edit time, ambiguous dates, uncatalogued exercises and the confidence
+  reasons. It holds no counting logic.
+- `ExerciseReference.tsx` is the reference: muscle chips, then regions, then angles, with
+  an `assists` badge on exercises that only assist that muscle, package caps reported, and
+  reviewed videos shown when a `videos` map is passed.
+
+Both are presentational, take their data from `src/lib/exerciseCatalog`, and are not wired
+into a screen yet: adding a tab or a route belongs to the integration step. Every string
+goes through `t()` (`anatomy.*` keys in `src/lib/i18n.ts`), and both render correctly in
+Arabic with RTL.
+
+### Integration diff
+
+The second commit wires the section into the app: `AnatomyScreen.tsx` composes the card and
+the reference from the member's plans, and `GymApp.tsx` renders it at the top of the
+Progress tab. No new tab is added on purpose: the mobile bottom nav renders every entry
+across five themes with no overflow handling, so a seventh item would crowd it. Turning it
+into its own tab later is a `GymTab` entry plus one render branch.
+
+The integrated reference passes `SAMPLE_VIDEOS`, the roadmap's approved example videos that
+I re-checked through YouTube's oembed endpoint on 2026-12-13 (seven of nine map onto a
+starter-catalogue exercise; the incline cable fly and the dip are left out rather than
+inventing entries). They are marked as samples in the footer, link out rather than embed,
+and are replaced by the reviewed library.
+
+### Visual proof
+
+```
+npx vite build --config scripts/anatomy-preview/vite.config.mjs
+npx http-server scripts/anatomy-preview/dist   # or python3 -m http.server
+# open /scripts/anatomy-preview/index.html, add #ar for Arabic
+```
+
+The harness renders the real components against three fixture states: a member with session
+records, a member whose whole history is legacy (edit times, no sessions) and an empty
+member, plus the reference at full and capped visibility. Screenshots of those states are
+what the delivery includes.
+
+## Not built here, by design
+
+- No tab, route or navigation entry for the map or the reference, no admin screen, no bot
+  command, no package or theme code, no video records or uploads.
+- No writes anywhere. The seed catalogue is code; a real catalogue grows through the admin
+  review flow, which calls `reviewEntry`.
+- No pricing, billing or deployment.
+
+## Next integration points
+
+1. Map screen: call `aggregateMuscleFocus` with the member's plans, render `muscles` (MVP)
+   then `regions`, colour only `estimated > 0`, and show `coverage`, `unmapped`, the date
+   evidence (`datedByEditSets`, `clampedSets`) and `caveats` beside it.
+2. Reference screen: `buildMuscleReference` (or `buildReference`) under
+   `muscleAccessView` caps.
+3. Admin: a review list from `buildCatalog(...).issues` plus `unmapped` rows, with
+   `reviewEntry` as the only write path.
+4. Packages: pass resolved limits into `resolveCatalogAccess`; add the member override
+   there rather than forking the selection logic.
