@@ -656,7 +656,15 @@ export function subscribeToAdminSettings(callback: (data: AdminSetting[]) => voi
   };
 }
 
-export async function saveAdminSettingDoc(setting: AdminSetting) {
+export interface AdminSettingSaveResult {
+  /**
+   * null when the row reached every configured database. Set when Firestore took the document
+   * but the Supabase mirror did not, so the caller can say so instead of reporting a full sync.
+   */
+  supabaseMirrorError: string | null;
+}
+
+export async function saveAdminSettingDoc(setting: AdminSetting): Promise<AdminSettingSaveResult> {
   const cleanSetting = sanitizeForFirestore(setting);
 
   await saveFirestoreAdminSettingDoc(cleanSetting);
@@ -668,6 +676,7 @@ export async function saveAdminSettingDoc(setting: AdminSetting) {
 
   notifyAdminSettingListeners(mergeAdminSettings([cachedSupabaseAdminSettings, cachedFirestoreAdminSettings]));
 
+  let supabaseMirrorError: string | null = null;
   if (await ensureSupabaseConfigured()) {
     try {
       const dbPayload = mapToDb(cleanSetting);
@@ -683,15 +692,20 @@ export async function saveAdminSettingDoc(setting: AdminSetting) {
           const fallbackRes = await safeUpsert('admin_settings', fallbackPayload);
           if (!fallbackRes.success) {
             handleSupabaseError("saveAdminSettingDoc (fallback)", fallbackRes.error);
+            supabaseMirrorError = String(fallbackRes.error || 'Supabase mirror failed');
           }
         } else {
           handleSupabaseError("saveAdminSettingDoc", res.error);
+          supabaseMirrorError = String(res.error || 'Supabase mirror failed');
         }
       }
-    } catch (err) {
+    } catch (err: any) {
       handleSupabaseError("saveAdminSettingDoc", err);
+      supabaseMirrorError = String(err?.message || err);
     }
   }
+
+  return { supabaseMirrorError };
 }
 
 // ==========================================

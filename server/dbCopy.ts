@@ -1004,13 +1004,22 @@ export async function restoreSnapshotStep(body: any): Promise<Result> {
       lastCursor = doc.id;
     } catch (err: any) {
       errors.push(`${doc.data.collection}/${doc.data.docId}: ${String(err?.message || err).slice(0, 140)}`);
+      // The cursor is the resume point, so it must never pass a document whose write failed:
+      // a success later in the same batch would put the cursor beyond the failed document and
+      // every resume would skip it. Stop here, so the next call retries from the last document
+      // that was actually written.
+      break;
     }
   }
+
+  // Counted from the cursor that is safe to resume from, not from the batch boundary.
+  const pending = docs.filter((d: any) => d.id > lastCursor);
+  const finished = pending.length === 0;
 
   // Nothing is deleted. When the restore finishes, report the documents that exist now but were
   // never in the snapshot, listed by id, so the difference is visible instead of hidden.
   let notInSnapshot: Record<string, string[]> | null = null;
-  if (remaining.length <= batch.length) {
+  if (finished) {
     notInSnapshot = {};
     const byCollection = new Map<string, Set<string>>();
     docs.forEach((d: any) => {
@@ -1036,8 +1045,8 @@ export async function restoreSnapshotStep(body: any): Promise<Result> {
       failed: errors.length,
       errors: errors.slice(0, 20),
       cursor: lastCursor,
-      finished: remaining.length <= batch.length,
-      remaining: Math.max(0, remaining.length - batch.length),
+      finished,
+      remaining: pending.length,
     },
   };
 }

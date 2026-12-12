@@ -324,9 +324,33 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       let guard = 0;
       while (!finished && guard < 500) {
         guard++;
-        const json = await call('dbcopy-restore', { snapshotId, confirm: 'restore-snapshot', cursor, batchSize: 20 });
+        // Read the body even when the call reports failure: a restore that stopped part way has
+        // written some documents, and the admin has to see how many and why, not just "failed".
+        const res = await authFetch('/api/seo?action=dbcopy-restore', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ snapshotId, confirm: 'restore-snapshot', cursor, batchSize: 20 })
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json) {
+          throw new Error(trErr(json?.error || `Restore request failed (${res.status})`));
+        }
         total += json.written || 0;
         if (json.notInSnapshot) extras = json.notInSnapshot;
+        if (json.success === false) {
+          const failed = Number(json.failed) || 0;
+          const firstError = (Array.isArray(json.errors) && json.errors[0]) || json.error || 'unknown error';
+          setLastRestore({ snapshotId, total, extraIds: [], incomplete: true });
+          showToast(
+            'error',
+            `Restore stopped after ${total} document(s) from ${snapshotId}: ${failed} failed. ` +
+              `First error: ${trErr(String(firstError))}. Nothing was deleted. ` +
+              'Restore again starts from the first document of the snapshot and overwrites documents by id, ' +
+              'so nothing is duplicated, but it will stop at the same document until that write can succeed.'
+          );
+          await refreshOps();
+          return;
+        }
         cursor = json.cursor || cursor;
         finished = Boolean(json.finished);
       }
@@ -639,11 +663,17 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
         )}
 
         {lastRestore && (
-          <div className="text-[11px] text-neutral-400">
-            {t('dbcopy.lastRestore').replace('{n}', String(lastRestore.total)).replace('{s}', lastRestore.snapshotId)}{' '}
-            {lastRestore.extraIds.length === 0
-              ? t('dbcopy.restoreComplete')
-              : t('dbcopy.restoreLeftBehind').replace('{ids}', lastRestore.extraIds.join(', '))}
+          <div className={`text-[11px] ${lastRestore.incomplete ? 'text-rose-300' : 'text-neutral-400'}`}>
+            {lastRestore.incomplete ? (
+              t('dbcopy.restoreIncomplete').replace('{n}', String(lastRestore.total))
+            ) : (
+              <>
+                {t('dbcopy.lastRestore').replace('{n}', String(lastRestore.total)).replace('{s}', lastRestore.snapshotId)}{' '}
+                {lastRestore.extraIds.length === 0
+                  ? t('dbcopy.restoreComplete')
+                  : t('dbcopy.restoreLeftBehind').replace('{ids}', lastRestore.extraIds.join(', '))}
+              </>
+            )}
           </div>
         )}
         {(snapshots || []).length === 0 && <div className="text-[11px] text-neutral-500">{t('dbcopy.noSnapshots')}</div>}

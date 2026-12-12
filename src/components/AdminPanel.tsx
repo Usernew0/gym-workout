@@ -76,6 +76,7 @@ import { saveUserAccountDoc,
   cascadeUsernameRename
 } from '../lib/syncService';
 import { validateUsernameAvailability } from '../lib/usernameUtils';
+import { saveAdminAccountsList } from '../lib/adminCredentials';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { isFirestoreOnline } from '../lib/firebase';
 import { hashPassword } from '../utils/crypto';
@@ -1990,36 +1991,48 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
-  const handleSaveAdminAccountsList = async (updatedList: AdminAccount[], logMsg?: string) => {
+  /**
+   * Saves the admin credential list and reports whether it was written. Callers must branch on
+   * the result: closing the form or announcing "created" after a failed write tells the admin a
+   * credential exists when it does not.
+   */
+  const handleSaveAdminAccountsList = async (
+    updatedList: AdminAccount[],
+    logMsg?: string
+  ): Promise<{ ok: boolean; partial: boolean }> => {
     setIsSyncing(true);
     setAdminSuccessMsg(null);
     setAdminErrorMsg(null);
-    try {
-      // 1. Save adminAccounts document
-      await saveAdminSettingDoc({
-        id: 'adminAccounts',
-        adminAccounts: updatedList
-      });
-
-      // 2. Save legacy credentials document for backwards compatibility
-      if (updatedList.length > 0) {
-        await saveAdminSettingDoc({
-          id: 'credentials',
-          username: updatedList[0].username,
-          password: updatedList[0].password
-        });
+    const result = await saveAdminAccountsList(
+      updatedList,
+      logMsg || `Updated admin credentials in ${canUseSupabase ? 'Firestore & Supabase' : 'Firestore'}.`,
+      {
+        saveSetting: saveAdminSettingDoc,
+        logActivity,
+        currentAdmin: localStorage.getItem('love_app_username') || 'Admin'
       }
-
+    );
+    if (result.ok) {
       setAdminAccountsList(updatedList);
-      const currentAdmin = localStorage.getItem('love_app_username') || 'Admin';
-      await logActivity(currentAdmin, 'admin_credentials_updated', logMsg || `Updated admin credentials in ${canUseSupabase ? 'Firestore & Supabase' : 'Firestore'}.`);
-      setAdminSuccessMsg(t('admin.toast.adminCredsSynced'));
-      setTimeout(() => setAdminSuccessMsg(null), 4000);
-    } catch (err: any) {
-      setAdminErrorMsg(`${t('admin.toast.adminCredsFailed')} ${err?.message || String(err)}`);
-    } finally {
-      setIsSyncing(false);
+      // Say exactly what landed. A partial save keeps the accounts but must not claim a full sync.
+      const warnings: string[] = [];
+      if (result.legacyError) {
+        warnings.push(`${t('admin.toast.adminCredsLegacyFailed')} ${result.legacyError}`);
+      }
+      if (result.mirrorError) {
+        warnings.push(`${t('admin.toast.adminCredsMirrorFailed')} ${result.mirrorError}`);
+      }
+      if (warnings.length) {
+        setAdminErrorMsg(warnings.join(' '));
+      } else {
+        setAdminSuccessMsg(t('admin.toast.adminCredsSynced'));
+        setTimeout(() => setAdminSuccessMsg(null), 4000);
+      }
+    } else {
+      setAdminErrorMsg(`${t('admin.toast.adminCredsFailed')} ${result.error || 'Unknown error'}`);
     }
+    setIsSyncing(false);
+    return { ok: result.ok, partial: Boolean(result.ok && (result.legacyError || result.mirrorError)) };
   };
 
   const handleAddAdminAccount = async (e: React.FormEvent) => {
@@ -2055,8 +2068,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     };
 
     const updated = [...adminAccountsList, newAcc];
-    await handleSaveAdminAccountsList(updated, `Created new admin portal credential "${cleanUser}" (${newAcc.role}) [Hashed].`);
-    showToast('success', `Admin credential "${cleanUser}" created successfully!`);
+    const result = await handleSaveAdminAccountsList(updated, `Created new admin portal credential "${cleanUser}" (${newAcc.role}) [Hashed].`);
+    if (!result.ok) return;
+    showToast(
+      result.partial ? 'error' : 'success',
+      result.partial
+        ? `Admin credential "${cleanUser}" was created, but part of the save failed. Check the credentials section for what did not save.`
+        : `Admin credential "${cleanUser}" created successfully!`
+    );
 
     setNewAdminUser('');
     setNewAdminPass('');
@@ -2108,12 +2127,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       return a;
     }));
 
-    await handleSaveAdminAccountsList(updated, `Updated admin portal credential "${cleanUser}".`);
+    const result = await handleSaveAdminAccountsList(updated, `Updated admin portal credential "${cleanUser}".`);
+    if (!result.ok) return;
     if (isRenamingActiveAdmin) {
       setAdminUsername(cleanUser);
       await onUsernameChanged?.(cleanUser);
     }
-    showToast('success', `Admin credential "${cleanUser}" updated successfully!`);
+    showToast(
+      result.partial ? 'error' : 'success',
+      result.partial
+        ? `Admin credential "${cleanUser}" was updated, but part of the save failed. Check the credentials section for what did not save.`
+        : `Admin credential "${cleanUser}" updated successfully!`
+    );
     setEditingAdmin(null);
   };
 
@@ -2125,7 +2150,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
 
     const updated = adminAccountsList.filter(a => a.id !== account.id);
-    await handleSaveAdminAccountsList(updated, `Deleted admin credential "${account.username}".`);
+    const result = await handleSaveAdminAccountsList(updated, `Deleted admin credential "${account.username}".`);
+    if (!result.ok) return;
     setAdminToDelete(null);
   };
 
@@ -2183,7 +2209,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         }
         return a;
       });
-      await handleSaveAdminAccountsList(updated, `Activated Two-Factor Authentication (TOTP RFC 6238) for admin "${twoFactorModalAccount.username}".`);
+      const result = await handleSaveAdminAccountsList(updated, `Activated Two-Factor Authentication (TOTP RFC 6238) for admin "${twoFactorModalAccount.username}".`);
+      // The modal shows the account as protected as soon as this returns, so a failed write has to
+      // reach its error state instead of being reported as enabled.
+      if (!result.ok) throw new Error('Could not save the admin account list.');
       setTwoFactorModalAccount(prev => prev ? { ...prev, enabled: true, secret: newSecret, backupCodes: newBackupCodes } : null);
     } else {
       const targetUser = userAccounts.find(u => u.id === twoFactorModalAccount.id || u.username.toLowerCase() === twoFactorModalAccount.username.toLowerCase());
@@ -2220,7 +2249,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         }
         return a;
       });
-      await handleSaveAdminAccountsList(updated, `Disabled Two-Factor Authentication for admin "${twoFactorModalAccount.username}".`);
+      const result = await handleSaveAdminAccountsList(updated, `Disabled Two-Factor Authentication for admin "${twoFactorModalAccount.username}".`);
+      if (!result.ok) return; // stay in the modal: the panel already shows why it failed
     } else {
       const targetUser = userAccounts.find(u => u.id === twoFactorModalAccount.id || u.username.toLowerCase() === twoFactorModalAccount.username.toLowerCase());
       if (targetUser) {
