@@ -24,6 +24,8 @@ const hash = location.hash.toLowerCase();
 if (hash.includes('ar')) localStorage.setItem(LANG_STORAGE_KEY, 'ar');
 /** `#screen` renders only the integrated section, for a readable phone-sized shot. */
 const screenOnly = hash.includes('screen');
+/** `#stamped` renders only the member whose sets all carry their own time. */
+const stampedOnly = hash.includes('stamped');
 
 const NOW = new Date('2026-12-13T10:00:00+02:00').toISOString();
 const DAY = 86_400_000;
@@ -94,12 +96,41 @@ const legacy: WorkoutPlan = {
   sessions: [],
 };
 
+// A member whose sets all carry their own performance time: nothing to qualify.
+const stamped: WorkoutPlan = {
+  ...base, id: 'stamped', title: 'Stamped',
+  exercises: [
+    { id: 's1', name: 'Barbell Bench Press', day: 'Push' },
+    { id: 's2', name: 'Seated Cable Row', day: 'Pull' },
+  ],
+  exerciseLogs: {
+    w1: {
+      s1: { setEntries: [
+        { setNumber: 1, weight: '80', reps: '8', unit: 'kg', performedAt: ago(2) },
+        { setNumber: 2, weight: '82.5', reps: '7', unit: 'kg', performedAt: ago(2) },
+      ], updatedAt: ago(2) },
+      s2: { setEntries: [
+        { setNumber: 1, weight: '60', reps: '10', unit: 'kg', performedAt: ago(3) },
+        { setNumber: 2, weight: '62.5', reps: '9', unit: 'kg', performedAt: ago(3) },
+      ], updatedAt: ago(3) },
+    },
+  },
+  sessions: [
+    { id: 'sp1', weekKey: 'w1', startedAt: ago(2), day: 'Push' },
+    { id: 'sp2', weekKey: 'w1', startedAt: ago(3), day: 'Pull' },
+  ],
+};
+
 const index = buildCatalog(SEED_CATALOG);
 const policy = resolveCatalogAccess({});
 const capped = resolveCatalogAccess({ packageLimits: { regionsPerMuscle: 2, exercisesPerMuscle: 3, videosPerExercise: 1 } });
 const healthySummary = {
   week: aggregateMuscleFocus([healthy], { now: NOW, windowDays: 7, index }),
   month: aggregateMuscleFocus([healthy], { now: NOW, windowDays: 30, index }),
+};
+const stampedSummary = {
+  week: aggregateMuscleFocus([stamped], { now: NOW, windowDays: 7, index }),
+  month: aggregateMuscleFocus([stamped], { now: NOW, windowDays: 30, index }),
 };
 const legacySummary = {
   week: aggregateMuscleFocus([legacy], { now: NOW, windowDays: 7, index }),
@@ -124,6 +155,7 @@ function App() {
         </p>
 
         {screenOnly && <AnatomyScreen plans={[healthy, legacy]} entitlements={FULL_ANATOMY_ENTITLEMENTS} />}
+        {stampedOnly && <MuscleFocusCard week={stampedSummary.week} month={stampedSummary.month} initialPeriod={7} />}
         <div className={screenOnly ? 'hidden' : 'grid grid-cols-1 lg:grid-cols-2 gap-4 mt-3'}>
           <div>
             <Label>Member with session records · 7 / 30 day toggle</Label>
@@ -141,6 +173,8 @@ function App() {
 
         {!screenOnly && <Label>Integrated screen section (AnatomyScreen, as the app renders it in Progress)</Label>}
         {!screenOnly && <AnatomyScreen plans={[healthy, legacy]} entitlements={FULL_ANATOMY_ENTITLEMENTS} />}
+        {!screenOnly && !stampedOnly && <Label>All sets carry their own performance time: no association caveat, no confidence chip</Label>}
+        {!screenOnly && !stampedOnly && <MuscleFocusCard week={stampedSummary.week} month={stampedSummary.month} initialPeriod={7} />}
         {!screenOnly && <Label>Entitlements: map and reference capped (2 regions, 3 exercises, 1 video)</Label>}
         {!screenOnly && (
           <AnatomyScreen

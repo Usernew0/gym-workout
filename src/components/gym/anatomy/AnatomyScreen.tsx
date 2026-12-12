@@ -16,7 +16,7 @@
  * that returns catalogue rows must re-derive the same policy on the server.
  */
 import { useMemo } from 'react';
-import { Activity, Info, Lock } from 'lucide-react';
+import { Activity, Info } from 'lucide-react';
 import type { WorkoutPlan } from '../../../types';
 import { useLang } from '../../../lib/lang';
 import { SEED_CATALOG } from '../../../lib/exerciseCatalog/catalog.seed';
@@ -26,6 +26,7 @@ import { resolveCatalogAccess } from '../../../lib/exerciseCatalog/access';
 import { SAMPLE_VIDEOS } from '../../../lib/exerciseCatalog/sampleVideos';
 import MuscleFocusCard from './MuscleFocusCard';
 import ExerciseReference from './ExerciseReference';
+import LockedSurface from './LockedSurface';
 
 /** The slice of the entitlements contract these two surfaces read. */
 export interface AnatomyEntitlements {
@@ -49,20 +50,6 @@ export interface AnatomyScreenProps {
   /** The member's resolved entitlements. Defaults to the legacy full package. */
   entitlements?: AnatomyEntitlements;
   className?: string;
-}
-
-function LockedSurface({ testId, titleKey, hintKey }: { testId: string; titleKey: string; hintKey: string }) {
-  const { t } = useLang();
-  return (
-    <div
-      data-testid={testId}
-      className="gym-card h-48 rounded-xl border border-dashed border-white/10 bg-neutral-950/50 flex flex-col items-center justify-center text-center p-4 gap-1.5"
-    >
-      <Lock className="w-6 h-6 text-neutral-600" />
-      <p className="text-xs font-semibold text-neutral-300">{t(titleKey)}</p>
-      <p className="text-[11px] text-neutral-500 max-w-xs">{t(hintKey)}</p>
-    </div>
-  );
 }
 
 export default function AnatomyScreen({ plans, entitlements = FULL_ANATOMY_ENTITLEMENTS, className }: AnatomyScreenProps) {

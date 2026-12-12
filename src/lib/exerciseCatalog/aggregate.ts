@@ -539,6 +539,12 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
     if (totals.editDatedSets > 0) reasons.push('some-sets-have-no-training-date');
     confidence = reasons.length === 0 ? (totals.workingSets >= LOW_CONFIDENCE_SETS * 2.5 ? 'high' : 'medium')
       : 'low';
+    // Dates that are all associations are not as strong as dates a set carries itself,
+    // so they never read as high confidence.
+    if (totals.datedByPerformedSets === 0) {
+      if (!reasons.includes('dates-are-session-associations')) reasons.push('dates-are-session-associations');
+      if (confidence === 'high') confidence = 'medium';
+    }
   }
 
   return {

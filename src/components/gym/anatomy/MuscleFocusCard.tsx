@@ -36,6 +36,7 @@ const REASON_KEY: Record<string, string> = {
   'some-sets-have-no-training-date': 'anatomy.reason.edited',
   'no-dated-sets': 'anatomy.reason.noDated',
   'no-logged-sets': 'anatomy.reason.noLogged',
+  'dates-are-session-associations': 'anatomy.reason.associations',
 };
 
 export default function MuscleFocusCard({
@@ -61,6 +62,20 @@ export default function MuscleFocusCard({
     : 0;
   const hasData = summary.totals.workingSets > 0;
   const confidence = summary.coverage.confidence;
+  // A member whose sets all carry their own performance time has nothing to qualify:
+  // no association caveat and no confidence chip.
+  const associated = summary.totals.datedBySessionSets > 0;
+  const stampedShare = summary.totals.workingSets > 0
+    ? summary.totals.datedByPerformedSets / summary.totals.workingSets
+    : 0;
+  const showConfidence = !hasData || stampedShare < 1;
+  // Reasons already spelled out as a counted line underneath are not repeated.
+  const shownReasons = summary.coverage.reasons.filter(
+    (reason) => reason !== 'some-sets-dated-from-edit'
+      && reason !== 'some-sets-have-no-training-date'
+      // The association caveat below already says this.
+      && reason !== 'dates-are-session-associations',
+  );
 
   return (
     <section
@@ -100,6 +115,7 @@ export default function MuscleFocusCard({
         <span>
           {summary.totals.datedBySessionSets + summary.totals.datedByPerformedSets} {t('anatomy.fromSessions')}
         </span>
+        {showConfidence && (
         <span className={`ms-auto px-2 py-0.5 rounded-full border text-[10px] font-semibold ${
           confidence === 'none'
             ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
@@ -109,7 +125,12 @@ export default function MuscleFocusCard({
         }`}>
           {t(`anatomy.confidence.${confidence}`)}
         </span>
+        )}
       </div>
+
+      {confidence === 'low' && associated && (
+        <p className="text-[10px] text-neutral-500">{t('anatomy.confidence.lowWhy')}</p>
+      )}
 
       <BodyMap
         summary={summary}
@@ -212,12 +233,12 @@ export default function MuscleFocusCard({
             <span className="text-neutral-500"> · {summary.unmapped.map((row) => row.name).join(', ')}</span>
           </p>
         )}
-        {summary.coverage.reasons.length > 0 && (
+        {shownReasons.length > 0 && (
           <p className="text-[10px] text-neutral-500">
-            {summary.coverage.reasons.map((reason) => t(REASON_KEY[reason] || reason)).join(' · ')}
+            {shownReasons.map((reason) => t(REASON_KEY[reason] || reason)).join(' · ')}
           </p>
         )}
-        <p className="text-[10px] text-neutral-500">{t('anatomy.assocNote')}</p>
+        {associated && <p className="text-[10px] text-neutral-500">{t('anatomy.assocNote')}</p>}
         {summary.totals.datedByPerformedSets > 0 && (
           <p className="text-[10px] text-neutral-500">{t('anatomy.performedAtNote')}</p>
         )}

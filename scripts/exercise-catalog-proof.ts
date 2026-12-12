@@ -332,6 +332,40 @@ eq('and the headline keeps only the uncontradicted session sets', lateExcluded.t
 const lateIncluded = aggregateMuscleFocus([linkPlan], { now: NOW, windowDays: 7, index, lateLoggedPolicy: 'include' });
 eq('a caller can include them, still reported', [lateIncluded.totals.workingSets, lateIncluded.totals.lateLoggedSets], [5, 2]);
 
+// Dates from association never read as high confidence; stamped sets can.
+check('association-only dates never read as high confidence',
+  healthyMonth.coverage.confidence !== 'high' &&
+  healthyMonth.coverage.reasons.includes('dates-are-session-associations'),
+  { confidence: healthyMonth.coverage.confidence, reasons: healthyMonth.coverage.reasons });
+
+const stampedPlan = plan({
+  id: 'plan-stamped', title: 'Stamped', createdAt: daysAgo(20),
+  exercises: [
+    { id: 't1', name: 'Barbell Bench Press', day: 'Push' },
+    { id: 't2', name: 'Seated Cable Row', day: 'Pull' },
+    { id: 't3', name: 'Back Squat', day: 'Legs' },
+  ],
+  exerciseLogs: {
+    w1: {
+      t1: { setEntries: sets(4).map((x, i) => ({ ...x, performedAt: daysAgo(2 + i * 0.01) })), updatedAt: daysAgo(2) },
+      t2: { setEntries: sets(4, '60').map((x, i) => ({ ...x, performedAt: daysAgo(3 + i * 0.01) })), updatedAt: daysAgo(3) },
+      t3: { setEntries: sets(4, '100').map((x, i) => ({ ...x, performedAt: daysAgo(5 + i * 0.01) })), updatedAt: daysAgo(5) },
+    },
+    w2: {
+      t1: { setEntries: sets(3).map((x, i) => ({ ...x, performedAt: daysAgo(9 + i * 0.01) })), updatedAt: daysAgo(9) },
+      t2: { setEntries: sets(3, '62').map((x, i) => ({ ...x, performedAt: daysAgo(10 + i * 0.01) })), updatedAt: daysAgo(10) },
+      t3: { setEntries: sets(3, '105').map((x, i) => ({ ...x, performedAt: daysAgo(12 + i * 0.01) })), updatedAt: daysAgo(12) },
+    },
+  },
+  sessions: [{ id: 'st1', weekKey: 'w1', startedAt: daysAgo(2), day: 'Push' }],
+});
+const stampedMonth = aggregateMuscleFocus([stampedPlan], { now: NOW, windowDays: 30, index });
+eq('stamped sets are dated from their own times', stampedMonth.totals.datedByPerformedSets, 21);
+eq('and nothing is excluded', [stampedMonth.totals.editDatedSets, stampedMonth.totals.lateLoggedSets], [0, 0]);
+eq('so the confidence can be high', stampedMonth.coverage.confidence, 'high');
+check('and no association reason is reported',
+  !stampedMonth.coverage.reasons.includes('dates-are-session-associations'), stampedMonth.coverage.reasons);
+
 // Export -> parse round trip keeps the performance times.
 const rtPlan = plan({
   id: 'plan-rt', title: 'Round trip', weeks: 1, createdAt: daysAgo(10),
