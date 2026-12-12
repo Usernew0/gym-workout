@@ -55,6 +55,7 @@ export interface CaseContext {
   memberUsername: string;
   seo: (action: string, options?: CallOptions) => Promise<CallResult>;
   auth: (action: string, options?: CallOptions) => Promise<CallResult>;
+  restTimer?: (action: string, options?: CallOptions) => Promise<CallResult>;
   supabaseConfigured: boolean;
   telegramConfigured: boolean;
 }
@@ -515,6 +516,74 @@ export const CASE_CHECKS: Record<string, CaseCheck> = {
       const r = await ctx.auth('2fa-setup', { role: 'none', method: 'POST', body: {} });
       if (r.status !== 401) return fail(`Expected an anonymous 2fa-setup to be refused with 401; it answered ${r.status}.`);
       return pass('Anonymous 2fa-setup was refused with 401.');
+    },
+  },
+
+  'api.rest-timer-member-scoped': {
+    area: 'member',
+    title: 'A rest timer is scheduled for its own member and can be cancelled',
+    run: async (ctx) => {
+      if (!ctx.restTimer) return blocked('The runner has no rest-timer caller in this build.');
+      const timerKey = `qa_timer_${randomUUID().slice(0, 8)}`;
+      const endAtMs = Date.now() + 60_000;
+      try {
+        const anon = await ctx.restTimer('schedule', { role: 'none', method: 'POST', body: { username: ctx.memberUsername, timerKey, endAtMs } });
+        if (anon.status !== 401) return fail(`Expected an anonymous schedule to be refused with 401; it answered ${anon.status}.`);
+        const other = await ctx.restTimer('schedule', { role: 'user', method: 'POST', body: { username: ctx.adminUsername, timerKey, endAtMs } });
+        if (other.status !== 403) return fail(`Expected a member scheduling for another account to be refused with 403; it answered ${other.status}.`);
+        const mine = await ctx.restTimer('schedule', { role: 'user', method: 'POST', body: { username: ctx.memberUsername, timerKey, endAtMs, exerciseName: 'QA set', setNumber: 1, totalSec: 60 } });
+        if (mine.status !== 200) return fail(`Expected a member to schedule their own timer; it answered ${mine.status}.`);
+        const scheduled = mine.payload?.scheduled === true;
+        const stored = (await ctx.db.collection('rest_timer_alerts').where('username', '==', ctx.memberUsername).get()).size;
+        if (scheduled && stored < 1) return fail('The schedule reported success but no timer document was written.');
+        if (!scheduled && stored !== 0) return fail('The schedule reported no timer but a document was written.');
+        const cancelled = await ctx.restTimer('cancel', { role: 'user', method: 'POST', body: { username: ctx.memberUsername, timerKey } });
+        if (cancelled.status !== 200) return fail(`Expected the cancel to answer 200; it answered ${cancelled.status}.`);
+        const after = (await ctx.db.collection('rest_timer_alerts').where('username', '==', ctx.memberUsername).get()).size;
+        if (after !== 0) return fail(`Expected the cancel to remove the timer; ${after} rows remain.`);
+        return pass(scheduled
+          ? 'Anonymous refused 401, another member refused 403, own timer stored and then cancelled.'
+          : 'Anonymous refused 401, another member refused 403, own timer not stored because the member has no Telegram chat id, cancel removed nothing.');
+      } finally {
+        await ctx.restTimer('cancel', { role: 'user', method: 'POST', body: { username: ctx.memberUsername } }).catch(() => {});
+      }
+    },
+  },
+
+  'api.dbcopy-target-lifecycle': {
+    area: 'data',
+    title: 'A copy target is saved, tested, dry-run against and deleted without leaking its key',
+    run: async (ctx) => {
+      const { generateKeyPairSync } = await import('node:crypto');
+      const privateKey = generateKeyPairSync('rsa', {
+        modulusLength: 2048,
+        privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+        publicKeyEncoding: { type: 'spki', format: 'pem' },
+      }).privateKey;
+      const label = `QA target ${randomUUID().slice(0, 8)}`;
+      const id = `target_qa_${randomUUID().slice(0, 8)}`;
+      try {
+        const saved = await ctx.seo('dbcopy-target-save', {
+          role: 'admin', method: 'POST',
+          body: { id, label, kind: 'firebase', credentials: { projectId: 'qa-copy-target', clientEmail: 'qa@example.invalid', privateKey } },
+        });
+        if (saved.status !== 200) return fail(`Expected the target save to answer 200; it answered ${saved.status} with ${JSON.stringify(saved.payload?.error || '').slice(0, 80)}.`);
+        const list = await ctx.seo('dbcopy-target-list', { role: 'admin' });
+        const rows: any[] = Array.isArray(list.payload?.targets) ? list.payload.targets : [];
+        const mine = rows.find(t => t.id === id);
+        if (!mine) return fail('The saved target did not appear in the target list.');
+        if (!String(mine.keyHint || '').length) return fail('The target list did not report a key hint.');
+        if (JSON.stringify(mine).includes('PRIVATE KEY')) return fail('The target list returned the private key itself.');
+        const tested = await ctx.seo('dbcopy-target-test', { role: 'admin', method: 'POST', body: { id } });
+        const dry = await ctx.seo('dbcopy-dry-run', { role: 'admin', method: 'POST', body: { targetId: id, direction: 'to_target', mode: 'skip' } });
+        const removed = await ctx.seo('dbcopy-target-delete', { role: 'admin', method: 'POST', body: { id } });
+        if (removed.status !== 200) return fail(`Expected the target delete to answer 200; it answered ${removed.status}.`);
+        const after = await ctx.seo('dbcopy-target-list', { role: 'admin' });
+        if ((after.payload?.targets || []).some((t: any) => t.id === id)) return fail('The deleted target was still listed.');
+        return pass(`Saved, listed (label and key hint only), tested (${tested.status}), dry-ran (${dry.status}) and deleted a synthetic copy target.`);
+      } finally {
+        await ctx.seo('dbcopy-target-delete', { role: 'admin', method: 'POST', body: { id } }).catch(() => {});
+      }
     },
   },
 

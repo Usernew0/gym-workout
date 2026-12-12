@@ -10,6 +10,7 @@ import { bumpAccountTokenVersion, deleteUserAccountFields } from '../server/acco
 import { loadUserSecret, saveUserSecret } from '../server/secretStore.js';
 import { AREAS as TEST_AREAS, PRIORITIES as TEST_PRIORITIES, STATUSES as TEST_STATUSES, acquireRunLock, approveSuggestion, deleteCase, finishRun, listCases, listSuggestions, recordRunResult, releaseRunLock, saveCase, startRun, summarize } from '../server/testCases.js';
 import { runCaseChecks, runnerRefusal } from '../server/caseRunner.js';
+import restTimerHandler from './rest-timer.js';
 import { signToken } from '../server/security.js';
 import { getServerSupabaseClient } from '../server/supabaseProxy.js';
 import { randomUUID } from 'node:crypto';
@@ -440,8 +441,10 @@ async function seoHandler(req: any, res: any) {
         // first check's result has rows to land in, even if nobody has opened the panel.
         await listCases();
         await startRun(runId, startedAt);
+        // A synthetic chat id lets the rest-timer case exercise the stored path; nothing is
+        // sent anywhere, the id only satisfies the member-scope lookup.
         await db.collection('userAccounts').doc(fixtureUser).set({
-          id: fixtureUser, username: fixtureUser, role: 'user', tokenVersion: 0,
+          id: fixtureUser, username: fixtureUser, role: 'user', tokenVersion: 0, telegramChatId: 'qa-synthetic-chat',
         });
         const call = async (fn: any, target: string, options: { role?: 'admin' | 'user' | 'none'; method?: string; body?: any } = {}) => {
           let status = 0;
@@ -471,6 +474,7 @@ async function seoHandler(req: any, res: any) {
           memberUsername: fixtureUser,
           seo: (target, options) => call(seoHandler, target, options),
           auth: (target, options) => call(authHandler, target, options),
+          restTimer: (target, options) => call(restTimerHandler, target, options),
           supabaseConfigured: Boolean(getServerSupabaseClient().configured),
           telegramConfigured: false,
         }, undefined, async (result) => {

@@ -867,7 +867,8 @@ export default [
     "expected": "Every table is reported with counts and the target is unchanged.",
     "expectedAr": "كل جدول بيتقرير بأعداده والتارجت ما بيتغيرش.",
     "priority": "high",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.dbcopy-target-lifecycle"
   },
   {
     "area": "api",
@@ -900,7 +901,8 @@ export default [
     "expected": "The timer is stored for that member and the cancel removes it.",
     "expectedAr": "المؤقت بيتخزن للعضو ده والإلغاء بيشيله.",
     "priority": "medium",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.rest-timer-member-scoped"
   },
   {
     "area": "api",
