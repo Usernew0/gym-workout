@@ -225,36 +225,125 @@ export async function approveSuggestion(action: string, input: any, actor: strin
  * Only status, note and the run stamp change: a run never edits the case text, and
  * a case with no automationKey is left exactly as it was.
  */
-export async function applyRunResults(
-  results: Array<{ key: string; status: 'pass' | 'fail' | 'blocked'; note: string }>,
-  runId: string
-): Promise<{ updated: number; skipped: number }> {
+export const TEST_CASE_RUN_COLLECTION = 'testCaseRuns';
+/** One lock document, held for the length of a run. Stale after RUN_LOCK_TTL_MS. */
+export const RUN_LOCK_COLLECTION = 'adminSettings';
+export const RUN_LOCK_DOC_ID = 'testCaseRunLock';
+export const RUN_LOCK_TTL_MS = 10 * 60 * 1000;
+
+export interface RunResultRow { key: string; status: 'pass' | 'fail' | 'blocked'; note: string }
+export interface RunCounts { pass: number; fail: number; blocked: number }
+
+const emptyCounts = (): RunCounts => ({ pass: 0, fail: 0, blocked: 0 });
+
+/**
+ * Takes the single-run lock. A second run started while one is live is refused,
+ * so two runs cannot interleave their fixture writes. A lock older than
+ * RUN_LOCK_TTL_MS is treated as abandoned, so a crashed run cannot wedge the panel.
+ */
+export async function acquireRunLock(runId: string, now = Date.now()): Promise<{ acquired: boolean; holder?: string; startedAt?: string }> {
   const db = await getAdminDb();
-  if (!db) return { updated: 0, skipped: results.length };
+  if (!db) return { acquired: false, holder: 'database-unavailable' };
+  const ref = db.collection(RUN_LOCK_COLLECTION).doc(RUN_LOCK_DOC_ID);
+  return db.runTransaction(async (tx: any) => {
+    const snap = await tx.get(ref);
+    const held: any = snap.exists ? snap.data() : null;
+    const heldAt = Number(held?.startedAtMs) || 0;
+    if (held && now - heldAt < RUN_LOCK_TTL_MS) {
+      return { acquired: false, holder: String(held.runId || ''), startedAt: String(held.startedAt || '') };
+    }
+    tx.set(ref, { runId, startedAtMs: now, startedAt: new Date(now).toISOString() });
+    return { acquired: true };
+  });
+}
+
+/** Releases the lock only when this run still holds it. */
+export async function releaseRunLock(runId: string): Promise<boolean> {
+  const db = await getAdminDb();
+  if (!db) return false;
+  const ref = db.collection(RUN_LOCK_COLLECTION).doc(RUN_LOCK_DOC_ID);
+  return db.runTransaction(async (tx: any) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists || String((snap.data() as any)?.runId || '') !== runId) return false;
+    tx.delete(ref);
+    return true;
+  });
+}
+
+/** Opens the run record before the first check, so an interrupted run is still visible. */
+export async function startRun(runId: string, startedAt: string): Promise<void> {
+  const db = await getAdminDb();
+  if (!db) return;
+  await db.collection(TEST_CASE_RUN_COLLECTION).doc(runId).set({
+    runId, status: 'running', startedAt, updatedAt: startedAt, counts: emptyCounts(), results: 0,
+  }, { merge: true });
+}
+
+/**
+ * Writes one finished check into the rows that carry its key, immediately.
+ * A run that times out or is cut short therefore keeps every row it finished.
+ *
+ * Fencing: a row remembers the start time of the run that last wrote it. An
+ * older run arriving late never overwrites a row a newer run already wrote.
+ */
+export async function recordRunResult(
+  runId: string,
+  startedAt: string,
+  result: RunResultRow
+): Promise<{ written: number; fenced: number }> {
+  const db = await getAdminDb();
+  if (!db) return { written: 0, fenced: 0 };
   const cases = db.collection(TEST_CASE_COLLECTION);
-  const snap = await cases.get();
-  const byKey = new Map<string, string[]>();
-  for (const doc of snap.docs) {
-    const key = (doc.data() as any)?.automationKey;
-    if (!key) continue;
-    byKey.set(key, [...(byKey.get(key) || []), doc.id]);
-  }
+  const snap = await cases.where('automationKey', '==', result.key).get();
   const at = new Date().toISOString();
+  let written = 0;
+  let fenced = 0;
+  for (const doc of snap.docs) {
+    const existing: any = doc.data() || {};
+    const previousStart = String(existing?.lastRun?.startedAt || '');
+    if (previousStart && previousStart > startedAt) { fenced += 1; continue; }
+    await cases.doc(doc.id).set({
+      status: result.status,
+      note: result.note,
+      updatedBy: 'automation',
+      updatedAt: at,
+      lastRun: { runId, startedAt, at, status: result.status, note: result.note },
+    }, { merge: true });
+    written += 1;
+  }
+  const runRef = db.collection(TEST_CASE_RUN_COLLECTION).doc(runId);
+  await db.runTransaction(async (tx: any) => {
+    const runSnap = await tx.get(runRef);
+    const counts: RunCounts = { ...emptyCounts(), ...((runSnap.exists && (runSnap.data() as any)?.counts) || {}) };
+    counts[result.status] = (Number(counts[result.status]) || 0) + 1;
+    const results = (Number((runSnap.exists && (runSnap.data() as any)?.results) || 0) || 0) + 1;
+    tx.set(runRef, { counts, results, updatedAt: at }, { merge: true });
+  });
+  return { written, fenced };
+}
+
+/** Closes the run record with its final state. */
+export async function finishRun(runId: string, status: 'done' | 'failed', counts: RunCounts): Promise<void> {
+  const db = await getAdminDb();
+  if (!db) return;
+  const at = new Date().toISOString();
+  await db.collection(TEST_CASE_RUN_COLLECTION).doc(runId).set({ status, finishedAt: at, updatedAt: at, counts }, { merge: true });
+}
+
+/** Batch form, kept for callers that already hold the whole result list. */
+export async function applyRunResults(
+  results: RunResultRow[],
+  runId: string,
+  startedAt = new Date().toISOString()
+): Promise<{ updated: number; skipped: number; fenced: number }> {
   let updated = 0;
   let skipped = 0;
+  let fenced = 0;
   for (const result of results) {
-    const ids = byKey.get(result.key) || [];
-    if (!ids.length) { skipped += 1; continue; }
-    for (const id of ids) {
-      await cases.doc(id).set({
-        status: result.status,
-        note: result.note,
-        updatedBy: 'automation',
-        updatedAt: at,
-        lastRun: { runId, at, status: result.status, note: result.note },
-      }, { merge: true });
-      updated += 1;
-    }
+    const { written, fenced: f } = await recordRunResult(runId, startedAt, result);
+    if (written === 0 && f === 0) skipped += 1;
+    updated += written;
+    fenced += f;
   }
-  return { updated, skipped };
+  return { updated, skipped, fenced };
 }

@@ -16,6 +16,20 @@
  */
 import { randomUUID } from 'node:crypto';
 import { hashPasswordScrypt } from './security.js';
+import { clearLoginThrottle } from './loginThrottle.js';
+
+/**
+ * The runner refuses production on its own, without importing the preview policy:
+ * this file has to stay safe even if it were ever merged somewhere the policy is not.
+ */
+export const PRODUCTION_PROJECT = 'gym-workout-d621e';
+
+export function runnerRefusal(env: NodeJS.ProcessEnv = process.env): { refused: boolean; reason?: string } {
+  if ((env.VERCEL_ENV || '').trim() === 'production') return { refused: true, reason: 'this is a production deployment' };
+  const project = (env.FIREBASE_PROJECT_ID || env.VITE_FIREBASE_PROJECT_ID || '').trim();
+  if (project === PRODUCTION_PROJECT) return { refused: true, reason: 'the configured project is the production project' };
+  return { refused: false };
+}
 
 export type CaseStatus = 'pass' | 'fail' | 'blocked';
 
@@ -76,6 +90,7 @@ export const CASE_CHECKS: Record<string, CaseCheck> = {
         if (wrong.status === 200) return fail('Expected a wrong password to be refused; login answered 200.');
         return pass('Correct password returned a session token; a wrong password was refused.');
       } finally {
+        await clearLoginThrottle(username).catch(() => {});
         await ctx.db.collection('userAccounts').doc(username).delete().catch(() => {});
       }
     },
@@ -223,6 +238,300 @@ export const CASE_CHECKS: Record<string, CaseCheck> = {
     },
   },
 
+  'api.login-throttle-locks': {
+    area: 'auth',
+    title: 'Repeated wrong passwords lock the account for a while',
+    run: async (ctx) => {
+      const username = `qa_throttle_${randomUUID().slice(0, 8)}`;
+      const password = `qa-pass-${randomUUID().slice(0, 8)}`;
+      await ctx.db.collection('userAccounts').doc(username).set({
+        id: username, username, password: await hashPasswordScrypt(password), role: 'user', tokenVersion: 0,
+      });
+      try {
+        const attempts: number[] = [];
+        for (let i = 0; i < 10; i += 1) {
+          const r = await ctx.auth('login', { role: 'none', method: 'POST', body: { username, password: `${password}-wrong-${i}` } });
+          attempts.push(r.status);
+        }
+        const correct = await ctx.auth('login', { role: 'none', method: 'POST', body: { username, password } });
+        if (attempts.some(status => status === 200)) return fail('A wrong password was accepted during the lockout sequence.');
+        if (correct.status !== 429) {
+          return fail(`Expected the correct password to be refused with 429 while locked; it answered ${correct.status}.`);
+        }
+        return pass('Ten wrong passwords were refused, then the correct password was refused with 429 until the window passes.');
+      } finally {
+        await clearLoginThrottle(username).catch(() => {});
+        await ctx.db.collection('userAccounts').doc(username).delete().catch(() => {});
+      }
+    },
+  },
+
+  'api.account-save-then-delete': {
+    area: 'api',
+    title: 'account-save creates a member and account-delete removes it',
+    run: async (ctx) => {
+      const username = `qa_member_${randomUUID().slice(0, 8)}`;
+      const id = `qa_id_${randomUUID().slice(0, 8)}`;
+      const password = `qa-pass-${randomUUID().slice(0, 8)}`;
+      const ref = ctx.db.collection('userAccounts').doc(id);
+      try {
+        const saved = await ctx.seo('account-save', {
+          role: 'admin', method: 'POST',
+          body: { account: { id, username, role: 'user', name: 'QA Member', password: await hashPasswordScrypt(password) } },
+        });
+        if (saved.status !== 200) return fail(`Expected account-save to answer 200; it answered ${saved.status}.`);
+        const created = await ref.get();
+        if (!created.exists) return fail('Expected the account document to exist after account-save; it did not.');
+        if (String(created.data()?.username || '') !== username) return fail('Expected the saved document to carry the username that was sent.');
+        const signIn = await ctx.auth('login', { role: 'none', method: 'POST', body: { username, password } });
+        if (signIn.status !== 200 || !signIn.payload?.token) {
+          return fail(`Expected the created member to sign in with the saved password; login answered ${signIn.status}.`);
+        }
+        const removed = await ctx.seo('account-delete', { role: 'admin', method: 'POST', body: { id } });
+        if (removed.status !== 200) return fail(`Expected account-delete to answer 200; it answered ${removed.status}.`);
+        const after = await ref.get();
+        if (after.exists) return fail('Expected the account document to be gone after account-delete; it was still there.');
+        const afterLogin = await ctx.auth('login', { role: 'none', method: 'POST', body: { username, password } });
+        if (afterLogin.status === 200) return fail('Expected the deleted account to be unable to sign in; login answered 200.');
+        await clearLoginThrottle(username).catch(() => {});
+        return pass('Saved a member account, signed in with its password, deleted it, and the deleted account could not sign in.');
+      } finally {
+        await ref.delete().catch(() => {});
+      }
+    },
+  },
+
+  'api.account-save-member-scope': {
+    area: 'security',
+    title: 'A member cannot write another account through account-save',
+    run: async (ctx) => {
+      const r = await ctx.seo('account-save', {
+        role: 'user', method: 'POST',
+        body: { account: { id: 'qa-not-mine', username: ctx.adminUsername, role: 'admin' } },
+      });
+      if (!isRefusal(r.status)) return fail(`Expected a member writing another account to be refused; it answered ${r.status}.`);
+      return pass(`A member writing another account was refused with ${r.status}.`);
+    },
+  },
+
+  'api.admin-setting-round-trip': {
+    area: 'api',
+    title: 'admin-setting-save writes a setting and admin-setting-delete removes it',
+    run: async (ctx) => {
+      const id = `qa_setting_${randomUUID().slice(0, 8)}`;
+      const ref = ctx.db.collection('adminSettings').doc(id);
+      try {
+        const saved = await ctx.seo('admin-setting-save', { role: 'admin', method: 'POST', body: { setting: { id, marker: 'qa' } } });
+        if (saved.status !== 200) return fail(`Expected admin-setting-save to answer 200; it answered ${saved.status}.`);
+        const written = await ref.get();
+        if (!written.exists || written.data()?.marker !== 'qa') return fail('Expected the setting document to carry the saved marker.');
+        const bad = await ctx.seo('admin-setting-save', { role: 'admin', method: 'POST', body: { setting: { id: 'not a valid id!', marker: 'qa' } } });
+        if (bad.status !== 400) return fail(`Expected an invalid setting id to be refused with 400; it answered ${bad.status}.`);
+        const member = await ctx.seo('admin-setting-save', { role: 'user', method: 'POST', body: { setting: { id: `${id}_member`, marker: 'qa' } } });
+        if (!isRefusal(member.status)) return fail(`Expected a member to be refused; admin-setting-save answered ${member.status}.`);
+        const removed = await ctx.seo('admin-setting-delete', { role: 'admin', method: 'POST', body: { id } });
+        if (removed.status !== 200) return fail(`Expected admin-setting-delete to answer 200; it answered ${removed.status}.`);
+        const after = await ref.get();
+        if (after.exists) return fail('Expected the setting document to be gone after the delete; it was still there.');
+        return pass('Saved a setting, refused an invalid id with 400, refused a member, and deleted the setting.');
+      } finally {
+        await ref.delete().catch(() => {});
+      }
+    },
+  },
+
+  'api.activity-log-attributes-author': {
+    area: 'api',
+    title: 'activity-log-create records the caller, not a name it was handed',
+    run: async (ctx) => {
+      const marker = `qa_activity_${randomUUID().slice(0, 8)}`;
+      const byAdmin = await ctx.seo('activity-log-create', { role: 'admin', method: 'POST', body: { action: 'qa_check', details: marker } });
+      if (byAdmin.status !== 200 || !byAdmin.payload?.entry) return fail(`Expected activity-log-create to answer 200 with an entry; it answered ${byAdmin.status}.`);
+      const spoof = await ctx.seo('activity-log-create', { role: 'user', method: 'POST', body: { username: ctx.adminUsername, action: 'qa_check', details: `${marker}_member` } });
+      if (spoof.status !== 200) return fail(`Expected a member to be able to append their own entry; it answered ${spoof.status}.`);
+      if (String(spoof.payload?.entry?.username || '') !== ctx.memberUsername) {
+        return fail('Expected a member entry to be recorded under the signed-in member; it was recorded under another name.');
+      }
+      const list = await ctx.seo('activity-log-list', { role: 'admin' });
+      const logs: any[] = Array.isArray(list.payload?.logs) ? list.payload.logs : [];
+      if (!logs.some(entry => String(entry?.details || '') === marker)) return fail('Expected the admin entry to appear in the activity log read.');
+      return pass('Admin entry was recorded and a member entry was attributed to the member, ignoring the username it sent.');
+    },
+  },
+
+  'api.seo-reset-restores-defaults': {
+    area: 'api',
+    title: 'seo reset clears the stored settings back to the defaults',
+    run: async (ctx) => {
+      const before = await ctx.seo('get', { role: 'admin' });
+      try {
+        const saved = await ctx.seo('save', { role: 'admin', method: 'POST', body: { title: `QA reset ${randomUUID().slice(0, 8)}` } });
+        if (saved.status !== 200) return fail(`Expected the save to answer 200; it answered ${saved.status}.`);
+        const reset = await ctx.seo('reset', { role: 'admin', method: 'POST', body: {} });
+        if (reset.status !== 200) return fail(`Expected reset to answer 200; it answered ${reset.status}.`);
+        const after = await ctx.seo('get', { role: 'admin' });
+        if (after.payload?.stored !== false) return fail('Expected the read after a reset to report no stored settings.');
+        if (after.payload?.settings?.title !== after.payload?.defaults?.title) return fail('Expected the title after a reset to be the default title.');
+        return pass('A saved title was cleared by reset and the defaults came back.');
+      } finally {
+        const previous = before.payload?.stored ? before.payload?.settings : null;
+        if (previous) await ctx.seo('save', { role: 'admin', method: 'POST', body: previous }).catch(() => {});
+      }
+    },
+  },
+
+  'api.test-case-save-delete-round-trip': {
+    area: 'panel',
+    title: 'A case saved from the panel appears in the list and can be deleted',
+    run: async (ctx) => {
+      const title = `QA synthetic case ${randomUUID().slice(0, 8)}`;
+      let id = '';
+      try {
+        const saved = await ctx.seo('test-case-save', { role: 'admin', method: 'POST', body: { case: { area: 'api', title, priority: 'low' } } });
+        if (saved.status !== 200 || !saved.payload?.item?.id) return fail(`Expected the save to answer 200 with an item; it answered ${saved.status}.`);
+        id = String(saved.payload.item.id);
+        const list = await ctx.seo('test-case-list', { role: 'admin' });
+        const found = (list.payload?.cases || []).some((c: any) => c.id === id && c.title === title);
+        if (!found) return fail('Expected the saved case to appear in the admin list.');
+        const removed = await ctx.seo('test-case-delete', { role: 'admin', method: 'POST', body: { id } });
+        if (removed.status !== 200) return fail(`Expected the delete to answer 200; it answered ${removed.status}.`);
+        const after = await ctx.seo('test-case-list', { role: 'admin' });
+        if ((after.payload?.cases || []).some((c: any) => c.id === id)) return fail('Expected the deleted case to be gone from the list.');
+        return pass('Saved a case, found it in the list, deleted it and confirmed it was gone.');
+      } finally {
+        if (id) await ctx.seo('test-case-delete', { role: 'admin', method: 'POST', body: { id } }).catch(() => {});
+      }
+    },
+  },
+
+  'api.test-case-save-rejects-incomplete': {
+    area: 'panel',
+    title: 'A case without a title is refused',
+    run: async (ctx) => {
+      const r = await ctx.seo('test-case-save', { role: 'admin', method: 'POST', body: { case: { area: 'api', title: '' } } });
+      if (r.status !== 400) return fail(`Expected an empty title to be refused with 400; it answered ${r.status}.`);
+      const area = await ctx.seo('test-case-save', { role: 'admin', method: 'POST', body: { case: { area: 'not-an-area', title: 'QA area check' } } });
+      if (area.status !== 400) return fail(`Expected an unknown area to be refused with 400; it answered ${area.status}.`);
+      return pass('An empty title and an unknown area were both refused with 400.');
+    },
+  },
+
+  'api.test-case-approve-needs-confirmation': {
+    area: 'panel',
+    title: 'Approving a suggested case needs an explicit confirmation',
+    run: async (ctx) => {
+      const r = await ctx.seo('test-case-approve-suggestion', { role: 'admin', method: 'POST', body: { actionKey: 'qa-not-a-real-key' } });
+      if (r.status !== 400) return fail(`Expected approval without confirmation to be refused with 400; it answered ${r.status}.`);
+      const confirmed = await ctx.seo('test-case-approve-suggestion', { role: 'admin', method: 'POST', body: { confirmed: true, actionKey: 'qa-not-a-real-key' } });
+      if (confirmed.status !== 409) return fail(`Expected an unknown suggestion to answer 409; it answered ${confirmed.status}.`);
+      return pass('Approval without confirmation was refused with 400 and an unknown suggestion answered 409.');
+    },
+  },
+
+  'api.dbcopy-dry-run-refuses-unknown-target': {
+    area: 'data',
+    title: 'A dry run against an unknown target writes nothing',
+    run: async (ctx) => {
+      const before = (await ctx.db.collection('userAccounts').get()).size;
+      const r = await ctx.seo('dbcopy-dry-run', { role: 'admin', method: 'POST', body: { targetId: `qa_missing_${randomUUID().slice(0, 8)}` } });
+      const after = (await ctx.db.collection('userAccounts').get()).size;
+      if (r.status === 200) return fail('Expected a dry run against an unknown target to be refused; it answered 200.');
+      if (after !== before) return fail(`Expected no account documents to change; the count went from ${before} to ${after}.`);
+      return pass(`An unknown target was refused with ${r.status} and no account documents changed.`);
+    },
+  },
+
+  'api.dbcopy-target-list-hides-credentials': {
+    area: 'security',
+    title: 'Copy target list never returns the stored credentials',
+    run: async (ctx) => {
+      const r = await ctx.seo('dbcopy-target-list', { role: 'admin' });
+      if (r.status !== 200) return fail(`Expected the target list to answer 200; it answered ${r.status}.`);
+      const serialized = JSON.stringify(r.payload || {}).toLowerCase();
+      const leaked = ['apikey', 'privatekey', 'private_key', 'servicaccount', 'service_account', 'password'].filter(word => serialized.includes(word));
+      if (leaked.length) return fail(`The target list response contains credential-shaped fields: ${leaked.join(', ')}.`);
+      return pass('The target list answered without any credential-shaped field.');
+    },
+  },
+
+  'api.plan-scratch-and-repair': {
+    area: 'data',
+    title: 'A scratch plan can be created, inspected and deleted, and a real plan cannot',
+    run: async (ctx) => {
+      const created = await ctx.seo('plan-scratch-create', { role: 'admin', method: 'POST', body: { ownerUsername: ctx.memberUsername } });
+      const planId = String(created.payload?.planId || '');
+      if (created.status !== 200 || !planId) return fail(`Expected plan-scratch-create to answer 200 with a plan id; it answered ${created.status}.`);
+      try {
+        const shape = await ctx.seo('plan-repair', { role: 'admin', method: 'POST', body: { planId } });
+        if (shape.status !== 200) return fail(`Expected plan-repair to answer 200 in diagnose mode; it answered ${shape.status}.`);
+        if (shape.payload?.shape !== 'array' || shape.payload?.n !== 4) {
+          return fail(`Expected the scratch plan to report an array of 4 exercises; it reported ${shape.payload?.shape} with ${shape.payload?.n}.`);
+        }
+        const realId = `qa_real_${randomUUID().slice(0, 8)}`;
+        await ctx.db.collection('workoutPlans').doc(realId).set({ id: realId, title: 'QA not a scratch plan', exercises: [] });
+        try {
+          const refused = await ctx.seo('plan-scratch-delete', { role: 'admin', method: 'POST', body: { planId: realId } });
+          if (refused.status !== 403) return fail(`Expected a plan without the scratch marker to be refused with 403; it answered ${refused.status}.`);
+        } finally {
+          await ctx.db.collection('workoutPlans').doc(realId).delete().catch(() => {});
+        }
+        return pass('Scratch plan reported 4 exercises and a plan without the scratch marker was refused.');
+      } finally {
+        await ctx.seo('plan-scratch-delete', { role: 'admin', method: 'POST', body: { planId } }).catch(() => {});
+      }
+    },
+  },
+
+  'api.password-reset-request-no-enumeration': {
+    area: 'auth',
+    title: 'A reset request answers the same for a real and an unknown username',
+    run: async (ctx) => {
+      const username = `qa_reset_${randomUUID().slice(0, 8)}`;
+      const password = `qa-pass-${randomUUID().slice(0, 8)}`;
+      await ctx.db.collection('userAccounts').doc(username).set({
+        id: username, username, password: await hashPasswordScrypt(password), role: 'user', tokenVersion: 0,
+      });
+      try {
+      const missing = await ctx.auth('password-reset-request', { role: 'none', method: 'POST', body: { username: `qa_missing_${randomUUID().slice(0, 8)}` } });
+      const real = await ctx.auth('password-reset-request', { role: 'none', method: 'POST', body: { username } });
+      if (missing.status !== real.status) return fail(`Expected the same status for both usernames; got ${missing.status} and ${real.status}.`);
+      if (JSON.stringify(missing.payload) !== JSON.stringify(real.payload)) {
+        return fail('The reset response differs between an unknown and a real username, which leaks whether the account exists.');
+      }
+      const stillWorks = await ctx.auth('login', { role: 'none', method: 'POST', body: { username, password } });
+      if (stillWorks.status !== 200) return fail(`Expected the old password to keep working after a reset request; login answered ${stillWorks.status}.`);
+      return pass('Unknown and real usernames answered the same body, and the old password still worked: the request was recorded, not applied.');
+      } finally {
+        await clearLoginThrottle(username).catch(() => {});
+        await ctx.db.collection('userAccounts').doc(username).delete().catch(() => {});
+      }
+    },
+  },
+
+  'api.two-factor-setup-needs-session': {
+    area: 'security',
+    title: '2FA setup refuses a caller without a session',
+    run: async (ctx) => {
+      const r = await ctx.auth('2fa-setup', { role: 'none', method: 'POST', body: {} });
+      if (r.status !== 401) return fail(`Expected an anonymous 2fa-setup to be refused with 401; it answered ${r.status}.`);
+      return pass('Anonymous 2fa-setup was refused with 401.');
+    },
+  },
+
+  'security.runner-refuses-production': {
+    area: 'security',
+    title: 'The runner refuses a production deployment without any policy module',
+    run: async () => {
+      const production = runnerRefusal({ VERCEL_ENV: 'production' } as any);
+      const productionProject = runnerRefusal({ FIREBASE_PROJECT_ID: PRODUCTION_PROJECT } as any);
+      const local = runnerRefusal({ VERCEL_ENV: 'preview', FIREBASE_PROJECT_ID: 'demo-qa' } as any);
+      if (!production.refused) return fail('Expected VERCEL_ENV=production to be refused by the runner itself.');
+      if (!productionProject.refused) return fail('Expected the production project id to be refused by the runner itself.');
+      if (local.refused) return fail('Expected a preview deployment against a non-production project to be allowed by the runner.');
+      return pass('Production by environment and by project id are both refused inside the runner; a non-production project is allowed.');
+    },
+  },
+
   'api.telegram-webhook-admin-only': {
     area: 'api',
     title: 'telegram webhook endpoints are admin only',
@@ -301,8 +610,15 @@ async function withTimeout<T>(work: Promise<T>, label: string): Promise<T | Case
   }
 }
 
-/** Runs every registered check, sequentially, and reports one outcome per key. */
-export async function runCaseChecks(ctx: CaseContext, keys: string[] = AUTOMATION_KEYS): Promise<CaseRunResult[]> {
+/**
+ * Runs every registered check, sequentially. `onResult` is called as each check
+ * finishes, so a run that is cut short still leaves the completed rows behind.
+ */
+export async function runCaseChecks(
+  ctx: CaseContext,
+  keys: string[] = AUTOMATION_KEYS,
+  onResult?: (result: CaseRunResult) => Promise<void> | void
+): Promise<CaseRunResult[]> {
   const results: CaseRunResult[] = [];
   for (const key of keys) {
     const check = CASE_CHECKS[key];
@@ -315,10 +631,12 @@ export async function runCaseChecks(ctx: CaseContext, keys: string[] = AUTOMATIO
     } catch (err: any) {
       outcome = fail(`The check threw before it could verify anything: ${String(err?.message || err).slice(0, 160)}`);
     }
-    results.push({
+    const result: CaseRunResult = {
       key, area: check.area, title: check.title,
       status: outcome.status, note: outcome.note, ms: Date.now() - started,
-    });
+    };
+    results.push(result);
+    if (onResult) await onResult(result);
   }
   return results;
 }

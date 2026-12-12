@@ -8,8 +8,8 @@ import { enforceRateLimit } from '../server/apiRateLimit.js';
 import { listActivityLogs, writeActivityLog } from '../server/activityLog.js';
 import { bumpAccountTokenVersion, deleteUserAccountFields } from '../server/accountStore.js';
 import { loadUserSecret, saveUserSecret } from '../server/secretStore.js';
-import { AREAS as TEST_AREAS, PRIORITIES as TEST_PRIORITIES, STATUSES as TEST_STATUSES, approveSuggestion, applyRunResults, deleteCase, listCases, listSuggestions, saveCase, summarize } from '../server/testCases.js';
-import { runCaseChecks } from '../server/caseRunner.js';
+import { AREAS as TEST_AREAS, PRIORITIES as TEST_PRIORITIES, STATUSES as TEST_STATUSES, acquireRunLock, approveSuggestion, deleteCase, finishRun, listCases, listSuggestions, recordRunResult, releaseRunLock, saveCase, startRun, summarize } from '../server/testCases.js';
+import { runCaseChecks, runnerRefusal } from '../server/caseRunner.js';
 import { signToken } from '../server/security.js';
 import { getServerSupabaseClient } from '../server/supabaseProxy.js';
 import { randomUUID } from 'node:crypto';
@@ -411,40 +411,60 @@ async function seoHandler(req: any, res: any) {
     // which includes production, so a test run can never touch the live site.
     if (action === 'test-case-run') {
       if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Use POST' });
+      // The runner refuses production on its own, before any policy module is consulted.
+      const refusal = runnerRefusal();
+      if (refusal.refused) {
+        return res.status(503).json({ success: false, error: `Automatic test runs are refused here: ${refusal.reason}.` });
+      }
       if (previewDataLocked()) {
         return res.status(503).json({ success: false, error: 'Automatic test runs are disabled on this deployment' });
       }
       const db = await getAdminDb();
       if (!db) return res.status(503).json({ success: false, error: 'Database unavailable' });
+      const runId = `run_${randomUUID()}`;
+      const startedAt = new Date().toISOString();
+      const lock = await acquireRunLock(runId);
+      if (!lock.acquired) {
+        return res.status(409).json({
+          success: false,
+          error: 'Another test run is already in progress.',
+          activeRunId: lock.holder || null,
+          startedAt: lock.startedAt || null,
+        });
+      }
       const adminAuth = String(req.headers?.authorization || '');
       const fixtureUser = `qa_automation_${randomUUID().slice(0, 8)}`;
-      await db.collection('userAccounts').doc(fixtureUser).set({
-        id: fixtureUser, username: fixtureUser, role: 'user', tokenVersion: 0,
-      });
-      const call = async (fn: any, target: string, options: { role?: 'admin' | 'user' | 'none'; method?: string; body?: any } = {}) => {
-        let status = 0;
-        let payload: any;
-        const role = options.role || 'none';
-        const headers: Record<string, string> = {};
-        if (role === 'admin') headers.authorization = adminAuth;
-        if (role === 'user') {
-          headers.authorization = `Bearer ${signToken({ typ: 'session', sub: fixtureUser, u: fixtureUser, role: 'user', src: 'userAccount', tv: 0 }, 300)}`;
-        }
-        const fakeReq: any = {
-          method: options.method || (options.body ? 'POST' : 'GET'),
-          query: { action: target }, headers, body: options.body, url: `/api/seo?action=${target}`,
-        };
-        const fakeRes: any = {
-          setHeader() {},
-          status(code: number) { status = code; return this; },
-          json(data: any) { status ||= 200; payload = data; return this; },
-          send(data: any) { status ||= 200; payload = data; return this; },
-        };
-        await fn(fakeReq, fakeRes);
-        return { status, payload };
-      };
-      const runId = `run_${randomUUID()}`;
+      const totals = { updated: 0, skipped: 0, fenced: 0 };
       try {
+        // The checklist is seeded lazily on first read. Seed it before the run so the
+        // first check's result has rows to land in, even if nobody has opened the panel.
+        await listCases();
+        await startRun(runId, startedAt);
+        await db.collection('userAccounts').doc(fixtureUser).set({
+          id: fixtureUser, username: fixtureUser, role: 'user', tokenVersion: 0,
+        });
+        const call = async (fn: any, target: string, options: { role?: 'admin' | 'user' | 'none'; method?: string; body?: any } = {}) => {
+          let status = 0;
+          let payload: any;
+          const role = options.role || 'none';
+          const headers: Record<string, string> = {};
+          if (role === 'admin') headers.authorization = adminAuth;
+          if (role === 'user') {
+            headers.authorization = `Bearer ${signToken({ typ: 'session', sub: fixtureUser, u: fixtureUser, role: 'user', src: 'userAccount', tv: 0 }, 300)}`;
+          }
+          const fakeReq: any = {
+            method: options.method || (options.body ? 'POST' : 'GET'),
+            query: { action: target }, headers, body: options.body, url: `/api/seo?action=${target}`,
+          };
+          const fakeRes: any = {
+            setHeader() {},
+            status(code: number) { status = code; return this; },
+            json(data: any) { status ||= 200; payload = data; return this; },
+            send(data: any) { status ||= 200; payload = data; return this; },
+          };
+          await fn(fakeReq, fakeRes);
+          return { status, payload };
+        };
         const results = await runCaseChecks({
           db,
           adminUsername: String(claims.u || ''),
@@ -453,11 +473,22 @@ async function seoHandler(req: any, res: any) {
           auth: (target, options) => call(authHandler, target, options),
           supabaseConfigured: Boolean(getServerSupabaseClient().configured),
           telegramConfigured: false,
+        }, undefined, async (result) => {
+          const wrote = await recordRunResult(runId, startedAt, result);
+          totals.updated += wrote.written;
+          totals.fenced += wrote.fenced;
+          if (wrote.written === 0 && wrote.fenced === 0) totals.skipped += 1;
         });
-        const persisted = await applyRunResults(results, runId);
-        return res.status(200).json({ success: true, runId, results, persisted });
+        const counts = { pass: 0, fail: 0, blocked: 0 } as { pass: number; fail: number; blocked: number };
+        for (const r of results) counts[r.status] += 1;
+        await finishRun(runId, 'done', counts);
+        return res.status(200).json({ success: true, runId, startedAt, results, counts, persisted: totals });
+      } catch (err: any) {
+        await finishRun(runId, 'failed', { pass: 0, fail: 0, blocked: 0 }).catch(() => {});
+        throw err;
       } finally {
         await db.collection('userAccounts').doc(fixtureUser).delete().catch(() => {});
+        await releaseRunLock(runId).catch(() => {});
       }
     }
 

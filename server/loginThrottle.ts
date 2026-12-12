@@ -31,6 +31,20 @@ interface ThrottleEntry {
   lastLogAt: number;
 }
 
+/** Removes the counters for one account and one IP. Test fixtures use this to leave no trace. */
+export async function clearLoginThrottle(username: string, ip = 'unknown'): Promise<void> {
+  const db = await getAdminDb();
+  const keys = [`acct:${String(username).trim().toLowerCase()}`, `ip:${String(ip).slice(0, 64)}`];
+  if (!db) {
+    for (const key of keys) memoryStore.delete(key);
+    return;
+  }
+  for (const key of keys) {
+    memoryStore.delete(key);
+    await db.collection(COLLECTION).doc(docIdFor(key)).delete().catch(() => {});
+  }
+}
+
 const EMPTY: ThrottleEntry = { failures: [], lastAlertAt: 0, lastLogAt: 0 };
 
 /** Fallback store used only when firebase-admin is unavailable. */

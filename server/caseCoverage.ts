@@ -23,8 +23,8 @@ export const CASE_COVERAGE: Record<string, CoverageEntry> = {
     "note": "Browser flow; needs a headless browser against an isolated build."
   },
   "tc_003": {
-    "tier": "server-later",
-    "note": "Server-side; automatable with the same runner, not written yet."
+    "tier": "implemented",
+    "note": "A reviewed check in server/caseRunner.ts executes this case."
   },
   "tc_004": {
     "tier": "needs-fixture",
@@ -179,8 +179,8 @@ export const CASE_COVERAGE: Record<string, CoverageEntry> = {
     "note": "Mostly server contracts; automatable, not written yet."
   },
   "tc_042": {
-    "tier": "server-later",
-    "note": "Mostly server contracts; automatable, not written yet."
+    "tier": "implemented",
+    "note": "A reviewed check in server/caseRunner.ts executes this case."
   },
   "tc_043": {
     "tier": "server-later",
@@ -191,12 +191,12 @@ export const CASE_COVERAGE: Record<string, CoverageEntry> = {
     "note": "Mostly server contracts; automatable, not written yet."
   },
   "tc_045": {
-    "tier": "server-later",
-    "note": "Mostly server contracts; automatable, not written yet."
+    "tier": "implemented",
+    "note": "A reviewed check in server/caseRunner.ts executes this case."
   },
   "tc_046": {
-    "tier": "server-later",
-    "note": "Mostly server contracts; automatable, not written yet."
+    "tier": "implemented",
+    "note": "A reviewed check in server/caseRunner.ts executes this case."
   },
   "tc_047": {
     "tier": "server-later",
@@ -275,8 +275,8 @@ export const CASE_COVERAGE: Record<string, CoverageEntry> = {
     "note": "Runs now with a real assertion."
   },
   "tc_066": {
-    "tier": "server-later",
-    "note": "Server-side; automatable with the same runner, not written yet."
+    "tier": "implemented",
+    "note": "A reviewed check in server/caseRunner.ts executes this case."
   },
   "tc_067": {
     "tier": "implemented",
@@ -287,12 +287,12 @@ export const CASE_COVERAGE: Record<string, CoverageEntry> = {
     "note": "Runs now with a real assertion."
   },
   "tc_069": {
-    "tier": "server-later",
-    "note": "Server-side; automatable with the same runner, not written yet."
+    "tier": "implemented",
+    "note": "A reviewed check in server/caseRunner.ts executes this case."
   },
   "tc_070": {
-    "tier": "server-later",
-    "note": "Server-side; automatable with the same runner, not written yet."
+    "tier": "implemented",
+    "note": "A reviewed check in server/caseRunner.ts executes this case."
   },
   "tc_071": {
     "tier": "implemented",
@@ -303,12 +303,12 @@ export const CASE_COVERAGE: Record<string, CoverageEntry> = {
     "note": "Runs now with a real assertion."
   },
   "tc_073": {
-    "tier": "server-later",
-    "note": "Server-side; automatable with the same runner, not written yet."
+    "tier": "implemented",
+    "note": "A reviewed check in server/caseRunner.ts executes this case."
   },
   "tc_074": {
-    "tier": "server-later",
-    "note": "Server-side; needs a second disposable copy target."
+    "tier": "implemented",
+    "note": "A reviewed check in server/caseRunner.ts executes this case."
   },
   "tc_075": {
     "tier": "server-later",

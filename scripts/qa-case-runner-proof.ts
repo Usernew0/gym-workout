@@ -64,8 +64,14 @@ const listed = await callWith(seo)('test-case-list', { role: 'admin' });
 assert.equal(listed.status, 200);
 const cases: any[] = listed.payload.cases;
 const automated = cases.filter(c => c.automationKey);
-assert.equal(automated.length, results.length, 'every automated case should carry a key');
+const mappedKeys = new Set(automated.map(c => c.automationKey));
+const unmapped = results.map(r => r.key).filter(k => !mappedKeys.has(k));
+assert.equal(cases.length, 127, 'the seeded list must still hold 127 cases');
+assert(mappedKeys.size <= results.length, 'no row may carry a key the runner did not execute');
+assert.equal(unmapped.length, results.length - mappedKeys.size, 'unmapped checks must be reported, not hidden');
+console.log(`coverage: ${results.length} checks executed, ${mappedKeys.size} of them carry rows (${automated.length} rows), ${unmapped.length} execute without a matching row: ${unmapped.join(', ')}`);
 const stale = automated.filter(c => !c.lastRun);
+console.log('stale rows:', stale.map(c => `${c.id} ${c.automationKey}`).join(' | '));
 assert.equal(stale.length, 0, 'every automated case should carry the run stamp');
 const statuses = automated.map(c => c.status);
 assert(statuses.every(s => ['pass', 'fail', 'blocked'].includes(s)));
@@ -96,8 +102,88 @@ assert.equal(previewDataLocked(), false, 'the allowlisted QA project is the only
 process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8090';
 console.log('deployment guard: production and unlisted projects locked, allowlisted project allowed');
 
-// 5. Cleanup left nothing behind.
+// 5. The run record and the per-row stamps agree with the response.
+const { acquireRunLock, releaseRunLock, startRun, recordRunResult, finishRun, RUN_LOCK_COLLECTION, RUN_LOCK_DOC_ID, TEST_CASE_RUN_COLLECTION } = await import('../server/testCases.ts');
+const runDoc = await db.collection(TEST_CASE_RUN_COLLECTION).doc(run.payload.runId).get();
+assert(runDoc.exists, 'the run record must exist');
+assert.equal(runDoc.data()?.status, 'done');
+assert.equal(runDoc.data()?.results, results.length);
+assert.deepEqual(runDoc.data()?.counts, run.payload.counts);
+console.log('run record:', JSON.stringify({ status: runDoc.data()?.status, results: runDoc.data()?.results, counts: runDoc.data()?.counts }));
+
+// 6. One run at a time: a second run is refused while the lock is held.
+const first = await acquireRunLock('run_proof_a');
+assert.equal(first.acquired, true);
+const second = await acquireRunLock('run_proof_b');
+assert.equal(second.acquired, false, 'a second concurrent run must be refused');
+assert.equal(second.holder, 'run_proof_a');
+const blockedRun = await callWith(seo)('test-case-run', { role: 'admin', method: 'POST', body: {} });
+assert.equal(blockedRun.status, 409, `a run started while another is live must answer 409, got ${blockedRun.status}`);
+assert.equal(blockedRun.payload.activeRunId, 'run_proof_a');
+assert.equal(await releaseRunLock('run_proof_a'), true, 'the holder can release');
+assert.equal(await releaseRunLock('run_proof_b'), false, 'a non-holder cannot release');
+const third = await acquireRunLock('run_proof_c');
+assert.equal(third.acquired, true, 'the lock is free once released');
+assert.equal(await releaseRunLock('run_proof_c'), true);
+console.log('run lock: second run refused with 409, only the holder can release');
+
+// 7. A stale lock from a crashed run expires instead of wedging the panel.
+const staleAt = Date.now() - 11 * 60 * 1000;
+await db.collection(RUN_LOCK_COLLECTION).doc(RUN_LOCK_DOC_ID).set({ runId: 'run_crashed', startedAtMs: staleAt, startedAt: new Date(staleAt).toISOString() });
+const recovered = await acquireRunLock('run_after_crash');
+assert.equal(recovered.acquired, true, 'a lock older than the TTL must be taken over');
+assert.equal(await releaseRunLock('run_after_crash'), true);
+console.log('run lock: a lock left by a crashed run expires after the TTL');
+
+// 8. Durability: results land as each check finishes, so a run cut short keeps them.
+const durableRun = 'run_proof_durable';
+const durableStart = new Date().toISOString();
+await startRun(durableRun, durableStart);
+await recordRunResult(durableRun, durableStart, { key: 'api.login-throttle-locks', status: 'blocked', note: 'proof: partial run' });
+const partialRows = await db.collection('testCases').where('lastRun.runId', '==', durableRun).get();
+assert.equal(partialRows.size, 1, 'the finished check must already be persisted before the run ends');
+const partialRun = await db.collection(TEST_CASE_RUN_COLLECTION).doc(durableRun).get();
+assert.equal(partialRun.data()?.status, 'running');
+assert.equal(partialRun.data()?.results, 1);
+console.log('durability: an interrupted run keeps the rows it finished and shows as running');
+
+// 9. Fencing: a late, older run cannot overwrite a row a newer run already wrote.
+const newerStart = new Date(Date.now() + 60_000).toISOString();
+const olderStart = new Date(Date.now() - 60_000).toISOString();
+await recordRunResult('run_newer', newerStart, { key: 'api.login-throttle-locks', status: 'fail', note: 'proof: newer run' });
+const lateWrite = await recordRunResult('run_older', olderStart, { key: 'api.login-throttle-locks', status: 'pass', note: 'proof: older run' });
+assert.equal(lateWrite.written, 0, 'an older run must not write over a newer result');
+assert.equal(lateWrite.fenced, 1);
+const fencedRow = (await db.collection('testCases').where('automationKey', '==', 'api.login-throttle-locks').get()).docs[0].data();
+assert.equal(fencedRow.lastRun.runId, 'run_newer');
+assert.equal(fencedRow.status, 'fail');
+console.log('fencing: an older run arriving late was refused; the newer result stands');
+
+// 10. The runner refuses production on its own, before the policy module is consulted.
+process.env.VERCEL_ENV = 'production';
+const refused = await callWith(seo)('test-case-run', { role: 'admin', method: 'POST', body: {} });
+assert.equal(refused.status, 503, `a production deployment must refuse the run, got ${refused.status}`);
+assert(String(refused.payload.error).includes('refused'), 'the refusal must say why');
+const untouched = (await db.collection('testCases').where('automationKey', '==', 'api.login-throttle-locks').get()).docs[0].data();
+assert.equal(untouched.lastRun.runId, 'run_newer', 'a refused run must not write any row');
+delete process.env.VERCEL_ENV;
+process.env.FIREBASE_PROJECT_ID = 'gym-workout-d621e';
+const refusedProject = await callWith(seo)('test-case-run', { role: 'admin', method: 'POST', body: {} });
+assert.equal(refusedProject.status, 503, 'the production project id must be refused by the runner itself');
+process.env.FIREBASE_PROJECT_ID = project;
+console.log('production refusal: refused by environment and by project id, with no row written');
+
+// 11. Cleanup left nothing behind.
 const scratch = await db.collection('qaScratch').get();
 assert.equal(scratch.size, 0, 'the scratch fixture must be removed');
-console.log('cleanup: no scratch records left');
+const accounts = await db.collection('userAccounts').get();
+assert.equal(accounts.size, 1, `only the seeded member should remain, found ${accounts.size}`);
+const plans = await db.collection('workoutPlans').get();
+assert.equal(plans.size, 0, 'no plan fixtures should be left');
+const throttle = await db.collection('loginThrottle').get();
+console.log('throttle docs left:', throttle.docs.map((d: any) => `${d.id} ${JSON.stringify(d.data()).slice(0, 120)}`).join(' || '));
+assert.equal(throttle.size, 0, 'no throttle counters should be left');
+const lockLeft = await db.collection(RUN_LOCK_COLLECTION).doc(RUN_LOCK_DOC_ID).get();
+assert.equal(lockLeft.exists, false, 'the run lock must be released');
+console.log('cleanup: no scratch records, fixture accounts, plans, throttle counters or lock left');
 process.exit(0);

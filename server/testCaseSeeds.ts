@@ -36,7 +36,8 @@ export default [
     "expected": "After the limit the server answers 429 and the panel says to try again later, not a blank error.",
     "expectedAr": "بعد الحد السيرفر بيرد 429 والبانل بيقول جرّب تاني بعد شوية، مش خطأ فاضي.",
     "priority": "high",
-    "verified": true
+    "verified": true,
+    "automationKey": "api.login-throttle-locks"
   },
   {
     "area": "auth",
@@ -474,7 +475,8 @@ export default [
     "expected": "The account is created and the password is accepted at login.",
     "expectedAr": "الحساب بيتعمل وكلمة السر بتتقبل في الدخول.",
     "priority": "high",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.account-save-then-delete"
   },
   {
     "area": "panel",
@@ -510,7 +512,8 @@ export default [
     "expected": "The account is gone from the list and cannot sign in.",
     "expectedAr": "الحساب بيختفي من القايمة وما بيقدرش يدخل.",
     "priority": "medium",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.account-save-then-delete"
   },
   {
     "area": "panel",
@@ -521,7 +524,8 @@ export default [
     "expected": "The value persists.",
     "expectedAr": "القيمة بتفضل.",
     "priority": "medium",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.admin-setting-round-trip"
   },
   {
     "area": "panel",
@@ -755,7 +759,8 @@ export default [
     "expected": "The request is recorded for the admin and no password changes.",
     "expectedAr": "الطلب بيتسجل للأدمن ومفيش كلمة سر بتتغير.",
     "priority": "medium",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.password-reset-request-no-enumeration"
   },
   {
     "area": "api",
@@ -790,7 +795,8 @@ export default [
     "expected": "403 for the member, 200 for the admin, and the setting is written then removed.",
     "expectedAr": "403 للعضو و200 للأدمن، والإعداد بيتكتب وبعدين بيتشال.",
     "priority": "medium",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.admin-setting-round-trip"
   },
   {
     "area": "api",
@@ -801,7 +807,8 @@ export default [
     "expected": "Members’ rows use the authenticated username; the body does not choose the actor.",
     "expectedAr": "صفوف الأعضاء بتستخدم اسم صاحب الجلسة، والطلب ما بيحددش اسم صاحب الإجراء.",
     "priority": "medium",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.activity-log-attributes-author"
   },
   {
     "area": "api",
@@ -836,7 +843,8 @@ export default [
     "expected": "The defaults come back and the HTML shows them.",
     "expectedAr": "الافتراضي بيرجع والـHTML بيظهره.",
     "priority": "low",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.seo-reset-restores-defaults"
   },
   {
     "area": "api",
@@ -847,7 +855,8 @@ export default [
     "expected": "403 for the member; the admin sees the label, identifier and last four characters, never the key.",
     "expectedAr": "403 للعضو، والأدمن بيشوف الاسم والمعرف وآخر أربع حروف، ومش المفتاح.",
     "priority": "high",
-    "verified": false
+    "verified": false,
+    "automationKey": "api.dbcopy-target-list-hides-credentials"
   },
   {
     "area": "api",
