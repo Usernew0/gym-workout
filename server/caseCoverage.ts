@@ -211,8 +211,8 @@ export const CASE_COVERAGE: Record<string, CoverageEntry> = {
     "note": "Mostly server contracts; automatable, not written yet."
   },
   "tc_050": {
-    "tier": "server-later",
-    "note": "The sign-in path writes no activity row (verified on the loopback emulator), so this case cannot pass until the product writes one."
+    "tier": "browser-later",
+    "note": "The sign-in row is written by the browser after a successful sign-in (src/App.tsx logActivity), not by the server; it needs the browser flow. The endpoint it calls is covered by api.activity-log-attributes-author."
   },
   "tc_051": {
     "tier": "server-later",
