@@ -1,7 +1,13 @@
 import { apiChangePassword, apiTwoFactorSetup, authFetch } from '../../lib/authClient';
 import ProgressTrends, { planLoggedTotals } from './ProgressTrends';
+import MuscleFocusCard from './anatomy/MuscleFocusCard';
+import ExerciseReference from './anatomy/ExerciseReference';
 import SessionList from './SessionList';
 import { useLang } from '../../lib/lang';
+import { SEED_CATALOG } from '../../lib/exerciseCatalog/catalog.seed';
+import { buildCatalog } from '../../lib/exerciseCatalog/catalog';
+import { aggregateMuscleFocus } from '../../lib/exerciseCatalog/aggregate';
+import { resolveCatalogAccess } from '../../lib/exerciseCatalog/access';
 import { THEME_IDS, THEME_META, useMemberTheme } from '../../lib/theme';
 import { useMemberEntitlements } from '../../lib/entitlementsClient';
 import { StatGrid, ThemePicker, ThemedNav, TodayBar, WaterCounter, WaterTicks } from './themed';
@@ -7709,9 +7715,27 @@ export const GymApp: React.FC<GymAppProps> = ({
     );
   };
 
+  /* Body map and exercise reference. The catalogue index is built once; both windows
+     share one "now". Only session-dated sets count in the map, so a later edit of an
+     older week cannot move work into this week. Package limits are not wired yet: the
+     policy below is the unlimited default until the package workstream lands. */
+  const exerciseCatalog = useMemo(() => buildCatalog(SEED_CATALOG), []);
+  const catalogPolicy = useMemo(() => resolveCatalogAccess({}), []);
+  const anatomyNow = useMemo(() => new Date().toISOString(), []);
+  const anatomyWeek = useMemo(
+    () => aggregateMuscleFocus(plans, { now: anatomyNow, windowDays: 7, index: exerciseCatalog }),
+    [plans, anatomyNow, exerciseCatalog],
+  );
+  const anatomyMonth = useMemo(
+    () => aggregateMuscleFocus(plans, { now: anatomyNow, windowDays: 30, index: exerciseCatalog }),
+    [plans, anatomyNow, exerciseCatalog],
+  );
+
   const renderProgress = () => (
     <div className="space-y-4">
       <h2 className="rd-bar-label">{t('progress.title')}</h2>
+      <MuscleFocusCard week={anatomyWeek} month={anatomyMonth} />
+      <ExerciseReference index={exerciseCatalog} policy={catalogPolicy} initialMuscle="chest" />
       {myPlans.length === 0 ? (
         <EmptyPlans onUpload={() => setActiveTab('upload')} />
       ) : (
