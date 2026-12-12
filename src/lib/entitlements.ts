@@ -19,7 +19,7 @@
  */
 import type { ThemeId } from './theme';
 
-export const ENTITLEMENT_FEATURES = ['charts', 'themes', 'bot'] as const;
+export const ENTITLEMENT_FEATURES = ['charts', 'themes', 'bot', 'anatomy', 'reference'] as const;
 export type EntitlementFeature = (typeof ENTITLEMENT_FEATURES)[number];
 
 export type EntitlementSource = 'default' | 'package' | 'override' | 'global';
@@ -77,8 +77,12 @@ export interface PackageEntitlements {
    * time. Opening a chart never spends anything and a refresh never changes the set.
    */
   charts: { mode: 'all' | 'list'; allowed: ChartId[]; max: number | null };
-  /** `all` opens every theme; `list` opens only the listed ones. */
-  themes: { mode: 'all' | 'list'; allowed: ThemeId[] };
+  /**
+   * `all` opens every theme; `list` opens only the listed ones. `max` is a fixed
+   * count: when set, the member gets the first `max` themes of the allowed list in
+   * ALL_THEMES order, the same ones every time.
+   */
+  themes: { mode: 'all' | 'list'; allowed: ThemeId[]; max: number | null };
   bot: {
     enabled: boolean;
     /** Gated commands this package allows. Free commands are not listed here. */
@@ -94,6 +98,23 @@ export interface PackageEntitlements {
      * notifications are never listed here: they are always delivered.
      */
     notifications: { water: boolean; workout: boolean };
+  };
+  /**
+   * The anatomy map (front/back view coloured by what the member trained) is its own
+   * feature, independent of charts. Prepared here so the anatomy workstream has a
+   * stable field to fill; nothing reads it yet.
+   */
+  anatomy: { enabled: boolean; maxRegions: number | null };
+  /**
+   * The exercise reference (muscles, angles, curated videos) is its own feature too.
+   * The caps are fixed counts of what a member may see, not a per-visit budget:
+   * opening the reference never spends anything.
+   */
+  reference: {
+    enabled: boolean;
+    maxRegions: number | null;
+    maxExercisesPerMuscle: number | null;
+    maxVideosPerExercise: number | null;
   };
 }
 
@@ -120,6 +141,12 @@ export interface MemberOverride {
   botMemberSendPerDay?: number | null;
   botWaterNotifications?: boolean;
   botWorkoutNotifications?: boolean;
+  anatomyEnabled?: boolean;
+  anatomyMaxRegions?: number | null;
+  referenceEnabled?: boolean;
+  referenceMaxRegions?: number | null;
+  referenceMaxExercises?: number | null;
+  referenceMaxVideos?: number | null;
 }
 
 export interface EntitlementAssignment {
@@ -148,6 +175,24 @@ export interface ResolvedEntitlements {
   /** True when nothing is assigned: the member is on the built-in legacy package. */
   isLegacyDefault: boolean;
   version: number;
+  /**
+   * The body map. Independent of charts and of the reference. `maxRegions` is a fixed
+   * count of regions a member may see detail for: null = unlimited, 0 = none, a
+   * finite integer = that many. It is a count of what is listed, never a meter:
+   * opening or refreshing the map never spends anything.
+   */
+  anatomy: { enabled: boolean; maxRegions: number | null; source: EntitlementSource };
+  /**
+   * The exercise reference. Independent switch, and its own caps, same null/0/n
+   * meaning: regions, exercises per muscle, videos per exercise. No view meter.
+   */
+  reference: {
+    enabled: boolean;
+    maxRegions: number | null;
+    maxExercisesPerMuscle: number | null;
+    maxVideosPerExercise: number | null;
+    source: EntitlementSource;
+  };
   charts: {
     /** Charts this member may see, already cut to the package's fixed count. */
     allowed: ChartId[];
@@ -157,8 +202,9 @@ export interface ResolvedEntitlements {
     source: EntitlementSource;
   };
   themes: {
-    /** Themes this member may pick. Empty means theme choice is closed. */
+    /** Themes this member may pick, already cut to the package's fixed count. */
     allowed: ThemeId[];
+    max: number | null;
     /** True when the member may choose at all; false means they use the gym default. */
     choiceOpen: boolean;
     source: EntitlementSource;
@@ -183,7 +229,14 @@ export const LEGACY_FULL_PACKAGE: PackageDefinition = {
   nameEn: 'Full access (legacy)',
   nameAr: 'وصول كامل (الوضع الحالي)',
   charts: { mode: 'all', allowed: [...CHART_IDS], max: null },
-  themes: { mode: 'all', allowed: [...ALL_THEMES] },
+  themes: { mode: 'all', allowed: [...ALL_THEMES], max: null },
+  anatomy: { enabled: true, maxRegions: null },
+  reference: {
+    enabled: true,
+    maxRegions: null,
+    maxExercisesPerMuscle: null,
+    maxVideosPerExercise: null,
+  },
   bot: {
     enabled: true,
     commands: [...GATED_BOT_COMMANDS],
@@ -246,12 +299,15 @@ function normalizeCharts(raw: any): PackageEntitlements['charts'] {
 }
 
 function normalizeThemes(raw: any): PackageEntitlements['themes'] {
-  if (!raw || typeof raw !== 'object') return { mode: 'all', allowed: [...ALL_THEMES] };
+  if (!raw || typeof raw !== 'object') {
+    return { mode: 'all', allowed: [...ALL_THEMES], max: null };
+  }
   const mode = raw.mode === 'list' ? 'list' : 'all';
   const listed: ThemeId[] = Array.isArray(raw.allowed) ? (raw.allowed as unknown[]).filter(isThemeId) : [];
-  if (mode === 'all') return { mode: 'all', allowed: [...ALL_THEMES] };
+  const max = raw.max === null || typeof raw.max === 'undefined' ? null : normalizeDailyLimit(raw.max);
+  if (mode === 'all') return { mode: 'all', allowed: [...ALL_THEMES], max };
   // A list with nothing valid left is treated as "no themes", not as "all".
-  return { mode: 'list', allowed: [...new Set(listed)] };
+  return { mode: 'list', allowed: [...new Set(listed)], max };
 }
 
 /**
@@ -287,6 +343,19 @@ export function normalizePackage(raw: any): PackageDefinition | null {
         workout: raw.bot?.notifications?.workout === true,
       },
     },
+    // Back-compatible defaults: a package saved before these features existed does
+    // not silently open them, and `true`/`false` from an older config still read.
+    anatomy: {
+      enabled: raw.anatomy === true || raw.anatomy?.enabled === true,
+      // null = unlimited, 0 = none, a finite integer = that many.
+      maxRegions: normalizeDailyLimit(raw.anatomy?.maxRegions),
+    },
+    reference: {
+      enabled: raw.reference === true || raw.reference?.enabled === true,
+      maxRegions: normalizeDailyLimit(raw.reference?.maxRegions),
+      maxExercisesPerMuscle: normalizeDailyLimit(raw.reference?.maxExercisesPerMuscle),
+      maxVideosPerExercise: normalizeDailyLimit(raw.reference?.maxVideosPerExercise),
+    },
   };
 }
 
@@ -305,6 +374,24 @@ export function normalizeOverride(raw: any): MemberOverride {
   }
   if (typeof raw.botWaterNotifications === 'boolean') out.botWaterNotifications = raw.botWaterNotifications;
   if (typeof raw.botWorkoutNotifications === 'boolean') out.botWorkoutNotifications = raw.botWorkoutNotifications;
+  if (typeof raw.anatomyEnabled === 'boolean') out.anatomyEnabled = raw.anatomyEnabled;
+  if (raw.anatomyMaxRegions === null) out.anatomyMaxRegions = null;
+  else if (Number.isFinite(Number(raw.anatomyMaxRegions))) {
+    out.anatomyMaxRegions = normalizeDailyLimit(raw.anatomyMaxRegions);
+  }
+  if (typeof raw.referenceEnabled === 'boolean') out.referenceEnabled = raw.referenceEnabled;
+  if (raw.referenceMaxRegions === null) out.referenceMaxRegions = null;
+  else if (Number.isFinite(Number(raw.referenceMaxRegions))) {
+    out.referenceMaxRegions = normalizeDailyLimit(raw.referenceMaxRegions);
+  }
+  if (raw.referenceMaxExercises === null) out.referenceMaxExercises = null;
+  else if (Number.isFinite(Number(raw.referenceMaxExercises))) {
+    out.referenceMaxExercises = normalizeDailyLimit(raw.referenceMaxExercises);
+  }
+  if (raw.referenceMaxVideos === null) out.referenceMaxVideos = null;
+  else if (Number.isFinite(Number(raw.referenceMaxVideos))) {
+    out.referenceMaxVideos = normalizeDailyLimit(raw.referenceMaxVideos);
+  }
   if (Array.isArray(raw.themes)) {
     out.themes = [...new Set((raw.themes as unknown[]).filter(isThemeId))] as ThemeId[];
   }
@@ -406,8 +493,35 @@ export function resolveEntitlements(
     Array.isArray(override.charts) || typeof override.chartsMax !== 'undefined' ? 'override' : source;
 
   const packageThemes = pkg.themes.mode === 'all' ? [...ALL_THEMES] : [...pkg.themes.allowed];
-  const allowedThemes = Array.isArray(override.themes) ? [...override.themes] : packageThemes;
+  const listedThemes = Array.isArray(override.themes) ? [...override.themes] : packageThemes;
+  const themesMax = pkg.themes.max;
+  // Same rule as charts: a fixed count is cut in ALL_THEMES order, so the same member
+  // always gets the same themes and nothing reshuffles between visits.
+  const orderedThemes = ALL_THEMES.filter((id) => listedThemes.includes(id));
+  const allowedThemes =
+    themesMax === null ? orderedThemes : orderedThemes.slice(0, Math.max(0, themesMax));
   const themesSource: EntitlementSource = Array.isArray(override.themes) ? 'override' : source;
+
+  const anatomyEnabled =
+    typeof override.anatomyEnabled === 'boolean' ? override.anatomyEnabled : pkg.anatomy.enabled;
+  const anatomyMaxRegions =
+    typeof override.anatomyMaxRegions !== 'undefined'
+      ? override.anatomyMaxRegions
+      : pkg.anatomy.maxRegions;
+  const referenceEnabled =
+    typeof override.referenceEnabled === 'boolean' ? override.referenceEnabled : pkg.reference.enabled;
+  const referenceMaxRegions =
+    typeof override.referenceMaxRegions !== 'undefined'
+      ? override.referenceMaxRegions
+      : pkg.reference.maxRegions;
+  const referenceMaxExercises =
+    typeof override.referenceMaxExercises !== 'undefined'
+      ? override.referenceMaxExercises
+      : pkg.reference.maxExercisesPerMuscle;
+  const referenceMaxVideos =
+    typeof override.referenceMaxVideos !== 'undefined'
+      ? override.referenceMaxVideos
+      : pkg.reference.maxVideosPerExercise;
 
   const botEnabled = typeof override.botEnabled === 'boolean' ? override.botEnabled : pkg.bot.enabled;
   const memberSendEnabled =
@@ -445,6 +559,8 @@ export function resolveEntitlements(
   // 4: the global veto, applied last and impossible to override.
   const veto = new Set(config.globalDisabled);
   const finalCharts = veto.has('charts') ? [] : allowedCharts;
+  const anatomy = veto.has('anatomy') ? false : anatomyEnabled;
+  const reference = veto.has('reference') ? false : referenceEnabled;
   const themeChoiceOpen = !veto.has('themes') && allowedThemes.length > 0;
   const bot = veto.has('bot') ? false : botEnabled;
 
@@ -454,6 +570,29 @@ export function resolveEntitlements(
     packageNameAr: pkg.nameAr,
     isLegacyDefault,
     version: config.version,
+    anatomy: {
+      enabled: anatomy,
+      maxRegions: anatomyMaxRegions,
+      source: veto.has('anatomy')
+        ? 'global'
+        : typeof override.anatomyEnabled === 'boolean'
+          ? 'override'
+          : source,
+    },
+    reference: {
+      enabled: reference,
+      maxRegions: referenceMaxRegions,
+      maxExercisesPerMuscle: referenceMaxExercises,
+      maxVideosPerExercise: referenceMaxVideos,
+      source: veto.has('reference')
+        ? 'global'
+        : typeof override.referenceEnabled === 'boolean' ||
+          typeof override.referenceMaxRegions !== 'undefined' ||
+          typeof override.referenceMaxExercises !== 'undefined' ||
+          typeof override.referenceMaxVideos !== 'undefined'
+          ? 'override'
+          : source,
+    },
     charts: {
       allowed: finalCharts,
       max: chartsMax,
@@ -462,6 +601,7 @@ export function resolveEntitlements(
     },
     themes: {
       allowed: themeChoiceOpen ? allowedThemes : [],
+      max: themesMax,
       choiceOpen: themeChoiceOpen,
       source: veto.has('themes') ? 'global' : themesSource,
     },

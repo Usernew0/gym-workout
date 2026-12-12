@@ -25,7 +25,10 @@ export function normalizeSendKind(raw: unknown): TelegramSendKind {
   const value = String(raw || '').trim().toLowerCase();
   if (value === 'water' || value === 'hydration') return 'water';
   if (value === 'workout' || value === 'session') return 'workout';
-  if (value === 'security' || value === 'account') return 'security';
+  // A member request may NOT claim the security category. Account and security
+  // notices are composed and sent by the server itself (server/authService
+  // securityAlert), never by a request that names its own category, so this label
+  // from a client is read as an ordinary member message and pays the member gate.
   return 'member';
 }
 
@@ -48,24 +51,12 @@ export interface TelegramSendDecision {
 export function decideTelegramSend(input: TelegramSendDecisionInput): TelegramSendDecision {
   const { kind, isAdmin, sendGate, notificationAllowed } = input;
 
+  // Admins are operations, not member traffic.
   if (isAdmin) return { allow: true, reason: 'admin' };
 
-  // Account and security notices are outside packages on purpose.
-  if (kind === 'security') return { allow: true, reason: 'security' };
-
-  if (kind === 'water' || kind === 'workout') {
-    if (notificationAllowed === false) {
-      return {
-        allow: false,
-        status: 403,
-        reason: 'notification',
-        error:
-          'This notification is not part of your package. Account and security notices are still delivered.',
-      };
-    }
-    return { allow: true, reason: 'package' };
-  }
-
+  // The right to send comes first and is the same for every member category: a
+  // request cannot buy itself an exception by naming a category. The category can
+  // then only narrow the answer (a notification the package does not include).
   if (!sendGate || !sendGate.allowed) {
     if (sendGate?.reason === 'send_quota_exhausted') {
       return {
@@ -81,6 +72,19 @@ export function decideTelegramSend(input: TelegramSendDecisionInput): TelegramSe
       reason: 'package',
       error: 'Sending Telegram messages from the app is not part of your package.',
     };
+  }
+
+  if (kind === 'water' || kind === 'workout') {
+    if (notificationAllowed === false) {
+      return {
+        allow: false,
+        status: 403,
+        reason: 'notification',
+        error:
+          'This notification is not part of your package. Account and security notices are still delivered.',
+      };
+    }
+    return { allow: true, reason: 'notification' };
   }
 
   return { allow: true, reason: 'package' };

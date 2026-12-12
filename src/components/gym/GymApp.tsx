@@ -3915,13 +3915,9 @@ export const GymApp: React.FC<GymAppProps> = ({
       setNewPasswordInput('');
       setConfirmPasswordInput('');
       await logActivity(currentUser, 'password_changed', `Member "${currentUser}" changed their account password.`).catch(() => {});
-      if (hasTelegramUsername) {
-        sendTelegramAlert(
-          formatSecurityAlertTelegramMessage(currentUser, 'password_changed', `Password updated for member "${resolvedDisplayName}" (@${currentUser}).`),
-          'security',
-          { targetUsername: currentUser, adminSettings, userAccounts }
-        ).catch(() => {});
-      }
+      // The password-changed security notice is sent by the server, from the event
+      // itself (server/authService securityAlert). The browser does not send it and
+      // cannot claim the security category on /api/telegram/send.
       setPasswordFeedback({ type: 'success', text: 'Password updated securely!' });
       setTimeout(() => setPasswordFeedback(null), 5000);
     } catch (err: any) {

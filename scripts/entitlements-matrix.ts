@@ -57,7 +57,7 @@ const starter = {
   nameEn: 'Starter',
   nameAr: 'ستارتر',
   charts: { mode: 'list' as const, allowed: ['volume' as const], max: null },
-  themes: { mode: 'list' as const, allowed: ['volt' as const] },
+  themes: { mode: 'list' as const, allowed: ['volt' as const], max: null },
   bot: {
     enabled: true,
     commands: ['workout' as const],
@@ -66,6 +66,8 @@ const starter = {
     memberSend: { enabled: true, perDay: 1 },
     notifications: { water: false, workout: false },
   },
+  anatomy: { enabled: true, maxRegions: 2 },
+  reference: { enabled: false, maxRegions: null, maxExercisesPerMuscle: null, maxVideosPerExercise: null },
 };
 
 const pro = {
@@ -73,7 +75,7 @@ const pro = {
   nameEn: 'Pro',
   nameAr: 'برو',
   charts: { mode: 'all' as const, allowed: ['volume' as const, 'topSet' as const], max: null },
-  themes: { mode: 'all' as const, allowed: [...ALL_THEMES] },
+  themes: { mode: 'all' as const, allowed: [...ALL_THEMES], max: null },
   bot: {
     enabled: true,
     commands: ['workout' as const, 'progress' as const, 'pdf' as const],
@@ -82,6 +84,8 @@ const pro = {
     memberSend: { enabled: true, perDay: null },
     notifications: { water: true, workout: true },
   },
+  anatomy: { enabled: true, maxRegions: null },
+  reference: { enabled: true, maxRegions: null, maxExercisesPerMuscle: 3, maxVideosPerExercise: 1 },
 };
 
 function baseConfig(): EntitlementConfig {
@@ -389,16 +393,134 @@ function policyChecks() {
     check('a member send over the cap is refused with 429', overCap.allow === false && overCap.status === 429);
     const disabled = decideTelegramSend({ kind: 'member', isAdmin: false, sendGate: gateMemberSend(botOff, 0) });
     check('a package without app messages is refused with 403', disabled.allow === false && disabled.status === 403);
-    check('security notices are never gated by a package',
-      decideTelegramSend({ kind: 'security', isAdmin: false, sendGate: gateMemberSend(botOff, 99) }).allow === true);
+    check('a client cannot claim the security category',
+      normalizeSendKind('security') === 'member');
+    check('so a security label pays the member gate like any other message',
+      decideTelegramSend({ kind: normalizeSendKind('security'), isAdmin: false, sendGate: gateMemberSend(botOff, 0) }).allow === false);
+    check('the security exemption exists only for admins',
+      decideTelegramSend({ kind: 'member', isAdmin: true }).allow === true);
+    check('a water reminder still needs the right to send',
+      decideTelegramSend({ kind: 'water', isAdmin: false, sendGate: gateMemberSend(botOff, 0), notificationAllowed: true }).allow === false);
     check('a water reminder follows the package',
-      decideTelegramSend({ kind: 'water', isAdmin: false, notificationAllowed: false }).allow === false);
+      decideTelegramSend({ kind: 'water', isAdmin: false, sendGate: gateMemberSend(starterMember, 0), notificationAllowed: false }).allow === false);
+    check('a water reminder is allowed when both hold',
+      decideTelegramSend({ kind: 'water', isAdmin: false, sendGate: gateMemberSend(starterMember, 0), notificationAllowed: true }).allow === true);
     check('a workout reminder follows the package',
-      decideTelegramSend({ kind: 'workout', isAdmin: false, notificationAllowed: true }).allow === true);
+      decideTelegramSend({ kind: 'workout', isAdmin: false, sendGate: gateMemberSend(starterMember, 0), notificationAllowed: true }).allow === true);
     check('an admin send is never gated',
       decideTelegramSend({ kind: 'member', isAdmin: true }).allow === true);
     check('an unknown kind is treated as a member message', normalizeSendKind('something') === 'member');
     check('hydration is a water notification', normalizeSendKind('hydration') === 'water');
+  }
+}
+
+// ------------------------------------- themes count, anatomy, reference ---
+function preparedFeatureChecks() {
+  section('14. Themes: allowlist plus an optional fixed count');
+  {
+    const config = normalizeEntitlementConfig({
+      version: 1,
+      defaultPackageId: 'p',
+      packages: [
+        {
+          id: 'p',
+          nameEn: 'P',
+          charts: { mode: 'all', allowed: ['volume', 'topSet'], max: null },
+          themes: { mode: 'list', allowed: ['poster', 'volt', 'calm'], max: 2 },
+          bot: { enabled: true, commands: ['workout'], dailyMessages: null, dataScope: 'full' },
+        },
+      ],
+    });
+    const resolved = resolveEntitlements(config, 'x');
+    check('the fixed count cuts the theme list', resolved.themes.allowed.length === 2, resolved.themes.allowed.join(','));
+    check('the fixed count follows ALL_THEMES order', resolved.themes.allowed.join(',') === 'volt,calm', resolved.themes.allowed.join(','));
+    const again = resolveEntitlements(config, 'x');
+    check('the same member gets the same themes every time', again.themes.allowed.join(',') === resolved.themes.allowed.join(','));
+    const uncapped = resolveEntitlements(
+      normalizeEntitlementConfig({
+        ...config,
+        packages: [{ ...config.packages[0], themes: { mode: 'list', allowed: ['poster', 'volt', 'calm'], max: null } }],
+      }),
+      'x'
+    );
+    check('no count keeps the whole allowlist', uncapped.themes.allowed.length === 3);
+    const zero = resolveEntitlements(
+      normalizeEntitlementConfig({
+        ...config,
+        packages: [{ ...config.packages[0], themes: { mode: 'list', allowed: ['poster', 'volt'], max: 0 } }],
+      }),
+      'x'
+    );
+    check('a count of zero closes theme choice', zero.themes.choiceOpen === false && zero.themes.allowed.length === 0);
+    const withOverride = resolveEntitlements(
+      normalizeEntitlementConfig({
+        ...config,
+        assignments: { x: { packageId: 'p', overrides: { themes: ['scoreboard', 'current'] } } },
+      }),
+      'x'
+    );
+    check('an exception list is cut by the same count', withOverride.themes.allowed.join(',') === 'scoreboard,current', withOverride.themes.allowed.join(','));
+  }
+
+  section('15. Anatomy and the exercise reference: independent switches and caps');
+  {
+    const config = baseConfig();
+    const onStarter = resolveEntitlements(config, 'hassan');
+    check('anatomy is on for the package that opens it', onStarter.anatomy.enabled === true);
+    check('anatomy has its own region cap', onStarter.anatomy.maxRegions === 2, String(onStarter.anatomy.maxRegions));
+    check('the reference is off independently of anatomy', onStarter.reference.enabled === false);
+    check('a closed reference still reports its caps as unset', onStarter.reference.maxRegions === null);
+
+    const onPro = resolveEntitlements(config, 'mariem');
+    check('the reference is on for the pro package', onPro.reference.enabled === true);
+    check('reference region cap is independent of anatomy', onPro.reference.maxRegions === null);
+    check('exercises per muscle is its own cap', onPro.reference.maxExercisesPerMuscle === 3);
+    check('videos per exercise is its own cap', onPro.reference.maxVideosPerExercise === 1);
+    check('anatomy region cap is independent of the reference', onPro.anatomy.maxRegions === null);
+
+    const none = resolveEntitlements(
+      normalizeEntitlementConfig({
+        ...config,
+        packages: [
+          {
+            ...config.packages[1],
+            anatomy: { enabled: true, maxRegions: 0 },
+            reference: { enabled: true, maxRegions: 0, maxExercisesPerMuscle: 0, maxVideosPerExercise: 0 },
+          },
+        ],
+        assignments: { zero: { packageId: 'pro' } },
+      }),
+      'zero'
+    );
+    check('zero means none, not unlimited (anatomy)', none.anatomy.maxRegions === 0);
+    check('zero means none, not unlimited (reference)', none.reference.maxRegions === 0 && none.reference.maxExercisesPerMuscle === 0);
+
+    const veto = resolveEntitlements(normalizeEntitlementConfig({ ...config, globalDisabled: ['anatomy', 'reference'] }), 'mariem');
+    check('a global veto closes anatomy', veto.anatomy.enabled === false && veto.anatomy.source === 'global');
+    check('a global veto closes the reference', veto.reference.enabled === false && veto.reference.source === 'global');
+
+    // back-compatible defaults
+    const old = normalizeEntitlementConfig({
+      version: 1,
+      defaultPackageId: 'old',
+      packages: [{ id: 'old', nameEn: 'Old', charts: true, themes: { mode: 'all' }, bot: { enabled: true, commands: ['workout'] } }],
+    });
+    const oldResolved = resolveEntitlements(old, 'x');
+    check('a package saved before these features keeps them closed', oldResolved.anatomy.enabled === false && oldResolved.reference.enabled === false);
+    const legacy = resolveEntitlements(emptyEntitlementConfig(), 'nobody');
+    check('an unassigned member keeps anatomy and the reference on', legacy.anatomy.enabled === true && legacy.reference.enabled === true);
+    check('and keeps them uncapped', legacy.anatomy.maxRegions === null && legacy.reference.maxVideosPerExercise === null);
+
+    const override = resolveEntitlements(
+      normalizeEntitlementConfig({
+        ...config,
+        assignments: { hassan: { packageId: 'starter', overrides: { referenceEnabled: true, referenceMaxRegions: 4 } } },
+      }),
+      'hassan'
+    );
+    check('an exception can open the reference without touching anatomy', override.reference.enabled === true && override.anatomy.maxRegions === 2);
+    check('an exception can set its own cap', override.reference.maxRegions === 4, String(override.reference.maxRegions));
+    check('the answer says the exception decided', override.reference.source === 'override');
   }
 }
 
@@ -476,6 +598,7 @@ async function httpChecks() {
 }
 
 async function main() {
+  preparedFeatureChecks();
   policyChecks();
   await serverChecks();
   await httpChecks();

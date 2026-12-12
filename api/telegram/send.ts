@@ -56,7 +56,7 @@ export default async function handler(req: any, res: any) {
       kind: sendKind,
       isAdmin: claims.role === 'admin',
       sendGate:
-        sendKind === 'member' ? (await checkMemberSendEntitlement(claims.u)).gate : null,
+        claims.role === 'admin' ? null : (await checkMemberSendEntitlement(claims.u)).gate,
       notificationAllowed:
         sendKind === 'water' || sendKind === 'workout'
           ? (await checkBotNotificationEntitlement(claims.u, sendKind)).allowed

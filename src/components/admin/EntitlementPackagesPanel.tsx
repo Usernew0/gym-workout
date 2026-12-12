@@ -68,6 +68,9 @@ const FEATURE_LABELS: Record<EntitlementFeature, { en: string; ar: string }> = {
   charts: { en: 'Progress charts', ar: 'رسوم التقدم' },
   themes: { en: 'Theme choice', ar: 'اختيار الشكل' },
   bot: { en: 'Telegram bot', ar: 'بوت تليجرام' },
+  // Prepared for the anatomy workstream; the fields exist, nothing reads them yet.
+  anatomy: { en: 'Body map (not built yet)', ar: 'خريطة الجسم (لسه مش مبنية)' },
+  reference: { en: 'Exercise reference (not built yet)', ar: 'مرجع التمارين (لسه مش مبني)' },
 };
 
 const t = (lang: EntitlementsLang, en: string, ar: string) => (lang === 'ar' ? ar : en);
@@ -78,7 +81,7 @@ function blankPackage(index: number): PackageDefinition {
     nameEn: `Package ${index + 1}`,
     nameAr: `باقة ${index + 1}`,
     charts: { mode: 'list', allowed: [], max: null },
-    themes: { mode: 'list', allowed: ['volt'] },
+    themes: { mode: 'list', allowed: ['volt'], max: null },
     bot: {
       enabled: false,
       commands: [],
@@ -87,6 +90,8 @@ function blankPackage(index: number): PackageDefinition {
       memberSend: { enabled: false, perDay: null },
       notifications: { water: false, workout: false },
     },
+    anatomy: { enabled: false, maxRegions: null },
+    reference: { enabled: false, maxRegions: null, maxExercisesPerMuscle: null, maxVideosPerExercise: null },
   };
 }
 
@@ -525,7 +530,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                             const next = on
                               ? current.filter((x) => x !== theme)
                               : [...current, theme];
-                            return { ...p, themes: { mode: 'list', allowed: next } };
+                            return { ...p, themes: { ...p.themes, mode: 'list', allowed: next } };
                           })
                         }
                         className={`rounded-lg border px-2 py-1 text-[11px] cursor-pointer ${
@@ -539,6 +544,26 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                     );
                   })}
                 </div>
+                <label className="flex items-center gap-1.5 text-[10px] text-neutral-400">
+                  <span>{t(lang, 'Fixed count', 'عدد ثابت')}</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={ALL_THEMES.length}
+                    placeholder={t(lang, 'All', 'الكل')}
+                    value={pkg.themes.max === null ? '' : pkg.themes.max}
+                    onChange={(e) =>
+                      updatePackage(pkg.id, (p) => ({
+                        ...p,
+                        themes: {
+                          ...p.themes,
+                          max: e.target.value === '' ? null : Math.max(0, Number(e.target.value)),
+                        },
+                      }))
+                    }
+                    className="w-16 rounded-lg border border-white/10 bg-neutral-900 px-1.5 py-1 text-[11px] text-white outline-none focus:border-amber-500/50"
+                  />
+                </label>
               </div>
 
               <div className="grid grid-cols-2 gap-2">

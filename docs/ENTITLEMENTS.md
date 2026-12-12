@@ -18,6 +18,8 @@ A package decides five things:
 | `bot.dataScope` | `full`, or `summary` (counts and completion only) |
 | `bot.memberSend` | whether the member may send a message from the app, and how many per day |
 | `bot.notifications` | bot pushes: `water` reminders, `workout` reminders |
+| `anatomy` | the body map: switch + a fixed cap on regions |
+| `reference` | the exercise reference: switch + fixed caps on regions, exercises per muscle, videos per exercise |
 
 Resolution order, highest first:
 
@@ -71,16 +73,79 @@ Browser, presentation only:
 Hiding a control in the browser is convenience, never the lock. The theme is CSS, so
 a theme is a presentation choice by nature: nothing server-side reads it.
 
+## Read contract for the anatomy / reference workstream
+
+`src/lib/entitlements.ts` is the only file to read. Do not edit it: the package side
+owns it, and the resolver is shared with the bot and the admin panel.
+
+```ts
+// From useMemberEntitlements(username) in the browser, or
+// resolveMemberEntitlements(username) on the server. Same object.
+entitlements.anatomy: {
+  enabled: boolean;            // independent switch, not tied to charts
+  maxRegions: number | null;   // null = unlimited, 0 = none, n = that many regions
+  source: 'default' | 'package' | 'override' | 'global';
+}
+entitlements.reference: {
+  enabled: boolean;            // independent switch, not tied to anatomy or charts
+  maxRegions: number | null;            // regions listed in the reference
+  maxExercisesPerMuscle: number | null; // exercises listed per muscle
+  maxVideosPerExercise: number | null;  // videos listed per exercise
+  source: 'default' | 'package' | 'override' | 'global';
+}
+```
+
+Semantics, agreed with the anatomy model:
+
+- `null` = unlimited, `0` = none, a finite integer = a fixed subset of that size.
+- These are counts of **what is listed**, not a meter. There is no view counter and
+  nothing is spent by opening, refreshing or navigating. Do not add one.
+- The subset is chosen by the consumer in its own stable order (for example the
+  region order the anatomy model already has). The package side only supplies the
+  count, so the same member always sees the same subset. Charts and themes apply
+  their own fixed count in `CHART_IDS` / `ALL_THEMES` order, which is the same idea.
+- `enabled: false` means the surface is closed: show the same kind of closed state
+  the Progress tab uses for charts (`data-testid="charts-locked"`), not an empty map.
+- Precedence is the same as every other feature: individual exception > package >
+  default package, then the global hard disable as a veto. `source` tells you which
+  one answered, which is useful for copy such as "ask your coach".
+- Back-compatible defaults: a package saved before these fields existed normalizes
+  to `anatomy.enabled = false` and `reference.enabled = false` (explicit opt-in), while
+  a member with **no assignment** resolves to `legacy_full`, which opens both with no
+  caps. So existing members keep full access and no package silently gains a surface.
+- Nothing in this slice renders anatomy or reference UI. The fields are inert until
+  the Progress-tab diff reads them.
+
+Shared files between the two workstreams: `src/lib/entitlements.ts` (model, resolver,
+normalizers) and `src/lib/entitlementsClient.ts` (the browser hook). The package UI
+(`src/components/admin/EntitlementPackagesPanel.tsx`, `AdminPackagesSection.tsx`) and
+the server gates are package-side and do not need changes from the anatomy side.
+
 ## Telegram sends and notifications
 
 `/api/telegram/send` carries a `kind`, and `server/telegramSendPolicy.ts` decides:
 
+The right to send and the data projection are separate things:
+
+- **right to send** = `bot.memberSend` (+ its daily cap), `bot.commands`,
+  `bot.notifications.*`, `bot.enabled`. These decide whether anything leaves the
+  account at all.
+- **data projection** = `bot.dataScope`. It decides how much detail a reply carries,
+  and it never grants or removes the right to send.
+
 | kind | gated by | notes |
 | --- | --- | --- |
 | `member` | `bot.memberSend` + its daily cap | the member-send counter is separate from the reply counter |
-| `water` | `bot.notifications.water` | |
-| `workout` | `bot.notifications.workout` | |
-| `security` | never | account and security notices are delivered on every package |
+| `water` | the right to send, then `bot.notifications.water` | the category can only narrow |
+| `workout` | the right to send, then `bot.notifications.workout` | the category can only narrow |
+| `security` | not a client category | a client that names `security` is read as `member` and pays the member gate |
+
+Account and security notices are composed and sent by the server from the event
+itself (`server/authService` `securityAlert`, e.g. a password change), so they are
+delivered on every package and no request can claim that category for itself. The
+recipient is always server-owned: `resolveTelegramChat` sends a member's message to
+the chat the admin linked to that member's username and ignores any chat id in the
+body; only an admin may name a chat, and only from the allowlist.
 
 Admins are never gated on this route (panel test sends and broadcasts are
 operations, not member traffic). The policy decides yes or no only; it never
