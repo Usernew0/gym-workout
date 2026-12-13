@@ -129,6 +129,17 @@ plus whatever the caller passes in.
 
 ## Running it against the emulator
 
+Every proof that needs a real Firestore runs in one command:
+
+    scripts/live-proofs.sh
+
+It starts one emulator, generates one throwaway service account outside the tree, runs each live
+proof against it, and prints a pass or fail per script with its count. It exits non-zero if a proof
+fails, and also if a proof script exists that its list does not name, so a script added later shows up
+as a gap instead of never running. `FIREBASE_BIN` and `JAVA_HOME` point it at the firebase CLI and a
+JDK 21 or newer; `LIVE_PROOF_PORT` moves it off 8091. The individual scripts stay runnable on their
+own, and the detail below is for when one of them needs to be run alone.
+
 `src/lib/firebase.ts` already points every read and write at a local Firestore when
 `FIRESTORE_EMULATOR_HOST` (or `VITE_FIRESTORE_EMULATOR=host:port`) is set, so a proof or the app
 can exercise the real write path without a live project.
