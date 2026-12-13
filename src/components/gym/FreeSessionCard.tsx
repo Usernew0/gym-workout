@@ -46,6 +46,17 @@ export interface FreeSessionCardProps {
   streak: { counts: boolean; dayAlreadyTrained?: boolean };
 }
 
+/** A day as a member writes it, in their own language, from the stored YYYY-MM-DD. */
+const formatDay = (dateISO: string, lang: string): string => {
+  const ms = Date.parse(`${dateISO}T12:00:00Z`);
+  if (!Number.isFinite(ms)) return dateISO;
+  // Arabic month names, Latin digits: the numbers in the rest of the card are Latin, and a card
+  // that mixes two digit sets reads as two different records.
+  return new Date(ms).toLocaleDateString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric',
+  });
+};
+
 const fill = (template: string, values: Record<string, string | number>): string =>
   template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ''));
 
@@ -94,7 +105,9 @@ const FreeSessionCard: React.FC<FreeSessionCardProps> = ({
         <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-300">
           <Dumbbell className="w-3 h-3" /> {t('free.title')}
         </span>
-        <span className="text-[10px] text-neutral-500"><bdi>{session.date}</bdi></span>
+        <span className="text-[10px] text-neutral-500">
+          <bdi dir="auto">{formatDay(session.date, lang)}</bdi>
+        </span>
       </div>
 
       <p
@@ -104,8 +117,8 @@ const FreeSessionCard: React.FC<FreeSessionCardProps> = ({
         {!streak.counts
           ? t('free.streakNotCounted')
           : streak.dayAlreadyTrained
-            ? fill(t('free.streakAddsToDay'), { date: session.date })
-            : fill(t('free.streakCounts'), { date: session.date })}
+            ? fill(t('free.streakAddsToDay'), { date: formatDay(session.date, lang) })
+            : fill(t('free.streakCounts'), { date: formatDay(session.date, lang) })}
       </p>
 
       <div className="flex items-center gap-1.5">
@@ -167,8 +180,9 @@ const FreeSessionCard: React.FC<FreeSessionCardProps> = ({
                 aria-label={`${exercise.name} ${t('free.weight')} ${set.setNumber}`}
                 className="w-16 rounded border border-white/10 bg-black/50 px-1.5 py-0.5 text-[11px] text-white"
               />
-              <span className="text-[9px] text-neutral-500">{unit}</span>
-              <span className="text-[10px] text-neutral-500">x</span>
+              {/* The unit and the multiplication sign are one island in the direction they are
+                  read, so an Arabic row cannot flip them into "× kg" between the two numbers. */}
+              <bdi dir="ltr" className="text-[9px] text-neutral-500">{unit} x</bdi>
               <input
                 type="text"
                 inputMode="numeric"
@@ -240,7 +254,8 @@ const FreeSessionCard: React.FC<FreeSessionCardProps> = ({
         {fill(t('free.summary'), {
           sets: phraseForCount(lang, 'set', summary.workingSets),
           warmups: phraseForCount(lang, 'set', summary.warmupSets),
-          volume: Math.round(unit === 'lbs' ? summary.volumeKg * 2.2046226218 : summary.volumeKg),
+          volume: Math.round(unit === 'lbs' ? summary.volumeKg * 2.2046226218 : summary.volumeKg)
+            .toLocaleString('en-US'),
           unit,
         })}
       </p>
