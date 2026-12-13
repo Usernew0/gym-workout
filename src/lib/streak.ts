@@ -214,5 +214,20 @@ export function monthReport(scan: DayScan, month: string): MonthReport {
   };
 }
 
+/**
+ * Today, as the device's own clock sees it: YYYY-MM-DD in local time.
+ *
+ * This is the same day the app's water counter uses, so the streak and the rest of the screen
+ * agree about what day it is. The offset used to place past sets is the device's current one,
+ * which is right except across a daylight-saving change: a set performed before the change is
+ * placed with today's offset, and near midnight that can be an hour out.
+ */
+export function localDateKey(now: Date = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+/** The device's current offset in minutes east of UTC, the same convention scanDays takes. */
+export const localOffsetMinutes = (now: Date = new Date()): number => -now.getTimezoneOffset();
+
 /** The month a date falls in, YYYY-MM. */
 export const monthOf = (dateISO: string): string => dateISO.slice(0, 7);

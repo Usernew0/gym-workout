@@ -10,6 +10,7 @@ import React from 'react';
 import { CalendarDays, Flame } from 'lucide-react';
 import { useLang } from '../../lib/lang';
 import { monthReport, streaks, type DayScan } from '../../lib/streak';
+import { nounForCount, phraseForCount } from '../../lib/counts';
 import type { WeightUnit } from '../../types';
 
 export interface StreakMonthCardProps {
@@ -31,7 +32,7 @@ const fmtNumber = (value: number): string =>
   Math.abs(value) >= 1000 ? Math.round(value).toLocaleString('en-US') : String(Math.round(value * 10) / 10);
 
 const StreakMonthCard: React.FC<StreakMonthCardProps> = ({ scan, todayISO, month, unit = 'kg' }) => {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const run = streaks(scan.days, todayISO);
   const report = monthReport(scan, month);
   const volume = unit === 'lbs' ? report.volumeKg * LB_PER_KG : report.volumeKg;
@@ -53,14 +54,18 @@ const StreakMonthCard: React.FC<StreakMonthCardProps> = ({ scan, todayISO, month
           <p className="text-[26px] font-black leading-none text-white" data-streak-current={run.current}>
             <bdi>{run.current}</bdi>
           </p>
-          <p className="mt-0.5 text-[10px] text-neutral-400">{t('streak.daysInARow')}</p>
+          <p className="mt-0.5 text-[10px] text-neutral-400">
+            {fill(t('streak.inARow'), { noun: nounForCount(lang, 'day', run.current) })}
+          </p>
         </div>
         <div className="pb-0.5 space-y-0.5">
           <p className="text-[10px] text-neutral-500">
-            {run.trainedToday ? t('streak.todayLogged') : t('streak.todayNotYet')}
+            {run.current === 0
+              ? t('streak.noRunYet')
+              : run.trainedToday ? t('streak.todayLogged') : t('streak.todayNotYet')}
           </p>
           <p className="text-[10px] text-neutral-500">
-            {fill(t('streak.longest'), { n: run.longest })}
+            {fill(t('streak.longest'), { value: phraseForCount(lang, 'day', run.longest) })}
           </p>
         </div>
       </div>
@@ -70,13 +75,17 @@ const StreakMonthCard: React.FC<StreakMonthCardProps> = ({ scan, todayISO, month
           <p className="text-[14px] font-bold text-white" data-month-days={report.trainedDays}>
             <bdi>{report.trainedDays}</bdi>
           </p>
-          <p className="text-[10px] text-neutral-500">{t('streak.monthDays')}</p>
+          <p className="text-[10px] text-neutral-500">
+            {fill(t('streak.trained'), { noun: nounForCount(lang, 'day', report.trainedDays) })}
+          </p>
         </div>
         <div>
           <p className="text-[14px] font-bold text-white" data-month-sets={report.workingSets}>
             <bdi>{report.workingSets}</bdi>
           </p>
-          <p className="text-[10px] text-neutral-500">{t('streak.monthSets')}</p>
+          <p className="text-[10px] text-neutral-500">
+            {fill(t('streak.working'), { noun: nounForCount(lang, 'set', report.workingSets) })}
+          </p>
         </div>
         <div>
           <p className="text-[14px] font-bold text-white" data-month-volume={Math.round(volume)}>
@@ -98,16 +107,12 @@ const StreakMonthCard: React.FC<StreakMonthCardProps> = ({ scan, todayISO, month
         <div className="space-y-0.5">
           {report.undatedSets > 0 && (
             <p className="text-[10px] text-amber-300/80" data-streak-undated={report.undatedSets}>
-              {report.undatedSets === 1
-                ? t('streak.undatedOne')
-                : fill(t('streak.undated'), { n: report.undatedSets })}
+              {fill(t('streak.undated'), { value: phraseForCount(lang, 'set', report.undatedSets) })}
             </p>
           )}
           {report.warmupSets > 0 && (
             <p className="text-[10px] text-neutral-500" data-streak-warmups={report.warmupSets}>
-              {report.warmupSets === 1
-                ? t('streak.warmupsLeftOutOne')
-                : fill(t('streak.warmupsLeftOut'), { n: report.warmupSets })}
+              {fill(t('streak.warmupsLeftOut'), { value: phraseForCount(lang, 'set', report.warmupSets) })}
             </p>
           )}
         </div>

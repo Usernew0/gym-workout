@@ -27,7 +27,11 @@ export interface MeasurementsSectionProps {
   /** Today, as the member's own timezone sees it: YYYY-MM-DD. */
   todayISO: string;
   onChangeUnit: (unit: LengthUnit) => void;
-  onSave: (entries: MeasurementEntry[]) => void;
+  /**
+   * Saves the list and says whether it landed. A promise that resolves with ok:false, or that
+   * rejects, leaves the form filled: the card never reports a save it did not see succeed.
+   */
+  onSave: (entries: MeasurementEntry[]) => void | Promise<{ ok: boolean } | void>;
   onDelete: (id: string) => void;
 }
 
@@ -45,6 +49,9 @@ const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
   const [note, setNote] = useState('');
   const [problems, setProblems] = useState<Partial<Record<MeasurementSite, MeasurementProblem>>>({});
   const [nothingTyped, setNothingTyped] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const ordered = useMemo(
     () => [...entries].sort((a, b) => b.date.localeCompare(a.date)),
@@ -58,7 +65,7 @@ const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
 
   const typedSites = MEASUREMENT_SITES.filter((site) => (draft[site] || '').trim().length > 0);
 
-  const save = () => {
+  const save = async () => {
     const nextProblems: Partial<Record<MeasurementSite, MeasurementProblem>> = {};
     const values: Partial<Record<MeasurementSite, number>> = {};
     for (const site of typedSites) {
@@ -71,6 +78,8 @@ const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
     }
     setProblems(nextProblems);
     setNothingTyped(typedSites.length === 0);
+    setSaved(false);
+    setSaveFailed(false);
     if (typedSites.length === 0 || Object.keys(nextProblems).length > 0) return;
     const entry: MeasurementEntry = {
       id: newEntryId(date, Date.now()),
@@ -81,7 +90,22 @@ const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
       updatedAt: new Date().toISOString(),
     };
     if (!entryHasValues(entry)) return;
-    onSave(saveEntry(ordered, entry));
+    const next = saveEntry(ordered, entry);
+    setSaving(true);
+    let landed = true;
+    try {
+      const result = await onSave(next);
+      landed = !(result && typeof result === 'object' && 'ok' in result && result.ok === false);
+    } catch {
+      landed = false;
+    }
+    setSaving(false);
+    if (!landed) {
+      // The form keeps what was typed: a failed write must never look like a saved one.
+      setSaveFailed(true);
+      return;
+    }
+    setSaved(true);
     setDraft({});
     setNote('');
   };
@@ -184,10 +208,18 @@ const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
       <button
         type="button"
         onClick={save}
-        className="w-full rounded-lg bg-emerald-500 px-3 py-1.5 text-[12px] font-bold text-black inline-flex items-center justify-center gap-1.5 cursor-pointer"
+        disabled={saving}
+        className="w-full rounded-lg bg-emerald-500 px-3 py-1.5 text-[12px] font-bold text-black inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
       >
-        <Check className="w-3.5 h-3.5" /> {t('measure.save')}
+        <Check className="w-3.5 h-3.5" /> {saving ? t('measure.saving') : t('measure.save')}
       </button>
+
+      {saved && !saveFailed && (
+        <p className="text-[10px] text-emerald-300" data-measure-saved="true">{t('measure.saved')}</p>
+      )}
+      {saveFailed && (
+        <p className="text-[10px] text-rose-300" data-measure-save-failed="true">{t('measure.saveFailed')}</p>
+      )}
 
       <div className="space-y-1.5">
         {ordered.length === 0 && <p className="text-[10px] text-neutral-500">{t('measure.empty')}</p>}

@@ -7,10 +7,12 @@
  * yet does not end a run, and an empty month reports nothing rather than zeros that look busy.
  */
 import {
-  dayKeyOf, isMonthKey, monthOf, monthReport, previousDay, scanDays, streaks,
+  dayKeyOf, isMonthKey, localDateKey, localOffsetMinutes, monthOf, monthReport, previousDay,
+  scanDays, streaks,
   type TrainedDay,
 } from '../src/lib/streak';
 import type { ExerciseLogEntry, SetLogEntry } from '../src/types';
+import { countCase, nounForCount, phraseForCount } from '../src/lib/counts';
 
 let passed = 0;
 const failures: string[] = [];
@@ -122,6 +124,38 @@ const emptyScan = scanDays(undefined, CAIRO);
 eq('no logs means no days', emptyScan.days.length, 0);
 eq('and no undated sets', emptyScan.undatedSets, 0);
 eq('the streak of an empty record is zero', streaks(emptyScan.days, '2026-12-13').current, 0);
+
+// ---------------------------------------------------------------- today, from the device clock
+const pinned = new Date('2026-12-13T22:30:00Z');
+eq('the local day comes from the device clock, not from UTC',
+  localDateKey(new Date(pinned.getTime() + localOffsetMinutes(pinned) * 60_000)),
+  localDateKey(new Date(Date.UTC(2026, 11, 13, 22, 30))));
+check('a local date key is always ten characters', localDateKey().length === 10);
+
+// ---------------------------------------------------------------- counting, in both languages
+// English has two cases and Arabic four, so these are pinned at the boundaries: the dual, three,
+// ten, eleven and a hundred.
+eq('English: one is the only singular', [1, 2, 3, 10, 11, 100].map((n) => countCase('en', n)),
+  ['one', 'many', 'many', 'many', 'many', 'many']);
+eq('Arabic: one, dual, three to ten, then singular again',
+  [1, 2, 3, 10, 11, 100].map((n) => countCase('ar', n)),
+  ['one', 'two', 'few', 'few', 'many', 'many']);
+eq('Arabic: zero takes the many case', countCase('ar', 0), 'many');
+eq('English labels read day, then days',
+  [1, 2, 5].map((n) => nounForCount('en', 'day', n)), ['day', 'days', 'days']);
+eq('Arabic labels read يوم, يومين, أيام, يوم',
+  [1, 2, 5, 11].map((n) => nounForCount('ar', 'day', n)), ['يوم', 'يومين', 'أيام', 'يوم']);
+eq('Arabic set labels agree with the number too',
+  [1, 2, 5, 11].map((n) => nounForCount('ar', 'set', n)), ['مجموعة', 'مجموعتين', 'مجموعات', 'مجموعة']);
+eq('Arabic phrases carry the number only where the language wants it',
+  [1, 2, 3, 10, 11, 100].map((n) => phraseForCount('ar', 'day', n)),
+  ['يوم واحد', 'يومين', '3 أيام', '10 أيام', '11 يوم', '100 يوم']);
+eq('English phrases always carry the number',
+  [1, 2, 3, 11].map((n) => phraseForCount('en', 'day', n)), ['1 day', '2 days', '3 days', '11 days']);
+eq('a set phrase agrees the same way',
+  [1, 2, 11].map((n) => phraseForCount('ar', 'set', n)), ['مجموعة واحدة', 'مجموعتين', '11 مجموعة']);
+eq('a negative count is read as its size', nounForCount('ar', 'day', -3), 'أيام');
+eq('a nonsense count does not crash the label', nounForCount('ar', 'day', Number.NaN), 'يوم');
 
 console.log(`checks passed: ${passed}`);
 if (failures.length > 0) {

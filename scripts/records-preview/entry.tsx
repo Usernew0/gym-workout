@@ -210,7 +210,7 @@ const MEASURE_HISTORY: MeasurementEntry[] = [
   { id: 'm3', date: '2026-12-08', unit: 'cm', values: { waist: 84.5, arm: 36.5, calf: 38 } },
 ];
 
-const MeasureRow = () => {
+const MeasureRow = ({ refuse = false }: { refuse?: boolean }) => {
   const [entries, setEntries] = React.useState(MEASURE_HISTORY);
   const [unit, setUnit] = React.useState<'cm' | 'in'>('cm');
   return (
@@ -219,7 +219,11 @@ const MeasureRow = () => {
       unit={unit}
       todayISO="2026-12-13"
       onChangeUnit={setUnit}
-      onSave={setEntries}
+      onSave={async (next) => {
+        if (refuse) return { ok: false };
+        setEntries(next);
+        return { ok: true };
+      }}
       onDelete={(id) => setEntries(entries.filter((row) => row.id !== id))}
     />
   );
@@ -276,6 +280,9 @@ const App = () => (
     </Card>
     <Card title="Body measurements · history, latest, and a number that is refused">
       <MeasureRow />
+    </Card>
+    <Card title="Body measurements · the write is refused, so nothing says saved">
+      <MeasureRow refuse />
     </Card>
     <Card title="Streak and month · with an undated imported set and a warm-up">
       <StreakMonthCard scan={STREAK_SCAN} todayISO="2026-12-13" month="2026-12" />
