@@ -11,6 +11,15 @@ import type { VideoRow } from './types';
 
 const SEED_REVIEWER = 'agent seed-v1';
 const SEED_DATE = '2026-12-13T00:00:00.000Z';
+/** The second batch: found and link-checked, never watched end to end. */
+const BATCH_REVIEWER = 'agent seed-v2';
+const BATCH_DATE = '2026-12-13T04:34:00+02:00';
+
+const batch = (exerciseId: string, videoId: string, title: string, channel: string): VideoRow => ({
+  ...seed(exerciseId, videoId, title, channel),
+  reviewedBy: BATCH_REVIEWER,
+  checkedAt: BATCH_DATE,
+});
 
 const seed = (exerciseId: string, videoId: string, title: string, channel: string): VideoRow => ({
   key: `${exerciseId}|${videoId}`,
@@ -34,4 +43,16 @@ export const SEED_VIDEO_ROWS: VideoRow[] = [
   seed('ex.lat-pulldown', 'CAwf7n6Luuc', 'How To: Lat Pulldown | 3 GOLDEN RULES', 'ScottHermanFitness'),
   seed('ex.lateral-raise', 'f_OGBg2KxgY', 'Stop Messing Up Lateral Raises (Easy Fix)', 'Jeff Nippard'),
   seed('ex.back-squat', 'bEv6CCg2BC8', 'How To Get A Huge Squat With Perfect Technique (Fix Mistakes)', 'Jeff Nippard'),
+  // Second batch, checked 2026-12-13. Link and channel verified; the movement match is
+  // from the title and the catalogue's own region/angle, not from watching each video.
+  batch('ex.incline-barbell-bench-press', 'SrqOu55lrYU', 'How To: Incline Barbell Bench Press | 3 GOLDEN RULES! (MADE BETTER!)', 'ScottHermanFitness'),
+  batch('ex.pec-deck', 'FDay9wFe5uE', 'Machine Flye', 'Renaissance Periodization'),
+  batch('ex.push-up', 'mm6_WcoCVTA', 'Pushup', 'Renaissance Periodization'),
+  batch('ex.machine-chest-press', 'xUm0BiZCWlQ', 'How To: Chest Press (Cybex)', 'ScottHermanFitness'),
+  batch('ex.pull-up', 'Hdc7Mw6BIEE', 'The Best Way To Do Pull Ups For A Wide Back (Optimal Training Technique)', 'Jeff Nippard'),
+  batch('ex.barbell-row', '7B5Exks1KJE', 'Maximize Whole Back Growth On The Barbell Row | Targeting The Muscle', 'Renaissance Periodization'),
+  batch('ex.seated-cable-row', 'UCXxvVItLoM', 'Seated Cable Row', 'Renaissance Periodization'),
+  batch('ex.single-arm-dumbbell-row', 'pYcpY20QaE8', 'How To: Dumbbell Bent-Over Row (Single-Arm)', 'ScottHermanFitness'),
+  batch('ex.straight-arm-pulldown', 'G9uNaXGTJ4w', 'Straight Arm Pulldown', 'Renaissance Periodization'),
+  batch('ex.back-extension', '5_ejbGfdAQE', '45 Degree Back Raise', 'Renaissance Periodization'),
 ];

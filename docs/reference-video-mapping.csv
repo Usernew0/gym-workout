@@ -1,18 +1,18 @@
 exercise_id,name_en,name_ar,muscle,region,angle,pattern,equipment,video_title,video_channel,video_url,reviewed_by,checked_at
 ex.barbell-bench-press,Barbell Bench Press,بنش برس بالبار,chest,Mid chest,flat,press,barbell,How To Get A Huge Bench Press with Perfect Technique,Jeff Nippard,https://www.youtube.com/watch?v=vcBig73ojpE,seed-v1,2026-12-13
-ex.incline-barbell-bench-press,Incline Barbell Bench Press,بنش برس مائل بالبار,chest,Upper chest,incline,press,barbell,,,,,
+ex.incline-barbell-bench-press,Incline Barbell Bench Press,بنش برس مائل بالبار,chest,Upper chest,incline,press,barbell,How To: Incline Barbell Bench Press | 3 GOLDEN RULES! (MADE BETTER!),ScottHermanFitness,https://www.youtube.com/watch?v=SrqOu55lrYU,agent seed-v2,2026-12-13T04:34:00+02:00
 ex.incline-dumbbell-press,Incline Dumbbell Press,بنش برس مائل بالدمبل,chest,Upper chest,incline,press,dumbbell,Incline Dumbbell Press,Renaissance Periodization,https://www.youtube.com/watch?v=5CECBjd7HLQ,seed-v1,2026-12-13
 ex.decline-bench-press,Decline Bench Press,بنش برس منحدر بالبار,chest,Lower chest,decline,press,barbell,How To: Barbell Decline Bench Press,ScottHermanFitness,https://www.youtube.com/watch?v=LfyQBUKR8SE,seed-v1,2026-12-13
 ex.cable-fly,Cable Fly,فتح بالكابل,chest,Mid chest,horizontal,fly,cable,Cable Flye,Renaissance Periodization,https://www.youtube.com/watch?v=60Ai9_c60xg,seed-v1,2026-12-13
-ex.pec-deck,Pec Deck,بيك ديك,chest,Mid chest,flat,fly,machine,,,,,
-ex.push-up,Push-Up,بوش أب,chest,Mid chest,flat,press,bodyweight,,,,,
+ex.pec-deck,Pec Deck,بيك ديك,chest,Mid chest,flat,fly,machine,Machine Flye,Renaissance Periodization,https://www.youtube.com/watch?v=FDay9wFe5uE,agent seed-v2,2026-12-13T04:34:00+02:00
+ex.push-up,Push-Up,بوش أب,chest,Mid chest,flat,press,bodyweight,Pushup,Renaissance Periodization,https://www.youtube.com/watch?v=mm6_WcoCVTA,agent seed-v2,2026-12-13T04:34:00+02:00
 ex.lat-pulldown,Lat Pulldown,سحب علوي,back,Lats,vertical,pull,cable,How To: Lat Pulldown | 3 GOLDEN RULES,ScottHermanFitness,https://www.youtube.com/watch?v=CAwf7n6Luuc,seed-v1,2026-12-13
-ex.pull-up,Pull-Up,عقلة,back,Lats,vertical,pull,bodyweight,,,,,
-ex.barbell-row,Barbell Row,تجديف بالبار,back,"Upper back (rhomboids, mid-traps)",horizontal,row,barbell,,,,,
-ex.seated-cable-row,Seated Cable Row,تجديف أرضي بالكابل,back,"Upper back (rhomboids, mid-traps)",horizontal,row,cable,,,,,
-ex.single-arm-dumbbell-row,Single-Arm Dumbbell Row,تجديف بدمبل بذراع واحدة,back,Lats,horizontal,row,dumbbell,,,,,
-ex.straight-arm-pulldown,Straight-Arm Pulldown,سحب بذراع مستقيمة,back,Lats,high-to-low,pull,cable,,,,,
-ex.back-extension,Back Extension,تمديد أسفل الظهر,back,Lower back (erectors),neutral,hinge,bodyweight,,,,,
+ex.pull-up,Pull-Up,عقلة,back,Lats,vertical,pull,bodyweight,The Best Way To Do Pull Ups For A Wide Back (Optimal Training Technique),Jeff Nippard,https://www.youtube.com/watch?v=Hdc7Mw6BIEE,agent seed-v2,2026-12-13T04:34:00+02:00
+ex.barbell-row,Barbell Row,تجديف بالبار,back,"Upper back (rhomboids, mid-traps)",horizontal,row,barbell,Maximize Whole Back Growth On The Barbell Row | Targeting The Muscle,Renaissance Periodization,https://www.youtube.com/watch?v=7B5Exks1KJE,agent seed-v2,2026-12-13T04:34:00+02:00
+ex.seated-cable-row,Seated Cable Row,تجديف أرضي بالكابل,back,"Upper back (rhomboids, mid-traps)",horizontal,row,cable,Seated Cable Row,Renaissance Periodization,https://www.youtube.com/watch?v=UCXxvVItLoM,agent seed-v2,2026-12-13T04:34:00+02:00
+ex.single-arm-dumbbell-row,Single-Arm Dumbbell Row,تجديف بدمبل بذراع واحدة,back,Lats,horizontal,row,dumbbell,How To: Dumbbell Bent-Over Row (Single-Arm),ScottHermanFitness,https://www.youtube.com/watch?v=pYcpY20QaE8,agent seed-v2,2026-12-13T04:34:00+02:00
+ex.straight-arm-pulldown,Straight-Arm Pulldown,سحب بذراع مستقيمة,back,Lats,high-to-low,pull,cable,Straight Arm Pulldown,Renaissance Periodization,https://www.youtube.com/watch?v=G9uNaXGTJ4w,agent seed-v2,2026-12-13T04:34:00+02:00
+ex.back-extension,Back Extension,تمديد أسفل الظهر,back,Lower back (erectors),neutral,hinge,bodyweight,45 Degree Back Raise,Renaissance Periodization,https://www.youtube.com/watch?v=5_ejbGfdAQE,agent seed-v2,2026-12-13T04:34:00+02:00
 ex.overhead-press,Overhead Press,ضغط من فوق الرأس,shoulders,Front delt,overhead,press,barbell,,,,,
 ex.dumbbell-shoulder-press,Dumbbell Shoulder Press,ضغط كتف بالدمبل,shoulders,Front delt,overhead,press,dumbbell,,,,,
 ex.lateral-raise,Lateral Raise,رفرفة جانبية,shoulders,Side delt,neutral,raise,dumbbell,Stop Messing Up Lateral Raises (Easy Fix),Jeff Nippard,https://www.youtube.com/watch?v=f_OGBg2KxgY,seed-v1,2026-12-13
@@ -39,5 +39,5 @@ ex.hanging-leg-raise,Hanging Leg Raise,رفع الأرجل معلق,core,Rectus 
 ex.plank,Plank,بلانك,core,Deep core (transverse),neutral,hold,bodyweight,,,,,
 ex.barbell-shrug,Barbell Shrug,رفع كتف بالبار,traps,Upper traps,vertical,shrug,barbell,,,,,
 ex.farmer-carry,Farmer's Carry,حمل المزارع,forearms,Flexors (grip),neutral,carry,dumbbell,,,,,
-ex.machine-chest-press,Machine Chest Press,بنش برس جهاز,chest,Mid chest,flat,press,machine,,,,,
+ex.machine-chest-press,Machine Chest Press,بنش برس جهاز,chest,Mid chest,flat,press,machine,How To: Chest Press (Cybex),ScottHermanFitness,https://www.youtube.com/watch?v=xUm0BiZCWlQ,agent seed-v2,2026-12-13T04:34:00+02:00
 ex.cable-pullover,Cable Pullover,سحب من فوق بالكابل,back,Lats,overhead,pull,cable,,,,,
