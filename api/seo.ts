@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { publicError } from '../server/security.js';
 import { getAdminDb } from '../server/firestoreAdmin.js';
-import { findChatOwner } from '../server/memberWritePolicy.js';
+import { resolveMemberEntitlements } from '../server/entitlements.js';
+import { findChatOwner, isThemeAllowedForMember } from '../server/memberWritePolicy.js';
 import { requireLiveAuth } from '../server/sessionGuard.js';
 import { enforceRateLimit } from '../server/apiRateLimit.js';
 import { listActivityLogs, writeActivityLog } from '../server/activityLog.js';
@@ -619,6 +620,17 @@ export default async function handler(req: any, res: any) {
           const theme = String(memberPayload.theme || '').trim();
           if (!MEMBER_THEME_IDS.includes(theme)) {
             return res.status(400).json({ success: false, error: 'Unknown theme.' });
+          }
+          // The package decides which themes an account may hold, not only which ones the
+          // picker offers. A theme outside the package is refused rather than stored and
+          // clamped later on display.
+          const entitlements = await resolveMemberEntitlements(claimUsername);
+          if (!isThemeAllowedForMember(entitlements, theme)) {
+            return res.status(403).json({
+              success: false,
+              error: 'That theme is not part of your package.',
+              code: 'theme_not_in_package',
+            });
           }
           memberPayload.theme = theme;
         }

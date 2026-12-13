@@ -39,7 +39,7 @@ import {
   clampRequestedLimit,
 } from '../server/cataloguePolicy.js';
 import { handleCatalogueReference } from '../server/catalogueApi.js';
-import { findChatOwner } from '../server/memberWritePolicy.js';
+import { findChatOwner, isThemeAllowedForMember } from '../server/memberWritePolicy.js';
 import { resolveTelegramAccess } from '../server/telegramBotEngine.js';
 import { signToken } from '../server/security.js';
 
@@ -891,6 +891,35 @@ function memberWriteChecks() {
     check('with no handle match nobody is served', stranger.linkedAccount === null && stranger.denyReason === 'ambiguous_account');
   }
 
+  section('23. A theme outside the package cannot be stored');
+  {
+    const config = normalizeEntitlementConfig({
+      version: 1,
+      defaultPackageId: 'starter',
+      packages: [
+        {
+          id: 'starter',
+          nameEn: 'Starter',
+          nameAr: 'ستارتر',
+          charts: { mode: 'all', allowed: ['volume'], max: null },
+          themes: { mode: 'list', allowed: ['volt', 'calm'], max: null },
+          bot: { enabled: false, commands: [], dailyMessages: null, dataScope: 'summary' },
+          anatomy: { enabled: false, maxRegions: null },
+          reference: { enabled: false, maxRegions: null, maxExercisesPerMuscle: null, maxVideosPerExercise: null },
+        },
+      ],
+      assignments: { hassan: { packageId: 'starter' } },
+    });
+    const member = resolveEntitlements(config, 'hassan');
+    check('an allowed theme is accepted', isThemeAllowedForMember(member, 'volt') === true);
+    check('a theme outside the package is refused', isThemeAllowedForMember(member, 'poster') === false);
+    check('an unknown theme is refused', isThemeAllowedForMember(member, 'neon') === false);
+    check('an empty theme is refused', isThemeAllowedForMember(member, '') === false);
+    const legacy = resolveEntitlements(emptyEntitlementConfig(), 'someone_new');
+    check('an unassigned member may still store any known theme', isThemeAllowedForMember(legacy, 'poster') === true);
+    const vetoed = resolveEntitlements(normalizeEntitlementConfig({ ...config, globalDisabled: ['themes'] }), 'hassan');
+    check('a global theme veto refuses every theme', isThemeAllowedForMember(vetoed, 'volt') === false);
+  }
 }
 
 // ------------------------------------------------------- HTTP surface ---
