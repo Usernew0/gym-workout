@@ -16,6 +16,7 @@ import { scanDays, streaks } from '../src/lib/streak';
 import fs from 'node:fs';
 import path from 'node:path';
 import { checkSet, excludedSets, sortSessions } from '../src/lib/freeSession';
+import { createSessionLoader, refreshAfterSave } from '../src/lib/freeSessionLoader';
 import {
   FREE_SESSION_CAPS,
   FREE_SESSIONS_COLLECTION,
@@ -249,6 +250,43 @@ check('an admin may read', rulesBlock.includes('|| isAdmin()'));
 check('and an admin may not write or delete', !/allow (create|update|delete)[^;]*isAdmin/.test(rulesBlock));
 check('the caps are in the rules, not only in the client', rulesBlock.includes('title.size() <= 200') && rulesBlock.includes('exercises.size() <= 60'));
 check('the rules say why an admin cannot delete', /destructive act on someone else's data/.test(rulesText));
+
+// ------------------------------------------------- reading them back in ---
+// The loader is the other half of the write: it must read once, keep the last good list when a
+// read fails, and refresh only after a save that reported it landed.
+const runLoader = async () => {
+  let calls = 0;
+  let fail = false;
+  const read = async () => {
+    calls += 1;
+    if (fail) throw new Error('network down');
+    return [stored()];
+  };
+  const loader = createSessionLoader(read, 'ebrahim');
+  const seen: number[] = [];
+  loader.subscribe((state) => seen.push(state.sessions.length));
+  eq('nothing is read before the mount asks', calls, 0);
+  const first = await loader.load();
+  eq('the mount reads once', calls, 1);
+  eq('and gets the sessions', first.length, 1);
+  eq('with loading finished', loader.get().loading, false);
+  check('the subscriber saw the list arrive', seen.includes(1), seen);
+
+  fail = true;
+  const afterFailure = await loader.load();
+  eq('a failed read keeps the list it had', afterFailure.length, 1);
+  eq('and reports why', loader.get().error, 'network down');
+  eq('the list is still the one that worked', loader.get().sessions.length, 1);
+
+  fail = false;
+  let refreshes = 0;
+  check('a save that landed asks for a refresh', refreshAfterSave({ ok: true }, () => { refreshes += 1; }) === true && refreshes === 1);
+  check('a refused save does not', refreshAfterSave({ ok: false }, () => { refreshes += 1; }) === false && refreshes === 1);
+  await loader.load();
+  eq('a refresh reads again', calls, 3);
+  eq('and the error is gone', loader.get().error, null);
+};
+await runLoader();
 
 console.log(`checks passed: ${passed}`);
 if (failures.length > 0) {
