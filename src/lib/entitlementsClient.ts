@@ -83,7 +83,53 @@ export async function fetchMyEntitlements(username: string): Promise<FetchEntitl
   return { entitlements: LEGACY_RESOLVED, usage: null, source: 'fallback' };
 }
 
-/** Member shell hook. Re-asks whenever the account changes. */
+/**
+ * Re-ask when the member comes back to the tab, so a package that narrowed while the tab
+ * was open lands on the next look instead of waiting for a reload. Focus and visibility
+ * only: no polling, and a burst of events is collapsed by a short floor so a quick
+ * alt-tab does not fire three requests.
+ *
+ * Exported and dependency-free so it can be tested without a browser.
+ */
+export const ENTITLEMENT_REFRESH_FLOOR_MS = 5000;
+
+export interface EntitlementRefreshTarget {
+  addEventListener: (type: string, listener: () => void) => void;
+  removeEventListener: (type: string, listener: () => void) => void;
+}
+
+export function installEntitlementRefresh(
+  onRefresh: () => void,
+  env: {
+    win?: EntitlementRefreshTarget;
+    doc?: (EntitlementRefreshTarget & { visibilityState?: string }) | null;
+    now?: () => number;
+  } = {}
+): () => void {
+  const win = env.win || (typeof window !== 'undefined' ? (window as any) : null);
+  const doc = env.doc !== undefined ? env.doc : typeof document !== 'undefined' ? (document as any) : null;
+  const now = env.now || (() => Date.now());
+  if (!win && !doc) return () => {};
+  let last = 0;
+
+  const fire = () => {
+    // A hidden tab is not "the member looking": visibilitychange fires for both edges.
+    if (doc && doc.visibilityState === 'hidden') return;
+    const at = now();
+    if (at - last < ENTITLEMENT_REFRESH_FLOOR_MS) return;
+    last = at;
+    onRefresh();
+  };
+
+  win?.addEventListener('focus', fire);
+  doc?.addEventListener('visibilitychange', fire);
+  return () => {
+    win?.removeEventListener('focus', fire);
+    doc?.removeEventListener('visibilitychange', fire);
+  };
+}
+
+/** Member shell hook. Re-asks whenever the account changes, and when the tab is looked at again. */
 export function useMemberEntitlements(username: string | null | undefined): MemberEntitlementsState {
   const key = (username || '').trim().toLowerCase();
   const cached = key ? readCachedEntitlements(key) : null;
@@ -92,6 +138,8 @@ export function useMemberEntitlements(username: string | null | undefined): Memb
   const [usage, setUsage] = useState<MemberEntitlementsState['usage']>(null);
   const [loading, setLoading] = useState<boolean>(Boolean(key));
   const [nonce, setNonce] = useState(0);
+  // A refresh should not flash the "loading" state over an answer already on screen.
+  const hasLoaded = useState({ current: false })[0] as { current: boolean };
 
   useEffect(() => {
     let alive = true;
@@ -103,7 +151,7 @@ export function useMemberEntitlements(username: string | null | undefined): Memb
         alive = false;
       };
     }
-    setLoading(true);
+    if (!hasLoaded.current) setLoading(true);
     fetchMyEntitlements(key)
       .then((result) => {
         if (!alive) return;
@@ -112,12 +160,20 @@ export function useMemberEntitlements(username: string | null | undefined): Memb
         setSource(result.source);
       })
       .finally(() => {
-        if (alive) setLoading(false);
+        if (!alive) return;
+        hasLoaded.current = true;
+        setLoading(false);
       });
     return () => {
       alive = false;
     };
   }, [key, nonce]);
+
+  // Focus and visibility only, no polling. Uninstalled when the account changes.
+  useEffect(() => {
+    if (!key) return;
+    return installEntitlementRefresh(() => setNonce((n) => n + 1));
+  }, [key]);
 
   return {
     entitlements,

@@ -151,6 +151,49 @@ async function main() {
     check('and opens the body map and the reference', fourth.entitlements.anatomy.enabled === true && fourth.entitlements.reference.enabled === true);
   }
 
+  console.log('\n5. Coming back to the tab re-asks, without polling');
+  {
+    const client2 = await import('../src/lib/entitlementsClient.js');
+    const winListeners: Record<string, (() => void)[]> = {};
+    const docListeners: Record<string, (() => void)[]> = {};
+    const target = (store: Record<string, (() => void)[]>) => ({
+      addEventListener: (type: string, fn: () => void) => {
+        (store[type] = store[type] || []).push(fn);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        store[type] = (store[type] || []).filter((f) => f !== fn);
+      },
+    });
+    const doc: any = { ...target(docListeners), visibilityState: 'visible' };
+    let calls = 0;
+    let clock = 100000;
+    const uninstall = client2.installEntitlementRefresh(() => { calls += 1; }, {
+      win: target(winListeners),
+      doc,
+      now: () => clock,
+    });
+
+    check('focus asks again', (winListeners['focus'] || []).length === 1);
+    winListeners['focus'][0]();
+    check('the first focus refreshes', calls === 1, String(calls));
+    winListeners['focus'][0]();
+    check('a quick second focus is collapsed', calls === 1, String(calls));
+    clock += client2.ENTITLEMENT_REFRESH_FLOOR_MS + 1;
+    winListeners['focus'][0]();
+    check('after the floor it refreshes again', calls === 2, String(calls));
+
+    doc.visibilityState = 'hidden';
+    clock += client2.ENTITLEMENT_REFRESH_FLOOR_MS + 1;
+    (docListeners['visibilitychange'] || []).forEach((f: any) => f());
+    check('a hidden tab does not refresh', calls === 2, String(calls));
+    doc.visibilityState = 'visible';
+    (docListeners['visibilitychange'] || []).forEach((f: any) => f());
+    check('becoming visible refreshes', calls === 3, String(calls));
+
+    uninstall();
+    check('uninstall removes both listeners', (winListeners['focus'] || []).length === 0 && (docListeners['visibilitychange'] || []).length === 0);
+  }
+
   console.log(`\n${passed} checks passed, ${failures.length} failed`);
   if (failures.length) {
     failures.forEach((f) => console.log(`  FAILED: ${f}`));
