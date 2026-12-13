@@ -44,6 +44,20 @@ export interface FreeSession {
   updatedAt?: string;
 }
 
+/**
+ * A saved set the display leaves out, with the reason.
+ *
+ * One field, one meaning: this is only for sets that are not shown. A warm-up is shown and is its
+ * own quantity in the summary, so it is never one of these. The reasons come from this module's
+ * own bounds check: they are named rather than collapsed into one number, because an admin has to
+ * be able to tell a weight that is not positive from an rpe outside its range.
+ */
+export interface ExcludedSet {
+  exerciseId: string;
+  exerciseName: string;
+  setNumber: number;
+  reason: SetRejectReason;
+}
 export interface SessionSummary {
   exercises: number;
   /** Working sets only. */

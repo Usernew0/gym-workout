@@ -46,6 +46,12 @@ const FreeSessionList: React.FC<FreeSessionListProps> = ({ sessions, day, unit =
   const onDay = sessions.filter((session) => session.date === day);
   if (onDay.length === 0) return null;
 
+  const incompleteOf = (summary: SessionSummary): number =>
+    summary.excluded.filter((row) => row.reason === 'incomplete').length;
+  /** Sets the loader's own check set aside. Its codes are its own, so they are named as a group. */
+  const refusedOf = (summary: SessionSummary): number =>
+    summary.excluded.filter((row) => typeof row.reason === 'number').length;
+
   const rows: { session: FreeSession; summary: SessionSummary }[] = onDay.map((session) => ({
     session,
     summary: summariseSession(session, unit),
@@ -62,7 +68,10 @@ const FreeSessionList: React.FC<FreeSessionListProps> = ({ sessions, day, unit =
         </span>
       </div>
 
-      {rows.map(({ session, summary }) => (
+      {rows.map(({ session, summary }) => {
+        const incomplete = incompleteOf(summary);
+        const refused = refusedOf(summary);
+        return (
         <div key={session.id} className="rounded-lg border border-white/10 bg-black/40 p-2 space-y-1.5" data-free-saved-session={session.id}>
           <div className="flex items-start justify-between gap-2">
             <span className="text-[11px] font-semibold text-white">
@@ -108,23 +117,22 @@ const FreeSessionList: React.FC<FreeSessionListProps> = ({ sessions, day, unit =
             })()}
           </p>
 
-          {summary.excluded.length > 0 && (
-            <div className="space-y-0.5" data-free-excluded={summary.excluded.length}>
-              {(['warmup', 'incomplete'] as const).map((reason) => {
-                const count = summary.excluded.filter((row) => row.reason === reason).length;
-                if (count === 0) return null;
-                return (
-                  <p key={reason} className="text-[10px] text-neutral-500" data-free-excluded-reason={reason}>
-                    {fill(t(`free.list.excluded.${reason}`), {
-                      value: phraseForCount(lang, 'set', count),
-                    })}
-                  </p>
-                );
-              })}
-            </div>
+          {/* Only sets the member cannot see in the list are named here. A warm-up is already a
+              quantity of its own in the counts above, and naming it again as "not counted" made the
+              two lines contradict each other while both were true. */}
+          {incomplete > 0 && (
+            <p className="text-[10px] text-neutral-500" data-free-excluded={incomplete} data-free-excluded-reason="incomplete">
+              {fill(t('free.list.excluded.incomplete'), { value: phraseForCount(lang, 'set', incomplete) })}
+            </p>
+          )}
+          {refused > 0 && (
+            <p className="text-[10px] text-neutral-500" data-free-excluded={refused} data-free-excluded-reason="refused">
+              {fill(t('free.list.excluded.refused'), { value: phraseForCount(lang, 'set', refused) })}
+            </p>
           )}
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 };

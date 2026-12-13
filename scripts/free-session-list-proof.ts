@@ -63,9 +63,9 @@ eq('the first session counts its working sets and leaves the warm-up out', [push
 eq('its volume is the working sets only', push.volumeKg, 80 * 8 + 60 * 12);
 eq('its duration is its own start and end', push.durationMinutes, 65);
 eq('the exercise the catalogue does not know is named', push.unmatched, ['Mystery Machine']);
-// A warm-up is not an exclusion: it is shown, and it is counted as its own quantity. Only sets
-// actually left out of the display are named, so the not-counted line cannot contradict the card.
-eq('a warm-up is counted, not named as left out', push.excluded, []);
+check('a warm-up is never one of the left-out sets: it is shown, and it is its own quantity',
+  push.excluded.every((row) => row.reason !== ('warmup' as unknown)), push.excluded);
+eq('so a session with only a warm-up and working sets has nothing left out', push.excluded, []);
 eq('the second session has a set with no numbers', squat.excluded.map((row) => row.reason), ['incomplete']);
 eq('and that set is not counted', squat.workingSets, 1);
 eq('a session with no end reports no duration', squat.durationMinutes, null);
@@ -76,8 +76,8 @@ const rows = onDay('2026-12-13').map((row) => summariseSession(row, 'kg'));
 eq('the day totals are the sum of its sessions', rows.reduce((sum, row) => sum + row.workingSets, 0), 3);
 eq('nothing is counted twice across the two sessions',
   rows.reduce((sum, row) => sum + row.volumeKg, 0), 80 * 8 + 60 * 12 + 100 * 5);
-eq('every left-out set in the day is named, and no warm-up is',
-  rows.flatMap((row) => row.excluded.map((excluded) => excluded.reason)).sort(), ['incomplete']);
+eq('the day names only the sets that are actually not shown',
+  rows.flatMap((row) => row.excluded.map((excluded) => excluded.reason)), ['incomplete']);
 
 // ---------------------------------------------------------------- the unit the member reads in
 eq('the list can show pounds without changing what was stored',
