@@ -85,6 +85,8 @@ export function scanDays(
   logs: Record<string, Record<string, ExerciseLogEntry>> | undefined,
   offsetMinutes: OffsetMinutes,
   fallbackUnit: WeightUnit = 'kg',
+  /** Days from work that is not on a plan, such as a free session. Omitted means plan work only. */
+  extraDays: TrainedDay[] = [],
 ): DayScan {
   const byDay = new Map<string, { sets: number; volumeKg: number; exercises: Set<string> }>();
   let countedSets = 0;
@@ -112,6 +114,19 @@ export function scanDays(
         byDay.set(date, bucket);
       }
     }
+  }
+
+  // Work from outside the plan joins the day it was done, so a free session on a plan day adds to
+  // that day instead of becoming a second one.
+  for (const extra of extraDays) {
+    const bucket = byDay.get(extra.date);
+    if (!bucket) {
+      byDay.set(extra.date, { sets: extra.sets, volumeKg: extra.volumeKg, exercises: new Set(['__free__']) });
+      continue;
+    }
+    bucket.sets += extra.sets;
+    bucket.volumeKg += extra.volumeKg;
+    bucket.exercises.add('__free__');
   }
 
   const days = [...byDay.entries()]

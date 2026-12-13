@@ -1,0 +1,239 @@
+/**
+ * A workout that is not on any plan.
+ *
+ * The member is in the gym, the sheet says bench press, and they want to log it without
+ * creating a plan first. This module is that session: what it holds, what it may claim, and
+ * what it refuses to guess.
+ *
+ * Four rules.
+ *
+ * 1. A session is dated by the member's own day, and carries its own start and end. How long it
+ *    took is only reported when both ends exist and the end is after the start; the gap between
+ *    the first and last set is not a duration, it is a guess.
+ * 2. A warm-up is logged and kept, and it is not work: it is not in the set count or the volume.
+ * 3. An exercise that is not in the catalogue is kept under the name the member typed and
+ *    reported as unmatched, never folded into the nearest catalogue entry.
+ * 4. A session with no working set is not a session. It is not saved and not counted.
+ */
+import type { SetLogEntry, WeightUnit } from '../types';
+import type { TrainedDay } from './streak';
+
+const LB_PER_KG = 2.2046226218;
+const round1 = (value: number): number => Math.round(value * 10) / 10;
+
+export interface FreeSessionExercise {
+  /** Stable id inside the session. */
+  id: string;
+  /** What the member calls it, which is what the screen shows. */
+  name: string;
+  /** The catalogue entry it was matched to, when it was matched at all. */
+  catalogueId?: string;
+  sets: SetLogEntry[];
+}
+
+export interface FreeSession {
+  id: string;
+  /** The member's local day, YYYY-MM-DD. */
+  date: string;
+  /** When the session was started and finished, ISO. Both are optional and neither is inferred. */
+  startedAt?: string;
+  endedAt?: string;
+  title?: string;
+  note?: string;
+  exercises: FreeSessionExercise[];
+  updatedAt?: string;
+}
+
+export interface SessionSummary {
+  exercises: number;
+  /** Working sets only. */
+  workingSets: number;
+  /** Warm-up sets, kept separate so the count can say they were left out. */
+  warmupSets: number;
+  /** Weight moved by the working sets, in kilograms. */
+  volumeKg: number;
+  /** Minutes, only when both ends are known and in order. */
+  durationMinutes: number | null;
+  /** Why there is no duration, when there is none. */
+  durationMissing?: 'noStart' | 'noEnd' | 'outOfOrder';
+  /** Exercises the catalogue does not know, by the name the member typed. */
+  unmatched: string[];
+}
+
+export const isWorkingSet = (set: SetLogEntry): boolean => (set.setType || 'working') !== 'warmup';
+
+const parseNumber = (value?: string): number => {
+  const parsed = parseFloat((value || '').trim().replace(',', '.'));
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+const holdsValue = (set: SetLogEntry): boolean =>
+  [set.weight, set.reps].some((value) => (value || '').trim() !== '');
+
+const setVolumeKg = (set: SetLogEntry, fallbackUnit: WeightUnit): number => {
+  const weight = parseNumber(set.weight);
+  const reps = parseNumber(set.reps);
+  if (weight <= 0 || reps <= 0) return 0;
+  const unit = set.unit || fallbackUnit;
+  return unit === 'lbs' ? (weight * reps) / LB_PER_KG : weight * reps;
+};
+
+/** A new, empty session for a day. Nothing is invented beyond the day it belongs to. */
+export function newSession(dateISO: string, idSeed: number, title?: string): FreeSession {
+  return {
+    id: `fs-${dateISO}-${Math.floor(idSeed)}`,
+    date: dateISO,
+    exercises: [],
+    ...(title ? { title } : {}),
+  };
+}
+
+/** An exercise matched to the catalogue. */
+export const matchedExercise = (idSeed: number, entry: { id: string; name: string }): FreeSessionExercise => ({
+  id: `fse-${Math.floor(idSeed)}`,
+  name: entry.name,
+  catalogueId: entry.id,
+  sets: [],
+});
+
+/** An exercise the catalogue does not know, kept under the member's own words. */
+export const unmatchedExercise = (idSeed: number, name: string): FreeSessionExercise => ({
+  id: `fse-${Math.floor(idSeed)}`,
+  name: name.trim(),
+  sets: [],
+});
+
+/** One more set on an exercise, numbered in order and typed working by default. */
+export function addSet(exercise: FreeSessionExercise, unit: WeightUnit): FreeSessionExercise {
+  const sets = exercise.sets;
+  return { ...exercise, sets: [...sets, { setNumber: sets.length + 1, weight: '', reps: '', unit }] };
+}
+
+/**
+ * Patch one set in a session, by exercise id and set number.
+ *
+ * Set numbers are kept in order after a removal, so the screen's "set 3" is always the third
+ * set of that exercise rather than the fourth row of a list with a hole in it.
+ */
+export function updateSet(
+  session: FreeSession,
+  exerciseId: string,
+  setNumber: number,
+  patch: Partial<SetLogEntry>,
+): FreeSession {
+  return {
+    ...session,
+    exercises: session.exercises.map((exercise) => {
+      if (exercise.id !== exerciseId) return exercise;
+      return {
+        ...exercise,
+        sets: exercise.sets.map((set) => (set.setNumber === setNumber ? { ...set, ...patch } : set)),
+      };
+    }),
+  };
+}
+
+export function removeSet(session: FreeSession, exerciseId: string, setNumber: number): FreeSession {
+  return {
+    ...session,
+    exercises: session.exercises.map((exercise) => {
+      if (exercise.id !== exerciseId) return exercise;
+      return {
+        ...exercise,
+        sets: exercise.sets
+          .filter((set) => set.setNumber !== setNumber)
+          .map((set, index) => ({ ...set, setNumber: index + 1 })),
+      };
+    }),
+  };
+}
+
+/** Does this session hold any work at all? A row of empty sets does not. */
+export function sessionHasWork(session: FreeSession): boolean {
+  return session.exercises.some((exercise) => exercise.sets.some((set) => holdsValue(set) && isWorkingSet(set)));
+}
+
+/**
+ * What the session can honestly say about itself.
+ *
+ * Duration comes from the session's own start and end. When either is missing, or the end is
+ * before the start, the summary says which and reports no minutes rather than the span between
+ * the first and last set.
+ */
+export function summariseSession(session: FreeSession, fallbackUnit: WeightUnit = 'kg'): SessionSummary {
+  let workingSets = 0;
+  let warmupSets = 0;
+  let volumeKg = 0;
+
+  for (const exercise of session.exercises) {
+    for (const set of exercise.sets) {
+      if (!holdsValue(set)) continue;
+      if (!isWorkingSet(set)) { warmupSets += 1; continue; }
+      workingSets += 1;
+      volumeKg += setVolumeKg(set, fallbackUnit);
+    }
+  }
+
+  let durationMinutes: number | null = null;
+  let durationMissing: SessionSummary['durationMissing'];
+  const startMs = session.startedAt ? Date.parse(session.startedAt) : Number.NaN;
+  const endMs = session.endedAt ? Date.parse(session.endedAt) : Number.NaN;
+  if (!Number.isFinite(startMs)) durationMissing = 'noStart';
+  else if (!Number.isFinite(endMs)) durationMissing = 'noEnd';
+  else if (endMs < startMs) durationMissing = 'outOfOrder';
+  else durationMinutes = Math.round((endMs - startMs) / 60_000);
+
+  return {
+    exercises: session.exercises.filter((exercise) => exercise.sets.some((set) => holdsValue(set))).length,
+    workingSets,
+    warmupSets,
+    volumeKg: round1(volumeKg),
+    durationMinutes,
+    ...(durationMissing ? { durationMissing } : {}),
+    unmatched: session.exercises.filter((exercise) => !exercise.catalogueId).map((exercise) => exercise.name),
+  };
+}
+
+/** Save a session into a list: one row per id, newest day first. */
+export function mergeSession(list: FreeSession[], session: FreeSession): FreeSession[] {
+  const kept = list.filter((existing) => existing.id !== session.id);
+  return [...kept, session].sort((a, b) => {
+    const byDay = b.date.localeCompare(a.date);
+    if (byDay !== 0) return byDay;
+    return (b.startedAt || '').localeCompare(a.startedAt || '');
+  });
+}
+
+export function deleteSession(list: FreeSession[], id: string): FreeSession[] {
+  return list.filter((session) => session.id !== id);
+}
+
+export function sessionsOn(list: FreeSession[], dateISO: string): FreeSession[] {
+  return list.filter((session) => session.date === dateISO);
+}
+
+/**
+ * What a free session contributes to the streak, if the caller chooses to count it.
+ *
+ * The day is the session's own local day, and only working sets count. This is a separate step on
+ * purpose: the streak counts plan work by default, so a caller has to ask for free sessions, and
+ * the choice is visible at the call site rather than buried in the scanner.
+ */
+export function sessionDayContribution(session: FreeSession, fallbackUnit: WeightUnit = 'kg'): TrainedDay | null {
+  if (!sessionHasWork(session)) return null;
+  let sets = 0;
+  let volumeKg = 0;
+  let exercises = 0;
+  for (const exercise of session.exercises) {
+    let counted = 0;
+    for (const set of exercise.sets) {
+      if (!holdsValue(set) || !isWorkingSet(set)) continue;
+      sets += 1;
+      counted += 1;
+      volumeKg += setVolumeKg(set, fallbackUnit);
+    }
+    if (counted > 0) exercises += 1;
+  }
+  if (sets === 0) return null;
+  return { date: session.date, sets, volumeKg: round1(volumeKg), exercises };
+}
