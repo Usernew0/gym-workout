@@ -20,3 +20,23 @@ The server returns a custom token; the client signs into Firebase Auth with it. 
 
 ## Sheet import and export
 One parser (`src/lib/sheetParser.ts`) reads uploaded sheets and infers every column. One column contract (`src/lib/exportContract.ts`) defines the columns the XLSX and PDF writers emit, so a file the app exports can be edited and imported back as an update.
+
+## Scheduled sending
+
+The monthly summary is the only message the deployment sends on a schedule of its own. A cron in
+`vercel.json` hits `/api/monthly-notification` at 06:00 daily. The route checks the caller against
+`CRON_SECRET`, reads the members who have a linked chat, and runs the same `runMonthlyNotifications`
+the proofs cover; it composes nothing and decides nothing itself.
+
+What a deploy of this route needs that this tree cannot supply:
+
+- `CRON_SECRET` set in the deployment's environment. Without it the route answers 503 and sends
+  nothing, by design: a route anyone can trigger by knowing its path is worse than one that
+  refuses. Vercel sends the value in the `Authorization` header for a cron whose secret is set, so
+  the cron line and the secret are one change, not two.
+- `TELEGRAM_BOT_TOKEN`, or the bot token saved in the admin panel, for the send itself.
+
+Two answers the tree does give: no package lists a monthly summary, so `gateBotNotification`
+answers no for every member and nobody receives one until a package grows that field, and
+`SURFACE_RULES` is empty, so the `scheduledNotification` surface is allowed for everyone. Nothing
+here has been deployed.
