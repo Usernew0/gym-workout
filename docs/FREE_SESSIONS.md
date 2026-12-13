@@ -4,8 +4,24 @@ A member is in the gym, the sheet says bench press, and they want to log it with
 plan first. This is what that session is, what it counts for, and what the server needs to store.
 
 Everything below is implemented in `src/lib/freeSession.ts` and `src/lib/freeSessionDraft.ts`, with
-the screen in `src/components/gym/FreeSessionCard.tsx`. Nothing is mounted yet: the collection is
-the package side's to land, and the card writes nothing itself.
+the screen in `src/components/gym/FreeSessionCard.tsx` and the wiring in
+`src/lib/freeSessionMount.ts`.
+
+The card is **mounted** in the workouts tab, above the plan, behind a writer interface:
+
+    interface FreeSessionWriter {
+      save: (session: FreeSession) => Promise<{ ok: boolean; error?: string }>;
+    }
+
+Today it is mounted with `unconfiguredWriter`, which answers `ok: false` with
+`free-sessions-not-configured`. The member therefore sees "Not saved. The workout is still here, so
+try again", and the draft keeps the session. When the collection lands, the body of the app's one
+writer function changes and nothing in the card does.
+
+An exercise name typed in the card goes through the same `matchExercise` a plan exercise goes
+through, so an alias resolves to the catalogue entry; a name the catalogue does not know is kept as
+typed and labelled. The covered-day sentence in the card is read from the plan's own logged days by
+`freeSessionCardProps`, not passed in by the caller.
 
 ## The session
 
