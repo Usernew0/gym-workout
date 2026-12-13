@@ -6,6 +6,7 @@ import { TrendingUp, BarChart3, Dumbbell } from 'lucide-react';
 import { WorkoutPlan, WeightUnit } from '../../types';
 import { CHART_IDS, ChartId } from '../../lib/entitlements';
 import { useLang } from '../../lib/lang';
+import MuscleSetsSection from './MuscleSetsSection';
 
 const weekKey = (weekIdx: number) => `w${weekIdx + 1}`;
 const LBS_PER_KG = 2.2046226218;
@@ -186,6 +187,9 @@ export default function ProgressTrends({
           </div>
         ))}
       </div>
+
+      {/* Sets per muscle: the aggregation the body map already uses, on the plan in view. */}
+      <MuscleSetsSection plans={[plan]} />
 
       {shows('volume') && (
       <div data-chart="volume" className="gym-card rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">

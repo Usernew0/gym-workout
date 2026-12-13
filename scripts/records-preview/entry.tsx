@@ -19,6 +19,7 @@ import SupersetStrip from '../../src/components/gym/SupersetStrip';
 import SetEntryRow from '../../src/components/gym/SetEntryRow';
 import PlateCalculator from '../../src/components/gym/PlateCalculator';
 import MuscleSetChart from '../../src/components/gym/MuscleSetChart';
+import MuscleSetsSection from '../../src/components/gym/MuscleSetsSection';
 import { aggregateMuscleFocus } from '../../src/lib/exerciseCatalog/index.js';
 import { restAfterRound, restBetweenPartners, supersetPosition } from '../../src/lib/supersetFlow';
 import { useLang } from '../../src/lib/lang';
@@ -227,6 +228,9 @@ const App = () => (
     </Card>
     <Card title="Sets per muscle · with work, then an empty window">
       <ChartRow />
+    </Card>
+    <Card title="Progress section · window picker and chart">
+      <MuscleSetsSection plans={[chartPlan]} now={new Date(NOW)} />
     </Card>
   </div>
 );

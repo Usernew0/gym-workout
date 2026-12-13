@@ -1347,6 +1347,7 @@ export const strings: Record<string, Entry> = {
   // Per-exercise records (A1)
   // Sets per muscle chart (B1)
   'muscleChart.title': { en: 'Sets per muscle', ar: 'المجموعات لكل عضلة' },
+  'muscleSection.title': { en: 'Where your sets went', ar: 'شغلك رايح فين' },
   'muscleChart.sets': { en: 'sets', ar: 'مجموعة' },
   'muscleChart.setOne': { en: 'set', ar: 'مجموعة' },
   'muscleChart.unmappedOne': { en: '1 set is for an exercise the catalogue does not have yet', ar: 'مجموعة واحدة لتمرين لسه مش في الكتالوج' },
