@@ -34,8 +34,15 @@ eq('every seed row names who checked it and when',
   SEED_VIDEO_ROWS.every((r) => ['agent seed-v1', 'agent seed-v2'].includes(r.reviewedBy) && r.checkedAt.startsWith('2026-12-13')), true);
 eq('the first seven stay the first batch reviewer',
   SEED_VIDEO_ROWS.filter((r) => r.reviewedBy === 'agent seed-v1').length, 7);
-eq('a variant row carries its note so a reviewer sees it',
-  SEED_VIDEO_ROWS.find((r) => r.exerciseId === 'ex.pec-deck')?.note, 'machine flye, not a pec-deck-specific machine');
+eq('a row whose equipment differs still carries its note',
+  SEED_VIDEO_ROWS.find((r) => r.exerciseId === 'ex.machine-chest-press')?.note, 'shown on a Cybex machine');
+eq('every row states whether it matches the catalogue exactly',
+  SEED_VIDEO_ROWS.every((r) => r.match === 'exact' || r.match === 'variant'), true);
+eq('a variant row would have to say what differs',
+  SEED_VIDEO_ROWS.filter((r) => r.match === 'variant').every((r) => Boolean(r.matchNote)), true);
+eq('the three precision replacements are in place',
+  ['ex.pec-deck', 'ex.back-extension', 'ex.cable-lateral-raise'].map((id) => SEED_VIDEO_ROWS.find((r) => r.exerciseId === id)?.channel),
+  ['LIVESTRONG', 'Rogue Fitness', 'PureGym']);
 eq('a row from outside the approved three says so in its note',
   ['ex.seated-calf-raise', 'ex.cable-pullover'].map((id) => SEED_VIDEO_ROWS.find((r) => r.exerciseId === id)?.note),
   ['outside the approved three', 'outside the approved three']);

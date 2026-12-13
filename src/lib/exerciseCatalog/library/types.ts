@@ -46,6 +46,14 @@ export interface VideoRow {
   note?: string;
   /** The row this one supersedes, when it is a change to an existing decision. */
   replaces?: string;
+  /**
+   * Whether the video demonstrates the catalogue's own exercise as defined - same muscle,
+   * region, angle and equipment (or an explicitly equivalent machine). `variant` says what
+   * differs, so a reviewer sees it without opening the video.
+   */
+  match: 'exact' | 'variant';
+  /** What differs, when match is 'variant'. */
+  matchNote?: string;
   /** Where the row came from: the shipped seed, or an admin. */
   origin: 'seed' | 'admin';
   /** Append order inside the store; seeds have none. */

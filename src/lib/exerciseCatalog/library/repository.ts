@@ -113,6 +113,10 @@ export function decisionRow(
     note: decision.note,
     replaces: existing ? rowRef(existing) : undefined,
     origin: 'admin',
+    // An admin decision on a video already on the row keeps its match judgement; a new
+    // link starts as exact until someone says what differs.
+    match: existing?.match ?? 'exact',
+    matchNote: existing?.matchNote,
   };
 }
 
@@ -299,6 +303,8 @@ export function apiRepository(baseUrl: string): CatalogueRepository {
     note: typeof raw.note === 'string' ? raw.note : undefined,
     replaces: typeof raw.replaces === 'string' ? raw.replaces : undefined,
     origin: (raw.origin as VideoRow['origin']) ?? 'admin',
+    match: (raw.match as VideoRow['match']) ?? 'exact',
+    matchNote: typeof raw.matchNote === 'string' ? raw.matchNote : undefined,
     seq: typeof raw.seq === 'number' ? raw.seq : undefined,
   });
 

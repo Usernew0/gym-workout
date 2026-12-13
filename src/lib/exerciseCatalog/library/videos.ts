@@ -33,6 +33,7 @@ const seed = (exerciseId: string, videoId: string, title: string, channel: strin
   reviewedBy: SEED_REVIEWER,
   checkedAt: SEED_DATE,
   origin: 'seed',
+  match: 'exact',
 });
 
 export const SEED_VIDEO_ROWS: VideoRow[] = [
@@ -46,7 +47,7 @@ export const SEED_VIDEO_ROWS: VideoRow[] = [
   // Second batch, checked 2026-12-13. Link and channel verified; the movement match is
   // from the title and the catalogue's own region/angle, not from watching each video.
   batch('ex.incline-barbell-bench-press', 'SrqOu55lrYU', 'How To: Incline Barbell Bench Press | 3 GOLDEN RULES! (MADE BETTER!)', 'ScottHermanFitness'),
-  { ...batch('ex.pec-deck', 'FDay9wFe5uE', 'Machine Flye', 'Renaissance Periodization'), note: 'machine flye, not a pec-deck-specific machine' },
+  { ...batch('ex.pec-deck', 'Qr7dstCeYtw', 'How to Do Pec Deck Butterflies', 'LIVESTRONG'), note: 'outside the approved three', checkedAt: '2026-12-13T10:31:00+02:00' },
   batch('ex.push-up', 'mm6_WcoCVTA', 'Pushup', 'Renaissance Periodization'),
   { ...batch('ex.machine-chest-press', 'xUm0BiZCWlQ', 'How To: Chest Press (Cybex)', 'ScottHermanFitness'), note: 'shown on a Cybex machine' },
   batch('ex.pull-up', 'Hdc7Mw6BIEE', 'The Best Way To Do Pull Ups For A Wide Back (Optimal Training Technique)', 'Jeff Nippard'),
@@ -54,11 +55,11 @@ export const SEED_VIDEO_ROWS: VideoRow[] = [
   batch('ex.seated-cable-row', 'UCXxvVItLoM', 'Seated Cable Row', 'Renaissance Periodization'),
   batch('ex.single-arm-dumbbell-row', 'pYcpY20QaE8', 'How To: Dumbbell Bent-Over Row (Single-Arm)', 'ScottHermanFitness'),
   batch('ex.straight-arm-pulldown', 'G9uNaXGTJ4w', 'Straight Arm Pulldown', 'Renaissance Periodization'),
-  { ...batch('ex.back-extension', '5_ejbGfdAQE', '45 Degree Back Raise', 'Renaissance Periodization'), note: '45-degree variant' },
+  { ...batch('ex.back-extension', 'D_FUg2wHhk8', 'Movement Demo - Back Extensions', 'Rogue Fitness'), note: 'outside the approved three', checkedAt: '2026-12-13T10:31:00+02:00' },
   batch('ex.overhead-press', '_RlRDWO2jfg', 'Build Bigger Shoulders With Perfect Training Technique (The Overhead Press)', 'Jeff Nippard'),
   batch('ex.dumbbell-shoulder-press', 'qEwKCR5JCog', 'How To: Dumbbell Shoulder Press', 'ScottHermanFitness'),
-  { ...batch('ex.cable-lateral-raise', 'lq7eLC30b9w', 'Leaning Cable Lateral Raise', 'Renaissance Periodization'), note: 'leaning cable lateral raise' },
-  { ...batch('ex.rear-delt-fly', 'ttvfGg9d76c', 'How To: Dumbbell Bent-Over Raise', 'ScottHermanFitness'), note: 'dumbbell bent-over rear-delt raise' },
+  { ...batch('ex.cable-lateral-raise', 'Z5FA9aq3L6A', 'How To Do Cable Lateral Raises', 'PureGym'), note: 'outside the approved three', checkedAt: '2026-12-13T10:31:00+02:00' },
+  { ...batch('ex.rear-delt-fly', 'ttvfGg9d76c', 'How To: Dumbbell Bent-Over Raise', 'ScottHermanFitness'), note: 'dumbbell bent-over raise, the dumbbell rear-delt fly' },
   batch('ex.face-pull', 'rep-qVOkqgk', 'How To: Face Pull', 'ScottHermanFitness'),
   batch('ex.barbell-curl', 'QZEqB6wUPxQ', 'How To: Barbell Bicep Curl | 3 GOLDEN RULES', 'ScottHermanFitness'),
   batch('ex.incline-dumbbell-curl', 'aTYlqC_JacQ', 'Incline Dumbbell Curl', 'Renaissance Periodization'),
@@ -76,8 +77,8 @@ export const SEED_VIDEO_ROWS: VideoRow[] = [
   batch('ex.farmer-carry', 'Tgi5SNDbBZQ', 'How To: Farmers Walk', 'ScottHermanFitness'),
   { ...batch('ex.leg-curl', 'ELOCsoDSmrg', 'How To: Seated Leg Curl (Cybex)', 'ScottHermanFitness'), note: 'seated Cybex leg curl' },
   { ...batch('ex.standing-calf-raise', 'YMmgqO8Jo-k', 'How To: Standing Calf (BM)', 'ScottHermanFitness'), note: 'standing calf machine' },
-  { ...batch('ex.cable-crunch', '6GMKPQVERzw', 'Rope Crunch', 'Renaissance Periodization'), note: 'rope crunch on a cable' },
-  { ...batch('ex.hanging-leg-raise', 'X-ACS9vpRyU', 'How To: Hanging Knee / Leg Raise | BUILD A “SCIENCED BASED” 6-PACK!', 'ScottHermanFitness'), note: 'hanging knee/leg raise, both shown' },
+  { ...batch('ex.cable-crunch', '6GMKPQVERzw', 'Rope Crunch', 'Renaissance Periodization'), note: 'rope attachment on the cable' },
+  { ...batch('ex.hanging-leg-raise', 'X-ACS9vpRyU', 'How To: Hanging Knee / Leg Raise | BUILD A “SCIENCED BASED” 6-PACK!', 'ScottHermanFitness'), note: 'knee and leg raise both shown' },
   // Outside the approved three, at the owner's request for the two rows they left open.
   // The note says so on the row, so a reviewer sees the source is new without asking.
   { ...batch('ex.seated-calf-raise', '3ZRe_QpvRPg', 'How To Do A Seated Calf Raise', 'PureGym'), note: 'outside the approved three' },
