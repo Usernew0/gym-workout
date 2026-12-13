@@ -13,7 +13,7 @@ import {
   ensureSupabaseConfigured,
   supabaseDelete,
 } from './supabaseService.js';
-import { WorkoutPlan, WorkoutExercise, ExerciseLogEntry, SetLogEntry, WeightUnit } from '../types.js';
+import { WorkoutPlan, WorkoutExercise, ExerciseLogEntry, SetLogEntry, SetType, WeightUnit } from '../types.js';
 import { ParsedExerciseRow, parseSetsCount, normalizeExerciseMatchKey } from './sheetParser.js';
 
 import { anyLogMapHasField, previousLogsHaveField, warmupLogsHaveField } from './planColumns.js';
@@ -356,7 +356,7 @@ export interface NewWorkoutPlanInput {
 }
 
 function buildEntryFromSheetEntries(
-  rawEntries: Array<{ setNumber: number; weight: string; unit?: WeightUnit; reps: string; rpe?: string; rir?: string; performedAt?: string }>,
+  rawEntries: Array<{ setNumber: number; weight: string; unit?: WeightUnit; reps: string; rpe?: string; rir?: string; performedAt?: string; setType?: SetType }>,
   targetSetCount: number,
   fallbackUnit: WeightUnit,
   nowIso: string,
@@ -375,6 +375,8 @@ function buildEntryFromSheetEntries(
       // Only an exported time comes through here. A sheet without one leaves the set
       // unstamped, so an import never invents when the work happened.
       ...(src?.performedAt ? { performedAt: src.performedAt } : {}),
+      // A type only comes from the sheet's own column; nothing is inferred.
+      ...(src?.setType && src.setType !== 'working' ? { setType: src.setType } : {}),
     };
   });
   const firstPopulated = setEntries.find(s => s.weight || s.reps || s.rpe || s.rir);
@@ -408,7 +410,7 @@ function entryHasLoggedMetrics(entry?: ExerciseLogEntry): boolean {
 
 function mergeLogEntryWithSheet(
   existingEntry: ExerciseLogEntry | undefined,
-  rawEntries: Array<{ setNumber: number; weight: string; unit?: WeightUnit; reps: string; rpe?: string; rir?: string; performedAt?: string }>,
+  rawEntries: Array<{ setNumber: number; weight: string; unit?: WeightUnit; reps: string; rpe?: string; rir?: string; performedAt?: string; setType?: SetType }>,
   targetSetCount: number,
   fallbackUnit: WeightUnit,
   nowIso: string,
@@ -455,6 +457,7 @@ function mergeLogEntryWithSheet(
         // A stored stamp is the original performance time and always wins; an exported
         // one is only used when the stored set has none.
         ...(exS?.performedAt || inS?.performedAt ? { performedAt: exS?.performedAt || inS?.performedAt } : {}),
+        ...(inS?.setType || exS?.setType ? { setType: (inS?.setType || exS?.setType) as SetType } : {}),
       };
     }
 
@@ -467,6 +470,7 @@ function mergeLogEntryWithSheet(
       ...((exRpe !== '' ? exRpe : inRpe) ? { rpe: exRpe !== '' ? exRpe : inRpe } : {}),
       ...((exRir !== '' ? exRir : inRir) ? { rir: exRir !== '' ? exRir : inRir } : {}),
       ...(exS?.performedAt || inS?.performedAt ? { performedAt: exS?.performedAt || inS?.performedAt } : {}),
+      ...(exS?.setType || inS?.setType ? { setType: (exS?.setType || inS?.setType) as SetType } : {}),
     };
   });
 

@@ -12,6 +12,7 @@ import { resolve } from 'node:path';
 import { exportWorkoutPlanToExcelBuffer } from '../src/lib/workoutExcelExport';
 import { parseRestSeconds, parseSheetFile } from '../src/lib/sheetParser';
 import { planColumns } from '../src/lib/exportContract';
+import { parseSetTypeToken, serializeSetTypes } from '../src/lib/setTypes';
 import type { WorkoutPlan } from '../src/types';
 
 let passed = 0;
@@ -61,6 +62,43 @@ eq('the rest survives export and re-import', parseRestSeconds(bench?.rest), 120)
 eq('an exercise with no rest exports an empty cell, not a zero',
   (lateral?.rest || '').trim(), '');
 eq('and re-imports with no rest at all', parseRestSeconds(lateral?.rest), null);
+
+// ---------------------------------------------------------------- set types on the wire (A3)
+eq('a warm-up token is read as a warm-up', parseSetTypeToken('warmup'), 'warmup');
+eq('a single letter is accepted', parseSetTypeToken('D'), 'drop');
+eq('the Arabic word is accepted', parseSetTypeToken('إحماء'), 'warmup');
+eq('an unknown token is not guessed into a type', parseSetTypeToken('???'), null);
+eq('a working set is written out, not implied',
+  serializeSetTypes({ setEntries: [{ setNumber: 1, weight: '100', reps: '5' }, { setNumber: 2, weight: '60', reps: '8', setType: 'warmup' }] }),
+  'working | warmup');
+
+const typedPlan: WorkoutPlan = {
+  ...plan,
+  id: 'plan-set-types',
+  exercises: [{ id: 's1', name: 'Barbell Bench Press', day: 'Push', sets: '3', reps: '8' }],
+  exerciseLogs: {
+    w1: {
+      s1: {
+        setEntries: [
+          { setNumber: 1, weight: '60', reps: '8', unit: 'kg', setType: 'warmup' },
+          { setNumber: 2, weight: '100', reps: '5', unit: 'kg' },
+          { setNumber: 3, weight: '80', reps: '8', unit: 'kg', setType: 'drop' },
+        ],
+        updatedAt: NOW,
+      },
+    },
+  },
+};
+const typedExport = await exportWorkoutPlanToExcelBuffer(typedPlan);
+const typedRows = await parseSheetFile(new File([typedExport.buffer], typedExport.filename)) as Array<{
+  name?: string;
+  weeklyLogs?: Record<number, { entries: Array<{ setNumber: number; setType?: string }> }>;
+}>;
+const typedRow = typedRows.find((row) => (row.name || '').includes('Barbell Bench Press'));
+const weekOne = typedRow?.weeklyLogs?.[1]?.entries || [];
+eq('the warm-up survives the round trip as a warm-up', weekOne[0]?.setType, 'warmup');
+eq('a working set comes back with no type set, which means working', weekOne[1]?.setType, undefined);
+eq('a drop set survives the round trip', weekOne[2]?.setType, 'drop');
 
 // ---------------------------------------------------------------- report
 const OUT_DIR = resolve(process.cwd(), 'tmp/rest-timer-proof');

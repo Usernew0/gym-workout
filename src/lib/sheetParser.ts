@@ -1,3 +1,6 @@
+import { parseSetTypeToken } from './setTypes.js';
+import type { SetType } from '../types';
+
 /**
  * Workout sheet parser
  * Supports multi-sheet Excel (.xlsx / .xls), CSV / TSV and PDF files.
@@ -17,6 +20,8 @@ export interface ParsedWeekSetEntry {
   rir?: string;
   /** When the set was performed, carried by the export's "Week N Set Times" column. */
   performedAt?: string;
+  /** Working by default, carried by the export's "Week N Set Types" column. */
+  setType?: SetType;
 }
 
 export interface ParsedWeekData {
@@ -207,6 +212,7 @@ interface ExtraDataColumn {
     | 'week_notes'
     | 'week_done'
     | 'week_settimes'
+    | 'week_settypes'
     | 'set_combined'
     | 'set_weight'
     | 'set_reps'
@@ -391,6 +397,10 @@ function classifyExtraDataHeader(rawHeader: string, colIdx: number): ExtraDataCo
       // re-import round trip keeps when each set was actually performed.
       if (/^(?:set\s*times?|set\s*timestamps?|أوقات\s*المجموعات)$/i.test(rest)) {
         return { colIdx, kind: 'week_settimes', weekNumber: wk, unitHint };
+      }
+      // Exported per-set types, in set order, so a warm-up stays a warm-up after an edit.
+      if (/^(?:set\s*types?|أنواع\s*المجموعات)$/i.test(rest)) {
+        return { colIdx, kind: 'week_settypes', weekNumber: wk, unitHint };
       }
       if (!rest || /^(?:log|data|actual|performance|result|score|weight\s*(?:[x×*\/&,+]|\band\b)\s*reps?)$/i.test(rest)) {
         return { colIdx, kind: 'week_combined', weekNumber: wk, unitHint };
@@ -1526,6 +1536,7 @@ export function rowsToExercisesWithMeta(
         ...(patch.performedAt !== undefined && patch.performedAt !== ''
           ? { performedAt: patch.performedAt }
           : existing.performedAt ? { performedAt: existing.performedAt } : {}),
+        ...(patch.setType !== undefined ? { setType: patch.setType } : existing.setType ? { setType: existing.setType } : {}),
       };
     };
 
@@ -1618,6 +1629,17 @@ export function rowsToExercisesWithMeta(
             setEntrySlot(wkNum, idx, { rir: rv }, cellUnit);
           });
         }
+        continue;
+      }
+
+      if (dc.kind === 'week_settypes') {
+        // One slot per set, in set order. A token the app does not know is left as the
+        // default working set rather than guessed into a warm-up.
+        cellVal.split(/[|\n]/).forEach((part, idx) => {
+          const setType = parseSetTypeToken(part);
+          if (!setType || setType === 'working') return;
+          setEntrySlot(wkNum, idx, { setType }, cellUnit);
+        });
         continue;
       }
 

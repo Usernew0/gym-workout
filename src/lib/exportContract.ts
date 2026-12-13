@@ -66,6 +66,9 @@ export function planWeekColumns(week: number, shape: ExportShape): ExportColumn[
   // Per-set performance times, pipe-separated in set order. Exported so an edit and
   // re-import cannot lose when a set was actually performed.
   cols.push(base(`w${week}.setTimes`, `Week ${week} Set Times`, `الأسبوع ${week} أوقات المجموعات`, 22));
+  // One token per set in set order: working, warmup, drop or failure. Exported so a
+  // warm-up cannot come back from an edit as a working set.
+  cols.push(base(`w${week}.setTypes`, `Week ${week} Set Types`, `الأسبوع ${week} أنواع المجموعات`, 20));
   return cols;
 }
 

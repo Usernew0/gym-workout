@@ -9,6 +9,7 @@ import { planHasRirColumn, planHasRpeColumn } from './planColumns.js';
 import { parseSetsCount, splitSetsAndReps } from './sheetParser.js';
 import { planFixedColumns, planWeekColumns, templateColumns, type ExportShape } from './exportContract.js';
 import { serializeSetTimes } from './setTiming.js';
+import { serializeSetTypes } from './setTypes.js';
 
 const weekKey = (weekIdx: number) => `w${weekIdx + 1}`;
 
@@ -114,9 +115,10 @@ function summarizeWeekMetrics(
   rirSummary: string;
   setBreakdown: string;
   setTimes: string;
+  setTypes: string;
 } {
   if (!entry || !entryHasData(entry)) {
-    return { weightSummary: '', repsSummary: '', rpeSummary: '', rirSummary: '', setBreakdown: '', setTimes: '' };
+    return { weightSummary: '', repsSummary: '', rpeSummary: '', rirSummary: '', setBreakdown: '', setTimes: '', setTypes: '' };
   }
   const list = resolveSetList(ex, entry, fallbackUnit).filter(
     (s) =>
@@ -126,7 +128,7 @@ function summarizeWeekMetrics(
       (s.rir || '').trim() !== ''
   );
   if (list.length === 0) {
-    return { weightSummary: '', repsSummary: '', rpeSummary: '', rirSummary: '', setBreakdown: '', setTimes: '' };
+    return { weightSummary: '', repsSummary: '', rpeSummary: '', rirSummary: '', setBreakdown: '', setTimes: '', setTypes: '' };
   }
 
   const weights = list.map((s) => (s.weight || '').trim()).filter(Boolean);
@@ -161,6 +163,7 @@ function summarizeWeekMetrics(
     rirSummary: showRir ? averageMetric(rirs) : '',
     setBreakdown,
     setTimes: serializeSetTimes(entry),
+    setTypes: serializeSetTypes(entry),
   };
 }
 
@@ -510,7 +513,7 @@ function populatePlanWorkoutSheet(
         rowData.push(isDone, metrics.weightSummary, metrics.repsSummary);
         if (showRpe) rowData.push(metrics.rpeSummary);
         if (showRir) rowData.push(metrics.rirSummary);
-        rowData.push(metrics.setBreakdown, exWeekNote, metrics.setTimes);
+        rowData.push(metrics.setBreakdown, exWeekNote, metrics.setTimes, metrics.setTypes);
       }
 
       const addedRow = ws1.addRow(rowData);
