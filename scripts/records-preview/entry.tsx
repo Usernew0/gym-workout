@@ -21,6 +21,8 @@ import PlateCalculator from '../../src/components/gym/PlateCalculator';
 import MuscleSetChart from '../../src/components/gym/MuscleSetChart';
 import MuscleSetsSection from '../../src/components/gym/MuscleSetsSection';
 import MeasurementsSection from '../../src/components/gym/MeasurementsSection';
+import StreakMonthCard from '../../src/components/gym/StreakMonthCard';
+import { scanDays } from '../../src/lib/streak';
 import type { MeasurementEntry } from '../../src/lib/measurements';
 import { aggregateMuscleFocus } from '../../src/lib/exerciseCatalog/index.js';
 import { restAfterRound, restBetweenPartners, supersetPosition } from '../../src/lib/supersetFlow';
@@ -223,6 +225,22 @@ const MeasureRow = () => {
   );
 };
 
+const streakSet = (local: string, overrides: Partial<SetLogEntry> = {}): SetLogEntry => ({
+  setNumber: 1, weight: '80', reps: '8', unit: 'kg',
+  performedAt: new Date(`${local}+02:00`).toISOString(), ...overrides,
+});
+const STREAK_SCAN = scanDays({
+  w1: { e1: { setEntries: [
+    streakSet('2026-12-09T18:00:00'), streakSet('2026-12-10T18:00:00'),
+    streakSet('2026-12-11T18:00:00'), streakSet('2026-12-11T18:10:00', { setType: 'drop' }),
+    streakSet('2026-12-12T18:00:00', { setType: 'warmup', weight: '40' }),
+    streakSet('2026-12-12T18:05:00'), streakSet('2026-12-13T09:00:00'),
+    { setNumber: 9, weight: '100', reps: '5', unit: 'kg' },
+    streakSet('2026-11-30T18:00:00'),
+  ] } },
+}, 120);
+const EMPTY_SCAN = scanDays({ w1: { e1: { setEntries: [streakSet('2026-11-02T18:00:00')] } } }, 120);
+
 const App = () => (
   <div className="min-h-screen bg-neutral-950 p-4 space-y-5 text-white">
     <Card title="Incline dumbbell press · history">
@@ -258,6 +276,12 @@ const App = () => (
     </Card>
     <Card title="Body measurements · history, latest, and a number that is refused">
       <MeasureRow />
+    </Card>
+    <Card title="Streak and month · with an undated imported set and a warm-up">
+      <StreakMonthCard scan={STREAK_SCAN} todayISO="2026-12-13" month="2026-12" />
+    </Card>
+    <Card title="Streak and month · a month with no work in it">
+      <StreakMonthCard scan={EMPTY_SCAN} todayISO="2026-12-13" month="2026-12" />
     </Card>
   </div>
 );

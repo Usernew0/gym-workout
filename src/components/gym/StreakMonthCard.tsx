@@ -1,0 +1,119 @@
+/**
+ * The streak and the month, on one card.
+ *
+ * Every number here comes from lib/streak, and the card's job is to say what the numbers are
+ * and what they are not. Two lines exist only to be honest: a count of imported sets that carry
+ * no date and so cannot be counted, and a note that warm-ups are left out. Both appear only
+ * when they are true, so a clean record is not padded with zeros.
+ */
+import React from 'react';
+import { CalendarDays, Flame } from 'lucide-react';
+import { useLang } from '../../lib/lang';
+import { monthReport, streaks, type DayScan } from '../../lib/streak';
+import type { WeightUnit } from '../../types';
+
+export interface StreakMonthCardProps {
+  scan: DayScan;
+  /** Today in the member's own timezone, YYYY-MM-DD. */
+  todayISO: string;
+  /** The month to report, YYYY-MM. */
+  month: string;
+  /** The unit the volume is shown in. The scan itself is always in kilograms. */
+  unit?: WeightUnit;
+}
+
+const LB_PER_KG = 2.2046226218;
+
+const fill = (template: string, values: Record<string, string | number>): string =>
+  template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ''));
+
+const fmtNumber = (value: number): string =>
+  Math.abs(value) >= 1000 ? Math.round(value).toLocaleString('en-US') : String(Math.round(value * 10) / 10);
+
+const StreakMonthCard: React.FC<StreakMonthCardProps> = ({ scan, todayISO, month, unit = 'kg' }) => {
+  const { t } = useLang();
+  const run = streaks(scan.days, todayISO);
+  const report = monthReport(scan, month);
+  const volume = unit === 'lbs' ? report.volumeKg * LB_PER_KG : report.volumeKg;
+
+  return (
+    <div className="rd-streak rounded-xl border border-white/10 bg-neutral-900/70 p-3 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-300">
+          <Flame className="w-3 h-3" /> {t('streak.title')}
+        </span>
+        <span className="text-[10px] text-neutral-500">
+          <CalendarDays className="inline w-3 h-3 mr-1" />
+          <bdi>{month}</bdi>
+        </span>
+      </div>
+
+      <div className="flex items-end gap-3">
+        <div>
+          <p className="text-[26px] font-black leading-none text-white" data-streak-current={run.current}>
+            <bdi>{run.current}</bdi>
+          </p>
+          <p className="mt-0.5 text-[10px] text-neutral-400">{t('streak.daysInARow')}</p>
+        </div>
+        <div className="pb-0.5 space-y-0.5">
+          <p className="text-[10px] text-neutral-500">
+            {run.trainedToday ? t('streak.todayLogged') : t('streak.todayNotYet')}
+          </p>
+          <p className="text-[10px] text-neutral-500">
+            {fill(t('streak.longest'), { n: run.longest })}
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-2 border-t border-white/10 pt-2">
+        <div>
+          <p className="text-[14px] font-bold text-white" data-month-days={report.trainedDays}>
+            <bdi>{report.trainedDays}</bdi>
+          </p>
+          <p className="text-[10px] text-neutral-500">{t('streak.monthDays')}</p>
+        </div>
+        <div>
+          <p className="text-[14px] font-bold text-white" data-month-sets={report.workingSets}>
+            <bdi>{report.workingSets}</bdi>
+          </p>
+          <p className="text-[10px] text-neutral-500">{t('streak.monthSets')}</p>
+        </div>
+        <div>
+          <p className="text-[14px] font-bold text-white" data-month-volume={Math.round(volume)}>
+            <bdi>{fmtNumber(volume)}</bdi> <span className="text-[10px] text-neutral-400">{unit}</span>
+          </p>
+          <p className="text-[10px] text-neutral-500">{t('streak.monthVolume')}</p>
+        </div>
+      </div>
+
+      {report.firstDay && report.lastDay ? (
+        <p className="text-[10px] text-neutral-500">
+          {fill(t('streak.monthSpan'), { first: report.firstDay, last: report.lastDay })}
+        </p>
+      ) : (
+        <p className="text-[10px] text-neutral-500">{t('streak.monthEmpty')}</p>
+      )}
+
+      {(report.undatedSets > 0 || report.warmupSets > 0) && (
+        <div className="space-y-0.5">
+          {report.undatedSets > 0 && (
+            <p className="text-[10px] text-amber-300/80" data-streak-undated={report.undatedSets}>
+              {report.undatedSets === 1
+                ? t('streak.undatedOne')
+                : fill(t('streak.undated'), { n: report.undatedSets })}
+            </p>
+          )}
+          {report.warmupSets > 0 && (
+            <p className="text-[10px] text-neutral-500" data-streak-warmups={report.warmupSets}>
+              {report.warmupSets === 1
+                ? t('streak.warmupsLeftOutOne')
+                : fill(t('streak.warmupsLeftOut'), { n: report.warmupSets })}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default StreakMonthCard;
