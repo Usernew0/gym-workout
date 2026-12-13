@@ -49,7 +49,9 @@ function resolveTarget(from: string, specifier: string): string | null {
     return existsSync(literal) ? literal : null;
   }
   const base = resolve(dirname(from), specifier.replace(/\.js$/, ''));
-  const candidates = [`${base}.ts`, `${base}.tsx`, `${base}.d.ts`, join(base, 'index.ts'), join(base, 'index.tsx')];
+  // Only an exact file counts. A specifier that lands on a directory, even one with an index.ts,
+  // is a module the deployed runtime cannot resolve, so it is reported rather than accepted.
+  const candidates = [`${base}.ts`, `${base}.tsx`, `${base}.d.ts`];
   for (const candidate of candidates) {
     if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
   }
