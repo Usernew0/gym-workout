@@ -12,7 +12,10 @@
  * It never throws for one member's failure. A refused chat or a failed send is counted and reported
  * so the run continues for everybody else.
  */
-import type { DayScan } from '../src/lib/streak';
+import { scanDays, type DayScan } from '../src/lib/streak';
+import { trainedDaysFromSessions } from '../src/lib/freeSessionMount';
+import type { FreeSession } from '../src/lib/freeSession';
+import type { ExerciseLogEntry, WeightUnit } from '../src/types';
 import {
   prepareMonthlySend,
   type MonthlyNotification,
@@ -70,6 +73,32 @@ export interface MonthlyRunReport {
   skipped: { id: string; reason: string }[];
   /** Members whose send path answered not ok, or who have no chat. */
   failed: { id: string; reason: string }[];
+}
+
+/**
+ * A member's month as they experienced it: the work inside their plans and the work outside them.
+ *
+ * Both halves go through the same scanner the screens use, so the summary counts what the streak
+ * counts. Plan weeks are keyed by plan so two plans cannot collide on `w1`, and a free session joins
+ * the day it was done on rather than becoming a second day. Nothing is counted twice: a plan set and
+ * a free session are different records, and a session that somehow appears in both is still one day's
+ * sets added once per record, which the proof pins.
+ */
+export function combineMemberScan(input: {
+  /** Each plan's own exerciseLogs, keyed by plan id. */
+  plans: { id: string; exerciseLogs?: Record<string, Record<string, ExerciseLogEntry>> }[];
+  freeSessions?: FreeSession[];
+  offsetMinutes: number;
+  unit?: WeightUnit;
+}): DayScan {
+  const logs: Record<string, Record<string, ExerciseLogEntry>> = {};
+  for (const plan of input.plans) {
+    for (const [week, byExercise] of Object.entries(plan.exerciseLogs || {})) {
+      logs[`${plan.id}:${week}`] = byExercise;
+    }
+  }
+  const extraDays = trainedDaysFromSessions(input.freeSessions || [], input.unit || 'kg');
+  return scanDays(logs, input.offsetMinutes, input.unit || 'kg', extraDays);
 }
 
 /**

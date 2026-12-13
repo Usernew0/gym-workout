@@ -14,19 +14,26 @@
 import { fetchFirestoreTelegramConfig } from '../server/telegramBotEngine.js';
 import { checkBotNotificationEntitlement } from '../server/entitlements.js';
 import {
+  combineMemberScan,
   permissionFromGate,
   runMonthlyNotifications,
   type MonthlyMember,
   type MonthlyRunReport,
 } from '../server/monthlyNotification.js';
 import { getAdminDb } from '../server/firestoreAdmin.js';
-import { scanDays } from '../src/lib/streak.js';
+import type { FreeSession } from '../src/lib/freeSession.js';
 import type { ExerciseLogEntry } from '../src/types.js';
 
 const localDayIn = (timeZone: string, now: Date): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 
-/** Members with a linked chat, their own local day, and their saved work. */
+/**
+ * Members with a linked chat, their own local day, and their month as they lived it.
+ *
+ * Both kinds of work are read: the sets inside each of their plans, and the sessions outside them.
+ * The composition is combineMemberScan, the same helper the proof covers, so the summary counts what
+ * the streak counts and a plan week cannot collide with another plan's.
+ */
 async function listMonthlyMembers(now: Date): Promise<MonthlyMember[]> {
   const db = await getAdminDb();
   if (!db) return [];
@@ -37,20 +44,33 @@ async function listMonthlyMembers(now: Date): Promise<MonthlyMember[]> {
     const data = doc.data();
     const timeZone = typeof data.timezone === 'string' && data.timezone ? data.timezone : 'UTC';
     const todayISO = localDayIn(timeZone, now);
-    const sessions = await db.collection('freeSessions').where('ownerUid', '==', doc.id).get();
-    const logs: Record<string, Record<string, ExerciseLogEntry>> = {};
-    sessions.docs.forEach((session, index) => {
-      const row = session.data();
-      const sets = (row.exercises?.[0]?.sets || []) as ExerciseLogEntry['setEntries'];
-      logs[`w${index + 1}`] = { e1: { setEntries: sets } };
-    });
+    const unit = data.unit === 'lbs' ? 'lbs' : 'kg';
+
+    const plans = await db.collection('workoutPlans')
+      .where('ownerUid', '==', doc.id).get()
+      .catch(() => null);
+    const sessions = await db.collection('freeSessions')
+      .where('ownerUid', '==', doc.id).get()
+      .catch(() => null);
+
     members.push({
       id: doc.id,
       username: data.username,
       chatId: data.telegramChatId,
       todayISO,
-      scan: scanDays(logs, 0),
       lang: data.lang === 'ar' ? 'ar' : 'en',
+      scan: combineMemberScan({
+        plans: (plans?.docs || []).map((row: any) => ({
+          id: row.id,
+          exerciseLogs: row.data()?.exerciseLogs as Record<string, Record<string, ExerciseLogEntry>> | undefined,
+        })),
+        freeSessions: (sessions?.docs || []).map((row: any) => ({
+          id: row.id,
+          ...row.data(),
+        })) as FreeSession[],
+        offsetMinutes: 0,
+        unit,
+      }),
     });
   }
   return members;

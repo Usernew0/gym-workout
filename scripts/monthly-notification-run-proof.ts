@@ -8,7 +8,7 @@
  * are exercised here without a server. The emulator run in scripts/monthly-notification-emulator.ts
  * covers the same function against real Firestore documents.
  */
-import { permissionFromGate, runMonthlyNotifications, type MonthlyMember } from '../server/monthlyNotification';
+import { combineMemberScan, permissionFromGate, runMonthlyNotifications, type MonthlyMember } from '../server/monthlyNotification';
 import { scanDays } from '../src/lib/streak';
 import type { ExerciseLogEntry } from '../src/types';
 
@@ -110,6 +110,51 @@ eq('and what it asked is the monthly kind', asked, ['sam:monthly']);
 eq('a member with no username is refused rather than guessed', await gate(member('b')), { allowed: false, reason: 'notification_not_in_package' });
 eq('a package that does not include it is refused with the same reason',
   await gate(member('c', { username: 'other' })), { allowed: false, reason: 'notification_not_in_package' });
+
+// ---- the month as the member lived it: plan work and free sessions, counted once each
+const planSet = (local: string) => ({
+  setNumber: 1, weight: '100', reps: '5', unit: 'kg' as const,
+  performedAt: new Date(`${local}+02:00`).toISOString(), performedOffsetMinutes: CAIRO,
+});
+const freeSession = (date: string, id: string): any => ({
+  id, date,
+  exercises: [{ id: 'e1', name: 'Barbell Bench Press', catalogueId: 'ex.barbell-bench-press',
+    sets: [{ setNumber: 1, weight: '80', reps: '8', unit: 'kg' as const }] }],
+});
+
+const planOnlyScan = combineMemberScan({
+  plans: [{ id: 'p1', exerciseLogs: { w1: { e1: { setEntries: [planSet('2026-11-03T18:00:00'), planSet('2026-11-03T18:10:00')] } } } }],
+  offsetMinutes: CAIRO,
+});
+eq('plan work alone counts the day and its sets', planOnlyScan.days.map((day) => [day.date, day.sets]), [['2026-11-03', 2]]);
+
+const bothScan = combineMemberScan({
+  plans: [{ id: 'p1', exerciseLogs: { w1: { e1: { setEntries: [planSet('2026-11-03T18:00:00'), planSet('2026-11-03T18:10:00')] } } } }],
+  freeSessions: [freeSession('2026-11-05', 'f1')],
+  offsetMinutes: CAIRO,
+});
+eq('a free session adds its own day to the plan\'s', bothScan.days.map((day) => [day.date, day.sets]).sort(), [['2026-11-03', 2], ['2026-11-05', 1]]);
+
+const sameDay = combineMemberScan({
+  plans: [{ id: 'p1', exerciseLogs: { w1: { e1: { setEntries: [planSet('2026-11-03T18:00:00')] } } } }],
+  freeSessions: [freeSession('2026-11-03', 'f1')],
+  offsetMinutes: CAIRO,
+});
+eq('a free session on a plan day joins that day instead of making a second one',
+  sameDay.days.map((day) => [day.date, day.sets]), [['2026-11-03', 2]]);
+
+const twoPlans = combineMemberScan({
+  plans: [
+    { id: 'p1', exerciseLogs: { w1: { e1: { setEntries: [planSet('2026-11-03T18:00:00')] } } } },
+    { id: 'p2', exerciseLogs: { w1: { e2: { setEntries: [planSet('2026-11-03T19:00:00')] } } } },
+  ],
+  offsetMinutes: CAIRO,
+});
+eq('two plans that both use week one do not overwrite each other',
+  twoPlans.days.map((day) => [day.date, day.sets]), [['2026-11-03', 2]]);
+
+const nothing = combineMemberScan({ plans: [], offsetMinutes: CAIRO });
+eq('a member with no plans and no sessions has no days', nothing.days, []);
 
 console.log(`checks passed: ${passed}`);
 if (failures.length > 0) {
