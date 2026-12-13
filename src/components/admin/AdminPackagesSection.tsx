@@ -13,11 +13,14 @@ import { EntitlementConfig, emptyEntitlementConfig } from '../../lib/entitlement
 import {
   loadAdminEntitlementConfig,
   loadAdminEntitlementReview,
+  postAdminSubscriptionAction,
   saveAdminEntitlementConfig,
 } from '../../lib/entitlementsClient';
 import type { AuditEntry } from '../../lib/entitlementReview';
+import type { SubscriptionAction } from '../../lib/subscriptionLedger';
 import { EntitlementPackagesPanel, PackageMember } from './EntitlementPackagesPanel';
 import { EntitlementReviewPanel } from './EntitlementReviewPanel';
+import { SubscriptionLedgerPanel } from './SubscriptionLedgerPanel';
 
 export interface AdminPackagesSectionProps {
   members: PackageMember[];
@@ -33,6 +36,8 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [reviewLoading, setReviewLoading] = useState(true);
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [busyUser, setBusyUser] = useState<string | null>(null);
+  const [subStatus, setSubStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -104,6 +109,39 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
     }
   };
 
+  /**
+   * One subscription action. The server answers with the whole saved config, and that
+   * is what the panel renders next: the screen never assumes its own write landed. The
+   * history is re-read afterwards because the action just added a line to it.
+   */
+  const handleSubscription = async (
+    username: string,
+    action: SubscriptionAction,
+    options?: { months?: number; reason?: string }
+  ) => {
+    setBusyUser(username);
+    setSubStatus(null);
+    const result = await postAdminSubscriptionAction(username, action, options);
+    setBusyUser(null);
+    if (result.success && result.config) {
+      setConfig(result.config);
+      setSubStatus({
+        kind: 'ok',
+        text:
+          lang === 'ar'
+            ? 'اتعمل. الاشتراك اتحدّث والسجل فيه سطر جديد.'
+            : 'Done. The subscription is updated and the history has a new line.',
+      });
+      void loadReview();
+    } else {
+      setSubStatus({
+        kind: 'error',
+        text:
+          (lang === 'ar' ? 'ماتعملش: ' : 'Not done: ') + (result.error || 'unknown error'),
+      });
+    }
+  };
+
   return (
     <div
       id="packages_section"
@@ -163,6 +201,18 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
           onSave={handleSave}
         />
       )}
+
+      <div className="mt-6 border-t border-white/10 pt-5">
+        <SubscriptionLedgerPanel
+          config={config}
+          members={members}
+          log={reviewLog}
+          lang={lang}
+          busyUser={busyUser}
+          status={subStatus}
+          onAction={(username, action, options) => void handleSubscription(username, action, options)}
+        />
+      </div>
 
       <div className="mt-6 border-t border-white/10 pt-5">
         <EntitlementReviewPanel
