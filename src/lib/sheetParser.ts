@@ -27,6 +27,27 @@ export interface ParsedWeekData {
   weekNote?: string;
 }
 
+/**
+ * The seconds a sheet's rest cell means, or null when it says nothing usable.
+ * Accepts "90", "90s", "1:30", "1.5 min" and Arabic-Indic digits. A cell the app cannot
+ * read returns null so the exercise keeps no rest instead of borrowing a guess.
+ */
+export function parseRestSeconds(value?: string): number | null {
+  const raw = (value ?? '').toString().trim();
+  if (!raw) return null;
+  const normalized = raw
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .toLowerCase();
+  const clock = /^(\d{1,2}):([0-5]\d)$/.exec(normalized);
+  if (clock) return parseInt(clock[1], 10) * 60 + parseInt(clock[2], 10);
+  const minutes = /^(\d+(?:\.\d+)?)\s*(?:m|min|mins|minute|minutes|د|دقيقة|دقائق)$/.exec(normalized);
+  if (minutes) return Math.round(parseFloat(minutes[1]) * 60);
+  const plain = /^(\d+(?:\.\d+)?)\s*(?:s|sec|secs|second|seconds|ث|ثانية|ثواني)?$/.exec(normalized);
+  if (plain) return Math.round(parseFloat(plain[1]));
+  return null;
+}
+
 export interface ParsedExerciseRow {
   day?: string;
   name: string;
@@ -34,6 +55,8 @@ export interface ParsedExerciseRow {
   reps: string;
   rpe?: string;
   rir?: string;
+  /** Rest after each set, as written in the sheet ("90", "1:30", "2 min"). */
+  rest?: string;
   notes: string;
   video: string;
   isSuperset?: boolean;
@@ -205,6 +228,8 @@ interface ExtraDataColumn {
 }
 
 const TARGET_RPE_HEADER_HINT = /^(?:target\s*|planned\s*|goal\s*|prescribed\s*|expected\s*|recommended\s*)?(?:rpe|r\.p\.e\.?|intensity\s*\(?rpe\)?|effort\s*\(?rpe\)?)(?:\s*(?:target|goal|level)|\s*\([^)]*\))?$/i;
+/** "Rest (s)", "Rest", "Rest time", "الراحة" - the seconds a member rests after each set. */
+const REST_HEADER_HINT = /^(?:rest|rest\s*(?:time|period|interval|seconds?)|set\s*rest)(?:\s*\(?\s*(?:s|sec|secs|seconds?)\s*\)?)?$|^الراحة(?:\s*\(?\s*(?:ث|ثانية|ثواني)\s*\)?)?$/i;
 const TARGET_RIR_HEADER_HINT = /^(?:target\s*|planned\s*|goal\s*|prescribed\s*|expected\s*|recommended\s*)?(?:(?:rir|rip|r\.i\.r\.?|r\.i\.p\.?)(?:\s*[/|]\s*(?:rir|rip))?|reps?\s*in\s*reserve)(?:\s*(?:target|goal|level)|\s*\([^)]*\))?$/i;
 
 interface ColumnMap {
@@ -216,6 +241,7 @@ interface ColumnMap {
   reps: number;
   targetRpe: number;
   targetRir: number;
+  rest: number;
   notes: number;
   video: number;
   dataCols: ExtraDataColumn[];
@@ -477,8 +503,8 @@ function classifyExtraDataHeader(rawHeader: string, colIdx: number): ExtraDataCo
 }
 
 function isHeaderRowMatch(row: string[]): { map: ColumnMap; matched: boolean; matchCount: number } {
-  const fallback: ColumnMap = { day: -1, superset: -1, setsReps: -1, name: 0, sets: 1, reps: 2, targetRpe: -1, targetRir: -1, notes: 3, video: 4, dataCols: [] };
-  const map: ColumnMap = { day: -1, superset: -1, setsReps: -1, name: -1, sets: -1, reps: -1, targetRpe: -1, targetRir: -1, notes: -1, video: -1, dataCols: [] };
+  const fallback: ColumnMap = { day: -1, superset: -1, setsReps: -1, name: 0, sets: 1, reps: 2, targetRpe: -1, targetRir: -1, rest: -1, notes: 3, video: 4, dataCols: [] };
+  const map: ColumnMap = { day: -1, superset: -1, setsReps: -1, name: -1, sets: -1, reps: -1, targetRpe: -1, targetRir: -1, rest: -1, notes: -1, video: -1, dataCols: [] };
   let matches = 0;
 
   // Track implicit un-numbered Week N blocks when coaches create repeated columns:
@@ -562,6 +588,9 @@ function isHeaderRowMatch(row: string[]): { map: ColumnMap; matched: boolean; ma
     }
     if (map.targetRir === -1 && TARGET_RIR_HEADER_HINT.test(cell)) {
       map.targetRir = idx;
+    }
+    if (map.rest === -1 && REST_HEADER_HINT.test(cell)) {
+      map.rest = idx;
     }
 
     // Check combined "Sets x Reps" BEFORE individual sets / reps, and check video/notes/day BEFORE name
@@ -707,7 +736,7 @@ function buildMergedDualHeaderRow(primaryRow: string[], subRow?: string[]): { co
 }
 
 function detectColumnMap(rows: string[][]): { map: ColumnMap; headerIndex: number; headerEndIndex: number; matched: boolean } {
-  const fallback: ColumnMap = { day: -1, superset: -1, setsReps: -1, name: 0, sets: 1, reps: 2, targetRpe: -1, targetRir: -1, notes: 3, video: 4, dataCols: [] };
+  const fallback: ColumnMap = { day: -1, superset: -1, setsReps: -1, name: 0, sets: 1, reps: 2, targetRpe: -1, targetRir: -1, rest: -1, notes: 3, video: 4, dataCols: [] };
 
   for (let i = 0; i < Math.min(rows.length, 30); i++) {
     const primary = rows[i] || [];
@@ -973,6 +1002,7 @@ function buildColumnMapFromOverride(
     reps: -1,
     targetRpe: -1,
     targetRir: -1,
+    rest: -1,
     notes: -1,
     video: -1,
     dataCols: [],
@@ -1747,6 +1777,8 @@ export function rowsToExercisesWithMeta(
       || '';
     const resolvedRir = cleanedTargetRir || firstWeekRirEntry;
 
+    const rawRest = activeMap.rest >= 0 ? at(cells, activeMap.rest).trim() : '';
+
     const hasPrefilledData = Object.keys(nonEmptyWeeks).length > 0 || rowCompleted === true;
     if (hasPrefilledData) prefilledRowCount++;
 
@@ -1755,6 +1787,7 @@ export function rowsToExercisesWithMeta(
 
     const row: ParsedExerciseRow = {
       ...(currentDay ? { day: currentDay } : {}),
+      ...(rawRest ? { rest: rawRest } : {}),
       name: nameVal,
       sets: setsVal,
       reps: repsVal,

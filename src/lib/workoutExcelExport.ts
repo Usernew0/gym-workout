@@ -488,6 +488,7 @@ function populatePlanWorkoutSheet(
         ex.name || '',
         setsDisplay || '',
         repsDisplay || '',
+        ex.restSeconds ? String(ex.restSeconds) : '',
       ];
       if (showRpe) rowData.push(ex.targetRpe || '');
       if (showRir) rowData.push(ex.targetRir || '');

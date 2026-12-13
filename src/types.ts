@@ -228,6 +228,9 @@ export interface WorkoutExercise {
   targetRir?: string;     // Target / prescribed RIR (Reps In Reserve) from uploaded sheet or coach (e.g. "2", "1-2")
   notes?: string;         // Coach notes / form cues
   videoUrl?: string;      // Demo video link
+  /** Rest after each set, in seconds. Absent means "no rest set for this exercise",
+   *  which is not the same as zero: the timer then uses the member's Profile default. */
+  restSeconds?: number;
   isSuperset?: boolean;   // Highlighted as superset exercise
   supersetGroup?: string; // Optional superset group label (e.g. "SS1", "A1")
 }

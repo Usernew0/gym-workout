@@ -62,6 +62,7 @@ import {
   parseSheetFileAllSheets,
   consolidateMultiTabWorkoutSheets,
   normalizeExerciseMatchKey,
+  parseRestSeconds,
   ParsedWeekData,
 } from '../../lib/sheetParser';
 import { exportWorkoutPlanToPdf, exportWorkoutPlanToPdfBuffer, exportAllWorkoutPlansToPdf } from '../../lib/workoutPdfExport';
@@ -2071,6 +2072,19 @@ export const GymApp: React.FC<GymAppProps> = ({
             return next;
           });
         }, 8000);
+      }
+      // A2: the rest timer starts itself when a set is saved. The exercise's own rest
+      // wins; with none set, the member's Profile default is used; with neither, no timer
+      // starts and nothing is invented.
+      const restSec = ex.restSeconds ?? defaultRestSeconds;
+      const lastLogged = [...cleanedEntries].reverse().findIndex((row) => (row.weight || '').trim() && (row.reps || '').trim());
+      if (restSec && lastLogged >= 0) {
+        const setIdx = cleanedEntries.length - 1 - lastLogged;
+        const autoTimerKey = `${plan.id}__w${wk}__${ex.id}__s${setIdx}`;
+        const alreadyRunning = !!setRestTimer?.running && setRestTimer.exerciseId === ex.id;
+        if (!alreadyRunning) {
+          startOrToggleSetRestTimer(autoTimerKey, ex, setIdx + 1, restSec);
+        }
       }
       const offlineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
       if (offlineNow) {
@@ -4395,6 +4409,9 @@ export const GymApp: React.FC<GymAppProps> = ({
           reps: row.reps || '',
           targetRpe: row.rpe || matched?.targetRpe || '',
           targetRir: row.rir || matched?.targetRir || '',
+          // A rest cell the app cannot read leaves the exercise with no rest rather than
+          // borrowing a number, so the timer falls back to the Profile default.
+          ...(parseRestSeconds(row.rest) ? { restSeconds: parseRestSeconds(row.rest) as number } : {}),
           notes: row.notes || '',
           videoUrl: row.video || '',
           isSuperset: !!row.isSuperset,

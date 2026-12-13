@@ -41,6 +41,9 @@ export function planFixedColumns(shape: ExportShape): ExportColumn[] {
     base('exercise', 'Exercise', 'التمرين', 30),
     base('sets', 'Sets', 'المجموعات', 8, 'center'),
     base('reps', 'Reps', 'التكرارات', 10, 'center'),
+    // Rest after each set, in seconds. Empty means the exercise sets none, which the app
+    // reads as "use the member's Profile default", so an empty cell is not zero.
+    base('rest', 'Rest (s)', 'الراحة (ث)', 9, 'center'),
   ];
   if (shape.hasRpe) cols.push(base('targetRpe', 'Target RPE', 'RPE المستهدف', 11, 'center'));
   if (shape.hasRir) cols.push(base('targetRir', 'Target RIR', 'RIR المستهدف', 11, 'center'));
