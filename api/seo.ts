@@ -3,7 +3,11 @@ import path from 'node:path';
 import { publicError } from '../server/security.js';
 import { getAdminDb } from '../server/firestoreAdmin.js';
 import { resolveMemberEntitlements } from '../server/entitlements.js';
-import { findChatOwner, isThemeAllowedForMember } from '../server/memberWritePolicy.js';
+import {
+  findChatOwner,
+  isThemeAllowedForMember,
+  sanitizeMemberMeasurements,
+} from '../server/memberWritePolicy.js';
 import { requireLiveAuth } from '../server/sessionGuard.js';
 import { enforceRateLimit } from '../server/apiRateLimit.js';
 import { listActivityLogs, writeActivityLog } from '../server/activityLog.js';
@@ -49,6 +53,7 @@ const MEMBER_WRITABLE_ACCOUNT_KEYS = [
   'telegramNotificationsEnabled',
   'waterIntake',
   'bodyWeightHistory',
+  'bodyMeasurements',
   'restTimerPrefs',
   'websiteBackground',
   'visibleTabs',
@@ -615,6 +620,20 @@ export default async function handler(req: any, res: any) {
             });
           }
           memberPayload.websiteBackground = background;
+        }
+        if (memberPayload.bodyMeasurements !== undefined) {
+          // The first member-writable key with real structure: an array of dated entries,
+          // each a small map of numbers. It is sanitized here rather than trusted, and a
+          // value that is not an array at all is a client bug worth a 400.
+          const measurements = sanitizeMemberMeasurements(memberPayload.bodyMeasurements);
+          if (!measurements) {
+            return res.status(400).json({
+              success: false,
+              error: 'Measurements must be a list of dated entries.',
+              code: 'invalid_measurements',
+            });
+          }
+          memberPayload.bodyMeasurements = measurements;
         }
         if (memberPayload.theme !== undefined) {
           const theme = String(memberPayload.theme || '').trim();
