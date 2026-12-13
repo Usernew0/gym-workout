@@ -13,6 +13,7 @@ import {
 } from '../src/lib/streak';
 import type { ExerciseLogEntry, SetLogEntry } from '../src/types';
 import { countCase, nounForCount, phraseForCount } from '../src/lib/counts';
+import { offsetMinutesAt, stampPerformedAt } from '../src/lib/setTiming';
 
 let passed = 0;
 const failures: string[] = [];
@@ -156,6 +157,57 @@ eq('a set phrase agrees the same way',
   [1, 2, 11].map((n) => phraseForCount('ar', 'set', n)), ['مجموعة واحدة', 'مجموعتين', '11 مجموعة']);
 eq('a negative count is read as its size', nounForCount('ar', 'day', -3), 'أيام');
 eq('a nonsense count does not crash the label', nounForCount('ar', 'day', Number.NaN), 'يوم');
+
+// ---------------------------------------------------------------- a set keeps its own offset
+// A set saved in another timezone, or before a daylight-saving change, belongs to the day it was
+// actually performed, not to whatever offset the device reports when the report is read.
+const tokyoSet: SetLogEntry = {
+  setNumber: 1, weight: '80', reps: '8', unit: 'kg',
+  performedAt: new Date('2026-12-01T14:30:00Z').toISOString(),
+  performedOffsetMinutes: 540,
+};
+eq('a set with its own offset is placed on its own local day',
+  scanDays(logs(tokyoSet), 120).days[0].date, '2026-12-01');
+eq('the same instant read with the reader\'s offset would be a different day',
+  dayKeyOf(tokyoSet.performedAt as string, 120), '2026-12-01');
+const edgeSet: SetLogEntry = {
+  setNumber: 1, weight: '80', reps: '8', unit: 'kg',
+  performedAt: new Date('2026-12-01T16:30:00Z').toISOString(),
+  performedOffsetMinutes: 540,
+};
+eq('a late set in Tokyo stays on the Tokyo day', scanDays(logs(edgeSet), 0).days[0].date, '2026-12-02');
+eq('and without its own offset the reader\'s offset decides', scanDays(logs({ ...edgeSet, performedOffsetMinutes: undefined }), 0).days[0].date, '2026-12-01');
+
+const stamped = stampPerformedAt(
+  { sets: '1', setEntries: [{ setNumber: 1, weight: '80', reps: '8' }] },
+  undefined,
+  '2026-12-01T18:00:00Z',
+);
+eq('a newly saved set carries its offset next to its stamp',
+  [typeof stamped.setEntries?.[0].performedAt, stamped.setEntries?.[0].performedOffsetMinutes],
+  ['string', offsetMinutesAt('2026-12-01T18:00:00Z')]);
+const corrected = stampPerformedAt(
+  { sets: '1', setEntries: [{ setNumber: 1, weight: '85', reps: '8', performedAt: '2026-11-01T18:00:00Z', performedOffsetMinutes: 180 }] },
+  { sets: '1', setEntries: [{ setNumber: 1, weight: '80', reps: '8', performedAt: '2026-11-01T18:00:00Z', performedOffsetMinutes: 180 }] },
+  '2026-12-01T18:00:00Z',
+);
+eq('correcting a weight keeps the original stamp and offset',
+  [corrected.setEntries?.[0].performedAt, corrected.setEntries?.[0].performedOffsetMinutes],
+  ['2026-11-01T18:00:00Z', 180]);
+const cleared = stampPerformedAt(
+  { sets: '1', setEntries: [{ setNumber: 1, weight: '', reps: '' }] },
+  { sets: '1', setEntries: [{ setNumber: 1, weight: '80', reps: '8', performedAt: '2026-11-01T18:00:00Z', performedOffsetMinutes: 180 }] },
+  '2026-12-01T18:00:00Z',
+);
+eq('clearing a set clears its offset with its stamp',
+  [cleared.setEntries?.[0].performedAt, cleared.setEntries?.[0].performedOffsetMinutes], [undefined, undefined]);
+const legacyRow = stampPerformedAt(
+  { sets: '1', setEntries: [{ setNumber: 1, weight: '80', reps: '8' }] },
+  { sets: '1', setEntries: [{ setNumber: 1, weight: '80', reps: '8' }] },
+  '2026-12-01T18:00:00Z',
+);
+eq('a row that was already logged before the stamp existed is not given one now',
+  legacyRow.setEntries?.[0].performedAt, undefined);
 
 console.log(`checks passed: ${passed}`);
 if (failures.length > 0) {

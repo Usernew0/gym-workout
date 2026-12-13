@@ -97,7 +97,12 @@ export function scanDays(
       for (const set of byExercise[exerciseId]?.setEntries || []) {
         if (!isWorkingSet(set)) { warmupSets += 1; continue; }
         if (!set.performedAt) { undatedSets += 1; continue; }
-        const date = dayKeyOf(set.performedAt, offsetMinutes);
+        // A set that carries the offset it was performed at is placed with that, not with the
+        // reader's current one, so travel and daylight-saving changes cannot move it.
+        const date = dayKeyOf(
+          set.performedAt,
+          Number.isFinite(set.performedOffsetMinutes) ? (set.performedOffsetMinutes as number) : offsetMinutes,
+        );
         if (!date) { undatedSets += 1; continue; }
         countedSets += 1;
         const bucket = byDay.get(date) || { sets: 0, volumeKg: 0, exercises: new Set<string>() };

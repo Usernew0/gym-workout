@@ -258,6 +258,13 @@ export interface SetLogEntry {
    * legacy rows, which are never back-filled with a guessed time.
    */
   performedAt?: string;
+  /**
+   * The device's UTC offset, in minutes east of UTC, at the moment the set was performed. It is
+   * written with performedAt and travels with it, so a set performed in another timezone or on
+   * the other side of a daylight-saving change still belongs to the day it was actually done.
+   * Absent on sets saved before this existed, which fall back to the reader's current offset.
+   */
+  performedOffsetMinutes?: number;
 }
 
 export interface ExerciseLogEntry {

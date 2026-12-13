@@ -17,6 +17,13 @@ export const setHasValues = (set?: SetLogEntry | null): boolean => {
   return [set.weight, set.reps, set.rpe, set.rir].some((value) => (value || '').trim() !== '');
 };
 
+/** The device's offset, in minutes east of UTC, at a given instant. */
+export const offsetMinutesAt = (iso: string): number | undefined => {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return undefined;
+  return -new Date(ms).getTimezoneOffset();
+};
+
 const isValidStamp = (value?: string): boolean => {
   if (!value) return false;
   const ms = Date.parse(value);
@@ -44,9 +51,9 @@ export function stampPerformedAt(
     const holdsValue = setHasValues(set);
 
     if (!holdsValue) {
-      if (set.performedAt === undefined) return set;
+      if (set.performedAt === undefined && set.performedOffsetMinutes === undefined) return set;
       changed = true;
-      const { performedAt: _drop, ...rest } = set;
+      const { performedAt: _drop, performedOffsetMinutes: _dropOffset, ...rest } = set;
       return rest;
     }
 
@@ -54,7 +61,10 @@ export function stampPerformedAt(
 
     if (isValidStamp(before?.performedAt)) {
       changed = true;
-      return { ...set, performedAt: before!.performedAt };
+      // The stamp and its offset are kept together: correcting a weight is not a new performance.
+      return before!.performedOffsetMinutes === undefined
+        ? { ...set, performedAt: before!.performedAt }
+        : { ...set, performedAt: before!.performedAt, performedOffsetMinutes: before!.performedOffsetMinutes };
     }
 
     // The set already held values before this save but never carried a stamp: an imported
@@ -62,7 +72,10 @@ export function stampPerformedAt(
     if (setHasValues(before)) return set;
 
     changed = true;
-    return { ...set, performedAt: nowIso };
+    const offset = offsetMinutesAt(nowIso);
+    return offset === undefined
+      ? { ...set, performedAt: nowIso }
+      : { ...set, performedAt: nowIso, performedOffsetMinutes: offset };
   });
 
   return changed ? { ...next, setEntries: stamped } : next;
