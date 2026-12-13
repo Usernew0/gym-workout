@@ -10,7 +10,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { WorkoutPlan } from '../src/types';
 import { aggregateMuscleFocus, buildCatalog, SEED_CATALOG } from '../src/lib/exerciseCatalog/index.js';
-import { buildMuscleChartRows, chartEvidence, muscleChartIsEmpty, unattributedSets } from '../src/lib/muscleChart';
+import { buildMuscleChartRows, chartEvidence, chartValueLabel, muscleChartIsEmpty, unattributedSets } from '../src/lib/muscleChart';
 import { phraseForCount } from '../src/lib/counts';
 
 let passed = 0;
@@ -185,6 +185,15 @@ eq('the line reads as a count in Arabic, one, dual and many',
   [phraseForCount('ar', 'set', 1), phraseForCount('ar', 'set', 2), phraseForCount('ar', 'set', 3), phraseForCount('ar', 'set', 11)],
   ['مجموعة واحدة', 'مجموعتين', '3 مجموعات', '11 مجموعة']);
 eq('and in English', [phraseForCount('en', 'set', 1), phraseForCount('en', 'set', 2)], ['1 set', '2 sets']);
+
+// The number beside a bar is written by the same helper the lines under the bars use, so a bar
+// that says two and a line that says two cannot disagree: one, the dual, three to ten and eleven.
+eq('a bar writes its count the way the language does, English',
+  [1, 2, 3, 11].map((n) => chartValueLabel('en', n)), ['1 set', '2 sets', '3 sets', '11 sets']);
+eq('and Arabic, including the dual the prose uses',
+  [1, 2, 3, 11].map((n) => chartValueLabel('ar', n)), ['مجموعة واحدة', 'مجموعتين', '3 مجموعات', '11 مجموعة']);
+eq('a bar and the line under it agree for the same number',
+  [1, 2, 3, 11].map((n) => [chartValueLabel('ar', n), phraseForCount('ar', 'set', n)]).filter(([a, b]) => a !== b), []);
 
 console.log(`checks passed: ${passed}`);
 if (failures.length > 0) {

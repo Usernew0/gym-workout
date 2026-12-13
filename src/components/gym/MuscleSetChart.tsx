@@ -13,7 +13,7 @@
 import React from 'react';
 import { BarChart3 } from 'lucide-react';
 import { useLang } from '../../lib/lang';
-import { buildMuscleChartRows, chartEvidence, muscleChartIsEmpty, unattributedSets } from '../../lib/muscleChart';
+import { buildMuscleChartRows, chartEvidence, chartValueLabel, muscleChartIsEmpty, unattributedSets } from '../../lib/muscleChart';
 import { phraseForCount } from '../../lib/counts';
 import type { MuscleFocusSummary } from '../../lib/exerciseCatalog/aggregate';
 
@@ -54,7 +54,7 @@ const MuscleSetChart: React.FC<MuscleSetChartProps> = ({ summary, windowLabel, t
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-[11px] font-semibold text-neutral-200">{row.label}</span>
                 <span className="text-[11px] font-mono tabular-nums text-neutral-400">
-                  <bdi>{row.sets}</bdi> {row.sets === 1 ? t('muscleChart.setOne') : t('muscleChart.sets')}
+                  <bdi>{chartValueLabel(lang, row.sets)}</bdi>
                 </span>
               </div>
               <div className="h-2 rounded-full bg-white/5 overflow-hidden">

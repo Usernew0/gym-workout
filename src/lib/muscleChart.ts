@@ -8,6 +8,7 @@
  * Counts are completed sets, not muscle activation. A screen that draws these says so.
  */
 import type { Lang } from './i18n.js';
+import { phraseForCount } from './counts';
 import type { MuscleFocusSummary } from './exerciseCatalog/aggregate.js';
 
 export interface MuscleChartRow {
@@ -43,6 +44,14 @@ export function buildMuscleChartRows(
     .sort((a, b) => b.sets - a.sets || a.id.localeCompare(b.id))
     .slice(0, Math.max(1, top));
 }
+
+/**
+ * The number beside a bar, written the way the language writes a count.
+ *
+ * The same helper the lines under the bars use, so a bar reading two sets and a line reading two
+ * sets cannot disagree: one, the dual, three to ten and eleven and above all take their own form.
+ */
+export const chartValueLabel = (lang: Lang, sets: number): string => phraseForCount(lang, 'set', sets);
 
 /** True when there is nothing to draw, so the chart shows its empty state instead. */
 export const muscleChartIsEmpty = (rows: MuscleChartRow[]): boolean => rows.length === 0;

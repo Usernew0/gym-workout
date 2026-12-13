@@ -1364,7 +1364,7 @@ export const strings: Record<string, Entry> = {
   'muscleChart.fact.datedByPerformed': { en: "Dated by the set's own time: {value}", ar: 'متأرخ بوقت المجموعة نفسها: {value}' },
   'muscleChart.fact.datedBySession': { en: 'Dated by a session, week and day: {value}', ar: 'متأرخ بجلسة، أسبوع ويوم: {value}' },
   'muscleChart.fact.lateLogged': { en: 'Logged late, not in the count: {value}', ar: 'متسجل متأخر، مش في العدد: {value}' },
-  'muscleChart.caveat.assistingIsAttribution': { en: 'An assisting muscle is credited a share of the set, not the whole set.', ar: 'العضلة المساعدة بتاخد جزء من المجموعة، مش المجموعة كلها.' },
+  'muscleChart.caveat.assistingIsAttribution': { en: 'An assisting muscle is credited the whole set, not a share of one.', ar: 'العضلة المساعدة بتتحسبلها مجموعة كاملة، مش جزء من مجموعة.' },
   'muscleChart.caveat.editTimeIsNotWorkoutTime': { en: 'The time a set was edited is not the time it was performed.', ar: 'وقت تعديل المجموعة مش وقت أدائها.' },
   'muscleChart.caveat.headlineIsSessionDatedOnly': { en: 'Only sets a session can date are counted above.', ar: 'اللي فوق محسوب من المجموعات اللي الجلسة تقدر تأرخها بس.' },
   'muscleChart.caveat.sessionLinkIsAnAssociation': { en: 'A session link is the plan week and day, not a verified time for each set.', ar: 'ربط الجلسة بأسبوع الخطة ويومها، مش وقت متحقق لكل مجموعة.' },
