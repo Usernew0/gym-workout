@@ -6,6 +6,12 @@ import SetTypeButton, { nextSetType } from './SetTypeButton';
 import SetEntryRow from './SetEntryRow';
 import SupersetStrip from './SupersetStrip';
 import PlateCalculator from './PlateCalculator';
+import FreeSessionCard from './FreeSessionCard';
+import { newSession, type FreeSession } from '../../lib/freeSession';
+import { clearDraft, readDraft, writeDraft } from '../../lib/freeSessionDraft';
+import { freeSessionCardProps } from '../../lib/freeSessionMount';
+import { unconfiguredWriter, type FreeSessionWriter } from '../../lib/freeSessionWriter';
+import { localOffsetMinutes } from '../../lib/streak';
 import { DEFAULT_LB_PLATE_SET, DEFAULT_PLATE_SET, pickPlateWeight, showsPlateCalculator } from '../../lib/plateMath';
 import { restAfterRound, restBetweenPartners, supersetPosition } from '../../lib/supersetFlow';
 import { SEED_CATALOG } from '../../lib/exerciseCatalog/catalog.seed';
@@ -4630,6 +4636,27 @@ export const GymApp: React.FC<GymAppProps> = ({
     }, switchingPlan ? 120 : 60);
   };
 
+  /* A workout that is not on any plan. It is kept on the device until a save lands, and the writer
+     is the only thing that changes when the freeSessions collection exists. */
+  const [freeSession, setFreeSession] = useState<FreeSession | null>(null);
+  const [freeSessionOpen, setFreeSessionOpen] = useState(false);
+  const openFreeSession = () => {
+    const draft = currentUser ? readDraft(window.localStorage, currentUser) : null;
+    setFreeSession(draft || newSession(getTodayDateKey(), Date.now()));
+    setFreeSessionOpen(true);
+  };
+  const updateFreeSession = (next: FreeSession) => {
+    setFreeSession(next);
+    if (currentUser) writeDraft(window.localStorage, currentUser, next, Date.now());
+  };
+  const freeSessionWriter = React.useMemo<FreeSessionWriter>(() => ({
+    save: async (session) => {
+      const result = await unconfiguredWriter.save(session);
+      if (result.ok && currentUser) clearDraft(window.localStorage, currentUser);
+      return result;
+    },
+  }), [currentUser]);
+
   const renderWorkoutsWorkspace = (showEmptyState = true, allowModify = true, previewLimit?: number) => {
     if (myPlans.length === 0) {
       if (!showEmptyState) return null;
@@ -8608,6 +8635,43 @@ export const GymApp: React.FC<GymAppProps> = ({
           {activeTab === 'dashboard' && renderDashboard()}
           {activeTab === 'workouts' && (
             <div className={theme === 'poster' ? 'gym-band gym-band-screen' : ''} data-band={theme === 'poster' ? 'blue' : undefined}>
+              <div className="mb-3 space-y-2">
+                {!freeSessionOpen ? (
+                  <button
+                    type="button"
+                    onClick={openFreeSession}
+                    className="w-full rounded-xl border border-white/10 bg-neutral-900/70 px-3 py-2 text-[12px] font-semibold text-neutral-200 cursor-pointer"
+                  >
+                    {t('free.open')}
+                  </button>
+                ) : freeSession ? (
+                  <>
+                    <FreeSessionCard
+                      session={freeSession}
+                      todayISO={getTodayDateKey()}
+                      unit={(activePlan?.defaultWeightUnit || 'kg') as WeightUnit}
+                      onChange={updateFreeSession}
+                      {...freeSessionCardProps(
+                        freeSession,
+                        {
+                          planLogs: activePlan?.exerciseLogs,
+                          offsetMinutes: localOffsetMinutes(),
+                          unit: (activePlan?.defaultWeightUnit || 'kg') as WeightUnit,
+                          countsForStreak: true,
+                        },
+                        freeSessionWriter,
+                      )}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setFreeSessionOpen(false)}
+                      className="w-full rounded-xl border border-white/10 bg-neutral-900/70 px-3 py-1.5 text-[11px] text-neutral-400 cursor-pointer"
+                    >
+                      {t('free.close')}
+                    </button>
+                  </>
+                ) : null}
+              </div>
               {renderWorkoutsWorkspace(true, true)}
             </div>
           )}

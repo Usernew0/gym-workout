@@ -21,6 +21,7 @@ import {
 import { nextSetType } from './SetTypeButton';
 import { phraseForCount } from '../../lib/counts';
 import type { WeightUnit } from '../../types';
+import type { FreeSessionWriter } from '../../lib/freeSessionWriter';
 
 export interface CatalogueOption {
   id: string;
@@ -35,9 +36,18 @@ export interface FreeSessionCardProps {
   /** Catalogue entries offered as suggestions. A name that matches exactly is matched; anything
    *  else is kept as the member typed it and reported as unmatched. */
   catalogue?: CatalogueOption[];
+  /**
+   * How a typed name is matched to the catalogue. The app passes the same matcher a plan exercise
+   * goes through, so an alias matches here too; the card falls back to an exact name when it is
+   * not given one, and an unmatched name is kept as the member typed it.
+   */
+  match?: (name: string) => CatalogueOption | null;
   onChange: (session: FreeSession) => void;
-  /** Saves and says whether it landed. A rejection or ok:false leaves the session unsaved. */
-  onSave: (session: FreeSession) => void | Promise<{ ok: boolean } | void>;
+  /**
+   * Saves the session and says whether it landed. The card knows nothing about storage: swapping
+   * the writer is the only change between the app today and the app once the collection exists.
+   */
+  writer: FreeSessionWriter;
   /**
    * Whether work recorded here counts for the streak, and whether that day already has plan work.
    * The caller owns that decision, and the member sees it before saving rather than working it out
@@ -61,7 +71,7 @@ const fill = (template: string, values: Record<string, string | number>): string
   template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ''));
 
 const FreeSessionCard: React.FC<FreeSessionCardProps> = ({
-  session, todayISO, unit = 'kg', catalogue = [], onChange, onSave, streak,
+  session, todayISO, unit = 'kg', catalogue = [], match, onChange, writer, streak,
 }) => {
   const { t, lang } = useLang();
   const [name, setName] = useState('');
@@ -76,7 +86,9 @@ const FreeSessionCard: React.FC<FreeSessionCardProps> = ({
     const typed = name.trim();
     if (!typed) return;
     const seed = Date.now() + session.exercises.length;
-    const found = catalogue.find((entry) => entry.name.toLowerCase() === typed.toLowerCase());
+    const found = match
+      ? match(typed)
+      : catalogue.find((entry) => entry.name.toLowerCase() === typed.toLowerCase()) || null;
     const exercise = found ? matchedExercise(seed, found) : unmatchedExercise(seed, typed);
     onChange({ ...session, exercises: [...session.exercises, exercise] });
     setName('');
@@ -89,8 +101,8 @@ const FreeSessionCard: React.FC<FreeSessionCardProps> = ({
     setSaveFailed(false);
     let landed = true;
     try {
-      const result = await onSave(session);
-      landed = !(result && typeof result === 'object' && 'ok' in result && result.ok === false);
+      const result = await writer.save(session);
+      landed = !!result && result.ok === true;
     } catch {
       landed = false;
     }

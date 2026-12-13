@@ -24,6 +24,7 @@ import MeasurementsSection from '../../src/components/gym/MeasurementsSection';
 import StreakMonthCard from '../../src/components/gym/StreakMonthCard';
 import FreeSessionCard from '../../src/components/gym/FreeSessionCard';
 import { newSession, type FreeSession } from '../../src/lib/freeSession';
+import { fakeWriter } from '../../src/lib/freeSessionWriter';
 import { scanDays } from '../../src/lib/streak';
 import type { MeasurementEntry } from '../../src/lib/measurements';
 import { aggregateMuscleFocus } from '../../src/lib/exerciseCatalog/index.js';
@@ -272,9 +273,10 @@ const FreeRow = ({ refuse = false, counts = true, dayAlreadyTrained = false }: {
       todayISO="2026-12-13"
       unit="kg"
       catalogue={FREE_CATALOGUE}
+      match={(name) => FREE_CATALOGUE.find((entry) => entry.name.toLowerCase().startsWith(name.toLowerCase()) && name.trim().length > 2) || null}
       onChange={setSession}
       streak={{ counts, dayAlreadyTrained }}
-      onSave={async () => (refuse ? { ok: false } : { ok: true })}
+      writer={fakeWriter({ fail: refuse })}
     />
   );
 };

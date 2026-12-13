@@ -1413,6 +1413,8 @@ export const strings: Record<string, Entry> = {
   'streak.undated': { en: 'Not counted here: {value} imported without a date.', ar: 'مش محسوبة هنا: {value} مستوردة من غير تاريخ.' },
   'streak.warmupsLeftOut': { en: 'Not counted here: {value} of warm-up work.', ar: 'مش محسوبة هنا: {value} إحماء.' },
   'free.title': { en: 'Workout outside the plan', ar: 'تمرين بره الجدول' },
+  'free.open': { en: 'Log a workout outside the plan', ar: 'سجّل تمرين بره الجدول' },
+  'free.close': { en: 'Close', ar: 'اقفل' },
   'free.streakCounts': { en: 'This workout counts for your streak on {date}.', ar: 'التمرين ده بيتحسب في سلسلتك يوم {date}.' },
   'free.streakAddsToDay': { en: 'Your plan already has work on {date}, so this adds to that day rather than making a second one.', ar: 'عندك شغل في الجدول يوم {date}، فالتمرين ده بيضاف لليوم ده مش بيعمل يوم تاني.' },
   'free.streakNotCounted': { en: 'Workouts outside the plan do not count for your streak.', ar: 'التمارين اللي بره الجدول مش بتتحسب في السلسلة.' },
