@@ -15,8 +15,14 @@
 import React from 'react';
 import { Clock, Dumbbell } from 'lucide-react';
 import { useLang } from '../../lib/lang';
-import { summariseSession, summaryLineParts, type FreeSession, type SessionSummary } from '../../lib/freeSession';
-import { phraseForCount } from '../../lib/counts';
+import {
+  SET_SIGN,
+  summariseSession,
+  summaryLineParts,
+  type FreeSession,
+  type SessionSummary,
+} from '../../lib/freeSession';
+import { countCase, phraseForCount } from '../../lib/counts';
 import type { WeightUnit } from '../../types';
 
 export interface FreeSessionListProps {
@@ -94,9 +100,17 @@ const FreeSessionList: React.FC<FreeSessionListProps> = ({ sessions, day, unit =
                 )}
               </p>
               <p className="text-[10px] leading-relaxed text-neutral-400">
-                {exercise.sets.filter((set) => (set.weight || '').trim() !== '' || (set.reps || '').trim() !== '').map((set) => (
+                {/* A set the check set aside is named below, not shown as if it counted. */}
+                {exercise.sets
+                  .filter((set) => !set.excludedReason)
+                  .filter((set) => (set.weight || '').trim() !== '' || (set.reps || '').trim() !== '')
+                  .map((set) => (
                   <span key={set.setNumber} className="inline-block mr-2">
-                    <bdi dir="ltr">{set.weight || '-'} {unit} x {set.reps || '-'}</bdi>
+                    {/* The sign is its own element with margin on both sides: a space at this size
+                        is too narrow to read as a separator. */}
+                    <bdi dir="ltr">{(set.weight || '').trim() || '-'} {unit}</bdi>
+                    <span className="mx-1 text-neutral-500">{SET_SIGN}</span>
+                    <bdi dir="ltr">{(set.reps || '').trim() || '-'}</bdi>
                     {(set.setType || 'working') !== 'working' && (
                       <span className="ml-1 text-[9px] text-amber-300/80">{t(`setType.${set.setType}`)}</span>
                     )}
@@ -117,19 +131,40 @@ const FreeSessionList: React.FC<FreeSessionListProps> = ({ sessions, day, unit =
             })()}
           </p>
 
-          {/* Only sets the member cannot see in the list are named here. A warm-up is already a
-              quantity of its own in the counts above, and naming it again as "not counted" made the
-              two lines contradict each other while both were true. */}
-          {incomplete > 0 && (
-            <p className="text-[10px] text-neutral-500" data-free-excluded={incomplete} data-free-excluded-reason="incomplete">
-              {fill(t('free.list.excluded.incomplete'), { value: phraseForCount(lang, 'set', incomplete) })}
-            </p>
-          )}
-          {refused > 0 && (
-            <p className="text-[10px] text-neutral-500" data-free-excluded={refused} data-free-excluded-reason="refused">
-              {fill(t('free.list.excluded.refused'), { value: phraseForCount(lang, 'set', refused) })}
-            </p>
-          )}
+          {(() => {
+            // Two groups, because the member needs to know a set was left out, not which field the
+            // check faulted on. A warm-up is shown and counted, so it is never one of these.
+            //
+            // The refused count is taken from the sets the loader faulted, which are exactly the
+            // rows hidden above, so the line cannot disagree with the screen; a summary that does
+            // not carry the fault forward would otherwise name nothing.
+            const refused = session.exercises.reduce(
+              (total, exercise) => total + exercise.sets.filter((set) => set.excludedReason).length,
+              0,
+            );
+            const incomplete = summary.excluded.filter((row) => row.reason === 'incomplete').length;
+            if (refused === 0 && incomplete === 0) return null;
+            // The dual is not the plural with a different number: Arabic marks the case on the
+            // subject and the dual takes its own verb, so that line comes from its own key whole.
+            const line = (count: number, key: 'incomplete' | 'refused') =>
+              fill(t(`free.list.excluded.${key}${countCase(lang, count) === 'two' ? '.two' : ''}`), {
+                value: phraseForCount(lang, 'set', count),
+              });
+            return (
+              <div className="space-y-0.5" data-free-excluded={refused + incomplete}>
+                {incomplete > 0 && (
+                  <p className="text-[10px] text-neutral-500" data-free-excluded-reason="incomplete">
+                    {line(incomplete, 'incomplete')}
+                  </p>
+                )}
+                {refused > 0 && (
+                  <p className="text-[10px] text-neutral-500" data-free-excluded-reason="refused">
+                    {line(refused, 'refused')}
+                  </p>
+                )}
+              </div>
+            );
+          })()}
         </div>
         );
       })}
