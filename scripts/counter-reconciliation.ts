@@ -71,10 +71,13 @@ const chartSets = chart.totals.workingSets;
 // 3. the progress tab
 const tab = planLoggedTotals(plan);
 
+// The tab's numbers as they stood before the warm-up rule changed, so the difference is on record.
+const BEFORE = { tabSets: 4, tabVolumeKg: 2215 };
+
 const rows = [
   { counter: 'streak (scanDays)', sets: streakSets, days: streakDays, volumeKg: streakVolume, note: 'dated working sets only' },
   { counter: 'muscle chart (aggregateMuscleFocus)', sets: chartSets, days: null, volumeKg: null, note: 'session-dated sets are in its window' },
-  { counter: 'progress tab (planLoggedTotals)', sets: tab.sets, days: null, volumeKg: Math.round(tab.volumeKg), note: 'raw entries: no date rule, no warm-up rule' },
+  { counter: 'progress tab (planLoggedTotals)', sets: tab.sets, days: null, volumeKg: Math.round(tab.volumeKg), note: 'no date rule; a warm-up is not work' },
 ];
 
 console.log('the same plan, through each counter:');
@@ -83,10 +86,10 @@ for (const row of rows) {
 }
 
 // The differences, stated as numbers rather than described.
-const warmupInTab = tab.sets - chartSets;
 console.log('');
 console.log(`  the progress tab counts ${tab.sets} sets; the chart counts ${chartSets}; the streak counts ${streakSets}`);
-console.log(`  of the tab's ${tab.sets}, ${warmupInTab} are a warm-up and a set with no date, which neither of the other two counts as work`);
+console.log(`  before this change the tab counted ${BEFORE.tabSets} sets and ${BEFORE.tabVolumeKg} kg; it counts ${tab.sets} and ${Math.round(tab.volumeKg)} kg now`);
+console.log(`  the warm-up that used to be counted is gone: ${BEFORE.tabVolumeKg - Math.round(tab.volumeKg)} kg of it`);
 console.log(`  the chart counts ${chartSets - streakSets} more than the streak, because a session-dated set is in its window and not in a streak date (intended)`);
 console.log(`  volume: the tab reports ${Math.round(tab.volumeKg)} kg, the streak reports ${streakVolume} kg over dated working sets only`);
 
@@ -99,12 +102,20 @@ const eq = (label: string, actual: unknown, expected: unknown) => {
 };
 eq('the streak counts only the dated working sets', streakSets, 2);
 eq('the chart counts the session-dated set as well', chartSets, 3);
-eq('the progress tab counts every entry, warm-up and undated included', tab.sets, 4);
-eq('the tab is exactly two sets above the streak, one warm-up and one undated',
-  tab.sets - streakSets, 2);
-eq('the chart is exactly one set above the streak, the session-dated one', chartSets - streakSets, 1);
-eq('and the volume differs by more than rounding, so it is a different rule and not a different sum',
-  Math.round(tab.volumeKg) > streakVolume * 1.5, true);
+eq('the progress tab no longer counts the warm-up', tab.sets, 3);
+eq('which is the chart\'s number, so the two agree about that set now', tab.sets - chartSets, 0);
+eq('the warm-up\'s volume left with it', [BEFORE.tabVolumeKg - Math.round(tab.volumeKg)], [400]);
+eq('the chart is still exactly one set above the streak, the session-dated one', chartSets - streakSets, 1);
+// A plan holding nothing but warm-ups has no work at all, which is the case the old rule got wrong.
+const warmupOnly: WorkoutPlan = {
+  ...plan,
+  exercises: [{ id: 'a', name: 'Barbell Bench Press', day: 'Push' }],
+  exerciseLogs: { w1: { a: { setEntries: [
+    { setNumber: 1, weight: '40', reps: '10', unit: 'kg', setType: 'warmup' },
+    { setNumber: 2, weight: '50', reps: '8', unit: 'kg', setType: 'warmup' },
+  ] } } },
+};
+eq('a plan of warm-ups alone has no sets and no volume on the tab', planLoggedTotals(warmupOnly), { volumeKg: 0, sets: 0 });
 console.log(`\nchecks passed: ${passed}`);
 if (failures.length > 0) {
   console.log('FAILURES:');
