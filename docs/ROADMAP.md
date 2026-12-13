@@ -22,7 +22,7 @@ Two columns carry the honesty:
 | A6 | Plate and warm-up calculators, the warm-up ramp living inside the plate calculator | done | anatomy | yes — `scripts/plate-math-proof.ts` (41) |
 | B1 | Sets-per-muscle chart | done | anatomy | yes — `scripts/muscle-chart-proof.ts` (11) |
 | B2 | Body measurements | done | packages | yes — `scripts/measurements-write.ts` (45), `scripts/measurements-proof.ts` (44), `scripts/firestore-emulator-proof.ts` (29) against a real Firestore |
-| B3 | Storage rules | unstarted — waiting on the rules | packages | no |
+| B3 | Storage rules | done | packages | yes — `storage.rules`, proved by `scripts/storage-rules-live-proof.ts` (15) against the Storage emulator with real custom-token claims |
 | B4 — **contested** | Two readings, both recorded: the label list calls B4 the streak and month card (done, with the monthly notification delivery inside it unstarted and parked on the server send path); the tree uses `(B4)` in `scripts/import-matrix.ts` for the set-times column carrying the performed offset (done). One of the two is a mislabel and this file does not decide which. | partly done either way | anatomy for the card and the export column, packages for the delivery | yes for the card — `scripts/streak-proof.ts` (61); yes for the offset column — `scripts/import-matrix.ts` (18). No for the monthly delivery. |
 
 ## Work that never had a letter label

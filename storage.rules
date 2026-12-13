@@ -1,0 +1,57 @@
+rules_version = '2';
+
+// ============================================================================
+// Storage. TARGET STATE: publishing this file is the step that turns it on.
+//
+// The auth model is the one the app already uses: the server issues a Firebase custom token
+// carrying { u: username, role }, so a rule reads the username from the token rather than
+// trusting a path segment. Nothing here invents a new upload rule; it states the two things
+// the model already settles:
+//
+//   1. A member reaches only their own files. members/<username>/... is readable and writable
+//      by that member, and by nobody else. An admin may read (support looks, as with the
+//      account documents) but does not write into a member's folder.
+//   2. Catalogue media is readable by any signed-in member and writable only by an admin
+//      session, because it is the shared exercise library, not anyone's file.
+//
+// Everything else is closed. There is no public bucket here: a file that has to be seen by
+// someone who is not signed in is not part of this model, and adding one is a decision.
+// ============================================================================
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // The server issues the custom token with { u: username, role }, the same claim the
+    // Firestore rules read.
+    function myUsername() {
+      return signedIn() ? string(request.auth.token.u) : '';
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.role is string
+        && request.auth.token.role.lower().matches('.*admin.*');
+    }
+
+    // A member's own files. The path segment and the token have to agree: a member cannot
+    // write into another member's folder, and cannot read out of it either.
+    match /members/{username}/{allPaths=**} {
+      allow read: if isAdmin() || (signedIn() && username.lower() == myUsername().lower());
+      allow write: if signedIn() && username.lower() == myUsername().lower();
+    }
+
+    // The shared exercise library: readable by members, written by an admin session only.
+    match /catalogue/{allPaths=**} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // Default deny. Anything not matched above is closed, including the bucket root.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -22,6 +22,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 PORT="${LIVE_PROOF_PORT:-8091}"
+AUTH_PORT="${LIVE_PROOF_AUTH_PORT:-9099}"
+STORAGE_PORT="${LIVE_PROOF_STORAGE_PORT:-9199}"
 PROJECT="demo-live-proofs"
 
 # The proofs that need a database. A script whose name ends in -live-proof.ts, or the emulator
@@ -30,6 +32,7 @@ REGISTERED=(
   "scripts/firestore-emulator-proof.ts"
   "scripts/free-session-live-proof.ts"
   "scripts/catalogue-admin-live-proof.ts"
+  "scripts/storage-rules-live-proof.ts"
 )
 
 fail() { echo "live-proofs: $*" >&2; exit 1; }
@@ -81,8 +84,13 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 cat > "$WORK/firebase.json" <<JSON
-{"firestore":{"rules":"firestore.rules"},"emulators":{"firestore":{"host":"127.0.0.1","port":$PORT},"ui":{"enabled":false}}}
+{"firestore":{"rules":"firestore.rules"},"storage":{"rules":"storage.rules"},
+ "emulators":{"firestore":{"host":"127.0.0.1","port":$PORT},
+              "auth":{"host":"127.0.0.1","port":$AUTH_PORT},
+              "storage":{"host":"127.0.0.1","port":$STORAGE_PORT},
+              "ui":{"enabled":false}}}
 JSON
+cp "$ROOT/storage.rules" "$WORK/storage.rules" || fail "storage.rules is missing from the tree."
 cat > "$WORK/firestore.rules" <<'RULES'
 rules_version = "2";
 service cloud.firestore {
@@ -109,12 +117,14 @@ json.dump({
 PY
 
 echo "live-proofs: starting the Firestore emulator on 127.0.0.1:$PORT"
-( cd "$WORK" && $FIREBASE emulators:start --only firestore --project "$PROJECT" > "$WORK/emulator.log" 2>&1 ) &
+( cd "$WORK" && $FIREBASE emulators:start --only firestore,auth,storage --project "$PROJECT" > "$WORK/emulator.log" 2>&1 ) &
 EMU_PID=$!
 
 ready=0
 for _ in $(seq 1 60); do
-  if timeout 1 bash -c "exec 3<>/dev/tcp/127.0.0.1/$PORT" 2>/dev/null; then ready=1; break; fi
+  if timeout 1 bash -c "exec 3<>/dev/tcp/127.0.0.1/$PORT" 2>/dev/null \
+     && timeout 1 bash -c "exec 3<>/dev/tcp/127.0.0.1/$AUTH_PORT" 2>/dev/null \
+     && timeout 1 bash -c "exec 3<>/dev/tcp/127.0.0.1/$STORAGE_PORT" 2>/dev/null; then ready=1; break; fi
   sleep 1
 done
 if [ "$ready" != 1 ]; then
@@ -125,6 +135,8 @@ fi
 
 # --- the proofs --------------------------------------------------------------
 export FIRESTORE_EMULATOR_HOST="127.0.0.1:$PORT"
+export FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:$AUTH_PORT"
+export STORAGE_EMULATOR_HOST="127.0.0.1:$STORAGE_PORT"
 export GCLOUD_PROJECT="$PROJECT"
 export FIREBASE_PROJECT_ID="$PROJECT"
 export FIREBASE_SERVICE_ACCOUNT_JSON="$(cat "$WORK/sa.json")"
