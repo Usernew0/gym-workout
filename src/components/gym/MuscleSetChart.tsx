@@ -15,6 +15,7 @@ import { BarChart3 } from 'lucide-react';
 import { useLang } from '../../lib/lang';
 import {
   buildMuscleChartRows,
+  chartConfidence,
   chartEvidence,
   chartValueLabel,
   muscleChartIsEmpty,
@@ -37,6 +38,7 @@ const MuscleSetChart: React.FC<MuscleSetChartProps> = ({ summary, windowLabel, t
   const rows = buildMuscleChartRows(summary, lang, top);
   const evidence = chartEvidence(summary);
   const unmapped = unmappedLines(summary);
+  const confidence = chartConfidence(summary);
   const unattributed = unattributedSets(summary);
   const busiest = rows.reduce((max, row) => Math.max(max, row.sets), 0);
 
@@ -77,6 +79,13 @@ const MuscleSetChart: React.FC<MuscleSetChartProps> = ({ summary, windowLabel, t
       )}
 
       <p className="text-[10px] leading-relaxed text-neutral-600">{t('muscleChart.notActivation')}</p>
+      {/* How much the numbers above can carry, with the reason rather than a verdict on its own. */}
+      {confidence && (
+        <p className="text-[10px] leading-relaxed text-neutral-400" data-muscle-confidence={confidence.level}>
+          {t(`muscleChart.confidence.${confidence.level}`)}
+          {confidence.reasons.length > 0 && ` ${confidence.reasons.map((reason) => t(`muscleChart.why.${reason}`)).join(', ')}.`}
+        </p>
+      )}
       {unattributed > 0 && (
         <div className="space-y-0.5" data-muscle-unmapped={unattributed}>
           <p className="text-[10px] leading-relaxed text-amber-200/80">

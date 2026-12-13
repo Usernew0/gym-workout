@@ -10,7 +10,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { WorkoutPlan } from '../src/types';
 import { aggregateMuscleFocus, buildCatalog, SEED_CATALOG } from '../src/lib/exerciseCatalog/index.js';
-import { buildMuscleChartRows, chartEvidence, chartValueLabel, muscleChartIsEmpty, unattributedSets, unmappedLines } from '../src/lib/muscleChart';
+import { buildMuscleChartRows, chartConfidence, chartEvidence, chartValueLabel, muscleChartIsEmpty, unattributedSets, unmappedLines } from '../src/lib/muscleChart';
 import { phraseForCount } from '../src/lib/counts';
 
 let passed = 0;
@@ -220,6 +220,26 @@ eq('a cut list says how many were left off',
   [unmappedLines(unknownSummary, 1).lines.map((line) => line.name), unmappedLines(unknownSummary, 1).more],
   [['Mystery Chest Machine'], 1]);
 eq('nothing unmapped means no lines', unmappedLines(null), { lines: [], more: 0 });
+
+// The window's confidence travels with its reason, so the card cannot show a verdict without one.
+const richPlan: WorkoutPlan = {
+  ...onePlan({}, []),
+  exercises: [{ id: 'a', name: 'Barbell Bench Press', day: 'Push' }],
+  exerciseLogs: { w1: { a: { setEntries: [set(1, '80', '8'), set(2, '80', '8'), set(3, '80', '8'), set(4, '80', '8')], updatedAt: daysAgo(6) } } },
+  sessions: [{ id: 'sr', weekKey: 'w1', startedAt: daysAgo(6), day: 'Push' } as never],
+};
+const richConfidence = chartConfidence(aggregateMuscleFocus([richPlan], { now: NOW, windowDays: 30, index }));
+check('a well dated window reports a level', richConfidence !== null, richConfidence);
+eq('a window whose dates are all session associations says so',
+  richConfidence?.reasons.includes('dates-are-session-associations'), true);
+eq('an empty window reports no confidence at all',
+  chartConfidence(aggregateMuscleFocus([onePlan({}, [])], { now: NOW, windowDays: 30, index })), null);
+eq('and no summary means no line', chartConfidence(null), null);
+const unknownHeavy = aggregateMuscleFocus([twoUnknown], { now: NOW, windowDays: 30, index });
+const unknownConfidence = chartConfidence(unknownHeavy);
+eq('a window of exercises the catalogue does not know is low and says why',
+  [unknownConfidence?.level, unknownConfidence?.reasons.includes('many-unmapped-exercises')], ['low', true]);
+check('and it never carries more than two reasons', (unknownConfidence?.reasons.length || 0) <= 2, unknownConfidence);
 
 console.log(`checks passed: ${passed}`);
 if (failures.length > 0) {

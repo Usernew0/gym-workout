@@ -164,3 +164,26 @@ export function unmappedLines(
     more: Math.max(0, rows.length - Math.max(1, top)),
   };
 }
+
+/**
+ * How much a window's numbers can carry, in the words the member gets.
+ *
+ * The aggregation already works this out and writes down why; nothing showed it. The level alone is a
+ * verdict without a reason, so the reasons travel with it, capped so the line stays readable. A window
+ * with nothing in it has no confidence to report and says nothing.
+ */
+export type ConfidenceLevel = 'high' | 'medium' | 'low' | 'none';
+
+export interface ChartConfidence {
+  level: ConfidenceLevel;
+  /** Why, in the aggregation's own slugs, most important first. */
+  reasons: string[];
+}
+
+export function chartConfidence(summary: MuscleFocusSummary | null | undefined): ChartConfidence | null {
+  if (!summary) return null;
+  if (summary.totals.workingSets === 0) return null;
+  const level = summary.coverage.confidence;
+  const reasons = (summary.coverage.reasons || []).slice(0, 2);
+  return { level, reasons };
+}
