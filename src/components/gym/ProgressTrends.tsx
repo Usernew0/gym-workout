@@ -205,13 +205,16 @@ export default function ProgressTrends({
   const exerciseTrend = useMemo(() => {
     if (!activeExercise) return [];
     return Array.from({ length: weeks }, (_, i) => {
-      const entry = plan.exerciseLogs?.[weekKey(i)]?.[activeExercise.id];
+      const key = weekKey(i);
+      const entry = plan.exerciseLogs?.[key]?.[activeExercise.id];
+      const weekHasSession = weeksWithSession.has(key);
       let topKg = 0;
       let reps = 0;
       (entry?.setEntries || []).forEach((s) => {
-        const weight = num(s.weight);
-        if (weight <= 0) return;
-        const kg = toKg(weight, s.unit || displayUnit);
+        // The same rule as the bars beside it: a warm-up is not a top set, and a set with no place
+        // in time is not a week's best.
+        if (!planSetIsWork(s, weekHasSession)) return;
+        const kg = toKg(num(s.weight), s.unit || displayUnit);
         if (kg > topKg) {
           topKg = kg;
           reps = num(s.reps);
@@ -224,7 +227,7 @@ export default function ProgressTrends({
         reps,
       };
     });
-  }, [activeExercise, plan, weeks, displayUnit]);
+  }, [activeExercise, plan, weeks, displayUnit, weeksWithSession]);
 
   const trendPoints = exerciseTrend.filter((p) => p.topSet !== null);
   // The peak is the week that carried the most, so a flat theme can draw one bar

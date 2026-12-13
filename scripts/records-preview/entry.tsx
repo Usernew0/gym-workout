@@ -20,6 +20,7 @@ import SetEntryRow from '../../src/components/gym/SetEntryRow';
 import PlateCalculator from '../../src/components/gym/PlateCalculator';
 import MuscleSetChart from '../../src/components/gym/MuscleSetChart';
 import MuscleSetsSection from '../../src/components/gym/MuscleSetsSection';
+import ProgressTrends from '../../src/components/gym/ProgressTrends';
 import MeasurementsSection from '../../src/components/gym/MeasurementsSection';
 import StreakMonthCard from '../../src/components/gym/StreakMonthCard';
 import FreeSessionCard from '../../src/components/gym/FreeSessionCard';
@@ -196,6 +197,25 @@ const chartPlan: WorkoutPlan = {
     },
   },
   sessions: [{ id: 'sc', weekKey: 'w1', startedAt: day(6), day: 'Push' }],
+};
+
+// A plan whose weeks each carry one thing the tab has to decide about: week one has a warm-up that
+// must not be volume, week two has a set with no time and no session that must not be counted at all.
+const tabPlan: WorkoutPlan = {
+  ...plan,
+  id: 'plan-tab',
+  weeks: 2,
+  exercises: [{ id: 't1', name: 'Barbell Bench Press', day: 'Push' }],
+  exerciseLogs: {
+    w1: { t1: { setEntries: [
+      { setNumber: 1, weight: '40', reps: '10', unit: 'kg', setType: 'warmup', performedAt: new Date('2026-12-08T18:00:00+02:00').toISOString(), performedOffsetMinutes: 120 },
+      { setNumber: 2, weight: '80', reps: '8', unit: 'kg', performedAt: new Date('2026-12-08T18:10:00+02:00').toISOString(), performedOffsetMinutes: 120 },
+    ] } },
+    w2: { t1: { setEntries: [
+      { setNumber: 1, weight: '75', reps: '9', unit: 'kg' },
+    ] } },
+  },
+  sessions: [{ id: 'st1', weekKey: 'w1', startedAt: new Date('2026-12-08T18:00:00+02:00').toISOString(), day: 'Push' }],
 };
 
 const setX = (setNumber: number, weight: string, reps: string, extra: Partial<SetLogEntry> = {}): SetLogEntry =>
@@ -393,6 +413,9 @@ const App = () => (
     </Card>
     <Card title="Sets per muscle · what the numbers are made of">
       <EvidenceRow />
+    </Card>
+    <Card title="Progress tab · the weekly bars, with a warm-up and a set with no place in time">
+      <ProgressTrends plan={tabPlan} />
     </Card>
     <Card title="Progress section · window picker and chart">
       <MuscleSetsSection plans={[chartPlan]} now={new Date(NOW)} />
