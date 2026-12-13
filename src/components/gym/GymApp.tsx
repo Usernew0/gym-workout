@@ -8650,6 +8650,18 @@ export const GymApp: React.FC<GymAppProps> = ({
                       session={freeSession}
                       todayISO={getTodayDateKey()}
                       unit={(activePlan?.defaultWeightUnit || 'kg') as WeightUnit}
+                      /* A typed name goes through the same matcher a plan exercise goes through, so
+                         an alias matches here too; a name the catalogue does not know stays as the
+                         member typed it and is labelled as not in the catalogue. */
+                      match={(name) => {
+                        const found = matchExercise(catalogIndex, name);
+                        if (found.status !== 'matched') return null;
+                        // The catalogue names are bilingual; the member sees their own language.
+                        return {
+                          id: found.entry.id,
+                          name: lang === 'ar' ? found.entry.name.ar : found.entry.name.en,
+                        };
+                      }}
                       onChange={updateFreeSession}
                       {...freeSessionCardProps(
                         freeSession,
