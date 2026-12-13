@@ -137,3 +137,30 @@ export function chartEvidence(summary: MuscleFocusSummary | null | undefined): C
 
   return { facts, caveats };
 }
+
+/** One line of the "not on the map" list: a name, its sets, and why it is not there. */
+export interface UnmappedLine {
+  name: string;
+  sets: number;
+  reason: 'not-in-catalogue' | 'pending-review' | 'retired';
+}
+
+/**
+ * The exercises the map could not place, by the name the member typed.
+ *
+ * A count alone leaves a member asking which exercise it was; naming them answers that without
+ * pretending the catalogue knows them. Heaviest first, capped, with the number left over reported so
+ * the list never implies it is complete when it is not.
+ */
+export function unmappedLines(
+  summary: MuscleFocusSummary | null | undefined,
+  top = 4,
+): { lines: UnmappedLine[]; more: number } {
+  const rows = [...(summary?.unmapped || [])]
+    .filter((row) => row.sets > 0)
+    .sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name));
+  return {
+    lines: rows.slice(0, Math.max(1, top)).map((row) => ({ name: row.name, sets: row.sets, reason: row.reason })),
+    more: Math.max(0, rows.length - Math.max(1, top)),
+  };
+}

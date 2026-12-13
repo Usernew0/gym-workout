@@ -210,15 +210,22 @@ const evidencePlan: WorkoutPlan = {
     { id: 'x1', name: 'Barbell Bench Press', day: 'Push' },
     { id: 'x2', name: 'Seated Cable Row', day: 'Pull' },
     { id: 'x3', name: 'Exercise Nobody Reviewed', day: 'Push' },
+    { id: 'x4', name: 'Mystery Chest Machine', day: 'Push' },
+    { id: 'x5', name: 'Cable Thing Nobody Entered', day: 'Push' },
   ],
   exerciseLogs: {
     w1: { x1: { setEntries: [setX(1, '40', '10', { setType: 'warmup' }), setX(2, '80', '8'), setX(3, '80', '8')], updatedAt: day(6) } },
     w2: { x2: { setEntries: [setX(1, '60', '10')], updatedAt: day(3) } },
     w3: { x3: { setEntries: [setX(1, '50', '10')], updatedAt: day(25) } },
+    w4: {
+      x4: { setEntries: [setX(1, '60', '12'), setX(2, '60', '12'), setX(3, '60', '12')], updatedAt: day(6) },
+      x5: { setEntries: [setX(1, '30', '15')], updatedAt: day(6) },
+    },
   },
   sessions: [
     { id: 'sx1', weekKey: 'w1', startedAt: day(6), day: 'Push' },
     { id: 'sx2', weekKey: 'w2', startedAt: day(6), day: 'Pull' },
+    { id: 'sx4', weekKey: 'w4', startedAt: day(6), day: 'Push' },
   ],
 };
 

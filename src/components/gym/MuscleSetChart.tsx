@@ -13,7 +13,14 @@
 import React from 'react';
 import { BarChart3 } from 'lucide-react';
 import { useLang } from '../../lib/lang';
-import { buildMuscleChartRows, chartEvidence, chartValueLabel, muscleChartIsEmpty, unattributedSets } from '../../lib/muscleChart';
+import {
+  buildMuscleChartRows,
+  chartEvidence,
+  chartValueLabel,
+  muscleChartIsEmpty,
+  unattributedSets,
+  unmappedLines,
+} from '../../lib/muscleChart';
 import { phraseForCount } from '../../lib/counts';
 import type { MuscleFocusSummary } from '../../lib/exerciseCatalog/aggregate';
 
@@ -29,6 +36,7 @@ const MuscleSetChart: React.FC<MuscleSetChartProps> = ({ summary, windowLabel, t
   const { t, lang } = useLang();
   const rows = buildMuscleChartRows(summary, lang, top);
   const evidence = chartEvidence(summary);
+  const unmapped = unmappedLines(summary);
   const unattributed = unattributedSets(summary);
   const busiest = rows.reduce((max, row) => Math.max(max, row.sets), 0);
 
@@ -70,11 +78,33 @@ const MuscleSetChart: React.FC<MuscleSetChartProps> = ({ summary, windowLabel, t
 
       <p className="text-[10px] leading-relaxed text-neutral-600">{t('muscleChart.notActivation')}</p>
       {unattributed > 0 && (
-        <p className="text-[10px] leading-relaxed text-amber-200/80">
-          {unattributed === 1
-            ? t('muscleChart.unmappedOne')
-            : t('muscleChart.unmappedMany').replace('{n}', String(unattributed))}
-        </p>
+        <div className="space-y-0.5" data-muscle-unmapped={unattributed}>
+          <p className="text-[10px] leading-relaxed text-amber-200/80">
+            {t('muscleChart.unmappedTotal').replace('{value}', chartValueLabel(lang, unattributed))}
+          </p>
+          {/* Named, because a count leaves the member asking which exercise it was. */}
+          <ul className="space-y-0.5">
+            {unmapped.lines.map((line) => (
+              <li
+                key={line.name}
+                className="text-[10px] leading-relaxed text-neutral-400"
+                data-muscle-unmapped-name={line.name}
+              >
+                {t('muscleChart.unmappedLine')
+                  .replace('{name}', line.name)
+                  .replace('{value}', chartValueLabel(lang, line.sets))}
+                {line.reason !== 'not-in-catalogue' && (
+                  <span className="text-neutral-600"> · {t(`muscleChart.unmappedReason.${line.reason}`)}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {unmapped.more > 0 && (
+            <p className="text-[10px] text-neutral-600">
+              {t('muscleChart.unmappedMore').replace('{n}', String(unmapped.more))}
+            </p>
+          )}
+        </div>
       )}
 
       {/* What the bars were counted from, and why. These describe how the sets were dated,

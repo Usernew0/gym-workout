@@ -10,7 +10,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { WorkoutPlan } from '../src/types';
 import { aggregateMuscleFocus, buildCatalog, SEED_CATALOG } from '../src/lib/exerciseCatalog/index.js';
-import { buildMuscleChartRows, chartEvidence, chartValueLabel, muscleChartIsEmpty, unattributedSets } from '../src/lib/muscleChart';
+import { buildMuscleChartRows, chartEvidence, chartValueLabel, muscleChartIsEmpty, unattributedSets, unmappedLines } from '../src/lib/muscleChart';
 import { phraseForCount } from '../src/lib/counts';
 
 let passed = 0;
@@ -194,6 +194,32 @@ eq('and Arabic, including the dual the prose uses',
   [1, 2, 3, 11].map((n) => chartValueLabel('ar', n)), ['مجموعة واحدة', 'مجموعتين', '3 مجموعات', '11 مجموعة']);
 eq('a bar and the line under it agree for the same number',
   [1, 2, 3, 11].map((n) => [chartValueLabel('ar', n), phraseForCount('ar', 'set', n)]).filter(([a, b]) => a !== b), []);
+
+// The sets the map could not place are named, not just counted, and the list says when it is cut.
+const twoUnknown: WorkoutPlan = {
+  ...onePlan({}, []),
+  exercises: [
+    { id: 'u1', name: 'Mystery Chest Machine', day: 'Push' },
+    { id: 'u2', name: 'Exercise Nobody Reviewed', day: 'Push' },
+  ],
+  exerciseLogs: {
+    w1: {
+      u1: { setEntries: [set(1, '60', '12'), set(2, '60', '12'), set(3, '60', '12')], updatedAt: daysAgo(6) },
+      u2: { setEntries: [set(1, '50', '10')], updatedAt: daysAgo(6) },
+    },
+  },
+  sessions: [{ id: 'su', weekKey: 'w1', startedAt: daysAgo(6), day: 'Push' } as never],
+};
+const unknownSummary = aggregateMuscleFocus([twoUnknown], { now: NOW, windowDays: 30, index });
+const named = unmappedLines(unknownSummary);
+eq('the exercises the map could not place are named, heaviest first',
+  named.lines.map((line) => [line.name, line.sets]), [['Mystery Chest Machine', 3], ['Exercise Nobody Reviewed', 1]]);
+eq('and the count above them is the sum of the names', unattributedSets(unknownSummary), 4);
+eq('a list that fits says nothing about more', named.more, 0);
+eq('a cut list says how many were left off',
+  [unmappedLines(unknownSummary, 1).lines.map((line) => line.name), unmappedLines(unknownSummary, 1).more],
+  [['Mystery Chest Machine'], 1]);
+eq('nothing unmapped means no lines', unmappedLines(null), { lines: [], more: 0 });
 
 console.log(`checks passed: ${passed}`);
 if (failures.length > 0) {
