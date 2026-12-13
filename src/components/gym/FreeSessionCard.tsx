@@ -192,11 +192,12 @@ const FreeSessionCard: React.FC<FreeSessionCardProps> = ({
                 aria-label={`${exercise.name} ${t('free.weight')} ${set.setNumber}`}
                 className="w-16 rounded border border-white/10 bg-black/50 px-1.5 py-0.5 text-[11px] text-white"
               />
-              {/* The unit sits with its number in the direction it is read, so an Arabic row
-                  cannot flip them into "× kg" between the two numbers. The sign is the same
-                  element with the same margins the list uses, so the two surfaces agree. */}
-              <bdi dir="ltr" className="text-[9px] text-neutral-500">{unit}</bdi>
-              <span className="mx-1 text-[10px] text-neutral-500">{SET_SIGN}</span>
+              {/* The unit and the sign are one island in the direction they are read, so the pair
+                  between the two numbers presents as "kg ×" and the row reads 40 kg × 10. Split
+                  into two elements they mirror and the island reads "× kg". */}
+              <bdi dir="ltr" className="mx-1 shrink-0 whitespace-nowrap text-[10px] text-neutral-500">
+                {unit}{'\u00a0'}{SET_SIGN}
+              </bdi>
               <input
                 type="text"
                 inputMode="numeric"
