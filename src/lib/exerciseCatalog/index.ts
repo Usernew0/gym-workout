@@ -13,6 +13,7 @@ export * from './taxonomy.js';
 export * from './types.js';
 export * from './catalog.js';
 export * from './aggregate.js';
+export * from './records.js';
 export * from './access.js';
 export * from './reference.js';
 export { SEED_CATALOG, SEED_UNCOVERED_MUSCLES } from './catalog.seed.js';

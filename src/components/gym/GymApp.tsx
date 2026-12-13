@@ -1,6 +1,10 @@
 import { apiChangePassword, apiTwoFactorSetup, authFetch } from '../../lib/authClient';
 import ProgressTrends, { planLoggedTotals } from './ProgressTrends';
 import AnatomyScreen from './anatomy/AnatomyScreen';
+import ExerciseRecordsCard from './ExerciseRecords';
+import { SEED_CATALOG } from '../../lib/exerciseCatalog/catalog.seed';
+import { buildCatalog, matchExercise } from '../../lib/exerciseCatalog/catalog';
+import { buildRecords, detectSavedRecord, type RecordEvent } from '../../lib/exerciseCatalog/records';
 import SessionList from './SessionList';
 import { useLang } from '../../lib/lang';
 import { THEME_IDS, THEME_META, useMemberTheme } from '../../lib/theme';
@@ -1574,6 +1578,20 @@ export const GymApp: React.FC<GymAppProps> = ({
     return myPlans.find((p) => p.id === selectedPlanId) || myPlans[0];
   }, [myPlans, selectedPlanId]);
 
+  /**
+   * Records are read from the member's own logged sets, matched to the catalogue by its
+   * alias map. The index is built once; the book is rebuilt when a plan changes, which is
+   * the same moment a set lands.
+   */
+  const catalogIndex = useMemo(() => buildCatalog(SEED_CATALOG), []);
+  const recordBook = useMemo(() => buildRecords(myPlans, catalogIndex), [myPlans, catalogIndex]);
+  const unmatchedRecordKeys = useMemo(
+    () => new Set(recordBook.unmatched.map((row) => row.name.trim().toLowerCase())),
+    [recordBook],
+  );
+  /** The badge shown after a save that beat the member's own history, per exercise card. */
+  const [recordFlash, setRecordFlash] = useState<Record<string, RecordEvent>>({});
+
   const activePlanDays = useMemo(() => {
     if (!activePlan) return [];
     const seen = new Set<string>();
@@ -2031,6 +2049,29 @@ export const GymApp: React.FC<GymAppProps> = ({
         markDone: shouldAutoCheck ? true : shouldAutoUncheck ? false : undefined,
       });
       setSaveFailure(null);
+      // A record is claimed only against this member's own history, and the entry that
+      // was just written is left out of the history it is compared with, so saving the
+      // same set twice cannot claim a record against itself.
+      const recordPlans = Object.values(planByIdRef.current || {});
+      const recordEvent = detectSavedRecord(
+        recordPlans.length > 0 ? recordPlans : myPlans,
+        catalogIndex,
+        {
+          planId: plan.id, weekKey: wKey, exerciseId: ex.id, name: ex.name,
+          previous: prevLogged?.setEntries || [],
+        },
+      );
+      if (recordEvent) {
+        setRecordFlash(prev => ({ ...prev, [dKey]: recordEvent }));
+        setTimeout(() => {
+          setRecordFlash(prev => {
+            if (prev[dKey] !== recordEvent) return prev;
+            const next = { ...prev };
+            delete next[dKey];
+            return next;
+          });
+        }, 8000);
+      }
       const offlineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
       if (offlineNow) {
         setQueuedNoticeId(ex.id);
@@ -6035,6 +6076,13 @@ export const GymApp: React.FC<GymAppProps> = ({
             const setSaveState = setSaveStates[exDKey] || 'idle';
             const isCelebrating = justCompletedExKey === exDKey;
             const isJumpHighlighted = highlightedExerciseKey === `${plan.id}__${ex.id}`;
+            const recordMatch = matchExercise(catalogIndex, ex.name);
+            const exerciseRecords = recordMatch.status === 'matched'
+              ? recordBook.byExercise.get(recordMatch.entry.id)
+              : undefined;
+            const showUnmatchedRecord = recordMatch.status === 'unmapped'
+              && unmatchedRecordKeys.has((ex.name || '').trim().toLowerCase());
+            const recordsUnit: WeightUnit = plan.defaultWeightUnit || 'kg';
 
             const cardClasses = isJumpHighlighted
               ? 'border-amber-400 bg-amber-950/25 ring-2 ring-amber-400/60 shadow-lg shadow-amber-950/30'
@@ -6303,6 +6351,15 @@ export const GymApp: React.FC<GymAppProps> = ({
                             </div>
                           </div>
                         </div>
+                      )}
+
+                      {(exerciseRecords || showUnmatchedRecord) && (
+                        <ExerciseRecordsCard
+                          records={exerciseRecords}
+                          unmatched={!exerciseRecords && showUnmatchedRecord}
+                          unit={recordsUnit}
+                          record={recordFlash[exDKey] || null}
+                        />
                       )}
 
                       {/* SETS TABLE (Weight + Reps + RPE + Per-Set Rest Timer) */}

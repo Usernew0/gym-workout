@@ -1,0 +1,100 @@
+/**
+ * Visual proof harness for the per-exercise records card (A1).
+ *
+ * Renders the real component against fixture records only: a member with history, the
+ * same card right after a save that beat their history, a member whose only sets are too
+ * long to estimate, and an exercise the catalogue has never seen. Load with `#ar` to
+ * render the same cards in Arabic with RTL.
+ *
+ * Not part of the app bundle: nothing imports this file.
+ */
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import '../../src/index.css';
+import { LangProvider } from '../../src/lib/lang';
+import { LANG_STORAGE_KEY } from '../../src/lib/i18n';
+import ExerciseRecordsCard from '../../src/components/gym/ExerciseRecords';
+import {
+  buildRecords, buildCatalog, SEED_CATALOG, type ExerciseRecords, type RecordEvent,
+} from '../../src/lib/exerciseCatalog/index.js';
+import type { SetLogEntry, WorkoutPlan } from '../../src/types';
+
+if (location.hash.toLowerCase().includes('ar')) localStorage.setItem(LANG_STORAGE_KEY, 'ar');
+
+const NOW = Date.parse('2026-12-13T10:00:00+02:00');
+const day = (n: number) => new Date(NOW - n * 86400000).toISOString();
+const set = (setNumber: number, weight: string, reps: string): SetLogEntry => ({ setNumber, weight, reps, unit: 'kg' });
+
+const plan: WorkoutPlan = {
+  id: 'plan-a', ownerUsername: 'member', title: 'Push Pull Legs', weeks: 6,
+  exercises: [
+    { id: 'e1', name: 'Incline Dumbbell Press', day: 'Push' },
+    { id: 'e2', name: 'Cable Lateral Raise', day: 'Push' },
+    { id: 'e3', name: 'Incline Chest Thing', day: 'Push' },
+  ],
+  exerciseLogs: {
+    w1: { e1: { setEntries: [set(1, '80', '5'), set(2, '75', '6'), set(3, '60', '12')], updatedAt: day(40) } },
+    w2: { e1: { setEntries: [set(1, '82.5', '5'), set(2, '70', '8')], updatedAt: day(33) } },
+    w3: { e1: { setEntries: [set(1, '85', '5'), set(2, '72.5', '9')], updatedAt: day(26) } },
+    w4: { e1: { setEntries: [set(1, '85', '6')], updatedAt: day(19) } },
+    w5: {
+      e1: { setEntries: [set(1, '87.5', '5')], updatedAt: day(12) },
+      e2: { setEntries: [set(1, '12', '15'), set(2, '12', '18')], updatedAt: day(12) },
+      e3: { setEntries: [set(1, '50', '10')], updatedAt: day(12) },
+    },
+  },
+  sessions: [
+    { id: 's1', weekKey: 'w1', startedAt: day(40), day: 'Push' },
+    { id: 's2', weekKey: 'w2', startedAt: day(33), day: 'Push' },
+    { id: 's3', weekKey: 'w3', startedAt: day(26), day: 'Push' },
+    { id: 's4', weekKey: 'w4', startedAt: day(19), day: 'Push' },
+    { id: 's5', weekKey: 'w5', startedAt: day(12), day: 'Push' },
+  ],
+  createdBy: 'coach', createdAt: day(60),
+};
+
+const index = buildCatalog(SEED_CATALOG);
+const book = buildRecords([plan], index);
+const incline = book.byExercise.get('ex.incline-dumbbell-press') as ExerciseRecords;
+const lateral = book.byExercise.get('ex.cable-lateral-raise') as ExerciseRecords;
+
+const record: RecordEvent = {
+  kind: 'oneRepMax',
+  set: incline.sessions[0].topSet!,
+  previousWeightKg: 85,
+  previousOneRepMaxKg: 99.17,
+};
+
+const Card: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+  <section className="space-y-2">
+    <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">{title}</p>
+    <div className="rd-ex-card rounded-2xl border border-white/10 bg-neutral-900/70 p-3 sm:p-4">
+      <div className="rd-set-card rounded-xl border border-white/10 bg-neutral-950/60 p-2.5 sm:p-3 space-y-2">
+        {children}
+      </div>
+    </div>
+  </section>
+);
+
+const App = () => (
+  <div className="min-h-screen bg-neutral-950 p-4 space-y-5 text-white">
+    <Card title="Incline dumbbell press · history">
+      <ExerciseRecordsCard records={incline} unit="kg" />
+    </Card>
+    <Card title="Same card · set just saved as a new PR">
+      <ExerciseRecordsCard records={incline} unit="kg" record={record} />
+    </Card>
+    <Card title="Cable lateral raise · only sets above 12 reps">
+      <ExerciseRecordsCard records={lateral} unit="kg" />
+    </Card>
+    <Card title="Exercise the catalogue has never seen">
+      <ExerciseRecordsCard unmatched unit="kg" />
+    </Card>
+  </div>
+);
+
+createRoot(document.getElementById('root')!).render(
+  <LangProvider>
+    <App />
+  </LangProvider>,
+);
