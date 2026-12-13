@@ -32,10 +32,19 @@ eq('the seed ships forty-two verified rows', SEED_VIDEO_ROWS.length, 42);
 eq('every seed row is verified, none approved', [...new Set(SEED_VIDEO_ROWS.map((r) => r.status))], ['verified']);
 eq('every seed row names who checked it and when',
   SEED_VIDEO_ROWS.every((r) => ['agent seed-v1', 'agent seed-v2'].includes(r.reviewedBy) && r.checkedAt.startsWith('2026-12-13')), true);
-eq('the first seven stay the first batch reviewer',
-  SEED_VIDEO_ROWS.filter((r) => r.reviewedBy === 'agent seed-v1').length, 7);
-eq('a row whose equipment differs still carries its note',
-  SEED_VIDEO_ROWS.find((r) => r.exerciseId === 'ex.machine-chest-press')?.note, 'shown on a Cybex machine');
+// Six, not seven: the bench press row was replaced on 2026-12-13 by the pass that made
+// every link land on the movement, so it now carries that pass's reviewer.
+eq('six of the first seven keep the first batch reviewer',
+  SEED_VIDEO_ROWS.filter((r) => r.reviewedBy === 'agent seed-v1').length, 6);
+eq('a row whose equipment differs is a variant that names the difference',
+  SEED_VIDEO_ROWS.find((r) => r.exerciseId === 'ex.machine-chest-press')?.matchNote,
+  'plate-loaded chest press, not the generic seated machine');
+eq('a start second is written into the link itself',
+  SEED_VIDEO_ROWS.filter((r) => r.startSeconds !== undefined).every((r) => r.url.endsWith(`&t=${r.startSeconds}`)), true);
+eq('a start second never arrives without the frame check behind it',
+  SEED_VIDEO_ROWS.filter((r) => r.startSeconds !== undefined).every((r) => r.frameCheck === 'passed' && r.derivedFrom !== undefined), true);
+eq('a row with no demo says so instead of guessing a second',
+  Boolean(SEED_VIDEO_ROWS.find((r) => r.exerciseId === 'ex.pull-up')?.note?.startsWith('needs a video:')), true);
 eq('every row states whether it matches the catalogue exactly',
   SEED_VIDEO_ROWS.every((r) => r.match === 'exact' || r.match === 'variant'), true);
 eq('a variant row would have to say what differs',

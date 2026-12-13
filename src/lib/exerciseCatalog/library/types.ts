@@ -54,6 +54,16 @@ export interface VideoRow {
   match: 'exact' | 'variant';
   /** What differs, when match is 'variant'. */
   matchNote?: string;
+  /**
+   * Where the link should start, in seconds: a moment where the movement is visibly being
+   * performed. Absent means the link opens at the beginning, which only works when the clip
+   * is short enough to show the movement straight away.
+   */
+  startSeconds?: number;
+  /** How that second was found. Recorded so a reviewer can re-check it; never a guess. */
+  derivedFrom?: 'chapters' | 'description' | 'transcript' | 'frames';
+  /** Whether the picture at `startSeconds` was actually looked at, and showed the movement. */
+  frameCheck?: 'passed' | 'failed';
   /** Where the row came from: the shipped seed, or an admin. */
   origin: 'seed' | 'admin';
   /** Append order inside the store; seeds have none. */

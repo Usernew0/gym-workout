@@ -36,8 +36,36 @@ const seed = (exerciseId: string, videoId: string, title: string, channel: strin
   match: 'exact',
 });
 
+const DEMO_DATE = '2026-12-13T10:45:00+02:00';
+
+/**
+ * A row whose link lands on a moment where the movement is actually being performed.
+ *
+ * The second was not guessed: the pass seeked to it in the browser and looked at the
+ * picture before writing it down. `derivedFrom` says what fixed the number, and a row
+ * whose link only opens at the start of a long narrated video is not a demo at all - it
+ * gets no `startSeconds` and a note saying it still needs a video.
+ */
+const demo = (
+  exerciseId: string,
+  videoId: string,
+  title: string,
+  channel: string,
+  startSeconds: number,
+  note?: string,
+): VideoRow => ({
+  ...batch(exerciseId, videoId, title, channel),
+  url: `https://www.youtube.com/watch?v=${videoId}&t=${startSeconds}`,
+  startSeconds,
+  derivedFrom: 'frames',
+  frameCheck: 'passed',
+  checkedAt: DEMO_DATE,
+  ...(note ? { note } : {}),
+});
+
 export const SEED_VIDEO_ROWS: VideoRow[] = [
-  seed('ex.barbell-bench-press', 'vcBig73ojpE', 'How To Get A Huge Bench Press with Perfect Technique', 'Jeff Nippard'),
+  demo('ex.barbell-bench-press', 'EUjh50tLlBo', 'How to Do a Barbell Bench Press', 'LIVESTRONG', 20,
+    'replaced: the Jeff Nippard link narrates over stills, with no live demo; outside the approved three'),
   seed('ex.incline-dumbbell-press', '5CECBjd7HLQ', 'Incline Dumbbell Press', 'Renaissance Periodization'),
   seed('ex.decline-bench-press', 'LfyQBUKR8SE', 'How To: Barbell Decline Bench Press', 'ScottHermanFitness'),
   seed('ex.cable-fly', '60Ai9_c60xg', 'Cable Flye', 'Renaissance Periodization'),
@@ -46,15 +74,28 @@ export const SEED_VIDEO_ROWS: VideoRow[] = [
   seed('ex.back-squat', 'bEv6CCg2BC8', 'How To Get A Huge Squat With Perfect Technique (Fix Mistakes)', 'Jeff Nippard'),
   // Second batch, checked 2026-12-13. Link and channel verified; the movement match is
   // from the title and the catalogue's own region/angle, not from watching each video.
-  batch('ex.incline-barbell-bench-press', 'SrqOu55lrYU', 'How To: Incline Barbell Bench Press | 3 GOLDEN RULES! (MADE BETTER!)', 'ScottHermanFitness'),
-  { ...batch('ex.pec-deck', 'Qr7dstCeYtw', 'How to Do Pec Deck Butterflies', 'LIVESTRONG'), note: 'outside the approved three', checkedAt: '2026-12-13T10:31:00+02:00' },
-  batch('ex.push-up', 'mm6_WcoCVTA', 'Pushup', 'Renaissance Periodization'),
-  { ...batch('ex.machine-chest-press', 'xUm0BiZCWlQ', 'How To: Chest Press (Cybex)', 'ScottHermanFitness'), note: 'shown on a Cybex machine' },
-  batch('ex.pull-up', 'Hdc7Mw6BIEE', 'The Best Way To Do Pull Ups For A Wide Back (Optimal Training Technique)', 'Jeff Nippard'),
-  batch('ex.barbell-row', '7B5Exks1KJE', 'Maximize Whole Back Growth On The Barbell Row | Targeting The Muscle', 'Renaissance Periodization'),
-  batch('ex.seated-cable-row', 'UCXxvVItLoM', 'Seated Cable Row', 'Renaissance Periodization'),
-  batch('ex.single-arm-dumbbell-row', 'pYcpY20QaE8', 'How To: Dumbbell Bent-Over Row (Single-Arm)', 'ScottHermanFitness'),
-  batch('ex.straight-arm-pulldown', 'G9uNaXGTJ4w', 'Straight Arm Pulldown', 'Renaissance Periodization'),
+  demo('ex.incline-barbell-bench-press', 'lJ2o89kcnxY', 'Incline Medium Grip Bench Press', 'Renaissance Periodization', 5,
+    'replaced: the ScottHermanFitness link is narrated setup; medium-grip incline'),
+  demo('ex.pec-deck', 'Qr7dstCeYtw', 'How to Do Pec Deck Butterflies', 'LIVESTRONG', 15, 'outside the approved three'),
+  demo('ex.push-up', 'mm6_WcoCVTA', 'Pushup', 'Renaissance Periodization', 5),
+  {
+    ...demo('ex.machine-chest-press', 'n8TOta_pfr4', 'How to Use a Chest Press Machine', 'LIVESTRONG', 15,
+      'replaced: the Cybex link narrates the setup; outside the approved three'),
+    match: 'variant',
+    matchNote: 'plate-loaded chest press, not the generic seated machine',
+  },
+  {
+    ...batch('ex.pull-up', 'Hdc7Mw6BIEE', 'The Best Way To Do Pull Ups For A Wide Back (Optimal Training Technique)', 'Jeff Nippard'),
+    frameCheck: 'failed',
+    checkedAt: DEMO_DATE,
+    note: 'needs a video: no verified live demo segment; this link is a long narrated video, and the short candidate tried was still on its title graphic at 0:45',
+  },
+  demo('ex.barbell-row', 'bm0_q9bR_HA', 'How to do a Barbell Bent Over Row Pronated', 'National Academy of Sports Medicine', 5,
+    'replaced: the RP link narrates over stills; pronated bent-over row, upper-back emphasis; outside the approved three'),
+  demo('ex.seated-cable-row', 'UCXxvVItLoM', 'Seated Cable Row', 'Renaissance Periodization', 5),
+  demo('ex.single-arm-dumbbell-row', 'DMo3HJoawrU', 'Single Arm Supported Dumbbell Row', 'Renaissance Periodization', 5,
+    'replaced: the ScottHermanFitness link narrates the setup; bench-supported single-arm row'),
+  demo('ex.straight-arm-pulldown', 'G9uNaXGTJ4w', 'Straight Arm Pulldown', 'Renaissance Periodization', 6),
   { ...batch('ex.back-extension', 'D_FUg2wHhk8', 'Movement Demo - Back Extensions', 'Rogue Fitness'), note: 'outside the approved three', checkedAt: '2026-12-13T10:31:00+02:00' },
   batch('ex.overhead-press', '_RlRDWO2jfg', 'Build Bigger Shoulders With Perfect Training Technique (The Overhead Press)', 'Jeff Nippard'),
   batch('ex.dumbbell-shoulder-press', 'qEwKCR5JCog', 'How To: Dumbbell Shoulder Press', 'ScottHermanFitness'),
