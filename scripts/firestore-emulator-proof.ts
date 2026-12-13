@@ -12,9 +12,19 @@
  *   3. an admin renews one member's subscription through the ledger's route
  *   4. the config reads back with the new dates, and the change left an audit line
  *
- * Run with: FIRESTORE_EMULATOR_HOST=127.0.0.1:8090 GCLOUD_PROJECT=demo-instinct \
- *           FIREBASE_SERVICE_ACCOUNT_JSON="$(cat /tmp/emu/sa.json)" \
- *           npx tsx scripts/firestore-emulator-proof.ts
+ * It also covers the account write's edges: a save that names one field leaves the others alone,
+ * a key the route does not take never reaches the document, a member cannot grant themselves a
+ * role, and a save with no token is refused and changes nothing.
+ *
+ * Run with a Firestore emulator listening (the config that works is in docs/FREE_SESSIONS.md: the
+ * port goes under the `emulators` key, and 8091 is the one that is reliably free here):
+ *
+ *   FIRESTORE_EMULATOR_HOST=127.0.0.1:8091 GCLOUD_PROJECT=demo-free \
+ *     FIREBASE_SERVICE_ACCOUNT_JSON="$(cat /tmp/sa/sa.json)" \
+ *     npx tsx scripts/firestore-emulator-proof.ts
+ *
+ * The service account is a throwaway key generated locally for the emulator, which ignores it: it
+ * lives outside the repository, is never committed, and is deleted when the run ends.
  *
  * With no emulator listening it says so and exits 0: it is a proof, not a gate.
  */
@@ -140,6 +150,47 @@ async function main() {
     );
   }
 
+  console.log('\n1b. What the account write does at its edges');
+  {
+    // The save is a merge, so a field it does not mention has to survive it.
+    await db.collection('userAccounts').doc(ACCOUNT_ID).set({ username: USERNAME, theme: 'volt', telegramChatId: '4242' }, { merge: true });
+    const themed = await fetch(`${base}/api/seo?action=account-save`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${memberToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ account: { id: ACCOUNT_ID, username: USERNAME, displayName: 'Hassan B' } }),
+    });
+    check('a save that names only the display name answers 200', themed.status === 200, String(themed.status));
+    const afterTheme = (await db.collection('userAccounts').doc(ACCOUNT_ID).get()).data() || {};
+    check(
+      'and the fields it did not mention are still there',
+      afterTheme.theme === 'volt' && afterTheme.telegramChatId === '4242',
+      JSON.stringify({ theme: afterTheme.theme, chat: afterTheme.telegramChatId })
+    );
+    check('and the measurements are still there too', Array.isArray(afterTheme.bodyMeasurements) && afterTheme.bodyMeasurements.length === 2);
+
+    // A key the route does not accept must not appear in the document.
+    const sneaky = await fetch(`${base}/api/seo?action=account-save`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${memberToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ account: { id: ACCOUNT_ID, username: USERNAME, role: 'admin', notAField: 'x' } }),
+    });
+    check('a save carrying fields the route does not take still answers', sneaky.status === 200, String(sneaky.status));
+    const afterSneaky = (await db.collection('userAccounts').doc(ACCOUNT_ID).get()).data() || {};
+    check('and the member cannot grant themselves a role', afterSneaky.role !== 'admin', String(afterSneaky.role));
+    check('and the unknown key is not in the document', afterSneaky.notAField === undefined, String(afterSneaky.notAField));
+
+    // No token, no write.
+    const anonymous = await fetch(`${base}/api/seo?action=account-save`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ account: { id: ACCOUNT_ID, username: USERNAME, displayName: 'Nobody' } }),
+    });
+    check('a save with no token is refused', anonymous.status === 401, String(anonymous.status));
+    const afterAnonymous = (await db.collection('userAccounts').doc(ACCOUNT_ID).get()).data() || {};
+    check('and nothing changed', afterAnonymous.displayName === 'Hassan B', String(afterAnonymous.displayName));
+  }
+
+
   console.log('\n2. An admin renews one subscription through the ledger route');
   {
     const pkg = {
@@ -202,7 +253,9 @@ async function main() {
 
   server.close();
   console.log(`\n${passed} checks passed, ${failures.length} failed`);
-  if (failures.length) process.exit(1);
+  // Explicit: the Firestore client keeps a long-polling connection open, so a script that only
+  // returns from main never finishes.
+  process.exit(failures.length ? 1 : 0);
 }
 
 main().catch((err) => {
