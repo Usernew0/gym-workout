@@ -103,3 +103,22 @@ One document per session in a member-scoped collection, `freeSessions`, keyed by
 
 A session that never lands is never counted anywhere, because the streak reads only what is stored
 plus whatever the caller passes in.
+
+## Running it against the emulator
+
+`src/lib/firebase.ts` already points every read and write at a local Firestore when
+`FIRESTORE_EMULATOR_HOST` (or `VITE_FIRESTORE_EMULATOR=host:port`) is set, so a proof or the app
+can exercise the real write path without a live project.
+
+Two things that cost time once, so they are written down here:
+
+- The port goes under the `emulators` key, not under `firestore`. With the wrong key firebase-tools
+  ignores it, falls back to 8080, and fails with "port taken" while nothing is listening on it:
+
+      {"firestore": {"rules": "firestore.rules"},
+       "emulators": {"firestore": {"host": "127.0.0.1", "port": 8091}, "ui": {"enabled": false}}}
+
+- 8080 and 8090 are not reliably free on this machine. Use 8091 and pass the same value to
+  `FIRESTORE_EMULATOR_HOST=127.0.0.1:8091`.
+
+The emulator ignores the service account and the API key: a demo project id is enough.
