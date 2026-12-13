@@ -106,6 +106,18 @@ ordinary edit:
 - The XLSX plan sheet exports `Week N Set Times` (pipe-separated ISO stamps per set) and
   the parser reads it back, so export → edit → re-import preserves the times. The proof
   round-trips a real workbook and asserts both stamps survive.
+- `Week N Set Types` works the same way (one token per set: working, warmup, drop,
+  failure), so a warm-up cannot come back from an edit as a working set. A token the parser
+  does not recognise stays a working set rather than being guessed into a warm-up.
+- Both per-set columns are read only when the sheet carries the week block, which is what
+  the app's own export always writes. A hand-made sheet with a lone `Week 1 Set Types`
+  column and no other week column has it ignored. That is how the week detection has always
+  worked; it is recorded here rather than changed, because changing it would put the app's
+  own export path at risk for a case nobody has hit.
+- `Rest (s)` is an exercise's rest in seconds, exported beside `Reps` and read back by
+  `parseRestSeconds`. The rest header is consumed once: before that fix the generic notes
+  hint matched the same header, so a rest of `120` also appeared as a coach note. A rest
+  cell that is not a duration ("2-3 min") is kept as the note it used to be.
 
 Late logs stay estimates: a set written more than `LATE_LOG_HOURS` (36h) after its session
 is excluded from the dated headline by default (`lateLoggedPolicy: 'exclude'`) and reported

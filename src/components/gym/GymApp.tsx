@@ -3,6 +3,7 @@ import ProgressTrends, { planLoggedTotals } from './ProgressTrends';
 import AnatomyScreen from './anatomy/AnatomyScreen';
 import ExerciseRecordsCard from './ExerciseRecords';
 import SetTypeButton, { nextSetType } from './SetTypeButton';
+import SetEntryRow from './SetEntryRow';
 import SupersetStrip from './SupersetStrip';
 import { restAfterRound, restBetweenPartners, supersetPosition } from '../../lib/supersetFlow';
 import { SEED_CATALOG } from '../../lib/exerciseCatalog/catalog.seed';
@@ -6522,172 +6523,27 @@ export const GymApp: React.FC<GymAppProps> = ({
                                       ? 'grid-cols-[20px_minmax(0,1fr)_46px_42px_auto] sm:grid-cols-[64px_150px_115px_88px_auto]'
                                       : 'grid-cols-[20px_minmax(0,1fr)_52px_auto] sm:grid-cols-[64px_165px_125px_auto]';
 
-                                  return (
-                                    <div
-                                      key={sIdx}
-                                      className={`grid ${rowGridClasses} items-center gap-1 sm:gap-2`}
-                                    >
-                                      <SetTypeButton
-                                        setNumber={sIdx + 1}
-                                        setType={setRow.setType}
-                                        isSuperset={isSuperset}
-                                        setLabel={t('sheet.set')}
-                                        typeLabel={t(`setType.${setRow.setType || 'working'}`)}
-                                        hint={t('setType.hint')}
-                                        onCycle={() => cycleSetType(plan, selectedWeek, ex, sIdx)}
-                                      />
-
-                                      {/* Weight */}
-                                      <div className="relative flex items-center min-w-0">
-                                        <span className={`hidden sm:block absolute left-2.5 text-xs font-mono text-neutral-500 pointer-events-none ${rtl ? '' : 'uppercase'}`}>{t('sheet.wt')}</span>
-                                        <input
-                                          type="text"
-                                          inputMode="decimal"
-                                          value={setRow.weight}
-                                          onChange={(e) => updateSetField(plan, selectedWeek, ex, sIdx, 'weight', e.target.value)}
-                                          onBlur={(e) => handleSetFieldBlur(plan, selectedWeek, ex, (e.currentTarget as HTMLElement).closest('[data-ex-key]'))}
-                                          onKeyDown={(e) => {
-                                            if (e.key === 'Enter') {
-                                              e.preventDefault();
-                                              (e.currentTarget as HTMLInputElement).blur();
-                                            }
-                                          }}
-                                          placeholder={prevForThisSet?.weight || '0'}
-                                          aria-label={`Set ${sIdx + 1} Weight (${setUnit})`}
-                                          className="w-full min-w-0 h-11 sm:h-auto bg-neutral-900 border border-white/15 focus:border-red-500/70 rounded-lg pl-2 pr-10 sm:pl-8 sm:pr-11 sm:py-1.5 text-base sm:text-xs text-white font-mono outline-none"
-                                        />
-                                        <button
-                                          type="button"
-                                          onClick={() => updateSetField(plan, selectedWeek, ex, sIdx, 'unit', setUnit === 'kg' ? 'lbs' : 'kg')}
-                                          aria-label={t('ar.kgLbs')}
-                                          className="absolute right-1 h-8 sm:h-auto px-1.5 sm:py-0.5 rounded-md bg-white/10 active:bg-white/25 text-xs font-bold uppercase text-neutral-200 cursor-pointer"
-                                        >
-                                          {setUnit}
-                                        </button>
-                                      </div>
-
-                                      {/* Reps */}
-                                      <label className="relative flex items-center min-w-0">
-                                        <span className="hidden sm:block absolute left-2 text-xs uppercase font-mono text-neutral-500 pointer-events-none">{t('ex.reps')}</span>
-                                        <input
-                                          type="text"
-                                          inputMode="numeric"
-                                          value={setRow.reps}
-                                          onChange={(e) => updateSetField(plan, selectedWeek, ex, sIdx, 'reps', e.target.value)}
-                                          onBlur={(e) => handleSetFieldBlur(plan, selectedWeek, ex, (e.currentTarget as HTMLElement).closest('[data-ex-key]'))}
-                                          onKeyDown={(e) => {
-                                            if (e.key === 'Enter') {
-                                              e.preventDefault();
-                                              (e.currentTarget as HTMLInputElement).blur();
-                                            }
-                                          }}
-                                          placeholder={prevForThisSet?.reps || '0'}
-                                          aria-label={`Set ${sIdx + 1} Reps`}
-                                          className="w-full min-w-0 h-11 sm:h-auto bg-neutral-900 border border-white/15 focus:border-red-500/70 rounded-lg px-2 sm:pl-9 sm:pr-2 sm:py-1.5 text-base sm:text-xs text-white font-mono outline-none"
-                                        />
-                                      </label>
-
-                                      {/* Conditional RPE (only if sheet/plan includes RPE column) */}
-                                      {showRpe && (
-                                        <label className="relative flex items-center min-w-0">
-                                          <span className="hidden sm:block absolute left-2 text-xs uppercase font-mono text-neutral-500 pointer-events-none">RPE</span>
-                                          <input
-                                            type="text"
-                                            inputMode="decimal"
-                                            value={setRow.rpe || ''}
-                                            onChange={(e) => updateSetField(plan, selectedWeek, ex, sIdx, 'rpe', e.target.value)}
-                                            onBlur={(e) => handleSetFieldBlur(plan, selectedWeek, ex, (e.currentTarget as HTMLElement).closest('[data-ex-key]'))}
-                                            onKeyDown={(e) => {
-                                              if (e.key === 'Enter') {
-                                                e.preventDefault();
-                                                (e.currentTarget as HTMLInputElement).blur();
-                                              }
-                                            }}
-                                            placeholder={ex.targetRpe || prevForThisSet?.rpe || 'RPE'}
-                                            aria-label={`Set ${sIdx + 1} RPE`}
-                                            className="w-full min-w-0 h-11 sm:h-auto bg-neutral-900 border border-white/15 focus:border-amber-500/70 rounded-lg px-1.5 sm:pl-8 sm:pr-2 sm:py-1.5 text-base sm:text-xs text-amber-200 font-mono outline-none"
-                                          />
-                                        </label>
-                                      )}
-
-                                      {/* Read-only RIR / RIP display (only rendered when RIR content exists in workout sheet) */}
-                                      {hasSheetRirDisplay && (
-                                        <div
-                                          title={sheetRirDisplay ? `Sheet RIR: ${sheetRirDisplay}` : 'No RIR value on this set'}
-                                          aria-label={`Set ${sIdx + 1} Sheet RIR`}
-                                          className={`h-11 sm:h-auto sm:py-1.5 px-1 sm:px-2 rounded-lg border font-mono text-xs flex items-center justify-center sm:justify-between gap-1 select-text ${
-                                            sheetRirDisplay
-                                              ? 'bg-sky-950/35 border-sky-500/30 text-sky-200'
-                                              : 'bg-neutral-900/40 border-white/10 text-neutral-600'
-                                          }`}
-                                        >
-                                          <span className="hidden sm:inline text-xs uppercase text-sky-400/80">RIR</span>
-                                          <span className="whitespace-nowrap font-semibold">{sheetRirDisplay || '—'}</span>
-                                        </div>
-                                      )}
-
-                                {/* User-Controlled Per-Set Rest Timer */}
-                                <div className="flex items-center gap-1 justify-end shrink-0">
-                                  <button
-                                    type="button"
-                                    onClick={() => startOrToggleSetRestTimer(setTimerKey, ex, sIdx + 1)}
-                                    aria-label={
-                                      isThisTimer
-                                        ? isTimerRunning
-                                          ? `Pause rest timer (${formatTimerClock(setRestTimer.remainingSec)})`
-                                          : isTimerDone
-                                          ? `Restart ${defaultRestSeconds}s rest timer`
-                                          : `Resume rest timer`
-                                        : `Start ${defaultRestSeconds}s rest timer for Set ${sIdx + 1}`
-                                    }
-                                    title={
-                                      isThisTimer
-                                        ? isTimerRunning
-                                          ? 'Pause rest timer'
-                                          : 'Resume / Restart rest timer'
-                                        : `Start ${defaultRestSeconds}s rest timer`
-                                    }
-                                    className={`h-11 sm:h-auto sm:py-1.5 px-2 sm:px-2.5 rounded-lg border text-xs font-mono tabular-nums font-bold inline-flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
-                                      isTimerDone
-                                        ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
-                                        : isTimerRunning
-                                        ? 'bg-amber-500/25 border-amber-400/60 text-amber-200'
-                                        : isThisTimer
-                                        ? 'bg-amber-500/15 border-amber-500/35 text-amber-300'
-                                        : 'bg-white/5 hover:bg-amber-500/15 border-white/10 hover:border-amber-400/40 text-neutral-300 hover:text-amber-200'
-                                    }`}
-                                  >
-                                    {isTimerRunning ? (
-                                      <Pause className="w-3 h-3 shrink-0" />
-                                    ) : isThisTimer && !isTimerDone ? (
-                                      <Play className="w-3 h-3 shrink-0" />
-                                    ) : (
-                                      <Timer className="w-3.5 h-3.5 shrink-0" />
-                                    )}
-                                    {isThisTimer ? (
-                                      <span>{isTimerDone ? 'Done!' : formatTimerClock(setRestTimer.remainingSec)}</span>
-                                    ) : (
-                                      <>
-                                        <span className="hidden sm:inline">Rest {defaultRestSeconds}s</span>
-                                        <span className="sm:hidden text-xs">{defaultRestSeconds}s</span>
-                                      </>
-                                    )}
-                                  </button>
-
-                                  {isThisTimer && (
-                                    <button
-                                      type="button"
-                                      onClick={stopSetRestTimer}
-                                      aria-label={`Reset Set ${sIdx + 1} rest timer`}
-                                      title={t('ar.resetStopwatch')}
-                                      className="h-11 sm:h-7 w-7 inline-flex items-center justify-center rounded-lg bg-white/5 hover:bg-red-500/20 border border-white/10 text-neutral-400 hover:text-red-300 cursor-pointer shrink-0"
-                                    >
-                                      <RotateCcw className="w-3 h-3" />
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            );
+                            return <SetEntryRow
+                              key={sIdx}
+                              setRow={setRow}
+                              sIdx={sIdx}
+                              setUnit={setUnit}
+                              ex={ex}
+                              prevForThisSet={prevForThisSet}
+                              showRpe={showRpe}
+                              hasSheetRirDisplay={hasSheetRirDisplay}
+                              rowGridClasses={rowGridClasses}
+                              sheetRirDisplay={sheetRirDisplay}
+                              isSuperset={isSuperset}
+                              rtl={rtl}
+                              timer={{ isThisTimer, isTimerRunning, isTimerDone, remainingSeconds: setRestTimer?.remainingSec ?? 0, defaultRestSeconds }}
+                              formatClock={formatTimerClock}
+                              onField={(field, value) => updateSetField(plan, selectedWeek, ex, sIdx, field, value)}
+                              onBlur={() => handleSetFieldBlur(plan, selectedWeek, ex, document.activeElement as HTMLElement | null)}
+                              onCycleType={() => cycleSetType(plan, selectedWeek, ex, sIdx)}
+                              onTimerToggle={() => startOrToggleSetRestTimer(setTimerKey, ex, sIdx + 1)}
+                              onTimerStop={stopSetRestTimer}
+                            />
                           })}
                         </div>
                             </>

@@ -16,6 +16,7 @@ import { LANG_STORAGE_KEY } from '../../src/lib/i18n';
 import ExerciseRecordsCard from '../../src/components/gym/ExerciseRecords';
 import SetTypeButton from '../../src/components/gym/SetTypeButton';
 import SupersetStrip from '../../src/components/gym/SupersetStrip';
+import SetEntryRow from '../../src/components/gym/SetEntryRow';
 import { restAfterRound, restBetweenPartners, supersetPosition } from '../../src/lib/supersetFlow';
 import { useLang } from '../../src/lib/lang';
 import {
@@ -126,6 +127,41 @@ const SupersetRow = () => {
   );
 };
 
+const SetRows = () => {
+  const rows = [
+    { setRow: { setNumber: 1, weight: '60', reps: '8', unit: 'kg' as const, setType: 'warmup' as const }, prev: { setNumber: 1, weight: '55', reps: '8', unit: 'kg' as const } },
+    { setRow: { setNumber: 2, weight: '100', reps: '5', unit: 'kg' as const }, prev: { setNumber: 2, weight: '95', reps: '5', unit: 'kg' as const } },
+    { setRow: { setNumber: 3, weight: '80', reps: '8', unit: 'kg' as const, setType: 'drop' as const }, prev: undefined },
+  ];
+  return (
+    <div className="space-y-1.5">
+      {rows.map((row, idx) => (
+        <SetEntryRow
+          key={idx}
+          setRow={row.setRow}
+          sIdx={idx}
+          setUnit="kg"
+          ex={{ id: 'e1', name: 'Barbell Bench Press', sets: '3', reps: '8' }}
+          prevForThisSet={row.prev}
+          showRpe={false}
+          hasSheetRirDisplay={false}
+          rowGridClasses="grid-cols-[20px_minmax(0,1fr)_52px_auto] sm:grid-cols-[64px_165px_125px_auto]"
+          sheetRirDisplay=""
+          isSuperset={false}
+          rtl={false}
+          timer={{ isThisTimer: false, isTimerRunning: false, isTimerDone: false, remainingSeconds: 0, defaultRestSeconds: 90 }}
+          formatClock={(seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}
+          onField={() => {}}
+          onBlur={() => {}}
+          onCycleType={() => {}}
+          onTimerToggle={() => {}}
+          onTimerStop={() => {}}
+        />
+      ))}
+    </div>
+  );
+};
+
 const App = () => (
   <div className="min-h-screen bg-neutral-950 p-4 space-y-5 text-white">
     <Card title="Incline dumbbell press · history">
@@ -145,6 +181,9 @@ const App = () => (
     </Card>
     <Card title="Superset · where you are and what is next">
       <SupersetRow />
+    </Card>
+    <Card title="One set row · weight, reps, set number and type">
+      <SetRows />
     </Card>
   </div>
 );
