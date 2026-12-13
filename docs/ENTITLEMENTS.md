@@ -179,8 +179,28 @@ member card in the panel (two date fields under the package picker).
   when a package ends instead of guessing.
 - The start date is shown in the panel and the review screen, and never changes what the
   member gets: a future start does not withhold a package.
-- A per-override expiry date (an exception that outlives the subscription it sits on) is
-  not implemented. Today an exception lives and dies with the assignment.
+### An exception's own end date
+
+An override may carry its own `expiresAt`, set from the same member card ("Exception
+ends (optional)", under the package dates).
+
+- It ends the exception only. The member keeps the package: nothing about the
+  subscription moves, and the assignment's own end date is untouched.
+- Expiry is calculated on read, like the subscription's, so there is no job to miss.
+  After that date the resolver answers as if there were no exception at all, and every
+  `source` falls back to `package`.
+- An exception is a bend of a package, not a package. It cannot outlive the subscription
+  it sits on: once the subscription ends, the exception ends with it, whatever date the
+  exception carries.
+- A date on its own is not an exception. `overrideFieldKeys` leaves the date out, so a
+  member whose override sets nothing but a date is not listed in the override log and
+  does not count as an override in the ledger.
+- The resolved answer carries `overrides: { active, expiresAt, expired, daysLeft }`,
+  apart from `subscription`, because the two end for different reasons and an admin has
+  to be able to say which one ended. The review screen puts an exception that reached its
+  date in the "no longer in force" list with its own sentence, not the subscription's.
+- The change trail names it `overrideExpiresAt`, so a line can never be mistaken for the
+  subscription's end date.
 
 ## The admin review screen
 
@@ -191,7 +211,7 @@ read-only: no switch, no field and no button that saves, and no request of its o
 | Section | What it answers | Where the answer comes from |
 | --- | --- | --- |
 | Subscriptions running out | who has an end date, soonest first, including the ones that already ran out and are on the default package now | `buildExpiringRows` over the config |
-| Override log | which exceptions are in force today, which ones stopped when a subscription ended, and what an admin changed with the value before it | `buildOverrideRows` + the entitlement lines in `activityLogs` |
+| Override log | which exceptions are in force today, which ones stopped when a subscription ended or when their own end date passed, and what an admin changed with the value before it | `buildOverrideRows` + the entitlement lines in `activityLogs` |
 | Preview as member | one member's resolved package, surface by surface, with the layer that answered (exception, package, default, or the global veto) | `resolveEntitlements`, the same function the member's screens and the bot call |
 
 The preview passes the same clock as the resolver, so "this subscription ended" in the

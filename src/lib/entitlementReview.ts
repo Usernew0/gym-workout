@@ -22,6 +22,8 @@ import {
   MemberOverride,
   ResolvedEntitlements,
   daysUntil,
+  isOverrideExpired,
+  overrideFieldKeys,
   resolveEntitlements,
   resolvePackageFor,
 } from './entitlements';
@@ -120,6 +122,9 @@ export const OVERRIDE_FIELD_LABELS: Record<keyof MemberOverride, { en: string; a
   referenceMaxRegions: { en: 'Reference regions', ar: 'مناطق المرجع' },
   referenceMaxExercises: { en: 'Exercises per muscle', ar: 'تمارين لكل عضلة' },
   referenceMaxVideos: { en: 'Videos per exercise', ar: 'فيديوهات لكل تمرين' },
+  // The exception's own end date. It is not a bend, so it never becomes a field chip;
+  // the label is here because every override field has to be readable somewhere.
+  expiresAt: { en: 'Exception ends', ar: 'انتهاء الاستثناء' },
 };
 
 const ON = { en: 'on', ar: 'مفتوح' };
@@ -135,7 +140,7 @@ const listText = (values: string[] | undefined) =>
     : { en: values.join(', '), ar: values.join(', ') };
 
 export const hasAnyOverride = (override: MemberOverride | undefined): boolean =>
-  Boolean(override && Object.keys(override).length > 0);
+  overrideFieldKeys(override).length > 0;
 
 /**
  * The fields an override actually sets, in a stable order, as text an admin can read.
@@ -179,9 +184,16 @@ export interface OverrideRow {
   fields: OverrideField[];
   updatedBy: string | null;
   updatedAt: string | null;
+  /** When the subscription ends. The exception has its own date, below. */
   expiresAt: string | null;
   daysLeft: number | null;
+  /** True when the subscription ended, which takes the exception with it. */
   expired: boolean;
+  /** The exception's own end date, when an admin gave it one. */
+  overrideExpiresAt: string | null;
+  overrideDaysLeft: number | null;
+  /** True when the exception's own date passed while the subscription is still running. */
+  overrideExpired: boolean;
 }
 
 /** Every member whose package is currently bent by an exception. */
@@ -202,6 +214,9 @@ export function buildOverrideRows(config: EntitlementConfig, now: Date = new Dat
       expiresAt: assignment.expiresAt ?? null,
       daysLeft: daysUntil(assignment.expiresAt, now),
       expired: Boolean(resolved.expiredAssignment),
+      overrideExpiresAt: assignment?.overrides?.expiresAt ?? null,
+      overrideDaysLeft: daysUntil(assignment?.overrides?.expiresAt, now),
+      overrideExpired: isOverrideExpired(assignment?.overrides, now),
     });
   }
   return rows.sort((a, b) => a.username.localeCompare(b.username));
@@ -257,6 +272,7 @@ const fieldLabel = (field: string): { en: string; ar: string } => {
   }
   if (field === 'defaultPackage') return { en: 'Default package', ar: 'الباقة الافتراضية' };
   if (field === 'expiresAt') return { en: 'End date', ar: 'تاريخ الانتهاء' };
+  if (field === 'overrideExpiresAt') return { en: 'Exception ends', ar: 'انتهاء الاستثناء' };
   if (field === 'startsAt') return { en: 'Start date', ar: 'تاريخ البداية' };
   if (field === 'stoppedAt') return { en: 'Stopped on', ar: 'اتوقف في' };
   if (field === 'stoppedBy') return { en: 'Stopped by', ar: 'اتوقف بواسطة' };
@@ -334,6 +350,8 @@ export interface MemberPreview {
   expiresAt: string | null;
   daysLeft: number | null;
   expired: boolean;
+  /** The exception on this member, and whether it is still in force. */
+  overrides: ResolvedEntitlements['overrides'];
   vetoes: EntitlementFeature[];
   surfaces: SurfaceView[];
   /** The exact answer the member's own screens and the bot receive. */
@@ -437,6 +455,7 @@ export function previewMember(
     expiresAt: entitlements.subscription.expiresAt,
     daysLeft: entitlements.subscription.daysLeft,
     expired: entitlements.subscription.expired,
+    overrides: entitlements.overrides,
     vetoes: [...entitlements.globalDisabled],
     surfaces,
     entitlements,

@@ -4,7 +4,7 @@
  * Renders the real `EntitlementPackagesPanel` with sample packages and members, so a
  * screenshot shows the shipped markup rather than a mock-up. Nothing here ships.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LangProvider } from '../../src/lib/lang';
 import { EntitlementPackagesPanel } from '../../src/components/admin/EntitlementPackagesPanel';
@@ -68,7 +68,8 @@ const reviewConfig = normalizeEntitlementConfig({
   assignments: {
     hassan: {
       packageId: 'pro',
-      overrides: { chartsMax: 1, referenceEnabled: false },
+      // The exception carries its own end date, shorter than the subscription's.
+      overrides: { chartsMax: 1, referenceEnabled: false, expiresAt: iso(10) },
       updatedBy: 'ebrahim',
       updatedAt: iso(-3),
       expiresAt: iso(20),
@@ -84,7 +85,14 @@ const reviewConfig = normalizeEntitlementConfig({
     ehab: { packageId: 'classic', updatedBy: 'ebrahim', updatedAt: iso(-10), expiresAt: iso(3) },
     // Ends later today: still in force, flagged as ending today.
     adel: { packageId: 'classic', updatedBy: 'ebrahim', updatedAt: iso(-1), expiresAt: new Date(REVIEW_NOW.getTime() + 3 * 3_600_000).toISOString() },
-    salma: { packageId: 'pro', updatedBy: 'ebrahim', updatedAt: iso(-5) },
+    // The exception reached its own end date while the subscription still runs.
+    salma: {
+      packageId: 'pro',
+      overrides: { chartsMax: 2, expiresAt: iso(-1) },
+      updatedBy: 'ebrahim',
+      updatedAt: iso(-5),
+      expiresAt: iso(25),
+    },
   },
 });
 
@@ -246,6 +254,14 @@ const Scenario = () => {
   const [config, setConfig] = useState(sampleConfig);
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const panel = scenario();
+  // A shot can name the member whose exception block is open, so the date field is on
+  // screen instead of behind a click.
+  useEffect(() => {
+    const key = (window as any).__PREVIEW_SCENARIO?.openMember;
+    if (!key) return;
+    const button = document.querySelector(`[data-testid="member-${key}"] button`) as HTMLButtonElement | null;
+    button?.click();
+  }, []);
   return (
     <div style={{ background: '#0a0a0a', minHeight: '100vh', padding: 12 }}>
       {panel !== 'review' && panel !== 'ledger' ? (

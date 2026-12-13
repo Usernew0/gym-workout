@@ -530,6 +530,17 @@ async function main() {
   }
 
   // -------------------------------------------------------------------------
+  console.log('\n7b. A date on its own is not an exception');
+  {
+    const dated = baseConfig({
+      hassan: { packageId: 'pro', expiresAt: iso(40), overrides: { chartsMax: 1, expiresAt: iso(5) } },
+      nour: { packageId: 'pro', expiresAt: iso(40), overrides: { expiresAt: iso(5) } },
+    });
+    const rows = buildLedgerRows(dated, members, [], NOW);
+    check('a real exception is still an exception in the ledger', rows.find((row) => row.username === 'hassan')?.hasOverride === true);
+    check('a date on its own is not', rows.find((row) => row.username === 'nour')?.hasOverride === false);
+  }
+
   console.log('\n8. The screen that writes is the ledger');
   {
     const ledger = fs.readFileSync(path.resolve('src/components/admin/SubscriptionLedgerPanel.tsx'), 'utf8');

@@ -113,10 +113,11 @@ export const EntitlementReviewPanel: React.FC<EntitlementReviewPanelProps> = ({
   const clock = useMemo(() => now || new Date(), [now]);
   const expiring = useMemo(() => buildExpiringRows(config, clock), [config, clock]);
   const overrides = useMemo(() => buildOverrideRows(config, clock), [config, clock]);
-  // An exception on an ended subscription is not in force: the member is on the default
-  // package. It is still worth showing, because it is what an admin would re-grant.
-  const liveOverrides = overrides.filter((row) => !row.expired);
-  const stoppedOverrides = overrides.filter((row) => row.expired);
+  // An exception stops for two reasons, and both put the row in the second list: the
+  // subscription ended, or the exception's own date passed while the subscription runs.
+  // Neither is worth hiding, because it is what an admin would re-grant.
+  const liveOverrides = overrides.filter((row) => !row.expired && !row.overrideExpired);
+  const stoppedOverrides = overrides.filter((row) => row.expired || row.overrideExpired);
   const audit = useMemo(() => buildAuditRows(log || []), [log]);
   const candidates = useMemo(
     () => previewCandidates(config, members.map((member) => member.username)),
@@ -254,6 +255,9 @@ export const EntitlementReviewPanel: React.FC<EntitlementReviewPanelProps> = ({
                       : t(lang, 'no author recorded', 'مفيش اسم مسجل')}
                     {row.updatedAt ? ` · ${dateText(row.updatedAt)}` : ''}
                     {row.expiresAt ? ` · ${t(lang, 'ends', 'بتنتهي')} ${dateText(row.expiresAt)}` : ''}
+                    {row.overrideExpiresAt
+                      ? ` · ${t(lang, 'exception ends', 'الاستثناء ينتهي')} ${dateText(row.overrideExpiresAt)}`
+                      : ''}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -285,11 +289,17 @@ export const EntitlementReviewPanel: React.FC<EntitlementReviewPanelProps> = ({
                 <p className="text-[11px] text-neutral-300">
                   <bdi className="font-semibold text-white">{row.username}</bdi>
                   {' · '}
-                  {t(
-                    lang,
-                    'the subscription ended, so this exception stopped applying',
-                    'الاشتراك خلص، فالاستثناء ده مبقاش بيتطبق'
-                  )}
+                  {row.overrideExpired && !row.expired
+                    ? t(
+                        lang,
+                        'the exception reached its own end date, so the package applies as written',
+                        'الاستثناء وصل لتاريخ انتهائه، فالباقة بتتطبق زي ما هي'
+                      )
+                    : t(
+                        lang,
+                        'the subscription ended, so this exception stopped applying',
+                        'الاشتراك خلص، فالاستثناء ده مبقاش بيتطبق'
+                      )}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {row.fields.map((field) => (

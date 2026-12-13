@@ -147,6 +147,13 @@ export interface MemberOverride {
   referenceMaxRegions?: number | null;
   referenceMaxExercises?: number | null;
   referenceMaxVideos?: number | null;
+  /**
+   * When this exception stops applying, on its own clock. The subscription is not
+   * touched: the member keeps the package and loses only what the exception changed.
+   * An exception is a bend of a package, not a package, so a date here cannot bring it
+   * back after the subscription itself has ended.
+   */
+  expiresAt?: string;
 }
 
 export interface EntitlementAssignment {
@@ -256,6 +263,21 @@ export interface ResolvedEntitlements {
     stoppedAt: string | null;
     stopReason: string | null;
     /** Whole days until expiry (negative once past). null when there is no date. */
+    daysLeft: number | null;
+  };
+  /**
+   * The member's exception: what it is, and whether it is still in force. Kept apart
+   * from `subscription` because the two end for different reasons, and an admin has to
+   * be able to say which one ended.
+   */
+  overrides: {
+    /** True when an exception sets something and its own date has not passed. */
+    active: boolean;
+    /** The exception's own end date, when it has one. */
+    expiresAt: string | null;
+    /** True when the exception's date has passed: the package answers as written. */
+    expired: boolean;
+    /** Whole days until the exception ends (negative once past). null when no date. */
     daysLeft: number | null;
   };
   globalDisabled: EntitlementFeature[];
@@ -447,7 +469,29 @@ export function normalizeOverride(raw: any): MemberOverride {
   if (raw.botDataScope === 'full' || raw.botDataScope === 'summary') {
     out.botDataScope = raw.botDataScope;
   }
+  const exceptionEndsAt = normalizeDate(raw.expiresAt);
+  if (exceptionEndsAt) out.expiresAt = exceptionEndsAt;
   return out;
+}
+
+/**
+ * The fields an override actually bends. The exception's own end date is not one of
+ * them: a member whose exception only carries a date has no exception at all, and
+ * counting the date as a bend would put them in the override log for nothing.
+ */
+export function overrideFieldKeys(override: MemberOverride | undefined): (keyof MemberOverride)[] {
+  return Object.keys(override || {}).filter((key) => key !== 'expiresAt') as (keyof MemberOverride)[];
+}
+
+/** True when an exception carries a date that has passed. No date means no end. */
+export function isOverrideExpired(
+  override: MemberOverride | undefined,
+  now: Date = new Date()
+): boolean {
+  const at = override?.expiresAt;
+  if (!at) return false;
+  const parsed = Date.parse(at);
+  return Number.isFinite(parsed) && parsed <= now.getTime();
 }
 
 /** An ISO timestamp, or undefined. A date that cannot be read is dropped, not guessed. */
@@ -603,7 +647,12 @@ export function resolveEntitlements(
   const now = options.now || new Date();
   const { pkg, source, isLegacyDefault, assignment, expiredAssignment, stoppedAssignment } =
     resolvePackageFor(config, username, now);
-  const override: MemberOverride = assignment?.overrides || {};
+  // An exception is a bend of a package, not a package: once its own date passes the
+  // member gets the package as written. It cannot outlive the subscription either,
+  // because `assignment` is already undefined once that has ended or been stopped.
+  const storedOverride: MemberOverride = assignment?.overrides || {};
+  const exceptionExpired = isOverrideExpired(storedOverride, now);
+  const override: MemberOverride = exceptionExpired ? {} : storedOverride;
 
   // 1-3: override, then package, then default package.
   const packageCharts = pkg.charts.mode === 'all' ? [...CHART_IDS] : [...pkg.charts.allowed];
@@ -758,6 +807,12 @@ export function resolveEntitlements(
       stoppedAt: stoppedAssignment?.stoppedAt ?? null,
       stopReason: stoppedAssignment?.stopReason ?? null,
       daysLeft: daysUntil((expiredAssignment || stoppedAssignment || assignment)?.expiresAt, now),
+    },
+    overrides: {
+      active: !exceptionExpired && overrideFieldKeys(storedOverride).length > 0,
+      expiresAt: storedOverride.expiresAt ?? null,
+      expired: exceptionExpired,
+      daysLeft: daysUntil(storedOverride.expiresAt, now),
     },
     globalDisabled: [...config.globalDisabled],
   };

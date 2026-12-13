@@ -23,6 +23,7 @@ import {
   MemberOverride,
   PackageDefinition,
   emptyEntitlementConfig,
+  overrideFieldKeys,
 } from '../../lib/entitlements';
 
 export type EntitlementsLang = 'en' | 'ar';
@@ -752,13 +753,13 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                       disabled={!assignment}
                       onClick={() => setOpenMember(open ? null : key)}
                       className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-semibold cursor-pointer disabled:opacity-40 ${
-                        Object.keys(overrides).length > 0
+                        overrideFieldKeys(overrides).length > 0
                           ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
                           : 'border-white/10 bg-white/5 text-neutral-300'
                       }`}
                     >
                       {t(lang, 'Exceptions', 'استثناءات')}
-                      {Object.keys(overrides).length > 0 ? ` (${Object.keys(overrides).length})` : ''}
+                      {overrideFieldKeys(overrides).length > 0 ? ` (${overrideFieldKeys(overrides).length})` : ''}
                     </button>
                   </div>
                   <select
@@ -804,6 +805,36 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
 
                 {open && assignment && (
                   <div className="border-t border-white/10 px-3 py-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {/* The exception's own end date: the package is not touched, and the
+                        member keeps it after the exception stops. */}
+                    <div className="sm:col-span-2 flex items-end gap-2">
+                      <label className="flex-1 text-[10px] text-neutral-400">
+                        <span className="block mb-0.5">
+                          {t(lang, 'Exception ends (optional)', 'الاستثناء ينتهي (اختياري)')}
+                        </span>
+                        <input
+                          type="date"
+                          data-testid={`member-${key}-exception-expires`}
+                          value={String(overrides.expiresAt || '').slice(0, 10)}
+                          onChange={(e) =>
+                            setOverride(key, {
+                              expiresAt: e.target.value ? `${e.target.value}T23:59:59.999Z` : undefined,
+                            })
+                          }
+                          className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white outline-none focus:border-amber-500/50"
+                        />
+                      </label>
+                      {overrides.expiresAt ? (
+                        <button
+                          type="button"
+                          data-testid={`member-${key}-exception-expires-clear`}
+                          onClick={() => setOverride(key, { expiresAt: undefined })}
+                          className="rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[10px] text-neutral-300 cursor-pointer hover:text-white"
+                        >
+                          {t(lang, 'Clear', 'مسح')}
+                        </button>
+                      ) : null}
+                    </div>
                     <div className="text-[10px] text-neutral-400 space-y-1">
                       <span className="block">{t(lang, 'Charts', 'الرسوم')}</span>
                       <div className="flex flex-wrap gap-1.5">

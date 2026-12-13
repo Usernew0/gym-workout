@@ -30,6 +30,7 @@ import {
   isExpired,
   isStopped,
   normalizeDate,
+  overrideFieldKeys,
   resolvePackageFor,
 } from './entitlements';
 import { AuditEntry, buildAuditRows } from './entitlementReview';
@@ -170,7 +171,7 @@ export function buildLedgerRows(
       stoppedBy: assignment?.stoppedBy ?? null,
       stopReason: assignment?.stopReason ?? null,
       renewals: renewalsFromLog(log, username),
-      hasOverride: Boolean(assignment?.overrides && Object.keys(assignment.overrides).length > 0),
+      hasOverride: overrideFieldKeys(assignment?.overrides).length > 0,
       updatedBy: assignment?.updatedBy ?? null,
       updatedAt: assignment?.updatedAt ?? null,
     });

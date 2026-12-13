@@ -65,8 +65,11 @@ function diffAssignment(
 
   const keys = new Set<string>([...overrideKeys(before?.overrides), ...overrideKeys(after?.overrides)]);
   for (const key of keys) {
+    // The exception's own end date shares its key with the subscription's, and the two
+    // mean different things: a line that says only "End date" would leave an admin
+    // unable to tell which one moved.
     push(
-      key,
+      key === 'expiresAt' ? 'overrideExpiresAt' : key,
       (before?.overrides as Record<string, unknown> | undefined)?.[key],
       (after?.overrides as Record<string, unknown> | undefined)?.[key]
     );

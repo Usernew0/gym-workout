@@ -352,6 +352,57 @@ async function main() {
     server.close();
   }
 
+  console.log('\n5b. An exception can carry its own end date');
+  {
+    const endsAt = '2026-12-21T23:59:59.999Z';
+    const dated = normalizeEntitlementConfig({
+      ...config,
+      version: 9,
+      assignments: {
+        ...config.assignments,
+        hassan: { ...config.assignments.hassan, overrides: { chartsMax: 1, expiresAt: endsAt } },
+        salma: { packageId: 'pro', overrides: { themes: ['volt'], expiresAt: '2026-12-19T23:59:59.999Z' } },
+      },
+    });
+    const rows = buildOverrideRows(dated, NOW);
+    const hassan = rows.find((row) => row.username === 'hassan');
+    check('the exception row carries its own end date', hassan?.overrideExpiresAt === endsAt, String(hassan?.overrideExpiresAt));
+    check('a date is not counted as a bend', hassan?.fields.length === 1 && !hassan?.fields.some((field) => field.key === 'expiresAt'), JSON.stringify(hassan?.fields));
+    check('an exception inside its date is in force', hassan?.overrideExpired === false, String(hassan?.overrideExpired));
+    const salma = rows.find((row) => row.username === 'salma');
+    check(
+      'an exception past its date is flagged ended, not the subscription',
+      salma?.overrideExpired === true && salma?.expired === false,
+      `${salma?.overrideExpired}/${salma?.expired}`
+    );
+
+    const preview = previewMember(dated, 'salma', NOW);
+    check('the preview says the exception ended', preview.overrides.expired === true && preview.overrides.active === false);
+    check(
+      'and the package answers as written',
+      preview.surfaces.find((surface) => surface.key === 'themes')?.source === 'package',
+      String(preview.surfaces.find((surface) => surface.key === 'themes')?.source)
+    );
+    const livePreview = previewMember(dated, 'hassan', NOW);
+    check('a live exception still answers', livePreview.overrides.active === true && livePreview.overrides.expiresAt === endsAt);
+
+    const dateOnly = normalizeEntitlementConfig({
+      ...config,
+      version: 10,
+      assignments: { ...config.assignments, salma: { packageId: 'pro', overrides: { expiresAt: endsAt } } },
+    });
+    check('an exception that only carries a date makes no row', !buildOverrideRows(dateOnly, NOW).some((row) => row.username === 'salma'));
+
+    const before = normalizeEntitlementConfig({ ...config, assignments: { hassan: { packageId: 'pro', overrides: { chartsMax: 1 } } } });
+    const after = normalizeEntitlementConfig({ ...before, assignments: { hassan: { packageId: 'pro', overrides: { chartsMax: 1, expiresAt: endsAt } } } });
+    const changes = diffEntitlementConfig(before, after).find((draft) => draft.member === 'hassan')?.changes || [];
+    check('the exception date gets its own line', changes.length === 1 && changes[0].field === 'overrideExpiresAt', JSON.stringify(changes));
+    const audit = buildAuditRows([
+      { id: 'a1', username: 'ebrahim', action: 'entitlement.assign', timestamp: NOW.toISOString(), details: JSON.stringify({ member: 'hassan', changes }) },
+    ]);
+    check('and reads as an exception end date, not the subscription one', audit[0]?.changes[0]?.labelEn === 'Exception ends', String(audit[0]?.changes[0]?.labelEn));
+  }
+
   console.log('\n6. The screen has no write path');
   {
     const file = path.resolve('src/components/admin/EntitlementReviewPanel.tsx');

@@ -534,6 +534,67 @@ function preparedFeatureChecks() {
 }
 
 // ------------------------------------------------ sender boundary proof ---
+// ------------------------------------------- an exception's own end date ---
+function exceptionExpiryChecks() {
+  section("An exception can carry its own end date");
+  const build = (overrides: any, extra: any = {}) =>
+    normalizeEntitlementConfig({
+      version: 4,
+      defaultPackageId: 'starter',
+      packages: [starter, pro],
+      assignments: { hassan: { packageId: 'pro', overrides, ...extra } },
+    });
+  const before = new Date('2026-12-18T09:00:00.000Z');
+  const after = new Date('2026-12-22T09:00:00.000Z');
+  const ends = '2026-12-20T23:59:59.999Z';
+
+  const live = resolveEntitlements(build({ charts: ['volume'], expiresAt: ends }), 'hassan', { now: before });
+  check('an exception dated ahead applies', live.charts.allowed.length === 1 && live.charts.allowed[0] === 'volume', JSON.stringify(live.charts.allowed));
+  check('and says the exception answered', live.charts.source === 'override', live.charts.source);
+  check('the exception reads as in force', live.overrides.active === true && live.overrides.expired === false);
+  check('with the days it has left', typeof live.overrides.daysLeft === 'number' && live.overrides.daysLeft > 0, String(live.overrides.daysLeft));
+
+  const gone = resolveEntitlements(build({ charts: ['volume'], expiresAt: ends }), 'hassan', { now: after });
+  check('after its date the package answers', gone.charts.allowed.length === 2, JSON.stringify(gone.charts.allowed));
+  check('and the source is the package again', gone.charts.source === 'package', gone.charts.source);
+  check('the exception reads as ended', gone.overrides.expired === true && gone.overrides.active === false);
+  check('the subscription itself is untouched', gone.subscription.expired === false && gone.packageId === 'pro', gone.packageId);
+
+  const outlived = resolveEntitlements(
+    build({ charts: ['volume'], expiresAt: '2027-03-01T23:59:59.999Z' }, { expiresAt: '2026-12-19T23:59:59.999Z' }),
+    'hassan',
+    { now: after }
+  );
+  check('an exception cannot outlive its subscription', outlived.packageId === 'starter' && outlived.subscription.expired === true, outlived.packageId);
+  check('and is not reported as an ended exception', outlived.overrides.expired === false && outlived.overrides.active === false);
+
+  const dateOnly = resolveEntitlements(build({ expiresAt: ends }), 'hassan', { now: before });
+  const plain = resolveEntitlements(build({}), 'hassan', { now: before });
+  check(
+    'an exception that only carries a date bends nothing',
+    JSON.stringify([dateOnly.charts, dateOnly.themes, dateOnly.bot, dateOnly.anatomy, dateOnly.reference]) ===
+      JSON.stringify([plain.charts, plain.themes, plain.bot, plain.anatomy, plain.reference])
+  );
+  check('and is not in force', dateOnly.overrides.active === false);
+
+  const junk = normalizeEntitlementConfig({
+    version: 1,
+    defaultPackageId: 'starter',
+    packages: [starter],
+    assignments: { hassan: { packageId: 'starter', overrides: { chartsMax: 1, expiresAt: 'soon' } } },
+  });
+  check('an unreadable exception date is dropped', junk.assignments.hassan.overrides?.expiresAt === undefined, String(junk.assignments.hassan.overrides?.expiresAt));
+  check('and the rest of the exception survives', junk.assignments.hassan.overrides?.chartsMax === 1);
+
+  const plainDate = normalizeEntitlementConfig({
+    version: 1,
+    defaultPackageId: 'starter',
+    packages: [starter],
+    assignments: { hassan: { packageId: 'starter', overrides: { expiresAt: '2026-12-20' } } },
+  });
+  check('a plain date is stored as an instant', plainDate.assignments.hassan.overrides?.expiresAt === '2026-12-20T00:00:00.000Z', String(plainDate.assignments.hassan.overrides?.expiresAt));
+}
+
 function boundaryChecks() {
   section('16. Who a message can reach, and which category it is');
   {
@@ -997,6 +1058,7 @@ async function httpChecks() {
 
 async function main() {
   preparedFeatureChecks();
+  exceptionExpiryChecks();
   boundaryChecks();
   await panelStateChecks();
   policyChecks();
