@@ -19,7 +19,7 @@
  */
 import { matchExercise } from './catalog.js';
 import type { CatalogIndex } from './types.js';
-import type { ExerciseLogEntry, SetLogEntry, WeightUnit, WorkoutPlan } from '../../types.js';
+import type { ExerciseLogEntry, SetLogEntry, SetType, WeightUnit, WorkoutPlan } from '../../types.js';
 
 export const LBS_PER_KG = 2.2046226218;
 
@@ -40,13 +40,15 @@ const num = (value?: string): number => {
 };
 
 /**
- * THE place a warm-up is excluded from records.
+ * THE place a set is decided to count toward records.
  *
- * Today nothing is excluded: every completed, loaded set counts. A3 adds the warm-up
- * flag here and every comparison below inherits it, because each one runs through this
- * function rather than re-deriving "does this set count" on its own.
+ * A set counts when it was completed with a load and was not a warm-up. A drop set or a
+ * set taken to failure counts: both are real work. Every comparison below runs through
+ * this function rather than re-deriving "does this set count" on its own, so there is one
+ * answer to that question in the whole app.
  */
-export function qualifiesForRecords(candidate: { weight: number; reps: number }): boolean {
+export function qualifiesForRecords(candidate: { weight: number; reps: number; setType?: SetType }): boolean {
+  if (candidate.setType === 'warmup') return false;
   return candidate.weight > 0 && candidate.reps > 0;
 }
 
@@ -68,6 +70,8 @@ export interface RecordSet {
   reps: number;
   /** The set exactly as it was logged, so the card can show the member's own numbers. */
   logged: { weight: string; unit: WeightUnit; reps: string };
+  /** What kind of set it was; working when the row predates set types. */
+  setType: SetType;
   /** The date the app can justify for this set's session, or null when it cannot. */
   at: number | null;
   estimatedKg: number | null;
@@ -162,7 +166,8 @@ function collectSets(plan: WorkoutPlan, options: BuildRecordsOptions): RecordSet
       rows.forEach((row, index) => {
         const weight = num(row.weight);
         const reps = num(row.reps);
-        if (!qualifiesForRecords({ weight, reps })) return;
+        const setType: SetType = row.setType || 'working';
+        if (!qualifiesForRecords({ weight, reps, setType })) return;
         const unit = row.unit || entry.unit || planUnit;
         const performedAt = parseIso(row.performedAt);
         const weightKg = toKg(weight, unit);
@@ -174,6 +179,7 @@ function collectSets(plan: WorkoutPlan, options: BuildRecordsOptions): RecordSet
           weightKg,
           reps,
           logged: { weight: (row.weight || '').trim(), unit, reps: (row.reps || '').trim() },
+          setType,
           at: performedAt ?? entryAt,
           estimatedKg: estimateOneRepMax(weightKg, reps),
         });

@@ -12,6 +12,7 @@ import { resolve } from 'node:path';
 import type { ExerciseLogEntry, SetLogEntry, WorkoutPlan } from '../src/types';
 import {
   EPLEY_MAX_REPS,
+  aggregateMuscleFocus,
   buildCatalog,
   buildRecords,
   detectSavedRecord,
@@ -178,6 +179,50 @@ eq('an unmatched name claims no record',
   detectSavedRecord([main, other], index, {
     planId: 'plan-other', weekKey: 'w1', exerciseId: 'o2', name: 'Incline Chest Thing',
   }), null);
+
+// ---------------------------------------------------------------- set types (A3)
+const typed = plan({
+  id: 'plan-types', title: 'Typed Sets', weeks: 2,
+  exercises: [{ id: 't1', name: 'Back Squat' }],
+  exerciseLogs: {
+    w1: {
+      t1: log({
+        setEntries: [
+          { setNumber: 1, weight: '200', reps: '5', unit: 'kg', setType: 'warmup' },
+          { setNumber: 2, weight: '100', reps: '5', unit: 'kg' },
+          { setNumber: 3, weight: '80', reps: '8', unit: 'kg', setType: 'drop' },
+          { setNumber: 4, weight: '95', reps: '3', unit: 'kg', setType: 'failure' },
+        ],
+        updatedAt: daysAgo(10),
+      }),
+    },
+  },
+  sessions: [{ id: 'st', weekKey: 'w1', startedAt: daysAgo(10), day: 'Legs' }],
+});
+const squat = buildRecords([typed], index).byExercise.get('ex.back-squat');
+eq('a warm-up set is logged but not counted as a record set', squat?.sets, 3);
+eq('a warm-up heavier than every working set never becomes the best weight', squat?.bestWeight?.weightKg, 100);
+eq('the estimated 1RM is the working sets only', Math.round((squat?.oneRepMax?.kg || 0) * 100) / 100, 116.67);
+eq('a drop set counts as work', squat?.bestWeight !== null && squat?.sets === 3, true);
+
+// a warm-up must never announce a personal best either
+const warmupFirst = plan({
+  id: 'plan-wf', title: 'Warm-up First', weeks: 2,
+  exercises: [{ id: 'f1', name: 'Back Squat' }],
+  exerciseLogs: {
+    w1: { f1: log({ setEntries: [{ setNumber: 1, weight: '200', reps: '5', unit: 'kg', setType: 'warmup' }], updatedAt: daysAgo(14) }) },
+    w2: { f1: log({ setEntries: [{ setNumber: 1, weight: '90', reps: '5', unit: 'kg' }], updatedAt: daysAgo(7) }) },
+  },
+});
+eq('a warm-up in the past cannot be beaten by a working set for a PR',
+  detectSavedRecord([warmupFirst], index, {
+    planId: 'plan-wf', weekKey: 'w2', exerciseId: 'f1', name: 'Back Squat',
+  }), null);
+
+// volume: warm-ups are counted on their own line, never as working sets
+const focus = aggregateMuscleFocus([typed], { now: NOW, windowDays: 30, index });
+eq('working-set volume excludes the warm-up', focus.totals.workingSets, 3);
+eq('the warm-up is reported on its own line', focus.totals.warmupSets, 1);
 
 // ---------------------------------------------------------------- report
 const OUT_DIR = resolve(process.cwd(), 'tmp/records-proof');

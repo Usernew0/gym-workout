@@ -237,8 +237,15 @@ export interface WorkoutExercise {
 
 export type WeightUnit = 'kg' | 'lbs';
 
+/** What kind of set this was. Absent means a working set, which is what every set
+ *  logged before types existed is, so no old row changes meaning. */
+export type SetType = 'working' | 'warmup' | 'drop' | 'failure';
+
 export interface SetLogEntry {
   setNumber: number; // 1, 2, 3...
+  /** Working by default. A warm-up set is logged and shown but never counts toward
+   *  records, personal bests or working-set volume. */
+  setType?: SetType;
   weight: string;    // Weight lifted (e.g. "80")
   unit?: WeightUnit; // Weight unit ("kg" or "lbs")
   reps: string;      // Reps completed (e.g. "10")

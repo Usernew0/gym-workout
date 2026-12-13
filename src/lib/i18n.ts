@@ -1345,6 +1345,12 @@ export const strings: Record<string, Entry> = {
   'ex.save.saved': { en: 'Saved', ar: 'اتسجل' },
   // Body map and exercise reference (src/components/gym/anatomy)
   // Per-exercise records (A1)
+  // Set types (A3)
+  'setType.working': { en: 'Working set', ar: 'مجموعة شغل' },
+  'setType.warmup': { en: 'Warm-up set', ar: 'مجموعة إحماء' },
+  'setType.drop': { en: 'Drop set', ar: 'مجموعة دروب' },
+  'setType.failure': { en: 'Set to failure', ar: 'مجموعة للفشل' },
+  'setType.hint': { en: 'Tap the set number to change the type. A warm-up is logged but never counts toward a record or your working-set volume.', ar: 'دوس على رقم المجموعة عشان تغيّر نوعها. الإحماء بيتسجل بس مبيتحسبش في الأرقام القياسية ولا في حجم الشغل.' },
   'records.title': { en: 'Your records', ar: 'أرقامك' },
   'records.bestSet': { en: 'Best set', ar: 'أحسن مجموعة' },
   'records.bestWeight': { en: 'Heaviest', ar: 'أتقل وزن' },

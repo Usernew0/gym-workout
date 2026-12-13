@@ -113,8 +113,10 @@ export interface MuscleFocusSummary {
   toISO: string;
   generatedAtISO: string;
   totals: {
-    /** Completed sets inside the window. */
+    /** Completed working sets inside the window. A warm-up is never one of these. */
     workingSets: number;
+    /** Warm-up sets inside the window, reported on their own line. */
+    warmupSets: number;
     /** Of those, sets that resolved to a reviewed catalogue entry. */
     mappedSets: number;
     /** Completed sets with no usable date, excluded from the window. */
@@ -370,7 +372,7 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
     workingSets: 0, mappedSets: 0, undatedSets: 0, outsideWindowSets: 0,
     datedByPerformedSets: 0, datedBySessionSets: 0, datedByEditSets: 0,
     lateLoggedSets: 0, clampedSets: 0, ambiguousDateSets: 0, editDatedSets: 0,
-    unstructuredSets: 0, unloadedSets: 0,
+    unstructuredSets: 0, unloadedSets: 0, warmupSets: 0,
   };
   const exercisesSeen = new Set<string>();
   const seenPlanIds = new Set<string>();
@@ -404,6 +406,15 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
         const sets = completedSets(entry);
         const resolved = resolveEntryDate(plan, exercise?.day, weekKey, entry, editDatePolicy, anchor);
 
+        /* A warm-up set is real work but it is not working-set volume, and it never colours
+           a muscle. It is counted on its own line so the screen can say how many there were
+           instead of the number quietly shrinking. */
+        const warmupSets = sets.filter((set) => set.setType === 'warmup');
+        if (warmupSets.length > 0 && resolved.at !== null && resolved.at >= fromMs && resolved.at <= nowMs) {
+          totals.warmupSets += warmupSets.length;
+        }
+        const workingSets = sets.filter((set) => set.setType !== 'warmup');
+
         if (sets.length === 0) {
           const legacyCount = parseSetsCount(entry.sets);
           const legacyDated = resolved.source === 'performed' || resolved.source === 'session';
@@ -415,7 +426,7 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
 
         const match = matchExercise(options.index, name);
 
-        for (const set of sets) {
+        for (const set of workingSets) {
           // A recorded performance time wins over any association: it is the only date
           // that belongs to the set itself.
           const performed = performedAtOf(set);

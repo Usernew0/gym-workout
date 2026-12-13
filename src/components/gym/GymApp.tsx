@@ -2,6 +2,7 @@ import { apiChangePassword, apiTwoFactorSetup, authFetch } from '../../lib/authC
 import ProgressTrends, { planLoggedTotals } from './ProgressTrends';
 import AnatomyScreen from './anatomy/AnatomyScreen';
 import ExerciseRecordsCard from './ExerciseRecords';
+import SetTypeButton, { nextSetType } from './SetTypeButton';
 import { SEED_CATALOG } from '../../lib/exerciseCatalog/catalog.seed';
 import { buildCatalog, matchExercise } from '../../lib/exerciseCatalog/catalog';
 import { buildRecords, detectSavedRecord, type RecordEvent } from '../../lib/exerciseCatalog/records';
@@ -27,7 +28,7 @@ import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip
 } from 'recharts';
 import {
-  WorkoutPlan, WorkoutExercise, ExerciseLogEntry, SetLogEntry, WeightUnit,
+  WorkoutPlan, WorkoutExercise, ExerciseLogEntry, SetLogEntry, SetType, WeightUnit,
   UserAccount, AdminSetting, WarmupExercise, WarmupLogEntry, BodyWeightEntry
 } from '../../types';
 import {
@@ -719,6 +720,7 @@ function normalizeSetEntries(
         reps: existing?.reps ?? '',
         rpe: existing?.rpe ?? '',
         rir: existing?.rir ?? '',
+        ...(existing?.setType ? { setType: existing.setType } : {}),
       };
     });
   }
@@ -1973,6 +1975,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     const rawEntries = draftSetsRef.current[dKey] ?? getCurrentSetEntries(plan, wk, ex);
     const cleanedEntries: SetLogEntry[] = rawEntries.map((s, idx) => ({
       setNumber: idx + 1,
+      ...(s.setType && s.setType !== 'working' ? { setType: s.setType } : {}),
       weight: (s.weight || '').trim(),
       unit: s.unit || planUnit,
       reps: (s.reps || '').trim(),
@@ -1983,6 +1986,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     const prevLogged = plan.exerciseLogs?.[wKey]?.[ex.id];
     const prevNormalized = JSON.stringify(
       (prevLogged?.setEntries || []).map(s => ({
+        ty: s.setType || 'working',
         w: (s.weight || '').trim(),
         u: s.unit || prevLogged?.unit || planUnit,
         r: (s.reps || '').trim(),
@@ -1991,7 +1995,7 @@ export const GymApp: React.FC<GymAppProps> = ({
       }))
     );
     const nextNormalized = JSON.stringify(
-      cleanedEntries.map(s => ({ w: s.weight, u: s.unit || planUnit, r: s.reps, e: s.rpe, i: s.rir }))
+      cleanedEntries.map(s => ({ ty: s.setType || 'working', w: s.weight, u: s.unit || planUnit, r: s.reps, e: s.rpe, i: s.rir }))
     );
 
     const existingDoneList = plan.progress?.[wKey] || [];
@@ -2115,6 +2119,17 @@ export const GymApp: React.FC<GymAppProps> = ({
    * Save this exercise's sets now (blur, the Save button, adding or removing a set).
    * Anything still waiting on the debounce is written immediately.
    */
+  /** Working -> warm-up -> drop -> failure -> working, one tap on the set number. */
+  const cycleSetType = (plan: WorkoutPlan, wk: number, ex: WorkoutExercise, setIdx: number) => {
+    const dKey = draftKey(plan.id, wk, ex.id);
+    const current = readDraftEntries(plan, wk, ex);
+    const next = nextSetType(current[setIdx]?.setType);
+    const updated = current.map((s, idx) => (idx === setIdx ? { ...s, setNumber: idx + 1, setType: next } : s));
+    writeDraftEntries(dKey, updated);
+    rememberExerciseContext(dKey, plan, wk, ex);
+    void setQueueRef.current?.flush(dKey);
+  };
+
   const saveExerciseSets = (
     plan: WorkoutPlan,
     wk: number,
@@ -6474,16 +6489,15 @@ export const GymApp: React.FC<GymAppProps> = ({
                                       key={sIdx}
                                       className={`grid ${rowGridClasses} items-center gap-1 sm:gap-2`}
                                     >
-                                      <span
-                                        className={`h-11 sm:h-auto flex items-center justify-center text-xs font-mono font-bold border rounded-lg sm:py-1.5 ${
-                                          isSuperset
-                                            ? 'text-fuchsia-200 bg-fuchsia-500/20 border-fuchsia-400/35'
-                                            : 'text-red-300 bg-red-500/10 border-red-500/20'
-                                        }`}
-                                      >
-                                        <span className="sm:hidden">{sIdx + 1}</span>
-                                        <span className="hidden sm:inline">{t('sheet.set')} <bdi dir="ltr">{sIdx + 1}</bdi></span>
-                                      </span>
+                                      <SetTypeButton
+                                        setNumber={sIdx + 1}
+                                        setType={setRow.setType}
+                                        isSuperset={isSuperset}
+                                        setLabel={t('sheet.set')}
+                                        typeLabel={t(`setType.${setRow.setType || 'working'}`)}
+                                        hint={t('setType.hint')}
+                                        onCycle={() => cycleSetType(plan, selectedWeek, ex, sIdx)}
+                                      />
 
                                       {/* Weight */}
                                       <div className="relative flex items-center min-w-0">

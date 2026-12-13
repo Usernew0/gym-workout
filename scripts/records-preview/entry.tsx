@@ -14,6 +14,8 @@ import '../../src/index.css';
 import { LangProvider } from '../../src/lib/lang';
 import { LANG_STORAGE_KEY } from '../../src/lib/i18n';
 import ExerciseRecordsCard from '../../src/components/gym/ExerciseRecords';
+import SetTypeButton from '../../src/components/gym/SetTypeButton';
+import { useLang } from '../../src/lib/lang';
 import {
   buildRecords, buildCatalog, SEED_CATALOG, type ExerciseRecords, type RecordEvent,
 } from '../../src/lib/exerciseCatalog/index.js';
@@ -76,6 +78,29 @@ const Card: React.FC<{ title: string; children: React.ReactNode }> = ({ title, c
   </section>
 );
 
+const SetTypeRow = () => {
+  const { t } = useLang();
+  const types = ['working', 'warmup', 'drop', 'failure'] as const;
+  return (
+    <div className="space-y-1.5">
+      {types.map((type, idx) => (
+        <div key={type} className="grid grid-cols-[64px_150px_115px_auto] items-center gap-2">
+          <SetTypeButton
+            setNumber={idx + 1}
+            setType={type}
+            setLabel={t('sheet.set')}
+            typeLabel={t(`setType.${type}`)}
+            hint={t('setType.hint')}
+            onCycle={() => {}}
+          />
+          <span className="text-[11px] text-neutral-400">{t(`setType.${type}`)}</span>
+        </div>
+      ))}
+      <p className="text-[10px] leading-relaxed text-neutral-600 pt-1">{t('setType.hint')}</p>
+    </div>
+  );
+};
+
 const App = () => (
   <div className="min-h-screen bg-neutral-950 p-4 space-y-5 text-white">
     <Card title="Incline dumbbell press · history">
@@ -89,6 +114,9 @@ const App = () => (
     </Card>
     <Card title="Exercise the catalogue has never seen">
       <ExerciseRecordsCard unmatched unit="kg" />
+    </Card>
+    <Card title="Set types · tap the set number">
+      <SetTypeRow />
     </Card>
   </div>
 );
