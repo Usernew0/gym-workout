@@ -26,13 +26,15 @@ AUTH_PORT="${LIVE_PROOF_AUTH_PORT:-9099}"
 STORAGE_PORT="${LIVE_PROOF_STORAGE_PORT:-9199}"
 PROJECT="demo-live-proofs"
 
-# The proofs that need a database. A script whose name ends in -live-proof.ts, or the emulator
-# proof, has to appear here or the run fails.
+# The proofs that need a database. A script whose name ends in -live-proof.ts, or that runs a
+# proof against the emulator (-emulator.ts, firestore-emulator-proof.ts), has to appear here or the
+# run fails.
 REGISTERED=(
   "scripts/firestore-emulator-proof.ts"
   "scripts/free-session-live-proof.ts"
   "scripts/catalogue-admin-live-proof.ts"
   "scripts/storage-rules-live-proof.ts"
+  "scripts/monthly-notification-emulator.ts"
 )
 
 fail() { echo "live-proofs: $*" >&2; exit 1; }
@@ -53,7 +55,7 @@ command -v npx >/dev/null || fail "npx is needed to run the proofs with tsx."
 
 # --- the registration check --------------------------------------------------
 missing=()
-for script in scripts/*-live-proof.ts scripts/firestore-emulator-proof.ts; do
+for script in scripts/*-live-proof.ts scripts/*-emulator.ts scripts/firestore-emulator-proof.ts; do
   [ -e "$script" ] || continue
   registered=0
   for known in "${REGISTERED[@]}"; do

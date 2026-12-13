@@ -38,17 +38,19 @@ const setAt = (local: string): ExerciseLogEntry['setEntries'] => ([{
   performedAt: new Date(`${local}+02:00`).toISOString(), performedOffsetMinutes: CAIRO,
 }]);
 
-// Two members with the same work and different packages: the surface, not the data, decides.
+// Two members with the same work and different packages: the surface, not the data, decides. The
+// third has work in a different month, so the month boundary is what leaves it out rather than an
+// empty account.
 const members = [
-  { id: 'emu-allowed', username: 'emu-allowed', chatId: 'chat-allowed', package: { notifications: { monthly: true } } },
-  { id: 'emu-refused', username: 'emu-refused', chatId: 'chat-refused', package: { notifications: { monthly: false } } },
-  { id: 'emu-quiet', username: 'emu-quiet', chatId: 'chat-quiet', package: { notifications: { monthly: true } } },
+  { id: 'emu-allowed', username: 'emu-allowed', chatId: 'chat-allowed', package: { notifications: { monthly: true } }, day: '2026-11-03' },
+  { id: 'emu-refused', username: 'emu-refused', chatId: 'chat-refused', package: { notifications: { monthly: false } }, day: '2026-11-03' },
+  { id: 'emu-quiet', username: 'emu-quiet', chatId: 'chat-quiet', package: { notifications: { monthly: true } }, day: '2026-10-06' },
 ];
 for (const member of members) {
   await db.collection('users').doc(member.id).set({ username: member.username, telegramChatId: member.chatId, package: member.package });
   await db.collection('freeSessions').doc(`${member.id}-s1`).set({
-    ownerUid: member.id, ownerUsername: member.username, date: '2026-11-03',
-    exercises: [{ id: 'e1', name: 'Barbell Bench Press', catalogueId: 'ex.barbell-bench-press', sets: setAt('2026-11-03T18:00:00') }],
+    ownerUid: member.id, ownerUsername: member.username, date: member.day,
+    exercises: [{ id: 'e1', name: 'Barbell Bench Press', catalogueId: 'ex.barbell-bench-press', sets: setAt(`${member.day}T18:00:00`) }],
   });
 }
 
