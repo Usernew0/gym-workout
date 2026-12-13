@@ -1,0 +1,130 @@
+/**
+ * Plate loading and warm-up ramps.
+ *
+ * Both are arithmetic on the member's own numbers, so they live here with no React, no
+ * Firebase and no server: the browser can compute them, and a proof can check them.
+ *
+ * Two rules keep the answers honest.
+ *
+ * 1. A weight that cannot be made from the plates on hand is reported as the closest weight
+ *    that can, with the gap named. The screen never shows a target the member cannot load.
+ * 2. A warm-up ramp is rounded to weights that can actually be loaded, and each step says
+ *    what it was rounded from, so 82.5% of 92.5 kg does not silently become a tidy number.
+ *
+ * The plate list is the member's own until the admin inventory exists: a default set is
+ * assumed only when nothing is stored, and the answer says which list was used.
+ */
+import type { WeightUnit } from '../types';
+
+export interface PlateSet {
+  /** The bar's own weight, in the same unit as the plates. */
+  barKg: number;
+  /** Plates available, heaviest first is not required; each may repeat. */
+  plates: number[];
+  unit: WeightUnit;
+}
+
+/** A common gym set, used only when the member has stored nothing. */
+export const DEFAULT_PLATE_SET: PlateSet = {
+  barKg: 20,
+  plates: [25, 20, 15, 10, 5, 2.5, 1.25],
+  unit: 'kg',
+};
+
+export const DEFAULT_LB_PLATE_SET: PlateSet = {
+  barKg: 45,
+  plates: [45, 35, 25, 10, 5, 2.5],
+  unit: 'lbs',
+};
+
+export interface PlateLoad {
+  /** Plates for one side, heaviest first. */
+  perSide: number[];
+  /** The weight the bar will actually hold. */
+  loadedKg: number;
+  /** How far the request was from what can be loaded, 0 when it matches exactly. */
+  gapKg: number;
+  /** True when the request could be loaded exactly. */
+  exact: boolean;
+}
+
+const EPS = 0.001;
+const round = (value: number): number => Math.round(value * 1000) / 1000;
+
+/**
+ * The closest loadable weight at or below the request, and the plates that make it.
+ *
+ * Below the bar, nothing can be loaded: the answer is the bare bar and the gap says so.
+ */
+export function loadPlates(targetKg: number, set: PlateSet = DEFAULT_PLATE_SET): PlateLoad {
+  const bar = set.barKg > 0 ? set.barKg : 0;
+  const request = Number.isFinite(targetKg) ? targetKg : 0;
+  if (request <= bar) {
+    return { perSide: [], loadedKg: bar, gapKg: round(Math.max(0, request - bar)), exact: Math.abs(request - bar) < EPS };
+  }
+  const perSideTarget = (request - bar) / 2;
+  const plates = [...set.plates].filter((plate) => plate > 0).sort((a, b) => b - a);
+
+  const chosen: number[] = [];
+  let remaining = perSideTarget;
+  for (const plate of plates) {
+    while (remaining + EPS >= plate) {
+      chosen.push(plate);
+      remaining = round(remaining - plate);
+    }
+  }
+
+  const loadedKg = round(bar + chosen.reduce((sum, plate) => sum + plate, 0) * 2);
+  return { perSide: chosen, loadedKg, gapKg: round(Math.max(0, request - loadedKg)), exact: Math.abs(request - loadedKg) < EPS };
+}
+
+export interface WarmupStep {
+  /** Share of the working weight this step is for. */
+  percent: number;
+  /** The working weight it was calculated from. */
+  fromKg: number;
+  /** What the arithmetic gave, before the plates had their say. */
+  idealKg: number;
+  /** What can actually be loaded, and what the step says to put on the bar. */
+  kg: number;
+  /** The gap between the ideal and the loadable weight, 0 when they match. */
+  roundedKg: number;
+  plates: number[];
+}
+
+/** A short ramp to the working weight: empty bar, then these shares of it. */
+export const DEFAULT_RAMP_PERCENTS = [50, 70, 85];
+
+/**
+ * The ramp to a working weight, in order, each step loadable with the plates on hand.
+ *
+ * A step that would be the working weight itself is dropped: a warm-up that equals the work
+ * set is not a warm-up. Steps that cannot beat the bar are dropped for the same reason.
+ */
+export function warmupRamp(
+  workingKg: number,
+  set: PlateSet = DEFAULT_PLATE_SET,
+  percents: number[] = DEFAULT_RAMP_PERCENTS,
+): WarmupStep[] {
+  const working = Number.isFinite(workingKg) ? workingKg : 0;
+  const steps: WarmupStep[] = [];
+  let previous = set.barKg > 0 ? set.barKg : 0;
+
+  for (const percent of [...percents].sort((a, b) => a - b)) {
+    if (percent <= 0 || percent >= 100) continue;
+    const ideal = round((working * percent) / 100);
+    if (ideal <= previous + EPS) continue;
+    const load = loadPlates(ideal, set);
+    if (load.loadedKg <= previous + EPS) continue;
+    steps.push({
+      percent,
+      fromKg: working,
+      idealKg: ideal,
+      kg: load.loadedKg,
+      roundedKg: round(ideal - load.loadedKg),
+      plates: load.perSide,
+    });
+    previous = load.loadedKg;
+  }
+  return steps;
+}

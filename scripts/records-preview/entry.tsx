@@ -17,6 +17,7 @@ import ExerciseRecordsCard from '../../src/components/gym/ExerciseRecords';
 import SetTypeButton from '../../src/components/gym/SetTypeButton';
 import SupersetStrip from '../../src/components/gym/SupersetStrip';
 import SetEntryRow from '../../src/components/gym/SetEntryRow';
+import PlateCalculator from '../../src/components/gym/PlateCalculator';
 import { restAfterRound, restBetweenPartners, supersetPosition } from '../../src/lib/supersetFlow';
 import { useLang } from '../../src/lib/lang';
 import {
@@ -184,6 +185,10 @@ const App = () => (
     </Card>
     <Card title="One set row · weight, reps, set number and type">
       <SetRows />
+    </Card>
+    <Card title="Plates · 100 kg, then a weight that cannot be loaded">
+      <PlateCalculator targetKg={100} assumed />
+      <PlateCalculator targetKg={101} />
     </Card>
   </div>
 );

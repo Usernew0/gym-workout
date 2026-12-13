@@ -1345,6 +1345,18 @@ export const strings: Record<string, Entry> = {
   'ex.save.saved': { en: 'Saved', ar: 'اتسجل' },
   // Body map and exercise reference (src/components/gym/anatomy)
   // Per-exercise records (A1)
+  // Plate and warm-up calculators (A6)
+  'plates.title': { en: 'Plates and warm-up', ar: 'الأقراص والإحماء' },
+  'plates.perSide': { en: 'Per side', ar: 'لكل ناحية' },
+  'plates.bar': { en: 'Bar', ar: 'البار' },
+  'plates.none': { en: 'bar only', ar: 'البار لوحده' },
+  'plates.exact': { en: 'Exactly what you asked for.', ar: 'بالظبط الوزن اللي طلبته.' },
+  'plates.gap': { en: 'Closest you can load is {kg} {unit}, {gap} short.', ar: 'أقرب وزن تحمّله {kg} {unit}، ناقص {gap}.' },
+  'plates.belowBar': { en: 'That is under the bar, so it is the bar alone.', ar: 'الوزن ده أقل من البار، فالبار لوحده.' },
+  'plates.ramp': { en: 'Warm-up ramp', ar: 'تدرّج الإحماء' },
+  'plates.rampNone': { en: 'No warm-up steps fit this weight.', ar: 'مفيش خطوات إحماء مناسبة للوزن ده.' },
+  'plates.rampRounded': { en: 'rounded from {ideal} {unit}', ar: 'مقرّب من {ideal} {unit}' },
+  'plates.assumed': { en: 'Using the default plate set until your gym inventory is set.', ar: 'بنسخدم مجموعة الأقراص الافتراضية لحد ما تتحدد أقراص الجيم.' },
   // Superset flow (A5)
   'superset.label': { en: 'Superset', ar: 'سوبرسِت' },
   'superset.roundOf': { en: 'round {a} of {b}', ar: 'اللفة {a} من {b}' },
