@@ -146,6 +146,16 @@ Two things that cost time once, so they are written down here:
 
 The emulator ignores the service account and the API key: a demo project id is enough.
 
+With it running, the store itself is proved against a real database:
+
+    FIRESTORE_EMULATOR_HOST=127.0.0.1:8091 GCLOUD_PROJECT=demo-free \
+      npx tsx scripts/free-session-live-proof.ts      # 14 checks
+
+It saves a session, reads it back with the numbers as typed, saves the same id again to show the
+document is replaced rather than duplicated, asks as another member to show the query returns
+nothing, and deletes it. The script exits explicitly: the Firestore client keeps a long-polling
+connection open, so a script that only returns from main never finishes.
+
 ## The streak
 
 A saved session is a training day. `freeDayScan` in `src/lib/freeSessionMount.ts` is the one place
