@@ -12,6 +12,7 @@
 import { requireAuth } from './security.js';
 import { resolveMemberEntitlements } from './entitlements.js';
 import { buildReferenceUnderPolicy } from './cataloguePolicy.js';
+import { readCatalogueAdminRows } from './catalogueAdminStore.js';
 
 export async function handleCatalogueReference(req: any, res: any) {
   if (req.method !== 'GET') {
@@ -22,11 +23,19 @@ export async function handleCatalogueReference(req: any, res: any) {
 
   try {
     const entitlements = await resolveMemberEntitlements(claims.u);
-    const answer = buildReferenceUnderPolicy(entitlements, String(req.query?.muscle || ''), {
-      regions: req.query?.regions,
-      exercises: req.query?.exercises,
-      videos: req.query?.videos,
-    });
+    // Approved clips come from the catalogue's own rows, so a member never sees a
+    // video the admin has only verified or has rejected.
+    const rows = await readCatalogueAdminRows();
+    const answer = buildReferenceUnderPolicy(
+      entitlements,
+      String(req.query?.muscle || ''),
+      {
+        regions: req.query?.regions,
+        exercises: req.query?.exercises,
+        videos: req.query?.videos,
+      },
+      rows.videos
+    );
 
     if (!answer.allowed) {
       if (answer.reason === 'unknown_muscle') {

@@ -16,10 +16,14 @@ import {
   CatalogAccessPolicy,
   MUSCLE_BY_ID,
   MuscleId,
+  ReferenceExercise,
+  ReferenceMuscleSection,
   buildCatalog,
   buildMuscleReference,
   SEED_CATALOG,
 } from '../src/lib/exerciseCatalog/index.js';
+import type { VideoRow } from '../src/lib/exerciseCatalog/library/types.js';
+import { approvedVideoRows } from './catalogueAdminPolicy.js';
 import { ResolvedEntitlements } from '../src/lib/entitlements.js';
 
 export interface CatalogueLimits {
@@ -103,16 +107,61 @@ export function cataloguePolicyFromEntitlements(
   };
 }
 
+/** A reference exercise with the clips the member is allowed to see on it. */
+export interface ReferenceExerciseWithVideos extends ReferenceExercise {
+  /**
+   * Approved clips only, newest decision first, and never more than `videoSlots`.
+   * `verified` or `rejected` rows are never sent to a member, and the slot count stays
+   * a cap, never a floor: an exercise with no approved video gets an empty list.
+   */
+  videos: { title: string; url: string }[];
+}
+
+export interface ReferenceMuscleSectionWithVideos extends Omit<ReferenceMuscleSection, 'regions'> {
+  regions: (Omit<ReferenceMuscleSection['regions'][number], 'angles'> & {
+    angles: (Omit<ReferenceMuscleSection['regions'][number]['angles'][number], 'exercises'> & {
+      exercises: ReferenceExerciseWithVideos[];
+    })[];
+  })[];
+}
+
 export interface CatalogueSectionAnswer extends CatalogueAnswer {
   muscle?: MuscleId;
-  section?: ReturnType<typeof buildMuscleReference>;
+  section?: ReferenceMuscleSectionWithVideos;
+}
+
+/**
+ * Fill each exercise's `videoSlots` from the approved rows. The catalogue decides which
+ * clips exist; the package decides how many of them a member sees.
+ */
+export function attachApprovedVideos(
+  section: ReferenceMuscleSection,
+  videoRows: VideoRow[],
+): ReferenceMuscleSectionWithVideos {
+  const approved = approvedVideoRows(videoRows);
+  return {
+    ...section,
+    regions: section.regions.map((region) => ({
+      ...region,
+      angles: region.angles.map((angle) => ({
+        ...angle,
+        exercises: angle.exercises.map((exercise) => {
+          const slots = Number.isFinite(exercise.videoSlots) ? exercise.videoSlots : null;
+          const clips = approved[exercise.id] || [];
+          const kept = slots === null ? clips : clips.slice(0, Math.max(0, slots));
+          return { ...exercise, videos: kept.map((row) => ({ title: row.title, url: row.url })) };
+        }),
+      })),
+    })),
+  };
 }
 
 /** One muscle's reference rows, selected under the server's own policy. */
 export function buildReferenceUnderPolicy(
   entitlements: ResolvedEntitlements,
   muscle: string,
-  requested: { regions?: unknown; exercises?: unknown; videos?: unknown } = {}
+  requested: { regions?: unknown; exercises?: unknown; videos?: unknown } = {},
+  videoRows: VideoRow[] = []
 ): CatalogueSectionAnswer {
   const answer = cataloguePolicyFromEntitlements(entitlements, requested);
   if (!answer.allowed) return answer;
@@ -121,6 +170,6 @@ export function buildReferenceUnderPolicy(
     return { ...answer, allowed: false, reason: 'unknown_muscle' };
   }
   const index = buildCatalog(SEED_CATALOG);
-  const section = buildMuscleReference(index, id as MuscleId, answer.policy);
+  const section = attachApprovedVideos(buildMuscleReference(index, id as MuscleId, answer.policy), videoRows);
   return { ...answer, muscle: id as MuscleId, section };
 }
