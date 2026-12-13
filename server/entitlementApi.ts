@@ -6,6 +6,7 @@
  *   GET  /api/admin/entitlements           admin session  -> the stored config
  *   POST /api/admin/entitlements           admin session  -> replace the config
  *   GET  /api/admin/entitlements/review    admin session  -> config plus the change log
+ *   POST /api/admin/entitlements/subscription  admin session -> renew, stop or resume one
  *
  * The member endpoint is the only way the browser learns what a package allows, so
  * the panel and the member shell read one server answer instead of re-implementing
@@ -15,11 +16,15 @@ import { requireAuth } from './security.js';
 import { listActivityLogs } from './activityLog.js';
 import { ENTITLEMENT_AUDIT_ACTIONS } from '../src/lib/entitlementReview.js';
 import {
+  applySubscriptionChange,
   loadEntitlementConfig,
   readBotUsageToday,
   resolveMemberEntitlements,
   saveEntitlementConfig,
 } from './entitlements.js';
+import type { SubscriptionAction } from '../src/lib/subscriptionLedger.js';
+
+const SUBSCRIPTION_ACTIONS: SubscriptionAction[] = ['renew', 'stop', 'resume'];
 
 export async function handleEntitlementsMe(req: any, res: any) {
   if (req.method !== 'GET') {
@@ -124,5 +129,54 @@ export async function handleAdminEntitlementsReview(req: any, res: any) {
     // eslint-disable-next-line no-console
     console.error('[entitlements] admin review read failed', err);
     return res.status(500).json({ success: false, error: 'Could not read the review' });
+  }
+}
+
+/**
+ * The ledger's one write: renew, stop or resume a single member's subscription.
+ *
+ * POST only, admin only. The body names the member and the action and nothing else:
+ * the dates, the actor and the state are decided on the server, so a request cannot
+ * backdate a renewal or stop a subscription in someone else's name. The answer is the
+ * whole saved config, which is what the panel renders afterwards. The screen never
+ * assumes its own write landed.
+ */
+export async function handleAdminEntitlementsSubscription(req: any, res: any) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ success: false, error: 'Method not allowed' });
+  }
+  const claims = requireAuth(req, res, { admin: true });
+  if (!claims) return;
+
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const action = String(body.action || '').trim().toLowerCase() as SubscriptionAction;
+  if (!SUBSCRIPTION_ACTIONS.includes(action)) {
+    return res.status(400).json({ success: false, error: 'Unknown subscription action' });
+  }
+  const username = String(body.username || '').trim().toLowerCase();
+  if (!username) {
+    return res.status(400).json({ success: false, error: 'Name the member this is about' });
+  }
+
+  try {
+    const result = await applySubscriptionChange(
+      username,
+      { action, months: body.months, reason: body.reason },
+      claims.u
+    );
+    if (!result.ok) {
+      return res.status(result.status || 400).json({ success: false, error: result.error });
+    }
+    return res.status(200).json({
+      success: true,
+      config: result.config,
+      member: username,
+      action,
+      by: claims.u,
+    });
+  } catch (err: any) {
+    // eslint-disable-next-line no-console
+    console.error('[entitlements] subscription change failed', err);
+    return res.status(500).json({ success: false, error: 'Could not change the subscription' });
   }
 }

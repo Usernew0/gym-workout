@@ -21,7 +21,12 @@ import {
   resolveTelegramAccess,
   sendTelegramDocument,
 } from './server/telegramBotEngine';
-import { handleAdminEntitlements, handleAdminEntitlementsReview, handleEntitlementsMe } from './server/entitlementApi.js';
+import {
+  handleAdminEntitlements,
+  handleAdminEntitlementsReview,
+  handleAdminEntitlementsSubscription,
+  handleEntitlementsMe,
+} from './server/entitlementApi.js';
 import { checkBotNotificationEntitlement, checkMemberSendEntitlement } from './server/entitlements.js';
 import { decideTelegramSend, normalizeSendKind } from './server/telegramSendPolicy.js';
 import { handleCatalogueReference } from './server/catalogueApi.js';
@@ -120,6 +125,7 @@ async function startServer() {
   app.all('/api/catalogue/admin/videos', handleCatalogueAdminVideos);
   app.get('/api/entitlements/me', handleEntitlementsMe);
   app.all('/api/admin/entitlements/review', handleAdminEntitlementsReview);
+  app.all('/api/admin/entitlements/subscription', handleAdminEntitlementsSubscription);
   app.get('/api/admin/entitlements', handleAdminEntitlements);
   app.post('/api/admin/entitlements', handleAdminEntitlements);
 

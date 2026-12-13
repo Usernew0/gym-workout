@@ -21,6 +21,7 @@ import {
 } from './entitlements';
 import { authFetch } from './authClient';
 import type { AuditEntry } from './entitlementReview';
+import type { SubscriptionAction } from './subscriptionLedger';
 
 const CACHE_PREFIX = 'gym_entitlements_v1:';
 
@@ -251,6 +252,39 @@ export async function saveAdminEntitlementConfig(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ config }),
+    });
+    const json: any = await res.json().catch(() => null);
+    if (!res.ok || !json?.success) {
+      return { success: false, error: json?.error || `Server error (${res.status})` };
+    }
+    return { success: true, config: normalizeEntitlementConfig(json.config) };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Could not reach the server' };
+  }
+}
+
+export interface AdminSubscriptionResult {
+  success: boolean;
+  config?: EntitlementConfig;
+  error?: string;
+}
+
+/**
+ * The ledger's one write. The body names the member and the action only: the dates,
+ * the actor and the resulting state are decided on the server, and the answer is the
+ * whole saved config, so the panel renders what the server stored rather than what it
+ * hoped it stored.
+ */
+export async function postAdminSubscriptionAction(
+  username: string,
+  action: SubscriptionAction,
+  options: { months?: number; reason?: string } = {}
+): Promise<AdminSubscriptionResult> {
+  try {
+    const res = await authFetch('/api/admin/entitlements/subscription', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, action, months: options.months, reason: options.reason }),
     });
     const json: any = await res.json().catch(() => null);
     if (!res.ok || !json?.success) {

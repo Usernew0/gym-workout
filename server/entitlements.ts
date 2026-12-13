@@ -18,6 +18,7 @@
 import { getAdminDb } from './firestoreAdmin.js';
 import { writeActivityLog } from './activityLog.js';
 import { diffEntitlementConfig } from './entitlementAudit.js';
+import { SubscriptionAction, STOP_REASON_MAX, applySubscriptionAction } from '../src/lib/subscriptionLedger.js';
 import {
   EntitlementConfig,
   EntitlementFeature,
@@ -341,7 +342,15 @@ export interface EntitlementConfigInput {
   globalDisabled?: EntitlementFeature[];
   assignments?: Record<
     string,
-    { packageId?: string; overrides?: any; startsAt?: string | null; expiresAt?: string | null }
+    {
+      packageId?: string;
+      overrides?: any;
+      startsAt?: string | null;
+      expiresAt?: string | null;
+      stoppedAt?: string | null;
+      stoppedBy?: string | null;
+      stopReason?: string | null;
+    }
   >;
 }
 
@@ -378,6 +387,9 @@ export async function saveEntitlementConfig(
       return { ok: false, error: `The package "${packageId}" assigned to ${username} is not in this save.` };
     }
     const savedAt = new Date().toISOString();
+    // A stop is only a stop when it carries the moment it happened: a reason on its own
+    // must never end someone's access, so the record is dropped rather than half-stored.
+    const stoppedAt = normalizeDate(entry.stoppedAt ?? undefined);
     assignments[username] = {
       packageId,
       overrides: normalizeOverride(entry.overrides),
@@ -386,6 +398,13 @@ export async function saveEntitlementConfig(
       // Both optional: a package with no end date behaves exactly as before.
       startsAt: normalizeDate(entry.startsAt ?? undefined),
       expiresAt: normalizeDate(entry.expiresAt ?? undefined),
+      ...(stoppedAt
+        ? {
+            stoppedAt,
+            stoppedBy: String(entry.stoppedBy || '').trim() || undefined,
+            stopReason: String(entry.stopReason || '').trim().slice(0, STOP_REASON_MAX) || undefined,
+          }
+        : {}),
     };
   }
   const next = {
@@ -435,4 +454,47 @@ async function writeEntitlementAudit(
     // eslint-disable-next-line no-console
     console.error('[entitlements] audit write failed', err);
   }
+}
+
+export interface SubscriptionChangeResult {
+  ok: boolean;
+  config?: EntitlementConfig;
+  error?: string;
+  /** HTTP status the API should answer with when this failed. */
+  status?: number;
+}
+
+/**
+ * One admin action on one member's subscription: renew, stop or resume.
+ *
+ * Read, apply, save. The decision itself is the pure function in
+ * `src/lib/subscriptionLedger.ts`; this only moves the config through the same
+ * `saveEntitlementConfig` every other admin change uses, which is what puts the value
+ * before the change into the trail. Saving the whole config (rather than patching one
+ * document) keeps the packages and the assignments consistent with each other, exactly
+ * as the panel's own save does.
+ */
+export async function applySubscriptionChange(
+  username: string,
+  input: { action: SubscriptionAction; months?: number; reason?: string },
+  actor: string
+): Promise<SubscriptionChangeResult> {
+  const previous = await loadEntitlementConfig({ fresh: true });
+  if (previous.degraded) {
+    // Without a trustworthy read there is nothing to change and no before-value to
+    // record, so nothing is written at all.
+    return { ok: false, error: 'The stored config could not be read, so nothing was changed.', status: 503 };
+  }
+  const applied = applySubscriptionAction(previous.config, username, {
+    action: input.action,
+    months: input.months,
+    reason: input.reason,
+    actor,
+  });
+  if (!applied.ok || !applied.config) {
+    return { ok: false, error: applied.error || 'The change was refused.', status: 400 };
+  }
+  const saved = await saveEntitlementConfig(applied.config, actor);
+  if ('error' in saved) return { ok: false, error: saved.error, status: 400 };
+  return { ok: true, config: saved.config };
 }
