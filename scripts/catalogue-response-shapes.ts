@@ -8,6 +8,7 @@ import express from 'express';
 import fs from 'node:fs';
 import { signToken } from '../server/security.js';
 import { handleCatalogueReference } from '../server/catalogueApi.js';
+import { memoryCatalogueAdminStore, setCatalogueAdminStore } from '../server/catalogueAdminStore.js';
 import { EntitlementStore, saveEntitlementConfig, setEntitlementStore } from '../server/entitlements.js';
 
 process.env.SESSION_SECRET = 'r'.repeat(48);
@@ -96,9 +97,50 @@ async function main() {
   const postBody = await postRes.json().catch(() => null);
   fs.writeFileSync('/tmp/shapes/6-non-get.json', JSON.stringify({ status: postRes.status, body: postBody }, null, 2));
 
+  // 7. approved clips: two approved for the bench press, one approved for the fly, cap 1
+  const approvedRow = (exerciseId: string, videoId: string, title: string, checkedAt: string, seq: number) => ({
+    key: `${exerciseId}|${videoId}`,
+    exerciseId,
+    url: `https://www.youtube.com/watch?v=${videoId}`,
+    provider: 'youtube' as const,
+    videoId,
+    title,
+    channel: 'Jeff Nippard',
+    status: 'approved' as const,
+    reviewedBy: 'ebrahim',
+    checkedAt,
+    origin: 'admin' as const,
+    seq,
+    replaces: `${exerciseId}|${videoId}#seed`,
+  });
+  setCatalogueAdminStore(
+    memoryCatalogueAdminStore({
+      videos: [
+        approvedRow('ex.barbell-bench-press', 'vcBig73ojpE', 'How To Get A Huge Bench Press with Perfect Technique', '2026-12-13T01:00:00.000Z', 1),
+        approvedRow('ex.barbell-bench-press', 'rT7DgCr-3pg', 'Bench Press technique, second look', '2026-12-13T02:00:00.000Z', 2),
+        approvedRow('ex.cable-fly', '60Ai9_c60xg', 'Cable Flye', '2026-12-13T01:30:00.000Z', 3),
+      ],
+      exercises: [],
+    })
+  );
+  setEntitlementStore(memoryStore());
+  await saveEntitlementConfig(
+    {
+      version: 4,
+      defaultPackageId: 'one-video',
+      packages: [{ ...capped, id: 'one-video', nameEn: 'One video', reference: { ...capped.reference, maxVideosPerExercise: 1 } } as any],
+      assignments: { hassan: { packageId: 'one-video' } },
+      globalDisabled: [],
+    },
+    'admin'
+  );
+  const clipsRes = await hit('muscle=chest', 'hassan');
+  fs.writeFileSync('/tmp/shapes/7-approved-clips.json', JSON.stringify({ status: clipsRes.status, body: clipsRes.body }, null, 2));
+  setCatalogueAdminStore(null);
+
   server.close();
 
-  for (const f of ['1-capped', '2-unassigned', '3-veto', '4-no-session', '5-unknown-muscle', '6-non-get']) {
+  for (const f of ['1-capped', '2-unassigned', '3-veto', '4-no-session', '5-unknown-muscle', '6-non-get', '7-approved-clips']) {
     const text = fs.readFileSync(`/tmp/shapes/${f}.json`, 'utf8');
     console.log(`\n===== ${f} (${text.split('\n').length} lines) =====`);
     console.log(text);

@@ -41,6 +41,7 @@ Muscle is on the section (`body.section.muscle`), repeated at the top as
 | `equipment` | string | e.g. `barbell`, `dumbbell`, `machine`, `cable`, `bodyweight` |
 | `primaryForMuscle` | boolean | true when this muscle is the exercise's primary |
 | `videoSlots` | number \| null | videos this row may show: `null` = unlimited, `0` = none, `n` = that many |
+| `videos` | `{ title, url }[]` | the clips the member may see on this exercise: approved rows only, newest decision first, never more than `videoSlots`, `[]` when nothing is approved |
 
 Section-level values a screen can quote: `totalExercises`, `hiddenByRegionCap`,
 `hiddenByExerciseCap`, `capped` (boolean), `source` (`package` | `member-override` |
@@ -49,6 +50,48 @@ Section-level values a screen can quote: `totalExercises`, `hiddenByRegionCap`,
 `applied` states what the server enforced: `applied.limits.regionsPerMuscle`,
 `applied.limits.exercisesPerMuscle`, `applied.limits.videosPerExercise`,
 `applied.source`, `applied.packageId`.
+
+## Videos on a reference row
+
+Every exercise row carries `videos`, the clips the member may see on it.
+
+- It is always an array. `[]` means nothing is approved for that exercise yet, and the
+  screen renders the exercise with no clip rather than a placeholder or a link.
+- It holds **approved rows only**. A `verified`, `proposed` or `rejected` video never
+  reaches a member, whatever the package allows: `verified` means someone checked the
+  link, not that the owner said yes.
+- **Newest decision first.** Two approved clips on the same exercise come back with the
+  later decision first, so a screen that shows only the first one shows the current pick.
+- **Never more than `videoSlots`.** The package cap trims the list; `videoSlots` is a
+  cap, never a floor. `0` or a closed reference means no clips at all, `null` means no
+  cap. The list is trimmed, never padded: an exercise with two approved clips under a cap
+  of one returns one.
+- Nothing here is metered. Reading the list, or a clip, spends nothing.
+
+The row below is the literal `ex.barbell-bench-press` entry from the capture in section 7
+(package cap of one video, two approved decisions on that exercise):
+
+```json
+{
+  "id": "ex.barbell-bench-press",
+  "name": {
+    "en": "Barbell Bench Press",
+    "ar": "بنش برس بالبار"
+  },
+  "region": "chest-mid",
+  "angle": "flat",
+  "pattern": "press",
+  "equipment": "barbell",
+  "primaryForMuscle": true,
+  "videoSlots": 1,
+  "videos": [
+    {
+      "title": "Bench Press technique, second look",
+      "url": "https://www.youtube.com/watch?v=rT7DgCr-3pg"
+    }
+  ]
+}
+```
 
 ## Status codes
 
@@ -69,6 +112,10 @@ Every block below is the literal response body from a running Express server ove
 real HTTP, with real signed session tokens. The capped, unassigned and vetoed cases
 use an in-memory entitlement fixture, because the package config lives in Firestore
 and this environment has no live Firebase.
+
+Cases 1 to 6 run with an empty catalogue admin store, so `videos` is `[]` on every row
+there. Case 7 is the same endpoint with approved rows in the store, and is the capture
+the videos field is read from.
 
 ### 1. Capped package (2 regions / 3 exercises / 1 video), request asks 99/99/99
 
@@ -113,7 +160,8 @@ and this environment has no live Firebase.
                   "pattern": "press",
                   "equipment": "barbell",
                   "primaryForMuscle": true,
-                  "videoSlots": 1
+                  "videoSlots": 1,
+                  "videos": []
                 },
                 {
                   "id": "ex.incline-dumbbell-press",
@@ -126,7 +174,8 @@ and this environment has no live Firebase.
                   "pattern": "press",
                   "equipment": "dumbbell",
                   "primaryForMuscle": true,
-                  "videoSlots": 1
+                  "videoSlots": 1,
+                  "videos": []
                 }
               ]
             }
@@ -159,7 +208,8 @@ and this environment has no live Firebase.
                   "pattern": "press",
                   "equipment": "barbell",
                   "primaryForMuscle": true,
-                  "videoSlots": 1
+                  "videoSlots": 1,
+                  "videos": []
                 }
               ]
             }
@@ -229,7 +279,8 @@ and this environment has no live Firebase.
                   "pattern": "press",
                   "equipment": "barbell",
                   "primaryForMuscle": true,
-                  "videoSlots": null
+                  "videoSlots": null,
+                  "videos": []
                 },
                 {
                   "id": "ex.incline-dumbbell-press",
@@ -242,7 +293,8 @@ and this environment has no live Firebase.
                   "pattern": "press",
                   "equipment": "dumbbell",
                   "primaryForMuscle": true,
-                  "videoSlots": null
+                  "videoSlots": null,
+                  "videos": []
                 }
               ]
             }
@@ -275,7 +327,8 @@ and this environment has no live Firebase.
                   "pattern": "press",
                   "equipment": "barbell",
                   "primaryForMuscle": true,
-                  "videoSlots": null
+                  "videoSlots": null,
+                  "videos": []
                 },
                 {
                   "id": "ex.pec-deck",
@@ -288,7 +341,8 @@ and this environment has no live Firebase.
                   "pattern": "fly",
                   "equipment": "machine",
                   "primaryForMuscle": true,
-                  "videoSlots": null
+                  "videoSlots": null,
+                  "videos": []
                 },
                 {
                   "id": "ex.push-up",
@@ -301,7 +355,8 @@ and this environment has no live Firebase.
                   "pattern": "press",
                   "equipment": "bodyweight",
                   "primaryForMuscle": true,
-                  "videoSlots": null
+                  "videoSlots": null,
+                  "videos": []
                 }
               ]
             },
@@ -323,7 +378,8 @@ and this environment has no live Firebase.
                   "pattern": "fly",
                   "equipment": "cable",
                   "primaryForMuscle": true,
-                  "videoSlots": null
+                  "videoSlots": null,
+                  "videos": []
                 }
               ]
             }
@@ -356,7 +412,8 @@ and this environment has no live Firebase.
                   "pattern": "press",
                   "equipment": "barbell",
                   "primaryForMuscle": true,
-                  "videoSlots": null
+                  "videoSlots": null,
+                  "videos": []
                 }
               ]
             }
@@ -429,6 +486,130 @@ and this environment has no live Firebase.
   "body": {
     "success": false,
     "error": "Method not allowed"
+  }
+}
+```
+
+### 7. Approved clips only: one video slot, two approved decisions on one exercise
+
+```json
+{
+  "status": 200,
+  "body": {
+    "success": true,
+    "muscle": "chest",
+    "section": {
+      "muscle": "chest",
+      "label": {
+        "en": "Chest",
+        "ar": "الصدر"
+      },
+      "labelKey": "catalog.muscle.chest",
+      "bodyView": "front",
+      "regions": [
+        {
+          "region": "chest-upper",
+          "label": {
+            "en": "Upper chest",
+            "ar": "أعلى الصدر"
+          },
+          "labelKey": "catalog.region.chest-upper",
+          "angles": [
+            {
+              "angle": "incline",
+              "label": {
+                "en": "Incline",
+                "ar": "مائل لأعلى"
+              },
+              "exercises": [
+                {
+                  "id": "ex.incline-barbell-bench-press",
+                  "name": {
+                    "en": "Incline Barbell Bench Press",
+                    "ar": "بنش برس مائل بالبار"
+                  },
+                  "region": "chest-upper",
+                  "angle": "incline",
+                  "pattern": "press",
+                  "equipment": "barbell",
+                  "primaryForMuscle": true,
+                  "videoSlots": 1,
+                  "videos": []
+                },
+                {
+                  "id": "ex.incline-dumbbell-press",
+                  "name": {
+                    "en": "Incline Dumbbell Press",
+                    "ar": "بنش برس مائل بالدمبل"
+                  },
+                  "region": "chest-upper",
+                  "angle": "incline",
+                  "pattern": "press",
+                  "equipment": "dumbbell",
+                  "primaryForMuscle": true,
+                  "videoSlots": 1,
+                  "videos": []
+                }
+              ]
+            }
+          ],
+          "exerciseCount": 2
+        },
+        {
+          "region": "chest-mid",
+          "label": {
+            "en": "Mid chest",
+            "ar": "منتصف الصدر"
+          },
+          "labelKey": "catalog.region.chest-mid",
+          "angles": [
+            {
+              "angle": "flat",
+              "label": {
+                "en": "Flat",
+                "ar": "مستوي"
+              },
+              "exercises": [
+                {
+                  "id": "ex.barbell-bench-press",
+                  "name": {
+                    "en": "Barbell Bench Press",
+                    "ar": "بنش برس بالبار"
+                  },
+                  "region": "chest-mid",
+                  "angle": "flat",
+                  "pattern": "press",
+                  "equipment": "barbell",
+                  "primaryForMuscle": true,
+                  "videoSlots": 1,
+                  "videos": [
+                    {
+                      "title": "Bench Press technique, second look",
+                      "url": "https://www.youtube.com/watch?v=rT7DgCr-3pg"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "exerciseCount": 1
+        }
+      ],
+      "hiddenByRegionCap": 1,
+      "hiddenByExerciseCap": 3,
+      "totalExercises": 3,
+      "capped": true,
+      "source": "package"
+    },
+    "applied": {
+      "limits": {
+        "regionsPerMuscle": 2,
+        "exercisesPerMuscle": 3,
+        "videosPerExercise": 1
+      },
+      "source": "package",
+      "packageId": "one-video"
+    }
   }
 }
 ```
@@ -531,11 +712,11 @@ readable at a glance.
 
 ### Member side: approved clips only
 
-`GET /api/catalogue/reference` keeps its contract. Each exercise row gains
-`videos: [{ title, url }]`, filled from rows whose effective status is `approved`,
-newest decision first, and never more than the package's `videosPerExercise`.
-`verified`, `proposed` and `rejected` rows are never sent to a member, and the slot count
-stays a cap, never a floor: an exercise with no approved video gets an empty list.
+`GET /api/catalogue/reference` keeps its contract; each exercise row gains `videos`.
+The field is specified once, in "Videos on a reference row" above, and captured in
+section 7. What the admin side owes it: a row only reaches a member once its effective
+status is `approved`, so the admin's `verified` step is what makes a clip eligible and
+the approval is what releases it.
 
 ### Reproducing the proof
 

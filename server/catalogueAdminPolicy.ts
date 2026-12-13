@@ -121,13 +121,20 @@ export function effectiveVideoFor(stored: VideoRow[], exerciseId: string): Video
   return effectiveVideoRows(stored).find((row) => row.exerciseId === exerciseId);
 }
 
-/** Approved clips per exercise, newest decision first, capped by the package's slots. */
+/**
+ * Approved clips per exercise, newest decision first.
+ *
+ * The order is the contract the screen renders against, so it is sorted here rather
+ * than inherited from whatever order the store handed back: `checkedAt` first, then
+ * the append sequence, which is the same rule that picks the newest row for a key.
+ */
 export function approvedVideoRows(stored: VideoRow[]): Record<string, VideoRow[]> {
   const out: Record<string, VideoRow[]> = {};
   for (const row of effectiveVideoRows(stored)) {
     if (row.status !== 'approved') continue;
     (out[row.exerciseId] || (out[row.exerciseId] = [])).push(row);
   }
+  for (const key of Object.keys(out)) out[key].sort(newestVideoFirst);
   return out;
 }
 
