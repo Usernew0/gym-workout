@@ -26,7 +26,9 @@ One parser (`src/lib/sheetParser.ts`) reads uploaded sheets and infers every col
 The monthly summary is the only message the deployment sends on a schedule of its own. A cron in
 `vercel.json` hits `/api/app?action=monthly` at 06:00 daily. Whether a cron invocation passes that
 query string through to the function is unverified here, and it is the first thing to check when
-crons are actually switched on. The route checks the caller against
+crons are actually switched on. Vercel runs its configured cron jobs on the production deployment,
+not on preview branches. `scripts/monthly-route-proof.ts` checks the local dispatch and the refusal
+responses but does not test Vercel scheduling. The route checks the caller against
 `CRON_SECRET`, reads the members who have a linked chat, and runs the same `runMonthlyNotifications`
 the proofs cover; it composes nothing and decides nothing itself.
 
@@ -46,5 +48,5 @@ new endpoint is a new row in the dispatch table in `api/app.ts`, which costs no 
 
 Two answers the tree does give: no package lists a monthly summary, so `gateBotNotification`
 answers no for every member and nobody receives one until a package grows that field, and
-`SURFACE_RULES` is empty, so the `scheduledNotification` surface is allowed for everyone. Nothing
-here has been deployed.
+`SURFACE_RULES` is empty, so the `scheduledNotification` surface has no rule of its own. Deployment of the preview branch does
+not activate the production cron.

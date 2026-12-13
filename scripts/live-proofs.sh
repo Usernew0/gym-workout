@@ -35,6 +35,7 @@ REGISTERED=(
   "scripts/catalogue-admin-live-proof.ts"
   "scripts/storage-rules-live-proof.ts"
   "scripts/monthly-notification-emulator.ts"
+  "scripts/monthly-route-proof.ts"
   "scripts/import-specifier-proof.ts"
   "scripts/entitlement-usage-live-proof.ts"
   "scripts/webhook-secret-live-proof.ts"
