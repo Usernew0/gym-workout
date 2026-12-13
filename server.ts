@@ -25,6 +25,11 @@ import { handleAdminEntitlements, handleEntitlementsMe } from './server/entitlem
 import { checkBotNotificationEntitlement, checkMemberSendEntitlement } from './server/entitlements.js';
 import { decideTelegramSend, normalizeSendKind } from './server/telegramSendPolicy.js';
 import { handleCatalogueReference } from './server/catalogueApi.js';
+import {
+  handleCatalogueAdminExercises,
+  handleCatalogueAdminVideoBulk,
+  handleCatalogueAdminVideos,
+} from './server/catalogueAdminApi.js';
 import { handleSupabaseProxyAction } from './server/supabaseProxy';
 import { handle2FASetup, handleChangePassword, handleCheckPassword, handleLogin, handleLogoutAll, handlePasswordResetRequest, handleSession, handleVerify2FA } from './server/authService';
 import {
@@ -110,6 +115,9 @@ async function startServer() {
   // Mounted for every method so the handler answers 405 itself instead of Express
   // answering 404, which keeps the contract identical to the Vercel function.
   app.all('/api/catalogue/reference', handleCatalogueReference);
+  app.all('/api/catalogue/admin/exercises', handleCatalogueAdminExercises);
+  app.all('/api/catalogue/admin/videos/bulk', handleCatalogueAdminVideoBulk);
+  app.all('/api/catalogue/admin/videos', handleCatalogueAdminVideos);
   app.get('/api/entitlements/me', handleEntitlementsMe);
   app.get('/api/admin/entitlements', handleAdminEntitlements);
   app.post('/api/admin/entitlements', handleAdminEntitlements);

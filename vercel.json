@@ -66,6 +66,18 @@
       "destination": "/api/catalogue?action=reference"
     },
     {
+      "source": "/api/catalogue/admin/exercises",
+      "destination": "/api/catalogue?action=admin-exercises"
+    },
+    {
+      "source": "/api/catalogue/admin/videos/bulk",
+      "destination": "/api/catalogue?action=admin-videos-bulk"
+    },
+    {
+      "source": "/api/catalogue/admin/videos",
+      "destination": "/api/catalogue?action=admin-videos"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },

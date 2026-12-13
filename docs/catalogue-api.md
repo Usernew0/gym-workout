@@ -455,3 +455,107 @@ handler in `api/catalogue.ts`.
 npx tsx scripts/catalogue-response-shapes.ts     # prints every body above
 npx tsx scripts/catalogue-endpoint-live.ts       # 18 checks against a live Express app
 ```
+
+## Admin endpoint (built, not deployed)
+
+`docs/catalogue-admin-api.md` is the contract the anatomy side wrote; this is what the
+server now answers. It is mounted in `server.ts` and reachable through `api/catalogue.ts`
+and the `vercel.json` rewrites, and every write goes through one policy module.
+
+```
+GET  /api/catalogue/admin/exercises       list + effective video per row
+POST /api/catalogue/admin/exercises       one catalogue-field decision
+GET  /api/catalogue/admin/videos?exerciseId=...   one exercise's decision history
+POST /api/catalogue/admin/videos          one video decision
+POST /api/catalogue/admin/videos/bulk     many decisions, one row per item, 207
+```
+
+| Piece | File |
+| --- | --- |
+| routes, auth, body handling | `server/catalogueAdminApi.ts` |
+| append-only rule, staleness, validation | `server/catalogueAdminPolicy.ts` |
+| storage (Firestore + in-memory) | `server/catalogueAdminStore.ts` |
+| fixtures (90 checks, real HTTP) | `scripts/catalogue-admin-endpoint.ts` |
+
+Auth is a session token plus `role === 'admin'`, from the `Authorization` header or a
+`session` / `token` / `auth` cookie. No token is `401 {"error":"Unauthorized"}`; a
+signed-in non-admin is `403 {"error":"Admin access required","code":"admin_only"}`. The
+app currently sends the bearer header, so the cookie path is there for the contract and
+is exercised by the fixtures, not by the member shell.
+
+### Where decisions live
+
+Append-only, one document per decision:
+
+```
+catalogueVideoRows      one row per video decision
+catalogueExerciseRows   one row per catalogue-field decision
+adminSettings/catalogueSeq   { video: n, exercise: n }
+```
+
+`seq` is taken inside the same transaction that writes the row. Nothing is updated or
+deleted; a correction is a new row whose `replaces` names the row it supersedes. The
+shipped seed is never stored, so re-importing it cannot un-reject or un-approve
+anything: a stored decision always beats a seed row for the same key.
+
+### What the server owns
+
+`reviewedBy` is the signed-in admin's username and `checkedAt` is the server's clock.
+Both fields are dropped from the request before the row is built, not overwritten after,
+so a client that sends its own audit trail changes nothing. In a bulk, every row in the
+batch shares one reviewer and one `checkedAt`, which is what makes a batch auditable as
+a batch.
+
+A decision must name what it replaces. If `replaces` is not the newest row's ref, the
+write is `409 stale_decision` and the earlier decision stands. The server never silently
+overwrites another admin's decision.
+
+### Codes this server adds to the contract
+
+The contract names `invalid_video_url`, `unknown_exercise`, `stale_decision` and
+`admin_only`. These are the rest, all `400` unless noted:
+
+| code | when |
+| --- | --- |
+| `invalid_status` | a video status that is not proposed / verified / approved / rejected |
+| `invalid_field` | a name missing `en` or `ar`, an unknown angle / pattern / equipment, or a video decision with no title |
+| `review_required` | `muscle` or `region` sent without `"reviewed": true` |
+| `region_muscle_mismatch` | a region that is not a region of the muscle in the same body |
+| `invalid_body` | no JSON body, or `decisions` missing / empty on the bulk path |
+| `missing_exercise_id` | `GET .../videos` without `exerciseId` |
+| `stale_decision` | also `409`, and also used for an exercise decision whose `replaces` is superseded |
+
+In a bulk, a result row is `written`, `stale_decision`, or `refused` with the code that
+refused it. `written` counts only the rows actually stored, so a partial batch is
+readable at a glance.
+
+### Member side: approved clips only
+
+`GET /api/catalogue/reference` keeps its contract. Each exercise row gains
+`videos: [{ title, url }]`, filled from rows whose effective status is `approved`,
+newest decision first, and never more than the package's `videosPerExercise`.
+`verified`, `proposed` and `rejected` rows are never sent to a member, and the slot count
+stays a cap, never a floor: an exercise with no approved video gets an empty list.
+
+### Reproducing the proof
+
+```
+npx tsx scripts/catalogue-admin-endpoint.ts      # 90 checks over real HTTP
+```
+
+The script mounts the three handlers on Express with the in-memory store and a real
+signed admin token. It covers the four cases the contract names: a client sending its own
+reviewer and timestamp, a bulk with one stale item and the rest landing, a non-admin
+caller, and a rejected row staying rejected when an older row is re-sent. It also checks
+the member endpoint only ever sends approved clips.
+
+### Not covered by that proof
+
+- The Firestore store (`firestoreCatalogueAdminStore`) is written but never exercised:
+  no live Firebase write was allowed for this task. The fixtures run the same policy
+  against `memoryCatalogueAdminStore`, so the decision logic is proven; the storage
+  path is not.
+- `apiRepository` in `src/lib/exerciseCatalog/library/repository.ts` still refuses. That
+  file belongs to the anatomy workstream, so filling the client adapter is their change,
+  not this one.
+- Nothing is deployed: no push, no deploy, no live Firebase write.
