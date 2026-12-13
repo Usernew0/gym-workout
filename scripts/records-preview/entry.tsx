@@ -27,6 +27,7 @@ import FreeSessionList from '../../src/components/gym/FreeSessionList';
 import { newSession, type FreeSession } from '../../src/lib/freeSession';
 import { fakeWriter } from '../../src/lib/freeSessionWriter';
 import { scanDays } from '../../src/lib/streak';
+import { freeDayScan } from '../../src/lib/freeSessionMount';
 import type { MeasurementEntry } from '../../src/lib/measurements';
 import { aggregateMuscleFocus } from '../../src/lib/exerciseCatalog/index.js';
 import { restAfterRound, restBetweenPartners, supersetPosition } from '../../src/lib/supersetFlow';
@@ -249,6 +250,25 @@ const STREAK_SCAN = scanDays({
 }, 120);
 const EMPTY_SCAN = scanDays({ w1: { e1: { setEntries: [streakSet('2026-11-02T18:00:00')] } } }, 120);
 
+// The streak with work from outside the plan in it: the plan covers 11 and 12 December, and a free
+// session covers 13. The same day is then recorded with every set failing the check.
+const FREE_STREAK_PLAN = {
+  w1: { e1: { setEntries: [streakSet('2026-12-11T18:00:00'), streakSet('2026-12-12T18:00:00')] } },
+};
+const freeStreakSession = (id: string, excludedReason?: 'reps'): FreeSession => ({
+  id, date: '2026-12-13',
+  exercises: [{
+    id: 'e1', name: 'Bench Press', catalogueId: 'ex.barbell-bench-press',
+    sets: [{ setNumber: 1, weight: '80', reps: '8', unit: 'kg', ...(excludedReason ? { excludedReason } : {}) }],
+  }],
+});
+const FREE_STREAK_SCAN = freeDayScan([freeStreakSession('streak-free')], {
+  planLogs: FREE_STREAK_PLAN, offsetMinutes: 120, unit: 'kg', countsForStreak: true,
+});
+const FREE_FAILED_SCAN = freeDayScan([freeStreakSession('streak-failed', 'reps')], {
+  planLogs: FREE_STREAK_PLAN, offsetMinutes: 120, unit: 'kg', countsForStreak: true,
+});
+
 const FREE_CATALOGUE = [
   { id: 'ex.barbell-bench-press', name: 'Bench Press' },
   { id: 'ex.barbell-row', name: 'Barbell Row' },
@@ -369,6 +389,12 @@ const App = () => (
     </Card>
     <Card title="Streak and month · a month with no work in it">
       <StreakMonthCard scan={EMPTY_SCAN} todayISO="2026-12-13" month="2026-12" />
+    </Card>
+    <Card title="Streak · plan work on 11 and 12, a free session on 13 (the run crosses it)">
+      <StreakMonthCard scan={FREE_STREAK_SCAN} todayISO="2026-12-13" month="2026-12" />
+    </Card>
+    <Card title="Streak · the same free session with every set failing the check (the run stops)">
+      <StreakMonthCard scan={FREE_FAILED_SCAN} todayISO="2026-12-13" month="2026-12" />
     </Card>
   </div>
 );

@@ -7802,7 +7802,11 @@ export const GymApp: React.FC<GymAppProps> = ({
                 </div>
                 <SessionList plan={plan} />
                 {entitlements.charts.enabled ? (
-                  <ProgressTrends plan={plan} allowedCharts={entitlements.charts.allowed} />
+                  <ProgressTrends
+                    plan={plan}
+                    allowedCharts={entitlements.charts.allowed}
+                    freeSessions={freeSessions}
+                  />
                 ) : (
                   <div
                     data-testid="charts-locked"
@@ -8682,6 +8686,8 @@ export const GymApp: React.FC<GymAppProps> = ({
                           countsForStreak: true,
                         },
                         freeSessionWriter,
+                        /* What the loader read, so the sentence and the streak card read one scan. */
+                        freeSessions,
                       )}
                     />
                     <FreeSessionList

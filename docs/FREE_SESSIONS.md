@@ -145,3 +145,17 @@ Two things that cost time once, so they are written down here:
   `FIRESTORE_EMULATOR_HOST=127.0.0.1:8091`.
 
 The emulator ignores the service account and the API key: a demo project id is enough.
+
+## The streak
+
+A saved session is a training day. `freeDayScan` in `src/lib/freeSessionMount.ts` is the one place
+that joins it to the plan's own days: it turns each saved session into a `TrainedDay` through
+`summariseSession` and hands the list to `scanDays` as `extraDays`.
+
+- A session with no working set covers no day. If every set failed the loader's check it contributes
+  nothing, so a card that shows nothing cannot move the run.
+- A session on a day the plan already covers adds to that day instead of becoming a second one.
+- The recording card's covered-day sentence and the streak card's number both read that scan, so the
+  promise before saving and the number after are the same statement.
+- `ProgressTrends` takes the sessions as `freeSessions`; the caller passes what the loader returned.
+  Omitting it is plan work only, which is the state before this wiring.

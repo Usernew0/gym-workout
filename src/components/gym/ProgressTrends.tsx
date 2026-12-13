@@ -8,7 +8,9 @@ import { CHART_IDS, ChartId } from '../../lib/entitlements';
 import { useLang } from '../../lib/lang';
 import MuscleSetsSection from './MuscleSetsSection';
 import StreakMonthCard from './StreakMonthCard';
-import { localDateKey, localOffsetMinutes, monthOf, scanDays } from '../../lib/streak';
+import { localDateKey, localOffsetMinutes, monthOf } from '../../lib/streak';
+import { freeDayScan } from '../../lib/freeSessionMount';
+import type { FreeSession } from '../../lib/freeSession';
 
 const weekKey = (weekIdx: number) => `w${weekIdx + 1}`;
 const LBS_PER_KG = 2.2046226218;
@@ -70,10 +72,16 @@ export function planLoggedTotals(plan: WorkoutPlan): { volumeKg: number; sets: n
 export default function ProgressTrends({
   plan,
   allowedCharts,
+  freeSessions,
 }: {
   plan: WorkoutPlan;
   /** Charts the member's package opens. Omitted means all of them. */
   allowedCharts?: ChartId[];
+  /**
+   * What the loader returned for workouts outside the plan. Their days join the plan's days in the
+   * streak, so the run here is the same run the recording card promises before the member saves.
+   */
+  freeSessions?: FreeSession[];
 }) {
   const shows = (id: ChartId) => !allowedCharts || allowedCharts.includes(id);
   const { t, rtl } = useLang();
@@ -85,8 +93,13 @@ export default function ProgressTrends({
      daylight-saving change, where a set near midnight can land on the neighbouring day. */
   const todayISO = localDateKey();
   const streakScan = useMemo(
-    () => scanDays(plan.exerciseLogs, localOffsetMinutes(), displayUnit),
-    [plan.exerciseLogs, displayUnit],
+    () => freeDayScan(freeSessions || [], {
+      planLogs: plan.exerciseLogs,
+      offsetMinutes: localOffsetMinutes(),
+      unit: displayUnit,
+      countsForStreak: true,
+    }),
+    [plan.exerciseLogs, displayUnit, freeSessions],
   );
 
   const weekly = useMemo(() => {

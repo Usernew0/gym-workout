@@ -6,8 +6,8 @@
  * plan's own logged days: a session recorded on a day the plan already covers adds to that day, and
  * one recorded on a day the plan does not cover is the day itself.
  */
-import { scanDays, type DayScan } from './streak';
-import type { FreeSession } from './freeSession';
+import { scanDays, type DayScan, type TrainedDay } from './streak';
+import { summariseSession, type FreeSession } from './freeSession';
 import type { FreeSessionWriter } from './freeSessionWriter';
 import type { ExerciseLogEntry, WeightUnit } from '../types';
 
@@ -30,6 +30,31 @@ export function planDayScan(input: Pick<FreeSessionMountInput, 'planLogs' | 'off
 }
 
 /**
+ * The days the saved free sessions cover, ready to join the plan's own days.
+ *
+ * A session with no working set is not a session. If every set failed the loader's check it
+ * contributes nothing here, so a card that shows nothing cannot move the streak.
+ */
+export function trainedDaysFromSessions(sessions: FreeSession[], unit: WeightUnit): TrainedDay[] {
+  return sessions.flatMap((session) => {
+    const summary = summariseSession(session, unit);
+    if (summary.workingSets === 0) return [];
+    return [{ date: session.date, sets: summary.workingSets, volumeKg: summary.volumeKg, exercises: summary.exercises }];
+  });
+}
+
+/**
+ * One scan over the plan's days and the free sessions' days.
+ *
+ * The card's sentence and the streak's number both read this, so they cannot disagree: a session
+ * the sentence promises counts is a day the run crosses, and a session the card shows nothing for
+ * is a day it does not.
+ */
+export function freeDayScan(sessions: FreeSession[], input: FreeSessionMountInput): DayScan {
+  return scanDays(input.planLogs, input.offsetMinutes, input.unit, trainedDaysFromSessions(sessions, input.unit));
+}
+
+/**
  * The two props the card needs, for one session.
  *
  * `dayAlreadyTrained` is read from the plan's logged days, so the sentence the member sees before
@@ -39,7 +64,9 @@ export function freeSessionCardProps(
   session: FreeSession,
   input: FreeSessionMountInput,
   writer: FreeSessionWriter,
-  scan: DayScan = planDayScan(input),
+  /** What the loader returned. The session being recorded is not counted as its own day's work. */
+  sessions: FreeSession[] = [],
+  scan: DayScan = freeDayScan(sessions.filter((row) => row.id !== session.id), input),
 ): FreeSessionMountProps {
   return {
     streak: {
