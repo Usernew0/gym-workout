@@ -250,6 +250,17 @@ export function summariseSession(session: FreeSession, fallbackUnit: WeightUnit 
   for (const exercise of session.exercises) {
     let counted = 0;
     for (const set of exercise.sets) {
+      if (set.excludedReason) {
+        // The loader's check set this one aside. It is named below, and it is not work: out of the
+        // working count, out of the volume, and out of anything built from them.
+        excluded.push({
+          exerciseId: exercise.id,
+          exerciseName: exercise.name,
+          setNumber: set.setNumber,
+          reason: set.excludedReason,
+        });
+        continue;
+      }
       if (!holdsValue(set)) {
         // A row with nothing in it is left out of the display, so it is named.
         excluded.push({ exerciseId: exercise.id, exerciseName: exercise.name, setNumber: set.setNumber, reason: 'incomplete' });
