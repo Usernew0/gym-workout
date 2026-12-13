@@ -11,6 +11,7 @@ import {
   memoryRepository, parseVideoUrl, rowRef, undecided, videoKey,
 } from '../src/lib/exerciseCatalog/library/repository';
 import { SEED_VIDEO_ROWS } from '../src/lib/exerciseCatalog/library/videos';
+import { parseServerReference } from '../src/lib/exerciseCatalog/referenceSource';
 import type { VideoDecision, VideoRow } from '../src/lib/exerciseCatalog/library/types';
 
 let passed = 0;
@@ -134,6 +135,56 @@ eq('a watch url parses to its id', parseVideoUrl('https://www.youtube.com/watch?
 eq('a short url parses too', parseVideoUrl('https://youtu.be/f_OGBg2KxgY'), { provider: 'youtube', videoId: 'f_OGBg2KxgY' });
 eq('an unparseable url is refused, not guessed', parseVideoUrl('not a url'), null);
 eq('the key is the exercise plus the provider id', videoKey('ex.cable-fly', '60Ai9_c60xg'), 'ex.cable-fly|60Ai9_c60xg');
+
+// --- the documented shape: exercise.videos on a reference answer
+const documentedBody = {
+  success: true,
+  muscle: 'chest',
+  section: {
+    muscle: 'chest',
+    label: { en: 'Chest', ar: 'الصدر' },
+    labelKey: 'catalog.muscle.chest',
+    bodyView: 'front',
+    regions: [{
+      region: 'chest-mid',
+      label: { en: 'Mid chest', ar: 'منتصف الصدر' },
+      labelKey: 'catalog.region.chest-mid',
+      angles: [{
+        angle: 'flat',
+        label: { en: 'Flat', ar: 'مستوي' },
+        exercises: [
+          {
+            id: 'ex.barbell-bench-press', name: { en: 'Barbell Bench Press', ar: 'بنش برس بالبار' },
+            region: 'chest-mid', angle: 'flat', pattern: 'press', equipment: 'barbell',
+            primaryForMuscle: true, videoSlots: 1,
+            videos: [{ title: 'How To Get A Huge Bench Press with Perfect Technique', url: 'https://www.youtube.com/watch?v=vcBig73ojpE' }],
+          },
+          {
+            id: 'ex.push-up', name: { en: 'Push-Up', ar: 'ضغط' },
+            region: 'chest-mid', angle: 'flat', pattern: 'press', equipment: 'bodyweight',
+            primaryForMuscle: true, videoSlots: 1, videos: [],
+          },
+        ],
+      }],
+      exerciseCount: 2,
+    }],
+    hiddenByRegionCap: 0,
+    hiddenByExerciseCap: 0,
+    totalExercises: 2,
+    capped: false,
+    source: 'default',
+  },
+  applied: { limits: { regionsPerMuscle: null, exercisesPerMuscle: null, videosPerExercise: 1 }, source: 'default', packageId: 'legacy_full' },
+};
+const documented = parseServerReference(documentedBody);
+eq('the documented shape carries approved clips per exercise',
+  documented?.approvedVideos, { 'ex.barbell-bench-press': [{ title: 'How To Get A Huge Bench Press with Perfect Technique', url: 'https://www.youtube.com/watch?v=vcBig73ojpE' }] });
+eq('an exercise with an empty videos array carries no entry',
+  Object.keys(documented?.approvedVideos ?? {}), ['ex.barbell-bench-press']);
+eq('the same body feeds the library view for that exercise',
+  clipsFor('ex.barbell-bench-press', 'library', {}, documented?.approvedVideos), documented?.approvedVideos?.['ex.barbell-bench-press']);
+eq('and no clip for the exercise the server left empty',
+  clipsFor('ex.push-up', 'library', { 'ex.push-up': [{ title: 's', url: 'u' }] }, documented?.approvedVideos), []);
 
 // --- the draft rule
 eq('a draft exercise with only a verified video shows no Watch link',

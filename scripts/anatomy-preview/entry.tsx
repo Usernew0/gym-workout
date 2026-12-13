@@ -210,14 +210,14 @@ function ServerFixtures() {
         entitlements={FULL_ANATOMY_ENTITLEMENTS}
         referenceResponse={serverCappedPayload ? { status: 200, payload: serverCappedPayload } : null}
       />
-      <Label>Seam · sample source, server answer with empty video lists (samples must stay)</Label>
+      <Label>Seam · sample source, server answer with exercise.videos empty (samples must stay)</Label>
       <AnatomyScreen
         plans={[healthy]}
         entitlements={FULL_ANATOMY_ENTITLEMENTS}
         referenceResponse={emptyVideosPayload ? { status: 200, payload: emptyVideosPayload } : null}
         videoSource="sample"
       />
-      <Label>Seam · library source, one approved video (only that row may show a link)</Label>
+      <Label>Seam · library source, exercise.videos with one approved clip (only that row may show a link)</Label>
       <AnatomyScreen
         plans={[healthy]}
         entitlements={FULL_ANATOMY_ENTITLEMENTS}

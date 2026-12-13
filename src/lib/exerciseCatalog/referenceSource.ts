@@ -117,14 +117,15 @@ export function parseServerReference(body: unknown): ReferencePayload | null {
   const read = (value: unknown): number | null =>
     typeof value === 'number' && Number.isFinite(value) ? value : null;
 
-  // Approved clips ride on each exercise. The field name is read tolerantly because the
-  // endpoint's exact key is not in the doc yet: `videos` first, `videoClips` as a fallback.
+  // Approved clips ride on each exercise as `videos: [{ title, url }]`, already capped by
+  // videosPerExercise on the server. One shape, no second guess: anything that is not a
+  // string title and url is dropped rather than shown as a broken link.
   const approvedVideos: Record<string, { title: string; url: string }[]> = {};
   for (const region of section.regions ?? []) {
     for (const angle of region.angles ?? []) {
       for (const exercise of angle.exercises ?? []) {
-        const raw = (exercise as unknown as { videos?: unknown; videoClips?: unknown });
-        const list = Array.isArray(raw.videos) ? raw.videos : Array.isArray(raw.videoClips) ? raw.videoClips : [];
+        const list = (exercise as unknown as { videos?: unknown }).videos;
+        if (!Array.isArray(list)) continue;
         const clips = list
           .map((item) => item as { title?: unknown; url?: unknown })
           .filter((item) => typeof item.title === 'string' && typeof item.url === 'string')
