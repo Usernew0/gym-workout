@@ -1,50 +1,53 @@
 # Roadmap
 
-What this file is: every feature label this work has actually been given, with its state, the stream
-that owns it, and where its proof lives. It exists because the roadmap only ever lived in
-conversation, so the repository could not say what was done or what was next.
+The labels below come from the code comments and the commits of both streams, not from a roadmap
+document: there is no such document, in the repository or anywhere else. Nothing here was invented to
+fill a gap. Where the sources disagree, the disagreement is written down under "Open questions"
+instead of being settled by this file.
 
-Rules for keeping it honest:
+Two columns carry the honesty:
 
-- Only labels that were given. Nothing here is invented to fill a gap, and a label nobody has seen
-  yet is written down as unseen rather than guessed at.
-- State is one word: **done**, **unstarted**, or **unsure**. "Done" means the work is in the tree and
-  a proof in `scripts/` covers it; the proof is named so the claim can be checked.
-- The stream is who owns the code, not who wrote the label.
+- **State** is what the streams report: done, unstarted, or partly done with the unfinished part
+  named.
+- **Proof** says whether something in `scripts/` actually asserts the behaviour, and names it. A
+  "no" here is not a claim that the work is wrong, only that nothing proves it yet.
 
-## A — the training surface
-
-| Label | What it is | State | Stream | Where it is proved |
+| Label | What it is | State | Stream | Proof |
 | --- | --- | --- | --- | --- |
-| A1 | Per-exercise records (personal bests) | done | anatomy | `scripts/records-proof.ts`, `scripts/records-preview/` |
-| A2 | Rest timer, started by a saved set | done | anatomy | `scripts/rest-timer-proof.ts` |
-| A3 | Set types (working, warm-up, drop, failure) | done | anatomy | `scripts/records-proof.ts`, `scripts/import-matrix.ts` |
-| A4 | A workout that is not on any plan: the session model, the card, the list, the store, the streak wiring | done | anatomy for the screens, packages for the collection | `scripts/free-session-proof.ts`, `-draft-`, `-list-`, `-mount-`, `scripts/free-session-live-proof.ts` |
-| A5 | Superset flow | done | anatomy | `scripts/superset-proof.ts` |
-| A6 | Plate and warm-up calculators | done | anatomy | `scripts/plate-math-proof.ts` |
+| A1 | Per-exercise records: PR and estimated 1RM | done | anatomy | yes — `scripts/records-proof.ts` (34), `scripts/records-preview/` |
+| A2 | Rest timer, starts on save | done | anatomy | yes — `scripts/rest-timer-proof.ts` (23) |
+| A3 | Set types | done | anatomy | yes — `scripts/records-proof.ts`, `scripts/import-matrix.ts` |
+| A4 | Workouts outside the plan | done | anatomy for the screens, packages for the collection | yes — `scripts/free-session-proof.ts` (90), `-draft-` (14), `-list-` (18), `-mount-` (25), and `scripts/free-session-live-proof.ts` (14) against a real Firestore |
+| A5 | Superset flow | done | anatomy | yes — `scripts/superset-proof.ts` (23) |
+| A6 | Plate and warm-up calculators, the warm-up ramp living inside the plate calculator | done | anatomy | yes — `scripts/plate-math-proof.ts` (41) |
+| B1 | Sets-per-muscle chart | done | anatomy | yes — `scripts/muscle-chart-proof.ts` (11) |
+| B2 | Body measurements | done | packages | yes — `scripts/measurements-write.ts` (45), `scripts/measurements-proof.ts` (44), `scripts/firestore-emulator-proof.ts` (29) against a real Firestore |
+| B3 | Storage rules | unstarted — waiting on the rules | packages | no |
+| B4 — **contested** | Two readings, both recorded: the label list calls B4 the streak and month card (done, with the monthly notification delivery inside it unstarted and parked on the server send path); the tree uses `(B4)` in `scripts/import-matrix.ts` for the set-times column carrying the performed offset (done). One of the two is a mislabel and this file does not decide which. | partly done either way | anatomy for the card and the export column, packages for the delivery | yes for the card — `scripts/streak-proof.ts` (61); yes for the offset column — `scripts/import-matrix.ts` (18). No for the monthly delivery. |
 
-## B — the member's numbers
+## Work that never had a letter label
 
-| Label | What it is | State | Stream | Where it is proved |
-| --- | --- | --- | --- | --- |
-| B1 | Sets-per-muscle chart | done | anatomy | `scripts/muscle-chart-proof.ts` |
-| B2 | Body measurements | done | packages | `scripts/measurements-write.ts`, `scripts/measurements-proof.ts`, `scripts/firestore-emulator-proof.ts` |
-| B3 | — | unsure | unknown | Never named in anything this work was given. Nothing here should be built against it until it is. |
-| B4 | Set times, with the offset each set was performed at, carried through import and export | done | anatomy | `scripts/import-matrix.ts` (the offset checks). `scripts/export-roundtrip.ts` prints the round trip but asserts nothing, so it is not counted as proof. |
-
-## Without a letter label
-
-| What it is | State | Stream | Where it is proved |
+| What it is | State | Stream | Proof |
 | --- | --- | --- | --- |
-| Packages and entitlements: packages, per-member dates, stops and resumes, renewals, exceptions with their own end date, the ledger, the review screen, the change trail | done | packages | `scripts/entitlements-matrix.ts`, `-ledger`, `-review`, `-client-states`, `scripts/firestore-emulator-proof.ts` |
-| The exercise catalogue and its reference: admin decisions, video history, the reference endpoint under a package | done | anatomy for the catalogue, packages for the policy | `scripts/exercise-catalog-proof.ts`, `scripts/catalogue-admin-endpoint.ts`, `scripts/catalogue-admin-live-proof.ts`, `scripts/catalogue-endpoint-live.ts` |
-| The paid-tier gate: which bot surfaces a paid tier gates | unstarted | packages | The seam is in `src/lib/gatedSurfaces.ts` and decides nothing. Waiting on the owner's scope. |
-| Gating `/api/telegram/send-document` | unstarted | packages | Same seam, same decision. |
-| Gating the notifications the server schedules itself | unstarted | packages | Same seam, same decision. |
-| `entitlementUsage` counters and the webhook's `telegramUpdates` / `telegramRateLimits` documents proved against a real database | unstarted | packages | Only in-memory stores cover them today. Parked with the gate, because the counters are what a quota spends. |
+| Packages and entitlements: packages, per-member dates, stops and resumes, renewals, exceptions with their own end date, the ledger, the review screen, the change trail | done | packages | yes — `scripts/entitlements-matrix.ts` (234), `-ledger` (100), `-review` (78), `-client-states` (25), `scripts/firestore-emulator-proof.ts` (29) against a real Firestore |
+| The exercise catalogue and its reference: admin decisions, video history, the reference endpoint under a package | done | anatomy for the catalogue, packages for the policy | yes — `scripts/exercise-catalog-proof.ts` (140), `scripts/catalogue-admin-endpoint.ts` (95), `scripts/catalogue-admin-live-proof.ts` (19) against a real Firestore, `scripts/catalogue-endpoint-live.ts` (18) |
+| The paid-tier gate: which bot surfaces a paid tier gates, `/api/telegram/send-document`, and the notifications the server schedules itself | unstarted | packages | The seam exists in `src/lib/gatedSurfaces.ts` and decides nothing; it waits on the owner's scope. |
+| `entitlementUsage` counters and the webhook's `telegramUpdates` / `telegramRateLimits` documents proved against a real database | unstarted | packages | no — only in-memory stores cover them. Parked with the gate, because the counters are what a quota spends. |
+
+## Open questions
+
+Recorded, not settled:
+
+- **Is there an A7, or a B5, or anything above those labels?** Nobody has named one. If one exists, it
+  belongs here with its state before anyone builds against it.
+- **Which label does the export and detail work carry?** The other side's notes call it A5, while the
+  code comments give A5 to the superset flow.
+- **B4 is used twice.** The label list says B4 is the streak and month card. The tree uses `(B4)` in a
+  comment in `scripts/import-matrix.ts` for the set-times column carrying the performed offset. One of
+  the two is a mislabel; this file does not decide which.
 
 ## How to check this file
 
-- Every "done" row names a proof. `npx tsx scripts/<name>.ts` runs it; `scripts/live-proofs.sh` runs
-  the three that need a real Firestore.
-- If a label's state here disagrees with the tree, the tree is right and this file is a bug.
+- Every "yes" names a proof. `npx tsx scripts/<name>.ts` runs one; `scripts/live-proofs.sh` runs the
+  three that need a real Firestore.
+- If a row disagrees with the tree, the tree is right and this file is a bug.
