@@ -903,12 +903,20 @@ export function gateMemberSend(
 }
 
 /** Bot pushes a package can switch off. Security and account notices are not here. */
-export type GatedNotificationKind = 'water' | 'workout';
+export type GatedNotificationKind = 'water' | 'workout' | 'monthly';
 
 export function gateBotNotification(
   entitlements: ResolvedEntitlements,
   kind: GatedNotificationKind
 ): { allowed: boolean; reason?: 'notification_not_in_package' } {
+  if (kind === 'monthly') {
+    // No package lists a monthly summary yet, and this does not add one: the field is read if a
+    // package grows it, and until then the answer is no, so nothing is gated by this line.
+    const monthly = (entitlements.bot.notifications as { monthly?: boolean }).monthly;
+    return monthly === true
+      ? { allowed: true }
+      : { allowed: false, reason: 'notification_not_in_package' };
+  }
   if (kind === 'water') {
     return entitlements.bot.notifications.water
       ? { allowed: true }
