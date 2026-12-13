@@ -6,8 +6,8 @@
  * It exists because the file once ended with a literal backslash and n instead of a newline, which
  * made it invalid JSON, and no proof noticed.
  */
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,8 +34,8 @@ check('and ends with one newline, with no stray characters after the closing bra
 
 const crons = Array.isArray(config?.crons) ? config.crons : [];
 check('it carries a crons array', Array.isArray(config?.crons));
-check('with the monthly summary on it at 06:00 daily',
-  crons.length === 1 && crons[0]?.path === '/api/monthly-notification' && crons[0]?.schedule === '0 6 * * *',
+check('with the monthly summary on it at 06:00 daily, through the one api function',
+  crons.length === 1 && crons[0]?.path === '/api/app?action=monthly' && crons[0]?.schedule === '0 6 * * *',
   crons);
 
 /** The api file a path names, the way this repo lays them out: /api/name -> api/name.ts. */
@@ -68,6 +68,22 @@ check('no rewrite source is listed twice', new Set(sources).size === sources.len
 const functions = config?.functions && typeof config.functions === 'object' ? Object.keys(config.functions) : [];
 check('every function entry names a file that exists',
   functions.every((name) => existsSync(join(root, name))), functions);
+
+// Vercel's Hobby plan allows twelve bundled Serverless Functions per deployment and counts every
+// file at the top level of api/ as one. The thirteenth does not fail the build: the build stays
+// green, the deployment fails, and the reason is only in the deployment record. That cost this
+// project four deployments to find, so it is a proof now.
+const apiFiles: string[] = [];
+const walk = (dir: string) => {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) walk(full);
+    else if (entry.name.endsWith('.ts')) apiFiles.push(relative(root, full));
+  }
+};
+walk(join(root, 'api'));
+check('api/ holds no more than twelve function files, the Hobby plan limit', apiFiles.length <= 12,
+  apiFiles.sort());
 
 check('the catch-all still sends everything else through the app shell',
   rewrites.some((row: any) => row?.source === '/((?!api/).*)' && row?.destination === '/api/seo?action=html'));

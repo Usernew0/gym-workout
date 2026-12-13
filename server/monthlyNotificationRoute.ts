@@ -1,7 +1,7 @@
 /**
- * The scheduled entry point for the monthly summary.
+ * The scheduled handler for the monthly summary.
  *
- * A cron hits this route once a day. It authenticates the caller as the scheduler, reads the members
+ * A cron hits this route once a day through api/app.ts, which owns the dispatch table. It authenticates the caller as the scheduler, reads the members
  * who have a chat, runs the same runMonthlyNotifications the proofs cover, and answers with the
  * report. It composes nothing and decides nothing itself: the message, the due day and the package
  * answer all live behind that function.
@@ -76,7 +76,7 @@ async function listMonthlyMembers(now: Date): Promise<MonthlyMember[]> {
   return members;
 }
 
-export default async function handler(req: any, res: any) {
+export async function handleMonthlyNotification(req: any, res: any) {
   const secret = (process.env.CRON_SECRET || '').trim();
   if (!secret) {
     return res.status(503).json({ success: false, error: 'Scheduled sending is not configured.' });
@@ -95,10 +95,9 @@ export default async function handler(req: any, res: any) {
 
     const report: MonthlyRunReport = await runMonthlyNotifications({
       listMembers: () => listMonthlyMembers(new Date()),
-      // The gate learns the monthly kind in its own patch; until that lands the cast is the only
-      // thing standing between this file and a type error, and it disappears with the patch.
-      permission: permissionFromGate((username, kind) =>
-        checkBotNotificationEntitlement(username, kind as Parameters<typeof checkBotNotificationEntitlement>[1])),
+      // The gate answers for the monthly kind itself: a package that does not list it gets no, which
+      // is every package today, and this file never decides that.
+      permission: permissionFromGate((username, kind) => checkBotNotificationEntitlement(username, kind)),
       send: async ({ chatId, text }) => {
         const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
           method: 'POST',

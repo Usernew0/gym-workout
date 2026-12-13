@@ -1,5 +1,11 @@
 {
   "cleanUrls": true,
+  "crons": [
+    {
+      "path": "/api/app?action=monthly",
+      "schedule": "0 6 * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/favicon.ico",
@@ -55,35 +61,35 @@
     },
     {
       "source": "/api/entitlements/me",
-      "destination": "/api/entitlements?action=me"
+      "destination": "/api/app?action=entitlements.me"
     },
     {
       "source": "/api/admin/entitlements",
-      "destination": "/api/entitlements?action=admin"
+      "destination": "/api/app?action=entitlements.admin"
     },
     {
       "source": "/api/admin/entitlements/review",
-      "destination": "/api/entitlements?action=admin-review"
+      "destination": "/api/app?action=entitlements.admin-review"
     },
     {
       "source": "/api/admin/entitlements/subscription",
-      "destination": "/api/entitlements?action=admin-subscription"
+      "destination": "/api/app?action=entitlements.admin-subscription"
     },
     {
       "source": "/api/catalogue/reference",
-      "destination": "/api/catalogue?action=reference"
+      "destination": "/api/app?action=catalogue.reference"
     },
     {
       "source": "/api/catalogue/admin/exercises",
-      "destination": "/api/catalogue?action=admin-exercises"
+      "destination": "/api/app?action=catalogue.admin-exercises"
     },
     {
       "source": "/api/catalogue/admin/videos/bulk",
-      "destination": "/api/catalogue?action=admin-videos-bulk"
+      "destination": "/api/app?action=catalogue.admin-videos-bulk"
     },
     {
       "source": "/api/catalogue/admin/videos",
-      "destination": "/api/catalogue?action=admin-videos"
+      "destination": "/api/app?action=catalogue.admin-videos"
     },
     {
       "source": "/api/(.*)",

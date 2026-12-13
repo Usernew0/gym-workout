@@ -24,7 +24,9 @@ One parser (`src/lib/sheetParser.ts`) reads uploaded sheets and infers every col
 ## Scheduled sending
 
 The monthly summary is the only message the deployment sends on a schedule of its own. A cron in
-`vercel.json` hits `/api/monthly-notification` at 06:00 daily. The route checks the caller against
+`vercel.json` hits `/api/app?action=monthly` at 06:00 daily. Whether a cron invocation passes that
+query string through to the function is unverified here, and it is the first thing to check when
+crons are actually switched on. The route checks the caller against
 `CRON_SECRET`, reads the members who have a linked chat, and runs the same `runMonthlyNotifications`
 the proofs cover; it composes nothing and decides nothing itself.
 
@@ -35,6 +37,12 @@ What a deploy of this route needs that this tree cannot supply:
   refuses. Vercel sends the value in the `Authorization` header for a cron whose secret is set, so
   the cron line and the secret are one change, not two.
 - `TELEGRAM_BOT_TOKEN`, or the bot token saved in the admin panel, for the send itself.
+
+One shape constraint sits above all of this. Vercel's Hobby plan allows twelve bundled Serverless
+Functions per deployment and counts every file at the top level of `api/` as one; the thirteenth
+does not fail the build, it fails the deployment, silently. `api/` sits at twelve of twelve, so a
+new endpoint is a new row in the dispatch table in `api/app.ts`, which costs no function, and
+`scripts/vercel-config-proof.ts` fails if a thirteenth file appears.
 
 Two answers the tree does give: no package lists a monthly summary, so `gateBotNotification`
 answers no for every member and nobody receives one until a package grows that field, and
