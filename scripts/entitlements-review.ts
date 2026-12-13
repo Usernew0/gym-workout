@@ -1,0 +1,373 @@
+/**
+ * The admin review screen's fixtures: expiring subscriptions, the override log, and the
+ * preview as a member.
+ *
+ * Everything here is the shipped code path. The expiring list, the override rows, the
+ * audit parser and the preview are the same functions the panel renders, the audit lines
+ * are written by the same `saveEntitlementConfig` an admin's save goes through, and the
+ * last section mounts the real review endpoint on Express and calls it with real signed
+ * tokens.
+ *
+ * The four cases the review has to get right:
+ *   1. a member with an exception
+ *   2. a member on the default package
+ *   3. an expired subscription
+ *   4. a member whose package closes a surface
+ *
+ * Run with: npx tsx scripts/entitlements-review.ts
+ */
+import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { signToken } from '../server/security.js';
+import { memoryActivityLogStore, setActivityLogStore } from '../server/activityLog.js';
+import { handleAdminEntitlementsReview } from '../server/entitlementApi.js';
+import {
+  EntitlementStore,
+  saveEntitlementConfig,
+  setEntitlementStore,
+} from '../server/entitlements.js';
+import { diffEntitlementConfig, formatAuditValue } from '../server/entitlementAudit.js';
+import {
+  EntitlementConfig,
+  LEGACY_FULL_PACKAGE,
+  normalizeEntitlementConfig,
+  resolveEntitlements,
+} from '../src/lib/entitlements.js';
+import {
+  buildAuditRows,
+  buildExpiringRows,
+  buildOverrideRows,
+  overrideFields,
+  previewMember,
+} from '../src/lib/entitlementReview.js';
+
+process.env.SESSION_SECRET = 'v'.repeat(48);
+
+let passed = 0;
+const failures: string[] = [];
+function check(name: string, ok: boolean, detail?: string) {
+  if (ok) {
+    passed += 1;
+    console.log(`  ok   ${name}${detail ? ` — ${detail}` : ''}`);
+  } else {
+    failures.push(name);
+    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
+  }
+}
+
+function memoryEntitlementStore(seed: any = null): EntitlementStore {
+  let config = seed;
+  return {
+    async readConfig() {
+      return config;
+    },
+    async writeConfig(next) {
+      config = next;
+    },
+    async readUsage() {
+      return 0;
+    },
+    async addUsage() {},
+  };
+}
+
+/** Fixed clock, so "in 3 days" means the same thing on every run. */
+const NOW = new Date('2026-12-20T09:00:00.000Z');
+const iso = (days: number) => new Date(NOW.getTime() + days * 86_400_000).toISOString();
+
+const classic = {
+  id: 'classic',
+  nameEn: 'Classic',
+  nameAr: 'كلاسيك',
+  charts: { mode: 'list', allowed: ['volume'], max: 1 },
+  themes: { mode: 'list', allowed: ['volt'], max: null },
+  bot: {
+    enabled: true,
+    commands: ['workout', 'water'],
+    dailyMessages: 10,
+    dataScope: 'summary',
+    memberSend: { enabled: false, perDay: 0 },
+    notifications: { water: true, workout: false },
+  },
+  anatomy: { enabled: true, maxRegions: 2 },
+  reference: { enabled: true, maxRegions: 2, maxExercisesPerMuscle: 3, maxVideosPerExercise: 1 },
+};
+
+const pro = {
+  ...classic,
+  id: 'pro',
+  nameEn: 'Pro',
+  nameAr: 'برو',
+  charts: { mode: 'all', allowed: ['volume', 'topSet'], max: null },
+  themes: { mode: 'all', allowed: ['volt', 'calm', 'scoreboard', 'poster', 'current'], max: null },
+  anatomy: { enabled: true, maxRegions: null },
+  reference: { enabled: true, maxRegions: null, maxExercisesPerMuscle: null, maxVideosPerExercise: 2 },
+};
+
+const closedReference = {
+  ...classic,
+  id: 'no-reference',
+  nameEn: 'No reference',
+  nameAr: 'من غير مرجع',
+  reference: { enabled: false, maxRegions: null, maxExercisesPerMuscle: null, maxVideosPerExercise: null },
+};
+
+const config: EntitlementConfig = normalizeEntitlementConfig({
+  version: 7,
+  defaultPackageId: 'classic',
+  packages: [classic, pro, closedReference],
+  globalDisabled: [],
+  assignments: {
+    // 1. an exception on top of a package
+    hassan: {
+      packageId: 'pro',
+      overrides: { chartsMax: 1, referenceEnabled: false },
+      updatedBy: 'ebrahim',
+      updatedAt: iso(-3),
+      expiresAt: iso(20),
+    },
+    // 2. no assignment at all: the default package answers
+    // (nour is deliberately absent from assignments)
+    // 3. an expired subscription
+    mariem: {
+      packageId: 'pro',
+      overrides: { botDailyMessages: 50 },
+      updatedBy: 'ebrahim',
+      updatedAt: iso(-40),
+      startsAt: iso(-70),
+      expiresAt: iso(-2),
+    },
+    // 4. a package that closes a surface
+    ehab: { packageId: 'no-reference', updatedBy: 'ebrahim', updatedAt: iso(-10), expiresAt: iso(3) },
+    // Ends later today: still in force, flagged as ending today.
+    adel: { packageId: 'classic', updatedBy: 'ebrahim', updatedAt: iso(-1), expiresAt: new Date(NOW.getTime() + 3 * 3_600_000).toISOString() },
+    salma: { packageId: 'pro', updatedBy: 'ebrahim', updatedAt: iso(-5) },
+  },
+});
+
+async function main() {
+  console.log('\n1. Who runs out when');
+  {
+    const rows = buildExpiringRows(config, NOW);
+    console.log('   order', rows.map((row) => `${row.username}:${row.daysLeft}`).join(' '));
+    check('only members with an end date are listed', rows.length === 4, String(rows.length));
+    check('a member with no end date is absent', !rows.some((row) => row.username === 'salma'));
+    check(
+      'soonest first, expired at the top',
+      rows.map((row) => row.username).join(',') === 'mariem,adel,ehab,hassan',
+      rows.map((row) => row.username).join(',')
+    );
+    const expired = rows[0];
+    check('the expired row says it ran out', expired.state === 'expired' && expired.daysLeft === -2, `${expired.state}/${expired.daysLeft}`);
+    check('and names the package answering now, not the one that ended', expired.packageId === 'classic', expired.packageId);
+    check('an expired row keeps its exception visible', expired.hasOverride, String(expired.hasOverride));
+    const today = rows.find((row) => row.username === 'adel');
+    check('an end date today is "today", not "active"', today?.state === 'today', String(today?.state));
+    const soon = rows.find((row) => row.username === 'ehab');
+    check('three days out is flagged as running out', soon?.state === 'soon', String(soon?.state));
+    const later = rows.find((row) => row.username === 'hassan');
+    check('twenty days out is still active', later?.state === 'later', String(later?.state));
+    check('the row carries who set it', later?.updatedBy === 'ebrahim', String(later?.updatedBy));
+  }
+
+  console.log('\n2. The override log: who has an exception today');
+  {
+    const rows = buildOverrideRows(config, NOW);
+    console.log('   overrides', rows.map((row) => row.username).join(' '));
+    check('only members with an exception are listed', rows.map((row) => row.username).join(',') === 'hassan,mariem', rows.map((row) => row.username).join(','));
+    const hassan = rows.find((row) => row.username === 'hassan');
+    check('the fields an exception sets are named', hassan?.fields.length === 2, String(hassan?.fields.length));
+    check(
+      'with their labels and values',
+      hassan?.fields.some((field) => field.labelEn === 'Charts shown' && field.value === '1') &&
+        hassan?.fields.some((field) => field.labelEn === 'Reference' && field.value === 'off'),
+      JSON.stringify(hassan?.fields)
+    );
+    check('a member on the plain package is not an exception', !rows.some((row) => row.username === 'ehab'));
+
+    const fields = overrideFields({ referenceEnabled: false, referenceMaxVideos: null, botCommands: ['workout'] });
+    check('off reads as off', fields.find((field) => field.key === 'referenceEnabled')?.value === 'off');
+    check('no cap reads as "no cap", not as zero', fields.find((field) => field.key === 'referenceMaxVideos')?.value === 'no cap');
+    check('a list reads as its items', fields.find((field) => field.key === 'botCommands')?.value === 'workout');
+  }
+
+  console.log('\n3. What changed: before and after');
+  {
+    const before = config;
+    const after = normalizeEntitlementConfig({
+      ...config,
+      version: 8,
+      assignments: {
+        ...config.assignments,
+        hassan: {
+          ...config.assignments.hassan,
+          packageId: 'classic',
+          overrides: { chartsMax: 3 },
+          expiresAt: iso(45),
+        },
+        nour: { packageId: 'classic' },
+      },
+    });
+    const drafts = diffEntitlementConfig(before, after);
+    const hassanDraft = drafts.find((draft) => draft.member === 'hassan');
+    check('one line per changed member', drafts.filter((draft) => draft.member === 'hassan').length === 1);
+    check('the package change is recorded with its before', hassanDraft?.changes.find((c) => c.field === 'package')?.before === 'pro', JSON.stringify(hassanDraft?.changes));
+    check('and its after', hassanDraft?.changes.find((c) => c.field === 'package')?.after === 'classic');
+    check('a changed cap keeps both values', hassanDraft?.changes.find((c) => c.field === 'chartsMax')?.before === '1' && hassanDraft?.changes.find((c) => c.field === 'chartsMax')?.after === '3', JSON.stringify(hassanDraft?.changes));
+    check('an added end date is a change', hassanDraft?.changes.some((c) => c.field === 'expiresAt' && c.after.startsWith('2027')), JSON.stringify(hassanDraft?.changes));
+    check('a removed override field is a change', hassanDraft?.changes.some((c) => c.field === 'referenceEnabled' && c.after === 'not set'), JSON.stringify(hassanDraft?.changes));
+    check('a new member is an assignment', drafts.find((draft) => draft.member === 'nour')?.action === 'entitlement.assign');
+    check('an unchanged member produces no line', !drafts.some((draft) => draft.member === 'ehab'));
+
+    const removed = diffEntitlementConfig(before, normalizeEntitlementConfig({ ...config, assignments: { ...config.assignments, adel: undefined } }));
+    check('a removed assignment is its own action', removed.find((draft) => draft.member === 'adel')?.action === 'entitlement.remove', JSON.stringify(removed.map((d) => d.action)));
+
+    check('a save that changes nothing writes nothing', diffEntitlementConfig(before, before).length === 0);
+    check('no cap and not set are different answers', formatAuditValue(null) === 'no cap' && formatAuditValue(undefined) === 'not set');
+  }
+
+  console.log('\n4. Preview as member');
+  {
+    const withOverride = previewMember(config, 'hassan', NOW);
+    check('the package is the assigned one', withOverride.packageId === 'pro', withOverride.packageId);
+    check('the source is the package, not the exception, for the package itself', withOverride.source === 'package', withOverride.source);
+    const charts = withOverride.surfaces.find((surface) => surface.key === 'charts');
+    check('the exception is what answers for the charts', charts?.source === 'override', String(charts?.source));
+    check('and it cut the charts to one', charts?.detailEn.startsWith('1 open'), String(charts?.detailEn));
+    const reference = withOverride.surfaces.find((surface) => surface.key === 'reference');
+    check('the exception closed the reference', reference?.open === false && reference?.source === 'override', `${reference?.open}/${reference?.source}`);
+    check('the preview is the resolver answer, not a copy of it', JSON.stringify(withOverride.entitlements) === JSON.stringify(resolveEntitlements(config, 'hassan', { now: NOW })));
+    check('the end date travels with the preview', withOverride.expiresAt === iso(20) && withOverride.daysLeft === 20, `${withOverride.expiresAt}/${withOverride.daysLeft}`);
+
+    const onDefault = previewMember(config, 'nour', NOW);
+    check('a member with no assignment is on the default package', onDefault.packageId === 'classic', onDefault.packageId);
+    check('and the source says default', onDefault.source === 'default', onDefault.source);
+    check('the default is not flagged as legacy here', onDefault.isLegacyDefault === false, String(onDefault.isLegacyDefault));
+    check('with no end date to show', onDefault.expiresAt === null, String(onDefault.expiresAt));
+
+    const expired = previewMember(config, 'mariem', NOW);
+    check('an expired subscription is flagged', expired.expired === true);
+    check('and the default package answers', expired.packageId === 'classic' && expired.source === 'default', `${expired.packageId}/${expired.source}`);
+    check('the exception stopped applying with it', expired.surfaces.find((s) => s.key === 'bot')?.source === 'default', String(expired.surfaces.find((s) => s.key === 'bot')?.source));
+    check('the old end date is still shown, so the admin sees why', expired.expiresAt === iso(-2) && expired.daysLeft === -2, `${expired.expiresAt}/${expired.daysLeft}`);
+
+    const closed = previewMember(config, 'ehab', NOW);
+    const closedReferenceSurface = closed.surfaces.find((surface) => surface.key === 'reference');
+    check('a package that closes a surface shows it closed', closedReferenceSurface?.open === false, String(closedReferenceSurface?.open));
+    check('and names the package as the reason', closedReferenceSurface?.source === 'package', String(closedReferenceSurface?.source));
+    check('the other surfaces stay open', closed.surfaces.find((s) => s.key === 'anatomy')?.open === true);
+
+    const vetoed = previewMember(
+      normalizeEntitlementConfig({ ...config, globalDisabled: ['reference', 'anatomy'] }),
+      'hassan',
+      NOW
+    );
+    check('a global veto closes the surface whatever the exception says', vetoed.surfaces.find((s) => s.key === 'reference')?.source === 'global');
+    check('and is listed on the preview', vetoed.vetoes.join(',') === 'reference,anatomy', vetoed.vetoes.join(','));
+    check('the veto wins over an exception that opens it', vetoed.surfaces.find((s) => s.key === 'anatomy')?.open === false);
+
+    const legacy = previewMember(normalizeEntitlementConfig({ version: 1, defaultPackageId: 'x', packages: [] }), 'someone', NOW);
+    check('an empty config still answers with the built-in package', legacy.packageId === LEGACY_FULL_PACKAGE.id && legacy.isLegacyDefault, legacy.packageId);
+  }
+
+  console.log('\n5. A save leaves the trail the screen reads');
+  {
+    setEntitlementStore(memoryEntitlementStore());
+    setActivityLogStore(memoryActivityLogStore());
+    const base = {
+      version: 1,
+      defaultPackageId: 'classic',
+      packages: [classic as any, pro as any],
+      globalDisabled: [],
+      assignments: { hassan: { packageId: 'classic' } },
+    };
+    await saveEntitlementConfig(base, 'ebrahim');
+    const saved = await saveEntitlementConfig(
+      {
+        ...base,
+        version: 2,
+        assignments: {
+          hassan: { packageId: 'pro', startsAt: iso(-1), expiresAt: iso(30) },
+          nour: { packageId: 'classic' },
+        },
+      },
+      'ebrahim'
+    );
+    check('the save stores the dates', saved.ok === true && saved.config.assignments.hassan.expiresAt === iso(30), saved.ok ? String(saved.config.assignments.hassan.expiresAt) : String((saved as any).error));
+    check('and who set them', saved.ok === true && saved.config.assignments.hassan.updatedBy === 'ebrahim');
+
+    // The review endpoint reads the same store.
+    const app = express();
+    app.use(express.json());
+    app.all('/api/admin/entitlements/review', handleAdminEntitlementsReview);
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise<void>((r) => server.once('listening', () => r()));
+    const port = (server.address() as any).port;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    const adminToken = signToken({ typ: 'session', sub: 'acc-admin', u: 'ebrahim', role: 'admin', src: 'adminAccount' });
+    const memberToken = signToken({ typ: 'session', sub: 'acc-hassan', u: 'hassan', role: 'user', src: 'userAccount' });
+
+    const anon = await fetch(`${baseUrl}/api/admin/entitlements/review`);
+    check('the review needs a session', anon.status === 401, String(anon.status));
+
+    const member = await fetch(`${baseUrl}/api/admin/entitlements/review`, {
+      headers: { authorization: `Bearer ${memberToken}` },
+    });
+    const memberBody: any = await member.json().catch(() => null);
+    check('a member session is refused', member.status === 403, String(member.status));
+    check('with admin_only', memberBody?.code === 'admin_only', String(memberBody?.code));
+
+    const post = await fetch(`${baseUrl}/api/admin/entitlements/review`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${adminToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    check('the review has no write method', post.status === 405, String(post.status));
+
+    const review = await fetch(`${baseUrl}/api/admin/entitlements/review`, {
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    const reviewBody: any = await review.json().catch(() => null);
+    check('an admin gets the config', review.status === 200 && reviewBody?.config?.version === 2, String(review.status));
+    check('and the log', Array.isArray(reviewBody?.log) && reviewBody.log.length >= 3, String(reviewBody?.log?.length));
+
+    const rows = buildAuditRows(reviewBody?.log || []);
+    const hassanRows = rows.filter((row) => row.member === 'hassan');
+    check('the log names the member', hassanRows.length >= 1, String(hassanRows.length));
+    check('the actor is on the line', hassanRows[0]?.actor === 'ebrahim', String(hassanRows[0]?.actor));
+    check(
+      'the package change keeps the value before it',
+      hassanRows.some((row) => row.changes.some((change) => change.field === 'package' && change.before === 'classic' && change.after === 'pro')),
+      JSON.stringify(hassanRows.map((row) => row.changes))
+    );
+    check(
+      'the end date is in the trail too',
+      hassanRows.some((row) => row.changes.some((change) => change.field === 'expiresAt' && change.after === iso(30))),
+      JSON.stringify(hassanRows.map((row) => row.changes.map((c) => `${c.field}:${c.after}`)))
+    );
+    check('a new member gets their own line', rows.some((row) => row.member === 'nour'));
+
+    server.close();
+  }
+
+  console.log('\n6. The screen has no write path');
+  {
+    const file = path.resolve('src/components/admin/EntitlementReviewPanel.tsx');
+    const source = fs.readFileSync(file, 'utf8');
+    check('no save handler is wired in', !/onSave|saveAdminEntitlementConfig|saveEntitlementConfig/.test(source));
+    check('no request of its own', !/authFetch|fetch\(/.test(source));
+    check('no button at all', !/<button/.test(source));
+    check('no input that writes (only the preview picker)', (source.match(/<input|<textarea/g) || []).length === 0);
+    check('it says it is read-only', source.includes('Read-only') && source.includes('قراءة بس'));
+  }
+
+  console.log(`\n${passed} checks passed, ${failures.length} failed`);
+  if (failures.length) process.exit(1);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

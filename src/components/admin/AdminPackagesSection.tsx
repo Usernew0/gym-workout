@@ -12,9 +12,12 @@ import { useLang } from '../../lib/lang';
 import { EntitlementConfig, emptyEntitlementConfig } from '../../lib/entitlements';
 import {
   loadAdminEntitlementConfig,
+  loadAdminEntitlementReview,
   saveAdminEntitlementConfig,
 } from '../../lib/entitlementsClient';
+import type { AuditEntry } from '../../lib/entitlementReview';
 import { EntitlementPackagesPanel, PackageMember } from './EntitlementPackagesPanel';
+import { EntitlementReviewPanel } from './EntitlementReviewPanel';
 
 export interface AdminPackagesSectionProps {
   members: PackageMember[];
@@ -26,6 +29,9 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reviewLog, setReviewLog] = useState<AuditEntry[]>([]);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reviewLoading, setReviewLoading] = useState(true);
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -52,6 +58,28 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
   useEffect(() => {
     void load();
   }, [load]);
+
+  /**
+   * The review is a second, read-only read: the change log lives in the activity trail,
+   * not in the config. It is fetched separately so a log that cannot be read never
+   * blocks the panel from showing the packages.
+   */
+  const loadReview = useCallback(async () => {
+    setReviewLoading(true);
+    setReviewError(null);
+    const result = await loadAdminEntitlementReview();
+    if (result.success) {
+      if (result.log) setReviewLog(result.log);
+      if (result.config) setConfig(result.config);
+    } else {
+      setReviewError(result.error || 'Could not read the review');
+    }
+    setReviewLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void loadReview();
+  }, [loadReview]);
 
   const handleSave = async (next: EntitlementConfig) => {
     setSaving(true);
@@ -135,6 +163,17 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
           onSave={handleSave}
         />
       )}
+
+      <div className="mt-6 border-t border-white/10 pt-5">
+        <EntitlementReviewPanel
+          config={config}
+          log={reviewLog}
+          members={members}
+          lang={lang}
+          loading={reviewLoading}
+          error={reviewError}
+        />
+      </div>
     </div>
   );
 };

@@ -108,3 +108,20 @@ the work is a `GET /api/catalogue/map` that returns the aggregated regions under
 server's own policy, and the screen would draw that answer instead of computing it. Until
 then this stays a stated limitation rather than a hidden one, and the paid part of the
 reference is not affected by it.
+
+## 6. The review screen's shots
+
+| shot | must show |
+| --- | --- |
+| `r1-review-full` | all three sections on one page, the read-only banner at the top, and no button anywhere below it |
+| `r2-review-ar` / `r3-review-en` | the same screen in both languages: the expiring list soonest first with an expired row, an exception in force, an exception that stopped with its subscription, and the change log with a value struck through beside its replacement |
+| `r4-preview-section-ar` | the preview card for one member: the package that answered, the layer named per surface, a closed surface marked closed, and an ended subscription flagged |
+
+A failure looks like: a control that saves on the review screen, a preview that
+disagrees with the member's own answer, an expired subscription still showing its
+exception as in force, or a change log line without the value it replaced.
+
+```
+npx vite build --config vite.theme-preview.config.ts
+node scripts/entitlements-preview/shoot.mjs '{"root":"dist-preview","shots":[{"name":"r1-review-full","url":"/scripts/entitlements-preview/index.html","lang":"ar","w":430,"scenario":{"panel":"review"},"fullContent":true,"wait":900}]}'
+```

@@ -20,6 +20,7 @@ import {
   resolveEntitlements,
 } from './entitlements';
 import { authFetch } from './authClient';
+import type { AuditEntry } from './entitlementReview';
 
 const CACHE_PREFIX = 'gym_entitlements_v1:';
 
@@ -203,6 +204,38 @@ export async function loadAdminEntitlementConfig(): Promise<AdminConfigResult> {
     return {
       success: true,
       config: normalizeEntitlementConfig(json.config),
+      degraded: Boolean(json.degraded),
+    };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Could not reach the server' };
+  }
+}
+
+export interface AdminReviewResult {
+  success: boolean;
+  config?: EntitlementConfig;
+  log?: AuditEntry[];
+  now?: string;
+  degraded?: boolean;
+  error?: string;
+}
+
+/**
+ * The review screen's read: the stored config plus the entitlement lines from the
+ * activity log. Read-only: there is no save on this path.
+ */
+export async function loadAdminEntitlementReview(): Promise<AdminReviewResult> {
+  try {
+    const res = await authFetch('/api/admin/entitlements/review', { method: 'GET' });
+    const json: any = await res.json().catch(() => null);
+    if (!res.ok || !json?.success) {
+      return { success: false, error: json?.error || `Server error (${res.status})` };
+    }
+    return {
+      success: true,
+      config: normalizeEntitlementConfig(json.config),
+      log: Array.isArray(json.log) ? (json.log as AuditEntry[]) : [],
+      now: typeof json.now === 'string' ? json.now : undefined,
       degraded: Boolean(json.degraded),
     };
   } catch (err: any) {

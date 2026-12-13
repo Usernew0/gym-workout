@@ -164,11 +164,63 @@ Admin Panel → **الباقات والصلاحيات** (`src/components/admin/A
 loads and saves; `EntitlementPackagesPanel.tsx` is the screen and takes props only,
 so the screenshot harness can render the shipped markup).
 
+## Subscription dates
+
+An assignment carries two optional dates, `startsAt` and `expiresAt`, set from the
+member card in the panel (two date fields under the package picker).
+
+- The end date is stored at the end of that day in UTC, so "ends on the 20th" covers the
+  20th instead of cutting the member off at midnight before their last day.
+- **Expiry is calculated on read.** An assignment whose end date has passed stops
+  applying: the member falls back to the default package, and the assignment's overrides
+  stop with it. There is no job that switches accounts off, so nothing can be missed.
+- Nothing is deleted on expiry. The member keeps their history, and the resolved answer
+  carries `subscription: { startsAt, expiresAt, expired, daysLeft }` so a screen can say
+  when a package ends instead of guessing.
+- The start date is shown in the panel and the review screen, and never changes what the
+  member gets: a future start does not withhold a package.
+- A per-override expiry date (an exception that outlives the subscription it sits on) is
+  not implemented. Today an exception lives and dies with the assignment.
+
+## The admin review screen
+
+Admin Panel → الباقات والصلاحيات → below the panel, `EntitlementReviewPanel`. It is
+read-only: no switch, no field and no button that saves, and no request of its own
+(`scripts/entitlements-review.ts` asserts that from the source).
+
+| Section | What it answers | Where the answer comes from |
+| --- | --- | --- |
+| Subscriptions running out | who has an end date, soonest first, including the ones that already ran out and are on the default package now | `buildExpiringRows` over the config |
+| Override log | which exceptions are in force today, which ones stopped when a subscription ended, and what an admin changed with the value before it | `buildOverrideRows` + the entitlement lines in `activityLogs` |
+| Preview as member | one member's resolved package, surface by surface, with the layer that answered (exception, package, default, or the global veto) | `resolveEntitlements`, the same function the member's screens and the bot call |
+
+The preview passes the same clock as the resolver, so "this subscription ended" in the
+panel and "the default package" in the member's screens are one answer, not two. Nothing
+in the preview is stored or cached: it is computed from the config that was just read.
+
+## The change trail
+
+Every save from the panel writes one `activityLogs` entry per changed member, plus one
+for the package list itself:
+
+| action | when |
+| --- | --- |
+| `entitlement.assign` | a member's package, dates or overrides changed |
+| `entitlement.remove` | a member's assignment was cleared |
+| `entitlement.packages` | a package, the default package, or the global veto list changed |
+
+The entry's `details` is JSON: `{ "member": "hassan", "changes": [{ "field": "chartsMax",
+"before": "no cap", "after": "1" }] }`. `before` is what the stored config said a moment
+before the save, which is the only place that value exists: a config only ever holds the
+current answer. A save that changes nothing writes nothing, and a failed audit write is
+logged but does not fail the save the admin already made.
+
 ## Verification
 
 ```
 npx tsc --noEmit -p tsconfig.json
-npx tsx scripts/entitlements-matrix.ts      # 85 checks
+npx tsx scripts/entitlements-matrix.ts      # 210 checks
+npx tsx scripts/entitlements-review.ts      # 68 checks: dates, expiry, the log, the preview
 ```
 
 The matrix covers the resolution order, the veto, deleted-package fallback,
