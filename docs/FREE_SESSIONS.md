@@ -69,6 +69,29 @@ exercise goes through.
 The screen says which of these applies **before** the member saves: whether the workout counts for
 the streak, and when the day already has plan work, that it adds to that day.
 
+## The read side
+
+The card writes and the list under it reads, both through `src/lib/freeSessionStore.ts`:
+`loadFreeSessions(ownerUsername)` returns `FreeSession[]`, newest day first, already through the
+read-side check in `src/lib/freeSession.ts`.
+
+- The loader (`src/lib/freeSessionLoader.ts`) reads once on mount, refreshes only after a save that
+  reported it landed, and keeps the last good list when a read fails rather than showing an empty
+  one. An empty list says "you have no sessions", which is a different claim from "we could not load
+  them".
+- `FreeSessionList` takes exactly those sessions and the local day the card is on, filters to that
+  day itself, and renders nothing when the day has nothing.
+- `excluded` on `SessionSummary` lists only the saved sets the display leaves out, with
+  `reason: 'incomplete' | 'weight' | 'reps' | 'rpe' | 'rir' | 'unit'`: `'incomplete'` for a row with
+  nothing in it, and one named reason for each way a stored set can fail the check. The reasons are
+  named rather than collapsed into one number because an admin has to be able to tell a weight that
+  is not positive from an rpe outside its range. A warm-up is **never** in this list: it is shown,
+  and it is its own quantity in the counts, so naming it as excluded made the two lines contradict
+  each other.
+- The member-facing line does not enumerate the reasons: anything other than `'incomplete'` reads as
+  one group, so a member is told that sets were set aside without being shown a field name. The
+  specific reason stays on the set for the admin panel.
+
 ## The unsaved session
 
 `src/lib/freeSessionDraft.ts` keeps one draft per member on the device, keyed
