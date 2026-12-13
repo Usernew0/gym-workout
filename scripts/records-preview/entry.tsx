@@ -20,6 +20,8 @@ import SetEntryRow from '../../src/components/gym/SetEntryRow';
 import PlateCalculator from '../../src/components/gym/PlateCalculator';
 import MuscleSetChart from '../../src/components/gym/MuscleSetChart';
 import MuscleSetsSection from '../../src/components/gym/MuscleSetsSection';
+import MeasurementsSection from '../../src/components/gym/MeasurementsSection';
+import type { MeasurementEntry } from '../../src/lib/measurements';
 import { aggregateMuscleFocus } from '../../src/lib/exerciseCatalog/index.js';
 import { restAfterRound, restBetweenPartners, supersetPosition } from '../../src/lib/supersetFlow';
 import { useLang } from '../../src/lib/lang';
@@ -200,6 +202,27 @@ const ChartRow = () => {
   );
 };
 
+const MEASURE_HISTORY: MeasurementEntry[] = [
+  { id: 'm1', date: '2026-11-15', unit: 'cm', values: { waist: 86.5, chest: 104, arm: 36 } },
+  { id: 'm2', date: '2026-12-01', unit: 'cm', values: { waist: 85, chest: 103.5 }, note: 'Morning, before eating' },
+  { id: 'm3', date: '2026-12-08', unit: 'cm', values: { waist: 84.5, arm: 36.5, calf: 38 } },
+];
+
+const MeasureRow = () => {
+  const [entries, setEntries] = React.useState(MEASURE_HISTORY);
+  const [unit, setUnit] = React.useState<'cm' | 'in'>('cm');
+  return (
+    <MeasurementsSection
+      entries={entries}
+      unit={unit}
+      todayISO="2026-12-13"
+      onChangeUnit={setUnit}
+      onSave={setEntries}
+      onDelete={(id) => setEntries(entries.filter((row) => row.id !== id))}
+    />
+  );
+};
+
 const App = () => (
   <div className="min-h-screen bg-neutral-950 p-4 space-y-5 text-white">
     <Card title="Incline dumbbell press · history">
@@ -232,6 +255,9 @@ const App = () => (
     </Card>
     <Card title="Progress section · window picker and chart">
       <MuscleSetsSection plans={[chartPlan]} now={new Date(NOW)} />
+    </Card>
+    <Card title="Body measurements · history, latest, and a number that is refused">
+      <MeasureRow />
     </Card>
   </div>
 );
