@@ -14,7 +14,7 @@ import React, { useState } from 'react';
 import { Check, Clock, Dumbbell, Plus, Trash2, X } from 'lucide-react';
 import { useLang } from '../../lib/lang';
 import {
-  addSet, matchedExercise, newSession, removeSet, sessionHasWork, summariseSession, summaryLineParts,
+  SET_SIGN, addSet, matchedExercise, newSession, removeSet, sessionHasWork, summariseSession, summaryLineParts,
   unmatchedExercise, updateSet,
   type FreeSession,
 } from '../../lib/freeSession';
@@ -192,9 +192,11 @@ const FreeSessionCard: React.FC<FreeSessionCardProps> = ({
                 aria-label={`${exercise.name} ${t('free.weight')} ${set.setNumber}`}
                 className="w-16 rounded border border-white/10 bg-black/50 px-1.5 py-0.5 text-[11px] text-white"
               />
-              {/* The unit and the multiplication sign are one island in the direction they are
-                  read, so an Arabic row cannot flip them into "× kg" between the two numbers. */}
-              <bdi dir="ltr" className="text-[9px] text-neutral-500">{unit} x</bdi>
+              {/* The unit sits with its number in the direction it is read, so an Arabic row
+                  cannot flip them into "× kg" between the two numbers. The sign is the same
+                  element with the same margins the list uses, so the two surfaces agree. */}
+              <bdi dir="ltr" className="text-[9px] text-neutral-500">{unit}</bdi>
+              <span className="mx-1 text-[10px] text-neutral-500">{SET_SIGN}</span>
               <input
                 type="text"
                 inputMode="numeric"
