@@ -870,6 +870,18 @@ export function resolveTelegramAccess(
     ? accounts.filter((u) => (u.telegramChatId || '').trim() === cleanChat)
     : [];
   if (byChatMatches.length > 1) {
+    // A chat should belong to one account, but a document can be written outside the
+    // panel. Break the tie with the sender's own handle so the rightful owner keeps
+    // access and a duplicate binding cannot deny them; with no handle match the answer
+    // stays ambiguous and nobody is served.
+    const handleMatches = cleanBare
+      ? byChatMatches.filter(
+          (u) => (u.telegramUsername || '').trim().replace(/^@/, '').toLowerCase() === cleanBare
+        )
+      : [];
+    if (handleMatches.length === 1) {
+      return { authorized: true, linkedAccount: handleMatches[0] };
+    }
     return { authorized: true, denyReason: 'ambiguous_account', linkedAccount: null };
   }
   if (byChatMatches.length === 1) {

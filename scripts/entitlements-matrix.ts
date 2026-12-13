@@ -39,6 +39,8 @@ import {
   clampRequestedLimit,
 } from '../server/cataloguePolicy.js';
 import { handleCatalogueReference } from '../server/catalogueApi.js';
+import { findChatOwner } from '../server/memberWritePolicy.js';
+import { resolveTelegramAccess } from '../server/telegramBotEngine.js';
 import { signToken } from '../server/security.js';
 
 let passed = 0;
@@ -845,6 +847,52 @@ async function catalogueChecks() {
   }
 }
 
+// ------------------------------------ what a member may store on their own doc ---
+function memberWriteChecks() {
+  section('22. One Telegram chat belongs to one account');
+  {
+    const accounts = [
+      { id: 'a1', username: 'hassan', telegramChatId: '111' },
+      { id: 'a2', username: 'mariem', telegramChatId: '222' },
+      { id: 'a3', username: 'nour', telegramChatId: '' },
+    ];
+    check('a chat already on another account is found', findChatOwner(accounts, '222', 'a1') === 'mariem');
+    check('an account may keep its own chat', findChatOwner(accounts, '111', 'a1') === null);
+    check('an unclaimed chat is free', findChatOwner(accounts, '999', 'a1') === null);
+    check('an empty chat is never a conflict', findChatOwner(accounts, '', 'a1') === null);
+    check('whitespace does not hide a conflict', findChatOwner(accounts, ' 222 ', 'a1') === 'mariem');
+
+    // the bot side: a duplicate binding must not deny the rightful owner
+    const cfg = {
+      authorizedUsers: [
+        { chatId: '111', appUsername: 'hassan', telegramUsername: '@hassan', confirmed: true, isActive: true },
+        { chatId: '111', appUsername: 'mariem', telegramUsername: '@mariem', confirmed: true, isActive: true },
+      ],
+    };
+    const sender = resolveTelegramAccess(
+      [
+        { id: 'a1', username: 'hassan', telegramChatId: '111', telegramUsername: '@hassan' },
+        { id: 'a2', username: 'mariem', telegramChatId: '111', telegramUsername: '@mariem' },
+      ] as any,
+      cfg as any,
+      '111',
+      '@hassan'
+    );
+    check('the handle breaks the tie for the rightful owner', sender.linkedAccount?.username === 'hassan', String(sender.linkedAccount?.username));
+    const stranger = resolveTelegramAccess(
+      [
+        { id: 'a1', username: 'hassan', telegramChatId: '111' },
+        { id: 'a2', username: 'mariem', telegramChatId: '111' },
+      ] as any,
+      { authorizedUsers: [{ chatId: '111', telegramUsername: '@hassan', confirmed: true, isActive: true }] } as any,
+      '111',
+      ''
+    );
+    check('with no handle match nobody is served', stranger.linkedAccount === null && stranger.denyReason === 'ambiguous_account');
+  }
+
+}
+
 // ------------------------------------------------------- HTTP surface ---
 function fakeRes() {
   const out: any = { statusCode: 0, body: null };
@@ -925,6 +973,7 @@ async function main() {
   policyChecks();
   await serverChecks();
   await catalogueChecks();
+  memberWriteChecks();
   await httpChecks();
   setEntitlementStore(null);
   console.log(`\n${passed} checks passed, ${failures.length} failed`);

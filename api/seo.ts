@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { publicError } from '../server/security.js';
 import { getAdminDb } from '../server/firestoreAdmin.js';
+import { findChatOwner } from '../server/memberWritePolicy.js';
 import { requireLiveAuth } from '../server/sessionGuard.js';
 import { enforceRateLimit } from '../server/apiRateLimit.js';
 import { listActivityLogs, writeActivityLog } from '../server/activityLog.js';
@@ -53,6 +54,19 @@ const MEMBER_WRITABLE_ACCOUNT_KEYS = [
   'theme',
   'updatedAt',
 ];
+
+/** The chat ids already on member documents, for the one-chat-one-account rule. */
+async function readAccountChats(db: any): Promise<Array<{ id: string; username?: string; telegramChatId?: string }>> {
+  const snap = await db.collection('userAccounts').get();
+  return snap.docs.map((doc: any) => {
+    const data = doc.data() || {};
+    return {
+      id: String(doc.id),
+      username: typeof data.username === 'string' ? data.username : undefined,
+      telegramChatId: typeof data.telegramChatId === 'string' ? data.telegramChatId : undefined,
+    };
+  });
+}
 
 /** The themes the member app knows about (src/lib/theme.tsx). */
 const MEMBER_THEME_IDS = ['volt', 'calm', 'scoreboard', 'poster', 'current'];
@@ -608,6 +622,20 @@ export default async function handler(req: any, res: any) {
           }
           memberPayload.theme = theme;
         }
+        if (memberPayload.telegramChatId !== undefined) {
+          const chat = String(memberPayload.telegramChatId || '').trim();
+          if (chat) {
+            const owner = findChatOwner(await readAccountChats(db), chat, accountId);
+            if (owner) {
+              return res.status(409).json({
+                success: false,
+                error: 'That Telegram chat is already linked to another account.',
+                code: 'chat_already_linked',
+              });
+            }
+          }
+          memberPayload.telegramChatId = chat;
+        }
         await db.collection('userAccounts').doc(accountId).set(memberPayload, { merge: true });
         return res.status(200).json({ success: true, id: accountId });
       }
@@ -629,6 +657,21 @@ export default async function handler(req: any, res: any) {
         if (!stored) payload.password = incomingPassword;
         else await deleteUserAccountFields(accountId, ['password', 'twoFactorSecret', 'twoFactorBackupCodes']);
         await bumpAccountTokenVersion('userAccount', accountId);
+      }
+
+      if (payload.telegramChatId !== undefined) {
+        const chat = String(payload.telegramChatId || '').trim();
+        if (chat) {
+          const owner = findChatOwner(await readAccountChats(db), chat, accountId);
+          if (owner) {
+            return res.status(409).json({
+              success: false,
+              error: `That Telegram chat is already linked to ${owner}.`,
+              code: 'chat_already_linked',
+            });
+          }
+        }
+        payload.telegramChatId = chat;
       }
 
       await db.collection('userAccounts').doc(accountId).set(payload, { merge: true });
