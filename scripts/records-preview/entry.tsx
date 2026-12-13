@@ -22,6 +22,8 @@ import MuscleSetChart from '../../src/components/gym/MuscleSetChart';
 import MuscleSetsSection from '../../src/components/gym/MuscleSetsSection';
 import MeasurementsSection from '../../src/components/gym/MeasurementsSection';
 import StreakMonthCard from '../../src/components/gym/StreakMonthCard';
+import FreeSessionCard from '../../src/components/gym/FreeSessionCard';
+import { newSession, type FreeSession } from '../../src/lib/freeSession';
 import { scanDays } from '../../src/lib/streak';
 import type { MeasurementEntry } from '../../src/lib/measurements';
 import { aggregateMuscleFocus } from '../../src/lib/exerciseCatalog/index.js';
@@ -245,6 +247,38 @@ const STREAK_SCAN = scanDays({
 }, 120);
 const EMPTY_SCAN = scanDays({ w1: { e1: { setEntries: [streakSet('2026-11-02T18:00:00')] } } }, 120);
 
+const FREE_CATALOGUE = [
+  { id: 'ex.barbell-bench-press', name: 'Bench Press' },
+  { id: 'ex.barbell-row', name: 'Barbell Row' },
+  { id: 'ex.back-squat', name: 'Back Squat' },
+];
+const freeSeed = (): FreeSession => ({
+  ...newSession('2026-12-13', 1765620000000, 'Push day'),
+  startedAt: '2026-12-13T17:00:00+02:00',
+  exercises: [
+    { id: 'fse-1', name: 'Bench Press', catalogueId: 'ex.barbell-bench-press', sets: [
+      { setNumber: 1, weight: '40', reps: '10', unit: 'kg', setType: 'warmup' },
+      { setNumber: 2, weight: '80', reps: '8', unit: 'kg' },
+    ] },
+    { id: 'fse-2', name: 'Mystery Chest Machine', sets: [{ setNumber: 1, weight: '60', reps: '12', unit: 'kg' }] },
+  ],
+});
+
+const FreeRow = ({ refuse = false, counts = true, dayAlreadyTrained = false }: { refuse?: boolean; counts?: boolean; dayAlreadyTrained?: boolean }) => {
+  const [session, setSession] = React.useState<FreeSession>(freeSeed());
+  return (
+    <FreeSessionCard
+      session={session}
+      todayISO="2026-12-13"
+      unit="kg"
+      catalogue={FREE_CATALOGUE}
+      onChange={setSession}
+      streak={{ counts, dayAlreadyTrained }}
+      onSave={async () => (refuse ? { ok: false } : { ok: true })}
+    />
+  );
+};
+
 const App = () => (
   <div className="min-h-screen bg-neutral-950 p-4 space-y-5 text-white">
     <Card title="Incline dumbbell press · history">
@@ -277,6 +311,18 @@ const App = () => (
     </Card>
     <Card title="Progress section · window picker and chart">
       <MuscleSetsSection plans={[chartPlan]} now={new Date(NOW)} />
+    </Card>
+    <Card title="Workout outside the plan · one matched exercise, one the catalogue does not know">
+      <FreeRow />
+    </Card>
+    <Card title="Workout outside the plan · the day already has plan work">
+      <FreeRow dayAlreadyTrained />
+    </Card>
+    <Card title="Workout outside the plan · not counted for the streak">
+      <FreeRow counts={false} />
+    </Card>
+    <Card title="Workout outside the plan · the write is refused">
+      <FreeRow refuse />
     </Card>
     <Card title="Body measurements · history, latest, and a number that is refused">
       <MeasureRow />
