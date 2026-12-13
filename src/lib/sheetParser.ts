@@ -20,6 +20,7 @@ export interface ParsedWeekSetEntry {
   rir?: string;
   /** When the set was performed, carried by the export's "Week N Set Times" column. */
   performedAt?: string;
+  performedOffsetMinutes?: number;
   /** Working by default, carried by the export's "Week N Set Types" column. */
   setType?: SetType;
 }
@@ -1545,8 +1546,20 @@ export function rowsToExercisesWithMeta(
         ...(patch.rpe !== undefined && patch.rpe !== '' ? { rpe: patch.rpe } : existing.rpe ? { rpe: existing.rpe } : {}),
         ...(patch.rir !== undefined && patch.rir !== '' ? { rir: patch.rir } : existing.rir ? { rir: existing.rir } : {}),
         ...(patch.performedAt !== undefined && patch.performedAt !== ''
-          ? { performedAt: patch.performedAt }
-          : existing.performedAt ? { performedAt: existing.performedAt } : {}),
+          ? {
+              performedAt: patch.performedAt,
+              ...(patch.performedOffsetMinutes !== undefined
+                ? { performedOffsetMinutes: patch.performedOffsetMinutes }
+                : {}),
+            }
+          : existing.performedAt
+            ? {
+                performedAt: existing.performedAt,
+                ...(existing.performedOffsetMinutes !== undefined
+                  ? { performedOffsetMinutes: existing.performedOffsetMinutes }
+                  : {}),
+              }
+            : {}),
         ...(patch.setType !== undefined ? { setType: patch.setType } : existing.setType ? { setType: existing.setType } : {}),
       };
     };
@@ -1660,9 +1673,17 @@ export function rowsToExercisesWithMeta(
         cellVal.split(/[|\n]/).forEach((part, idx) => {
           const trimmed = part.trim();
           if (!trimmed) return;
-          const ms = Date.parse(trimmed);
+          // The app writes "<ISO>@<minutes east of UTC>". The offset is optional, because a
+          // sheet written by an older build carries the stamp alone.
+          const at = trimmed.lastIndexOf('@');
+          const isoPart = at > 0 ? trimmed.slice(0, at) : trimmed;
+          const offsetPart = at > 0 ? trimmed.slice(at + 1).trim() : '';
+          const ms = Date.parse(isoPart);
           if (!Number.isFinite(ms)) return;
-          setEntrySlot(wkNum, idx, { performedAt: new Date(ms).toISOString() }, cellUnit);
+          const offset = offsetPart === '' ? Number.NaN : Number(offsetPart);
+          setEntrySlot(wkNum, idx, Number.isFinite(offset)
+            ? { performedAt: new Date(ms).toISOString(), performedOffsetMinutes: offset }
+            : { performedAt: new Date(ms).toISOString() }, cellUnit);
         });
         continue;
       }

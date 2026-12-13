@@ -140,6 +140,15 @@ const cases: Case[] = [
       ];
       return { filename: 'u.xlsx', wb: sheetFrom(rows) };
     } },
+  // The set-times column now carries the offset each set was performed at (B4). A sheet written
+  // by an older build carries the stamp alone, and must still import.
+  { name: 'V. set times with and without the performed offset', build: () => {
+      const rows = [
+        ['Day','Exercises','Sets','Reps','Week 1 Weight (kg)','Week 1 Set Times'],
+        ['Day 1','Bench Press','2','8','60','2026-12-01T16:30:00.000Z@540 | 2026-12-02T18:00:00.000Z'],
+      ];
+      return { filename: 'v.xlsx', wb: sheetFrom(rows) };
+    } },
 ];
 
 async function main() {
@@ -161,7 +170,7 @@ for (const c of cases) {
       missingOptional: s.missingOptionalColumns,
       weeks: s.detectedDataWeeks,
       unit: s.detectedWeightUnit,
-      first3: s.exercises.slice(0,3).map(e => ({ day: e.day, name: e.name, sets: e.sets, reps: e.reps, rpe: e.rpe, rir: e.rir, weight: e.loggedWeight, unit: e.loggedUnit, actualReps: e.loggedReps, notes: e.notes, video: e.video, rest: (e as any).rest, isSuperset: (e as any).isSuperset ?? null, supersetGroup: (e as any).supersetGroup ?? null, week1Types: (e as any).weeklyLogs?.[1]?.entries?.map((x: any) => x.setType || null), week1Times: (e as any).weeklyLogs?.[1]?.entries?.map((x: any) => x.performedAt || null) })),
+      first3: s.exercises.slice(0,3).map(e => ({ day: e.day, name: e.name, sets: e.sets, reps: e.reps, rpe: e.rpe, rir: e.rir, weight: e.loggedWeight, unit: e.loggedUnit, actualReps: e.loggedReps, notes: e.notes, video: e.video, rest: (e as any).rest, week1SetTimes: (e as any).weeklyLogs?.[1]?.entries?.map((x: any) => ({ at: x.performedAt || null, offset: x.performedOffsetMinutes ?? null })), isSuperset: (e as any).isSuperset ?? null, supersetGroup: (e as any).supersetGroup ?? null, week1Types: (e as any).weeklyLogs?.[1]?.entries?.map((x: any) => x.setType || null), week1Times: (e as any).weeklyLogs?.[1]?.entries?.map((x: any) => x.performedAt || null) })),
     }));
     out.push({ case: c.name, ok: true, sheets: w });
   } catch (err: any) {
@@ -245,6 +254,38 @@ const realCycleOne = await exportedGroup('A');
 const realCycleTwo = await exportedGroup(realCycleOne as string);
 check('the app\'s own export keeps the label on the first cycle', realCycleOne === 'A', realCycleOne);
 check('and on the second cycle through the real writer', realCycleTwo === 'A', realCycleTwo);
+
+// 7. The performed offset survives the sheet, and its absence is not an error.
+const caseV = out.find((r: any) => r.case.startsWith('V.'));
+const timesV = caseV?.sheets?.[0]?.first3?.[0]?.week1SetTimes;
+check('a set time carrying an offset keeps both', JSON.stringify(timesV?.[0]) === JSON.stringify({ at: '2026-12-01T16:30:00.000Z', offset: 540 }), timesV?.[0]);
+check('a set time without an offset still imports, with no offset invented',
+  JSON.stringify(timesV?.[1]) === JSON.stringify({ at: '2026-12-02T18:00:00.000Z', offset: null }), timesV?.[1]);
+
+// 8. And through the app's own writer, which is where the column is produced.
+const offsetPlan: WorkoutPlan = {
+  id: 'offset-plan', ownerUsername: 'member', title: 'Offset', weeks: 1, defaultWeightUnit: 'kg',
+  createdBy: 'admin', createdAt: '2026-12-01T10:00:00Z',
+  exercises: [{ id: 'e1', name: 'Bench Press', day: 'Day 1', sets: '1', reps: '8' }],
+  exerciseLogs: {
+    w1: {
+      e1: {
+        sets: '1',
+        setEntries: [{
+          setNumber: 1, weight: '60', reps: '8', unit: 'kg',
+          performedAt: '2026-12-01T16:30:00.000Z', performedOffsetMinutes: 540,
+        }],
+      },
+    },
+  },
+};
+const offsetXlsx = await exportWorkoutPlanToExcelBuffer(offsetPlan);
+const offsetSheets = await parseSheetFileAllSheets(new File([offsetXlsx.buffer as any], 'offset.xlsx'));
+const offsetWorkout = (offsetSheets as any[]).find((sheet) => sheet.suggestedRole === 'workout') || offsetSheets[0];
+const offsetEntry = (offsetWorkout.exercises as any[])[0]?.weeklyLogs?.[1]?.entries?.[0];
+check('the performed offset survives the app\'s own export and import',
+  offsetEntry?.performedAt === '2026-12-01T16:30:00.000Z' && offsetEntry?.performedOffsetMinutes === 540,
+  { at: offsetEntry?.performedAt, offset: offsetEntry?.performedOffsetMinutes });
 
 console.log(`checks passed: ${passed}`);
 if (failures.length > 0) {

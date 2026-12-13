@@ -84,7 +84,16 @@ export function stampPerformedAt(
 /** ISO stamps per set, pipe-separated, for the export column. Empty sets export as an
  *  empty slot so the positions still line up with the set numbers. */
 export const serializeSetTimes = (entry?: ExerciseLogEntry | null): string =>
-  (entry?.setEntries || []).map((set) => (isValidStamp(set.performedAt) ? set.performedAt : '')).join(' | ');
+  (entry?.setEntries || [])
+    .map((set) => {
+      if (!isValidStamp(set.performedAt)) return '';
+      // The offset travels with the stamp as "@minutes east of UTC", so a re-imported plan keeps
+      // the day each set was actually performed on instead of resolving it with a later offset.
+      return Number.isFinite(set.performedOffsetMinutes)
+        ? `${set.performedAt}@${set.performedOffsetMinutes}`
+        : (set.performedAt as string);
+    })
+    .join(' | ');
 
 /** Read the export column back. Anything that is not a date is skipped, never guessed. */
 export const parseSetTimes = (raw: string): (string | null)[] =>
