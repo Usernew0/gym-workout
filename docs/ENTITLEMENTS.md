@@ -223,6 +223,30 @@ npx tsx scripts/entitlements-matrix.ts      # 210 checks
 npx tsx scripts/entitlements-review.ts      # 68 checks: dates, expiry, the log, the preview
 ```
 
+### The storage paths, against a real Firestore
+
+Every storage path above was proven against in-memory stores first, because a live
+project was out of scope. `scripts/firestore-emulator-proof.ts` closes that gap without
+touching a live project: it runs the same `getAdminDb()` handle, the same transaction and
+the same reads against the Firestore emulator, and checks the round trip a member and an
+admin actually make.
+
+```
+# a Firestore emulator on 8090 (firebase-tools needs a JDK 21+)
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8090 GCLOUD_PROJECT=demo-instinct \
+FIREBASE_SERVICE_ACCOUNT_JSON="$(cat /path/outside/the/tree/sa.json)" \
+npx tsx scripts/firestore-emulator-proof.ts      # 21 checks
+```
+
+It saves measurements through the real account-save handler and reads the document back,
+reloads with a save that omits them and checks they are untouched, renews one subscription
+through the ledger route and re-reads the config, and confirms the change left an activity
+document. With no emulator listening it says so and exits 0.
+
+The service account for that run is a throwaway key generated locally for the emulator,
+which ignores it: it lives outside the repository, is never committed or written into a
+fixture, and is deleted when the run ends.
+
 The matrix covers the resolution order, the veto, deleted-package fallback,
 malformed-config safety, command aliases, the daily counter (including a burst of
 concurrent commands), per-chart allowlists and fixed counts, member sends and their
