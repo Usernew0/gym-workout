@@ -1,0 +1,81 @@
+# Workouts outside the plan
+
+A member is in the gym, the sheet says bench press, and they want to log it without creating a
+plan first. This is what that session is, what it counts for, and what the server needs to store.
+
+Everything below is implemented in `src/lib/freeSession.ts` and `src/lib/freeSessionDraft.ts`, with
+the screen in `src/components/gym/FreeSessionCard.tsx`. Nothing is mounted yet: the collection is
+the package side's to land, and the card writes nothing itself.
+
+## The session
+
+    {
+      id: "fs-2026-12-13-1765620000000",
+      date: "2026-12-13",            // the member's local day
+      startedAt?: ISO,               // set by the Start button
+      endedAt?: ISO,                 // set by the Finish button
+      title?: string,
+      note?: string,
+      exercises: [
+        {
+          id: "fse-...",
+          name: "Bench Press",       // what the member sees
+          catalogueId?: "ex.barbell-bench-press",   // absent when the catalogue does not know it
+          sets: [{ setNumber: 1, setType?: "working" | "warmup" | "drop" | "failure",
+                   weight: "80", unit?: "kg" | "lbs", reps: "8", rpe?: string, rir?: string }]
+        }
+      ],
+      updatedAt?: ISO
+    }
+
+## What it claims
+
+- **Duration** comes only from `startedAt` and `endedAt`, and only when both exist and the end is
+  after the start. The gap between the first and last set is never reported as a duration.
+- **A warm-up is not work.** It is kept and shown, and it is out of the set count and the volume.
+- **Volume** is weight times reps for the working sets, summed in kilograms.
+- **An exercise the catalogue does not know** is kept under the name the member typed and labelled
+  as not in the catalogue. It is never folded into the nearest entry.
+- **A session with no working set is not a session**: it is not saved and it counts for nothing.
+
+## What it changes, and what it does not
+
+| Surface | Effect |
+| --- | --- |
+| Streak | Counts **only when the caller asks**. `scanDays(..., extraDays)` takes the session's day, so a free session on a plan day adds to that day rather than making a second one. |
+| Records / personal bests | Unchanged. `buildRecords` reads plans, and a session is not a plan. |
+| Muscle-set chart | Unchanged. `aggregateMuscleFocus` reads plans. |
+
+Free work counting for records and the chart is a product decision that has not been made; if it
+is made, the missing piece is matching a free exercise through the same catalogue alias map a plan
+exercise goes through.
+
+The screen says which of these applies **before** the member saves: whether the workout counts for
+the streak, and when the day already has plan work, that it adds to that day.
+
+## The unsaved session
+
+`src/lib/freeSessionDraft.ts` keeps one draft per member on the device, keyed
+`gymworkout_free_session_<username>_v1`:
+
+- it survives a reload;
+- a failed save leaves it exactly as it was;
+- a save that landed clears it;
+- a draft that cannot be read back exactly (other version, not JSON, a missing field) is **dropped**,
+  not repaired.
+
+## What the server needs
+
+One document per session in a member-scoped collection, `freeSessions`, keyed by the session id.
+
+- Fields: `ownerUid`, `ownerUsername`, `date`, `startedAt`, `endedAt`, `title`, `note`, `exercises`
+  (as above), `createdAt`, `updatedAt`.
+- Rules in the shape the account already uses: a member reads and writes only documents whose
+  `ownerUid` is their own, no cross-member reads, the owner may delete.
+- The write is a `set` with `merge` on the session id, so saving the same session twice replaces it
+  rather than duplicating.
+- On a failed write nothing is cleared: the session stays on screen with its numbers, the screen
+  says not saved, and the draft keeps it.
+
+A session that never lands is never counted anywhere, because the streak reads only what is stored
+plus whatever the caller passes in.
