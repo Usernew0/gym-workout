@@ -58,6 +58,8 @@ export interface SessionSummary {
   durationMissing?: 'noStart' | 'noEnd' | 'outOfOrder';
   /** Exercises the catalogue does not know, by the name the member typed. */
   unmatched: string[];
+  /** Sets that were logged but cannot count, named so a screen can say what was left out. */
+  excluded: ExcludedSet[];
 }
 
 export const isWorkingSet = (set: SetLogEntry): boolean => (set.setType || 'working') !== 'warmup';
@@ -77,6 +79,64 @@ const setVolumeKg = (set: SetLogEntry, fallbackUnit: WeightUnit): number => {
   const unit = set.unit || fallbackUnit;
   return unit === 'lbs' ? (weight * reps) / LB_PER_KG : weight * reps;
 };
+
+/**
+ * The bounds a logged set has to meet before it counts as work.
+ *
+ * Nothing on the server checks a free session: the member writes it straight to their own
+ * document, so the numbers are whatever their device sent. They are therefore checked here,
+ * on the way in from the database, and a set that fails is excluded from every total and
+ * named by the summary rather than quietly added up.
+ */
+export const SET_LIMITS = { maxReps: 1000, maxRpe: 10, maxRir: 10 } as const;
+
+export type SetRejectReason = 'weight' | 'reps' | 'rpe' | 'rir' | 'unit';
+
+export interface ExcludedSet {
+  exerciseId: string;
+  exerciseName: string;
+  setNumber: number;
+  reason: SetRejectReason;
+}
+
+const KNOWN_UNITS: readonly WeightUnit[] = ['kg', 'lbs'];
+
+const numberInRange = (value: string | undefined, min: number, max: number): boolean => {
+  if (value === undefined || value === null || String(value).trim() === '') return true;
+  const parsed = parseNumber(value);
+  return Number.isFinite(parsed) && parsed >= min && parsed <= max;
+};
+
+/**
+ * Why this set cannot count, or null when it can.
+ *
+ * A row nobody has typed into yet is not a failure: it holds nothing, so it is not counted
+ * and not named. A row that holds something has to hold numbers the app will stand behind.
+ */
+export function checkSet(set: SetLogEntry): SetRejectReason | null {
+  if (!holdsValue(set)) return null;
+  const weight = parseNumber(set.weight);
+  if (!(weight > 0) || !Number.isFinite(weight)) return 'weight';
+  const reps = parseNumber(set.reps);
+  if (!Number.isInteger(reps) || reps < 1 || reps > SET_LIMITS.maxReps) return 'reps';
+  if (!numberInRange(set.rpe, 0, SET_LIMITS.maxRpe)) return 'rpe';
+  if (!numberInRange(set.rir, 0, SET_LIMITS.maxRir)) return 'rir';
+  if (set.unit !== undefined && set.unit !== null && !KNOWN_UNITS.includes(set.unit)) return 'unit';
+  return null;
+}
+
+/** Every set in the session that was logged but cannot count, with the reason. */
+export function excludedSets(session: FreeSession): ExcludedSet[] {
+  const out: ExcludedSet[] = [];
+  for (const exercise of session.exercises) {
+    for (const set of exercise.sets) {
+      const reason = checkSet(set);
+      if (!reason) continue;
+      out.push({ exerciseId: exercise.id, exerciseName: exercise.name, setNumber: set.setNumber, reason });
+    }
+  }
+  return out;
+}
 
 /** A new, empty session for a day. Nothing is invented beyond the day it belongs to. */
 export function newSession(dateISO: string, idSeed: number, title?: string): FreeSession {
@@ -150,7 +210,9 @@ export function removeSet(session: FreeSession, exerciseId: string, setNumber: n
 
 /** Does this session hold any work at all? A row of empty sets does not. */
 export function sessionHasWork(session: FreeSession): boolean {
-  return session.exercises.some((exercise) => exercise.sets.some((set) => holdsValue(set) && isWorkingSet(set)));
+  return session.exercises.some((exercise) =>
+    exercise.sets.some((set) => holdsValue(set) && isWorkingSet(set) && checkSet(set) === null)
+  );
 }
 
 /**
@@ -164,14 +226,24 @@ export function summariseSession(session: FreeSession, fallbackUnit: WeightUnit 
   let workingSets = 0;
   let warmupSets = 0;
   let volumeKg = 0;
+  let countedExercises = 0;
+  const excluded: ExcludedSet[] = [];
 
   for (const exercise of session.exercises) {
+    let counted = 0;
     for (const set of exercise.sets) {
       if (!holdsValue(set)) continue;
+      const reason = checkSet(set);
+      if (reason) {
+        excluded.push({ exerciseId: exercise.id, exerciseName: exercise.name, setNumber: set.setNumber, reason });
+        continue;
+      }
       if (!isWorkingSet(set)) { warmupSets += 1; continue; }
       workingSets += 1;
+      counted += 1;
       volumeKg += setVolumeKg(set, fallbackUnit);
     }
+    if (counted > 0) countedExercises += 1;
   }
 
   let durationMinutes: number | null = null;
@@ -184,24 +256,29 @@ export function summariseSession(session: FreeSession, fallbackUnit: WeightUnit 
   else durationMinutes = Math.round((endMs - startMs) / 60_000);
 
   return {
-    exercises: session.exercises.filter((exercise) => exercise.sets.some((set) => holdsValue(set))).length,
+    exercises: countedExercises,
     workingSets,
     warmupSets,
     volumeKg: round1(volumeKg),
     durationMinutes,
     ...(durationMissing ? { durationMissing } : {}),
     unmatched: session.exercises.filter((exercise) => !exercise.catalogueId).map((exercise) => exercise.name),
+    excluded,
   };
 }
 
-/** Save a session into a list: one row per id, newest day first. */
-export function mergeSession(list: FreeSession[], session: FreeSession): FreeSession[] {
-  const kept = list.filter((existing) => existing.id !== session.id);
-  return [...kept, session].sort((a, b) => {
+/** Newest day first, then the later start. One order for every list of sessions. */
+export function sortSessions(list: FreeSession[]): FreeSession[] {
+  return [...list].sort((a, b) => {
     const byDay = b.date.localeCompare(a.date);
     if (byDay !== 0) return byDay;
     return (b.startedAt || '').localeCompare(a.startedAt || '');
   });
+}
+
+/** Save a session into a list: one row per id, newest day first. */
+export function mergeSession(list: FreeSession[], session: FreeSession): FreeSession[] {
+  return sortSessions(list.filter((existing) => existing.id !== session.id).concat(session));
 }
 
 export function deleteSession(list: FreeSession[], id: string): FreeSession[] {
@@ -227,7 +304,7 @@ export function sessionDayContribution(session: FreeSession, fallbackUnit: Weigh
   for (const exercise of session.exercises) {
     let counted = 0;
     for (const set of exercise.sets) {
-      if (!holdsValue(set) || !isWorkingSet(set)) continue;
+      if (!holdsValue(set) || !isWorkingSet(set) || checkSet(set) !== null) continue;
       sets += 1;
       counted += 1;
       volumeKg += setVolumeKg(set, fallbackUnit);

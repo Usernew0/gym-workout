@@ -13,6 +13,16 @@ import {
   type FreeSession,
 } from '../src/lib/freeSession';
 import { scanDays, streaks } from '../src/lib/streak';
+import fs from 'node:fs';
+import path from 'node:path';
+import { checkSet, excludedSets, sortSessions } from '../src/lib/freeSession';
+import {
+  FREE_SESSION_CAPS,
+  FREE_SESSIONS_COLLECTION,
+  sanitizeFreeSession,
+  sessionsFromRecords,
+  toSessionRecord,
+} from '../src/lib/freeSessionRecord';
 import { buildCatalog, buildRecords, SEED_CATALOG } from '../src/lib/exerciseCatalog/index.js';
 import { aggregateMuscleFocus } from '../src/lib/exerciseCatalog/aggregate';
 import type { ExerciseLogEntry, SetLogEntry, WorkoutPlan } from '../src/types';
@@ -146,6 +156,99 @@ check('a session is not a plan, so passing sessions where plans are expected is 
   !('exerciseLogs' in session()));
 check('a free session never writes into the plan\'s exerciseLogs',
   Object.keys(planLogs.w1).length === 1 && planLogs.w1['plan-ex-1'].setEntries?.length === 1);
+
+// --------------------------------------------------- what the server stores ---
+// Nothing on the server checks these numbers: the member writes straight to their own
+// document. So the bounds are applied on the way in from the database, and anything that
+// fails is named rather than quietly added up.
+
+const stored = (extra: Partial<SetLogEntry> = {}, weight = '80', reps = '8'): FreeSession => {
+  const base = newSession(DAY, 1765620000001, 'Push day');
+  return {
+    ...base,
+    exercises: [{ id: 'fse-1', name: 'Bench Press', catalogueId: 'ex.barbell-bench-press', sets: [set(1, weight, reps, extra)] }],
+  };
+};
+
+eq('a sound set passes', checkSet(set(1, '80', '8')), null);
+eq('a zero weight cannot count', checkSet(set(1, '0', '8')), 'weight');
+eq('a negative weight cannot count', checkSet(set(1, '-20', '8')), 'weight');
+eq('more than a thousand reps cannot count', checkSet(set(1, '80', '1001')), 'reps');
+eq('half a rep cannot count', checkSet(set(1, '80', '8.5')), 'reps');
+eq('an rpe above ten cannot count', checkSet(set(1, '80', '8', { rpe: '12' })), 'rpe');
+eq('a negative rir cannot count', checkSet(set(1, '80', '8', { rir: '-1' })), 'rir');
+eq('a unit the app does not know cannot count', checkSet({ ...set(1, '80', '8'), unit: 'stone' as any }), 'unit');
+eq('an empty row is not a failure, it is not a set', checkSet({ setNumber: 1, weight: '', reps: '', unit: 'kg' }), null);
+
+const mixed = summariseSession({
+  ...stored(),
+  exercises: [
+    { id: 'fse-1', name: 'Bench Press', catalogueId: 'ex.barbell-bench-press', sets: [set(1, '80', '8'), set(2, '0', '8')] },
+    { id: 'fse-2', name: 'Row', sets: [set(1, '60', '8', { rpe: '12' })] },
+  ],
+});
+eq('the bad set is out of the working count', mixed.workingSets, 1);
+eq('and out of the volume', mixed.volumeKg, 640);
+eq('it is named, with the exercise and the set', mixed.excluded.map((row) => `${row.exerciseName}#${row.setNumber}:${row.reason}`), ['Bench Press#2:weight', 'Row#1:rpe']);
+eq('the exercise with only a bad set is not counted as an exercise', mixed.exercises, 1);
+eq('the session-level list agrees', excludedSets({ ...stored(), exercises: [{ id: 'fse-2', name: 'Row', sets: [set(1, '60', '8', { rir: '30' })] }] }).map((row) => row.reason), ['rir']);
+check('a session whose only set is bad holds no work', sessionHasWork(stored({}, '0', '8')) === false);
+eq('and contributes nothing to the streak', sessionDayContribution(stored({}, '0', '8')), null);
+check('a session with one sound set still counts', sessionHasWork(stored()) === true);
+
+// The record: the shape the rules accept and the caps they enforce.
+const many: FreeSession = {
+  ...newSession(DAY, 1765620000002),
+  title: 't'.repeat(300),
+  note: 'n'.repeat(300),
+  exercises: Array.from({ length: 70 }, (_, index) => ({
+    id: `fse-${index}`,
+    name: `Exercise ${index}`,
+    sets: Array.from({ length: 40 }, (_, row) => set(row + 1, '40', '10')),
+  })),
+};
+const record = toSessionRecord(many, '  Ebrahim ');
+eq('the owner is stored lowercase and trimmed', record.ownerUsername, 'ebrahim');
+eq('the title is capped', record.title?.length, FREE_SESSION_CAPS.title);
+eq('the note is capped', record.note?.length, FREE_SESSION_CAPS.note);
+eq('exercises are capped', record.exercises.length, FREE_SESSION_CAPS.exercises);
+eq('sets per exercise are capped', record.exercises[0].sets.length, FREE_SESSION_CAPS.setsPerExercise);
+check('the id is the model id, so saving twice replaces', record.id === many.id);
+check('and the record carries both timestamps', Boolean(record.createdAt) && Boolean(record.updatedAt));
+check('the collection is the one the rules name', FREE_SESSIONS_COLLECTION === 'freeSessions');
+
+eq('a record with no local day is refused', sanitizeFreeSession({ id: 'fs-x', exercises: [] }), null);
+eq('a record with no id is refused', sanitizeFreeSession({ date: DAY }, ''), null);
+const back = sanitizeFreeSession(
+  { ...record, exercises: [{ id: 'fse-1', name: 'Bench', sets: [{ setNumber: 1, weight: 80, reps: 8, unit: 'kg', setType: 'drop', rpe: 8 }] }] },
+  'fs-fallback'
+);
+eq('the numbers come back as text, not numbers', back?.exercises[0].sets[0].weight, '80');
+eq('a drop set keeps its type', back?.exercises[0].sets[0].setType, 'drop');
+eq('an rpe that is not a string is dropped rather than coerced', back?.exercises[0].sets[0].rpe, undefined);
+eq('the owner field is not carried into the model', (back as any)?.ownerUsername, undefined);
+const listed = sessionsFromRecords([
+  { id: 'a', data: { date: '2026-12-10', exercises: [] } },
+  { id: 'b', data: { date: DAY, exercises: [] } },
+  { id: 'c', data: { exercises: [] } },
+]);
+eq('the unreadable document is left out and the rest are newest first', listed.map((row) => row.id), ['b', 'a']);
+eq('one order for every list', sortSessions(listed).map((row) => row.id), ['b', 'a']);
+
+// The rules are the other half of the contract, so they are read here rather than trusted.
+const rulesText = fs.readFileSync(path.join(process.cwd(), 'firestore.rules'), 'utf8');
+const rulesBlock = rulesText.slice(rulesText.indexOf('match /freeSessions/'), rulesText.indexOf('match /user_secrets/'));
+check('the collection has its own rules block', rulesBlock.includes('match /freeSessions/{sessionId}'));
+check(
+  'the owner key is the username and nothing else',
+  rulesBlock.includes('request.resource.data.ownerUsername.lower() == myUsername().lower()') && !rulesBlock.includes('ownerUid')
+);
+check('it is pinned on update', rulesBlock.includes('request.resource.data.ownerUsername == resource.data.ownerUsername'));
+check('the day is pinned too, so the id cannot drift from its day', rulesBlock.includes('request.resource.data.date == resource.data.date'));
+check('an admin may read', rulesBlock.includes('|| isAdmin()'));
+check('and an admin may not write or delete', !/allow (create|update|delete)[^;]*isAdmin/.test(rulesBlock));
+check('the caps are in the rules, not only in the client', rulesBlock.includes('title.size() <= 200') && rulesBlock.includes('exercises.size() <= 60'));
+check('the rules say why an admin cannot delete', /destructive act on someone else's data/.test(rulesText));
 
 console.log(`checks passed: ${passed}`);
 if (failures.length > 0) {

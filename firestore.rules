@@ -92,6 +92,41 @@ service cloud.firestore {
         && (resource.data.ownerUsername.lower() == myUsername().lower() || isAdmin());
     }
 
+    // Free sessions: a workout logged outside any plan. One document per session, keyed by
+    // the id the app makes (fs-<local day>-<ms>).
+    //
+    // The owner alone writes and deletes. An admin may read and nothing else: erasing a
+    // member's training history is a destructive act on someone else's data and no screen
+    // needs it. Support can look; changing it is the member's call. That is the one place
+    // this differs from workoutPlans, and it is a decision, not an oversight.
+    //
+    // ownerUsername is the only owner key on the document, and it is pinned on create and on
+    // update, so a session can never be rewritten to another member's name. The caps are the
+    // same numbers the client writes with. Sets per exercise are capped at 30 by the client
+    // alone: the rules language cannot iterate an array.
+    match /freeSessions/{sessionId} {
+      function ownerOf() {
+        return signedIn()
+          && request.resource.data.ownerUsername is string
+          && request.resource.data.ownerUsername.lower() == myUsername().lower();
+      }
+      function withinCaps() {
+        return request.resource.data.ownerUsername.size() <= 64
+          && (!('title' in request.resource.data) || request.resource.data.title.size() <= 200)
+          && (!('note' in request.resource.data) || request.resource.data.note.size() <= 200)
+          && request.resource.data.exercises.size() <= 60;
+      }
+      allow read: if signedIn()
+        && (resource.data.ownerUsername.lower() == myUsername().lower() || isAdmin());
+      allow create: if ownerOf() && withinCaps()
+        && request.resource.data.keys().hasAll(['ownerUsername', 'date', 'exercises']);
+      allow update: if ownerOf() && withinCaps()
+        && request.resource.data.ownerUsername == resource.data.ownerUsername
+        && request.resource.data.date == resource.data.date;
+      allow delete: if signedIn()
+        && resource.data.ownerUsername.lower() == myUsername().lower();
+    }
+
     // Password hashes and 2FA material copied into a Firebase copy target. The server
     // (admin SDK) is the only reader and writer; no client may see this collection.
     match /user_secrets/{docId} {

@@ -68,10 +68,18 @@ the streak, and when the day already has plan work, that it adds to that day.
 
 One document per session in a member-scoped collection, `freeSessions`, keyed by the session id.
 
-- Fields: `ownerUid`, `ownerUsername`, `date`, `startedAt`, `endedAt`, `title`, `note`, `exercises`
-  (as above), `createdAt`, `updatedAt`.
-- Rules in the shape the account already uses: a member reads and writes only documents whose
-  `ownerUid` is their own, no cross-member reads, the owner may delete.
+- Fields: `ownerUsername`, `date`, `startedAt`, `endedAt`, `title`, `note`, `exercises` (as above),
+  `createdAt`, `updatedAt`. `ownerUsername` is the only owner key: it is what the rules compare,
+  and there is no second key that no rule enforces.
+- Rules in the shape the account already uses, which keys on the username: a member reads and
+  writes only documents whose `ownerUsername` is their own, pinned on create and on update so a
+  session can never be rewritten to another member's name. No cross-member reads. The owner may
+  delete; an admin may read and nothing else, because erasing a member's training history is a
+  destructive act on someone else's data and no screen needs it.
+- Caps, enforced in the rules as well as on the client: `title` and `note` 200 characters,
+  `exercises` 60. Sets per exercise are capped at 30 by the client; the rules language cannot
+  iterate an array, so that one cap is not enforceable in a rule and is stated here rather than
+  pretended.
 - The write is a `set` with `merge` on the session id, so saving the same session twice replaces it
   rather than duplicating.
 - On a failed write nothing is cleared: the session stays on screen with its numbers, the screen
