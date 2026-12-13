@@ -17,9 +17,9 @@
  */
 import { MemberSendGate } from '../src/lib/entitlements.js';
 
-export type TelegramSendKind = 'member' | 'water' | 'workout' | 'security';
+export type TelegramSendKind = 'member' | 'water' | 'workout' | 'security' | 'monthly';
 
-export const TELEGRAM_SEND_KINDS: TelegramSendKind[] = ['member', 'water', 'workout', 'security'];
+export const TELEGRAM_SEND_KINDS: TelegramSendKind[] = ['member', 'water', 'workout', 'security', 'monthly'];
 
 export function normalizeSendKind(raw: unknown): TelegramSendKind {
   const value = String(raw || '').trim().toLowerCase();
@@ -74,7 +74,9 @@ export function decideTelegramSend(input: TelegramSendDecisionInput): TelegramSe
     };
   }
 
-  if (kind === 'water' || kind === 'workout') {
+  // The monthly summary is a bot-initiated notification like the other two, so it takes the same
+  // package gate and the same answer when the package does not list it.
+  if (kind === 'water' || kind === 'workout' || kind === 'monthly') {
     if (notificationAllowed === false) {
       return {
         allow: false,
