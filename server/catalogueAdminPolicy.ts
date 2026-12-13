@@ -168,6 +168,9 @@ export interface VideoDecisionInput {
   status?: unknown;
   note?: unknown;
   replaces?: unknown;
+  /** Whether the clip shows the reviewed movement exactly or a variant of it. */
+  match?: unknown;
+  matchNote?: unknown;
   /**
    * Present only to prove they are ignored. The route drops them; they are listed here
    * so a reader of the type can see the server is the only source of either.
@@ -212,6 +215,17 @@ export function planVideoDecision(
   const title = text(input.title) || current?.title || '';
   if (!title) return refuse(400, 'invalid_field', 'A video decision needs a title');
 
+  // The match judgement belongs to the catalogue row, not to the decision: a decision on
+  // a video already on the row keeps it, and a new link starts as exact until someone
+  // says what differs. An explicit value from the admin is accepted and validated.
+  const requestedMatch = text(input.match);
+  if (requestedMatch && requestedMatch !== 'exact' && requestedMatch !== 'variant') {
+    return refuse(400, 'invalid_field', 'A match is either exact or variant');
+  }
+  const match: VideoRow['match'] =
+    (requestedMatch as VideoRow['match']) || current?.match || 'exact';
+  const matchNote = text(input.matchNote) || (match === 'variant' ? current?.matchNote : undefined);
+
   return {
     ok: true,
     row: {
@@ -228,6 +242,8 @@ export function planVideoDecision(
       note: text(input.note) || undefined,
       replaces: current ? rowRef(current) : undefined,
       origin: 'admin',
+      match,
+      matchNote,
     },
   };
 }

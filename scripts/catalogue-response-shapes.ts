@@ -112,6 +112,7 @@ async function main() {
     origin: 'admin' as const,
     seq,
     replaces: `${exerciseId}|${videoId}#seed`,
+    match: 'exact' as const,
   });
   setCatalogueAdminStore(
     memoryCatalogueAdminStore({

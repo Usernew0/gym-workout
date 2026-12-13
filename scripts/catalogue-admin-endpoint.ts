@@ -28,6 +28,19 @@ import {
   setCatalogueAdminStore,
 } from '../server/catalogueAdminStore.js';
 import { effectiveVideoRows, listAdminExercises } from '../server/catalogueAdminPolicy.js';
+import { SEED_VIDEO_ROWS } from '../src/lib/exerciseCatalog/library/videos.js';
+import { rowRef } from '../src/lib/exerciseCatalog/library/repository.js';
+
+/**
+ * The fixtures never hardcode a seed video id: the seed is the anatomy side's file and
+ * it moves. A row is looked up by exercise and the ref comes from the row itself.
+ */
+const seedFor = (exerciseId: string) => {
+  const row = SEED_VIDEO_ROWS.find((candidate) => candidate.exerciseId === exerciseId);
+  if (!row) throw new Error(`no seed video row for ${exerciseId}`);
+  return row;
+};
+const seedRef = (exerciseId: string) => rowRef(seedFor(exerciseId));
 import {
   EntitlementStore,
   saveEntitlementConfig,
@@ -141,7 +154,7 @@ async function main() {
 
     const memberWrite = await call('POST', '/api/catalogue/admin/videos', {
       token: memberToken,
-      body: { exerciseId: 'ex.cable-fly', url: 'https://www.youtube.com/watch?v=60Ai9_c60xg', status: 'approved' },
+      body: { exerciseId: 'ex.cable-fly', url: seedFor('ex.cable-fly').url, status: 'approved' },
     });
     check('a member cannot write a decision', memberWrite.status === 403, String(memberWrite.status));
     check('and nothing was stored', (await store.read()).videos.length === 0, String((await store.read()).videos.length));
@@ -159,10 +172,10 @@ async function main() {
     const before = Date.now();
     const written = await admin('POST', '/api/catalogue/admin/videos', {
       exerciseId: 'ex.cable-fly',
-      url: 'https://www.youtube.com/watch?v=60Ai9_c60xg',
+      url: seedFor('ex.cable-fly').url,
       title: 'Cable Flye',
       status: 'approved',
-      replaces: 'ex.cable-fly|60Ai9_c60xg#seed',
+      replaces: seedRef('ex.cable-fly'),
       // Both of these are a client trying to write its own audit trail.
       reviewedBy: 'intruder',
       checkedAt: '2000-01-01T00:00:00.000Z',
@@ -177,8 +190,8 @@ async function main() {
       String(written.body?.row?.checkedAt)
     );
     check('the row is marked as an admin decision', written.body?.row?.origin === 'admin', String(written.body?.row?.origin));
-    check('and it points at what it replaced', written.body?.row?.replaces === 'ex.cable-fly|60Ai9_c60xg#seed', String(written.body?.row?.replaces));
-    check('the key is exercise plus provider id', written.body?.row?.key === 'ex.cable-fly|60Ai9_c60xg', String(written.body?.row?.key));
+    check('and it points at what it replaced', written.body?.row?.replaces === seedRef('ex.cable-fly'), String(written.body?.row?.replaces));
+    check('the key is exercise plus provider id', written.body?.row?.key === seedFor('ex.cable-fly').key, String(written.body?.row?.key));
 
     const rows = await history('ex.cable-fly');
     check('history has the seed and the decision', rows.body?.rows?.length === 2, String(rows.body?.rows?.length));
@@ -192,10 +205,10 @@ async function main() {
     // The screen approved the bench press first; its newest row is now the admin one.
     const first = await admin('POST', '/api/catalogue/admin/videos', {
       exerciseId: 'ex.barbell-bench-press',
-      url: 'https://www.youtube.com/watch?v=vcBig73ojpE',
-      title: 'How To Get A Huge Bench Press with Perfect Technique',
+      url: seedFor('ex.barbell-bench-press').url,
+      title: seedFor('ex.barbell-bench-press').title,
       status: 'approved',
-      replaces: 'ex.barbell-bench-press|vcBig73ojpE#seed',
+      replaces: seedRef('ex.barbell-bench-press'),
     });
     check('the bench press decision lands first', first.status === 201, String(first.status));
 
@@ -203,25 +216,25 @@ async function main() {
       decisions: [
         {
           exerciseId: 'ex.incline-dumbbell-press',
-          url: 'https://www.youtube.com/watch?v=5CECBjd7HLQ',
-          title: 'Incline Dumbbell Press',
+          url: seedFor('ex.incline-dumbbell-press').url,
+          title: seedFor('ex.incline-dumbbell-press').title,
           status: 'approved',
-          replaces: 'ex.incline-dumbbell-press|5CECBjd7HLQ#seed',
+          replaces: seedRef('ex.incline-dumbbell-press'),
         },
         {
           // Stale on purpose: cable fly has already moved past its seed row.
           exerciseId: 'ex.cable-fly',
-          url: 'https://www.youtube.com/watch?v=60Ai9_c60xg',
+          url: seedFor('ex.cable-fly').url,
           title: 'Cable Flye',
           status: 'rejected',
-          replaces: 'ex.cable-fly|60Ai9_c60xg#seed',
+          replaces: seedRef('ex.cable-fly'),
         },
         {
           exerciseId: 'ex.back-squat',
-          url: 'https://www.youtube.com/watch?v=bEv6CCg2BC8',
-          title: 'How To Get A Huge Squat With Perfect Technique (Fix Mistakes)',
+          url: seedFor('ex.back-squat').url,
+          title: seedFor('ex.back-squat').title,
           status: 'approved',
-          replaces: 'ex.back-squat|bEv6CCg2BC8#seed',
+          replaces: seedRef('ex.back-squat'),
           reviewedBy: 'mallory',
         },
       ],
@@ -231,12 +244,12 @@ async function main() {
     check('one result per item', bulk.body?.results?.length === 3, String(bulk.body?.results?.length));
     check(
       'the first item landed',
-      bulk.body?.results?.[0]?.status === 'written' && bulk.body?.results?.[0]?.key === 'ex.incline-dumbbell-press|5CECBjd7HLQ',
+      bulk.body?.results?.[0]?.status === 'written' && bulk.body?.results?.[0]?.key === seedFor('ex.incline-dumbbell-press').key,
       JSON.stringify(bulk.body?.results?.[0])
     );
     check(
       'the stale item is named stale_decision',
-      bulk.body?.results?.[1]?.status === 'stale_decision' && bulk.body?.results?.[1]?.key === 'ex.cable-fly|60Ai9_c60xg',
+      bulk.body?.results?.[1]?.status === 'stale_decision' && bulk.body?.results?.[1]?.key === seedFor('ex.cable-fly').key,
       JSON.stringify(bulk.body?.results?.[1])
     );
     check(
@@ -271,21 +284,21 @@ async function main() {
   {
     const rejected = await admin('POST', '/api/catalogue/admin/videos', {
       exerciseId: 'ex.lat-pulldown',
-      url: 'https://www.youtube.com/watch?v=CAwf7n6Luuc',
-      title: 'How To: Lat Pulldown | 3 GOLDEN RULES',
+      url: seedFor('ex.lat-pulldown').url,
+      title: seedFor('ex.lat-pulldown').title,
       status: 'rejected',
       note: 'does not show the setup the catalogue reviews against',
-      replaces: 'ex.lat-pulldown|CAwf7n6Luuc#seed',
+      replaces: seedRef('ex.lat-pulldown'),
     });
     check('the rejection is stored', rejected.status === 201 && rejected.body?.row?.status === 'rejected', String(rejected.status));
 
     // The same decision, sent again from a screen that had not reloaded.
     const again = await admin('POST', '/api/catalogue/admin/videos', {
       exerciseId: 'ex.lat-pulldown',
-      url: 'https://www.youtube.com/watch?v=CAwf7n6Luuc',
-      title: 'How To: Lat Pulldown | 3 GOLDEN RULES',
+      url: seedFor('ex.lat-pulldown').url,
+      title: seedFor('ex.lat-pulldown').title,
       status: 'verified',
-      replaces: 'ex.lat-pulldown|CAwf7n6Luuc#seed',
+      replaces: seedRef('ex.lat-pulldown'),
     });
     check('the older row is refused as stale', again.status === 409, String(again.status));
     check('with stale_decision', again.body?.code === 'stale_decision', String(again.body?.code));
@@ -403,6 +416,43 @@ async function main() {
       status: 'proposed',
     });
     check('a youtu.be link resolves to the same provider id', shortLink.body?.row?.videoId === 'abcdef12345', String(shortLink.body?.row?.videoId));
+
+    // The match judgement belongs to the row: a new link starts exact, an admin can say
+    // it is a variant, and a later decision on the same link keeps that judgement.
+    const variant = await admin('POST', '/api/catalogue/admin/videos', {
+      exerciseId: 'ex.decline-bench-press',
+      url: seedFor('ex.decline-bench-press').url,
+      title: seedFor('ex.decline-bench-press').title,
+      status: 'verified',
+      match: 'variant',
+      matchNote: 'feet are strapped down, the reviewed setup is not',
+      replaces: seedRef('ex.decline-bench-press'),
+    });
+    check('an admin can record a variant', variant.body?.row?.match === 'variant', String(variant.body?.row?.match));
+    check('with what differs', String(variant.body?.row?.matchNote || '').includes('strapped'), String(variant.body?.row?.matchNote));
+    const kept = await admin('POST', '/api/catalogue/admin/videos', {
+      exerciseId: 'ex.decline-bench-press',
+      url: seedFor('ex.decline-bench-press').url,
+      title: seedFor('ex.decline-bench-press').title,
+      status: 'approved',
+      replaces: `ex.decline-bench-press|${seedFor('ex.decline-bench-press').videoId}#${variant.body?.row?.seq}`,
+    });
+    check('a later decision keeps the match judgement', kept.body?.row?.match === 'variant', String(kept.body?.row?.match));
+    const badMatch = await admin('POST', '/api/catalogue/admin/videos', {
+      exerciseId: 'ex.pec-deck',
+      url: 'https://youtu.be/zzzzz11111',
+      title: 'Pec deck',
+      status: 'verified',
+      match: 'sideways',
+    });
+    check('an unknown match is refused', badMatch.status === 400 && badMatch.body?.code === 'invalid_field', String(badMatch.status));
+    const freshMatch = await admin('POST', '/api/catalogue/admin/videos', {
+      exerciseId: 'ex.plank',
+      url: 'https://youtu.be/ppppp22222',
+      title: 'Plank, coached',
+      status: 'proposed',
+    });
+    check('a new link starts as exact', freshMatch.body?.row?.match === 'exact', String(freshMatch.body?.row?.match));
   }
 
   console.log('\n6. The list: filters, paging and the effective video');
@@ -431,7 +481,12 @@ async function main() {
     check('search finds the bench movements', (search.body?.exercises || []).some((row: any) => row.id === 'ex.barbell-bench-press'));
 
     const none = await admin('GET', '/api/catalogue/admin/exercises?videoStatus=none');
-    check('exercises with no video are listed', (none.body?.total || 0) > 0, String(none.body?.total));
+    const seedExercises = new Set(SEED_VIDEO_ROWS.map((row) => row.exerciseId));
+    check(
+      'the exercises with no video are the ones the seed has no row for',
+      none.body?.total === 42 - seedExercises.size,
+      `${none.body?.total} vs ${42 - seedExercises.size}`
+    );
     check('and none of them carries a video', (none.body?.exercises || []).every((row: any) => row.video === null));
 
     const approved = await admin('GET', '/api/catalogue/admin/exercises?videoStatus=approved');
@@ -440,7 +495,12 @@ async function main() {
     check('and it carries the server reviewer', bench?.video?.reviewedBy === 'ebrahim', String(bench?.video?.reviewedBy));
 
     const verifiedLeft = await admin('GET', '/api/catalogue/admin/exercises?videoStatus=verified');
-    check('the untouched seed rows are still verified', (verifiedLeft.body?.total || 0) === 2, String(verifiedLeft.body?.total));
+    const decided = new Set((await store.read()).videos.map((row) => row.exerciseId));
+    check(
+      'the seed rows nobody decided are still verified',
+      verifiedLeft.body?.total === seedExercises.size - decided.size,
+      `${verifiedLeft.body?.total} vs ${seedExercises.size - decided.size}`
+    );
   }
 
   console.log('\n7. Method and input guards');
@@ -478,8 +538,9 @@ async function main() {
     const benchRow = exercises.find((row: any) => row.id === 'ex.barbell-bench-press');
     check('the approved bench clip reaches the member', benchRow?.videos?.length === 1, JSON.stringify(benchRow?.videos));
     check('the cap holds at one', exercises.every((row: any) => (row.videos || []).length <= 1));
-    const declineRow = exercises.find((row: any) => row.id === 'ex.decline-bench-press');
-    check('a verified-but-unapproved clip is not sent', (declineRow?.videos || []).length === 0, JSON.stringify(declineRow?.videos));
+    // pec-deck's only row is proposed: a clip exists for it, but nobody approved it.
+    const proposedOnly = exercises.find((row: any) => row.id === 'ex.pec-deck');
+    check('a proposed clip is not sent', (proposedOnly?.videos || []).length === 0, JSON.stringify(proposedOnly?.videos));
     check('the package still reports its slot count', benchRow?.videoSlots === 1, String(benchRow?.videoSlots));
 
     await saveEntitlementConfig(
@@ -503,8 +564,13 @@ async function main() {
   {
     const rows = await store.read();
     const effective = effectiveVideoRows(rows.videos);
-    // The seven seed videos plus the vimeo and youtu.be decisions from section 5.
-    check('one effective row per video, seed and decided alike', effective.length === 9, String(effective.length));
+    // One effective row per video: the seed's rows plus the links this script added.
+    const addedKeys = new Set(rows.videos.filter((row) => !SEED_VIDEO_ROWS.some((seed) => seed.key === row.key)).map((row) => row.key));
+    check(
+      'one effective row per video, seed and decided alike',
+      effective.length === SEED_VIDEO_ROWS.length + addedKeys.size,
+      `${effective.length} vs ${SEED_VIDEO_ROWS.length + addedKeys.size}`
+    );
     check('the rejected row is the effective one for its video', effective.find((row) => row.exerciseId === 'ex.lat-pulldown')?.status === 'rejected');
     const listed = listAdminExercises(rows, {});
     check('the planner lists the whole catalogue', listed.exercises.length === 42, String(listed.exercises.length));
