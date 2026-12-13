@@ -11,7 +11,9 @@ import { newSession, type FreeSession } from '../../lib/freeSession';
 import { clearDraft, readDraft, writeDraft } from '../../lib/freeSessionDraft';
 import { freeSessionCardProps } from '../../lib/freeSessionMount';
 import type { FreeSessionWriter } from '../../lib/freeSessionWriter';
-import { freeSessionWriterFor } from '../../lib/freeSessionStore';
+import { freeSessionWriterFor, loadFreeSessions } from '../../lib/freeSessionStore';
+import { refreshAfterSave, useFreeSessions } from '../../lib/freeSessionLoader';
+import FreeSessionList from './FreeSessionList';
 import { localOffsetMinutes } from '../../lib/streak';
 import { DEFAULT_LB_PLATE_SET, DEFAULT_PLATE_SET, pickPlateWeight, showsPlateCalculator } from '../../lib/plateMath';
 import { restAfterRound, restBetweenPartners, supersetPosition } from '../../lib/supersetFlow';
@@ -4650,12 +4652,17 @@ export const GymApp: React.FC<GymAppProps> = ({
     setFreeSession(next);
     if (currentUser) writeDraft(window.localStorage, currentUser, next, Date.now());
   };
+  /* The read half: the member's own sessions, read once and refreshed after a landed save. */
+  const { sessions: freeSessions, refresh: refreshFreeSessions } = useFreeSessions(currentUser, loadFreeSessions);
   const freeSessionWriter = React.useMemo<FreeSessionWriter>(() => ({
     save: async (session) => {
       /* The real writer: the freeSessions collection exists, so a save lands on the member's
          own document and the draft is cleared only when it does. */
       const result = await freeSessionWriterFor(currentUser).save(session);
       if (result.ok && currentUser) clearDraft(window.localStorage, currentUser);
+      // The list under the card reads the same collection, so it refreshes only when the write
+      // reports that it landed.
+      refreshAfterSave(result, refreshFreeSessions);
       return result;
     },
   }), [currentUser]);
@@ -8676,6 +8683,11 @@ export const GymApp: React.FC<GymAppProps> = ({
                         },
                         freeSessionWriter,
                       )}
+                    />
+                    <FreeSessionList
+                      sessions={freeSessions}
+                      day={freeSession.date || getTodayDateKey()}
+                      unit={(activePlan?.defaultWeightUnit || 'kg') as WeightUnit}
                     />
                     <button
                       type="button"
