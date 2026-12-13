@@ -42,6 +42,7 @@ import { handleCatalogueReference } from '../server/catalogueApi.js';
 import { findChatOwner, isThemeAllowedForMember } from '../server/memberWritePolicy.js';
 import { resolveTelegramAccess } from '../server/telegramBotEngine.js';
 import { signToken } from '../server/security.js';
+import { BOT_SURFACES, SURFACE_RULES, surfaceAllowed } from '../src/lib/gatedSurfaces.js';
 
 let passed = 0;
 const failures: string[] = [];
@@ -595,6 +596,28 @@ function exceptionExpiryChecks() {
   check('a plain date is stored as an instant', plainDate.assignments.hassan.overrides?.expiresAt === '2026-12-20T00:00:00.000Z', String(plainDate.assignments.hassan.overrides?.expiresAt));
 }
 
+// --------------------------------------------- the paid-tier surface switch ---
+function surfaceSwitchChecks() {
+  section("Every gated surface goes through one switch");
+  check('the module names the two candidates', BOT_SURFACES.length === 2, JSON.stringify(BOT_SURFACES));
+  check('and gates none of them until the owner says', Object.keys(SURFACE_RULES).length === 0, JSON.stringify(Object.keys(SURFACE_RULES)));
+  check('so every surface is allowed today', BOT_SURFACES.every((surface) => surfaceAllowed(surface) === true));
+  check('including with a member answer in hand', surfaceAllowed('scheduledNotification', resolveEntitlements(emptyEntitlementConfig(), 'anyone')) === true);
+
+  // The seam has to be a real switch, not a function that always says yes.
+  SURFACE_RULES.documentSend = () => false;
+  check('one entry turns a surface off everywhere it is asked', surfaceAllowed('documentSend') === false);
+  check('and leaves the other surface alone', surfaceAllowed('scheduledNotification') === true);
+  SURFACE_RULES.documentSend = (entitlements) => Boolean(entitlements);
+  check('a rule reads the member answer it is given', surfaceAllowed('documentSend') === false && surfaceAllowed('documentSend', resolveEntitlements(emptyEntitlementConfig(), 'anyone')) === true);
+  delete SURFACE_RULES.documentSend;
+  check('and removing the entry restores the default', surfaceAllowed('documentSend') === true);
+
+  // The send policy still answers the same with the switch in the path.
+  const gate = { allowed: true, limit: 3, used: 0, remaining: 3 };
+  check('a water push is still allowed today', decideTelegramSend({ kind: 'water', isAdmin: false, sendGate: gate, notificationAllowed: true && surfaceAllowed('scheduledNotification') }).allow === true);
+}
+
 function boundaryChecks() {
   section('16. Who a message can reach, and which category it is');
   {
@@ -1058,6 +1081,7 @@ async function httpChecks() {
 
 async function main() {
   preparedFeatureChecks();
+  surfaceSwitchChecks();
   exceptionExpiryChecks();
   boundaryChecks();
   await panelStateChecks();

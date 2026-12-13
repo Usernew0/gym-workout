@@ -1,4 +1,5 @@
 import { publicError } from '../../server/security.js';
+import { surfaceAllowed } from '../../src/lib/gatedSurfaces.js';
 import { fetchFirestoreTelegramConfig } from '../../server/telegramBotEngine.js';
 import { checkTelegramChatRate, TELEGRAM_RATE_LIMIT_PER_MINUTE } from '../../server/telegramWebhookState.js';
 import { requireLiveAuth } from '../../server/sessionGuard.js';
@@ -59,7 +60,10 @@ export default async function handler(req: any, res: any) {
         claims.role === 'admin' ? null : (await checkMemberSendEntitlement(claims.u)).gate,
       notificationAllowed:
         sendKind === 'water' || sendKind === 'workout'
-          ? (await checkBotNotificationEntitlement(claims.u, sendKind)).allowed
+          ? (await checkBotNotificationEntitlement(claims.u, sendKind)).allowed &&
+            // The paid-tier switch, one list of gated surfaces. Empty today, so this is a no-op
+            // until the owner says which surfaces a tier actually gates.
+            surfaceAllowed('scheduledNotification')
           : undefined,
     });
     if (!sendDecision.allow) {

@@ -1,5 +1,6 @@
 import { publicError, requireAuth } from '../../server/security.js';
 import { sendTelegramDocument } from '../../server/telegramBotEngine.js';
+import { surfaceAllowed } from '../../src/lib/gatedSurfaces.js';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
@@ -8,6 +9,12 @@ export default async function handler(req: any, res: any) {
 
   const claims = requireAuth(req, res, { admin: true });
   if (!claims) return;
+
+  // The paid-tier switch, one list of gated surfaces. Empty today, so this is a no-op until the
+  // owner says which surfaces a tier actually gates.
+  if (!surfaceAllowed('documentSend')) {
+    return res.status(403).json({ success: false, error: 'This is not part of your package.' });
+  }
 
   try {
     const { botToken, chatId, fileBase64, filename, mimeType = 'application/octet-stream', caption } = req.body || {};

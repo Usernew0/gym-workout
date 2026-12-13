@@ -159,3 +159,17 @@ that joins it to the plan's own days: it turns each saved session into a `Traine
   promise before saving and the number after are the same statement.
 - `ProgressTrends` takes the sessions as `freeSessions`; the caller passes what the loader returned.
   Omitting it is plan work only, which is the state before this wiring.
+
+## Folding patches into the card
+
+Two decisions in the card's set row were reached by conflict resolution, so they are written here
+rather than left to be re-opened by the next patch that touches the row.
+
+- The unit and the multiplication sign are **one** `bdi dir="ltr"` with a non-breaking space between
+  them (`{unit}{'\u00a0'}{SET_SIGN}`). Split into two elements they mirror in an Arabic row and the
+  island reads "× kg". An earlier sign change split them; the card-sign patch put them back together,
+  and the resolution took that version whole.
+- The row **container** carries no `dir="ltr"`, and should not be given one. The card's row is a form
+  and follows the page direction; the list's row is a numeric expression inside a sentence and reads
+  left to right in both languages. Making them look alike by forcing the container would fix the
+  appearance and break the form.
