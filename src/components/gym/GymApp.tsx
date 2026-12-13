@@ -6,7 +6,7 @@ import SetTypeButton, { nextSetType } from './SetTypeButton';
 import SetEntryRow from './SetEntryRow';
 import SupersetStrip from './SupersetStrip';
 import PlateCalculator from './PlateCalculator';
-import { DEFAULT_LB_PLATE_SET, DEFAULT_PLATE_SET, showsPlateCalculator } from '../../lib/plateMath';
+import { DEFAULT_LB_PLATE_SET, DEFAULT_PLATE_SET, pickPlateWeight, showsPlateCalculator } from '../../lib/plateMath';
 import { restAfterRound, restBetweenPartners, supersetPosition } from '../../lib/supersetFlow';
 import { SEED_CATALOG } from '../../lib/exerciseCatalog/catalog.seed';
 import { buildCatalog, matchExercise } from '../../lib/exerciseCatalog/catalog';
@@ -1425,6 +1425,9 @@ export const GymApp: React.FC<GymAppProps> = ({
 
   // Inline exercise metadata editor (to freely modify sets/reps/targetRpe/targetRir/superset/notes/video later)
   const [editingExerciseId, setEditingExerciseId] = useState<string | null>(null);
+  /* Which set row the member is filling in, so the plate panel can describe the weight about
+     to be loaded rather than last week's. Cleared when the card is not the one in use. */
+  const [editingSetRow, setEditingSetRow] = useState<{ exKey: string; sIdx: number } | null>(null);
   const [editDraft, setEditDraft] = useState<{
     name: string;
     day: string;
@@ -6153,18 +6156,15 @@ export const GymApp: React.FC<GymAppProps> = ({
                barbell exercise the catalogue knows, and only once there is a weight to load:
                this week's heaviest set, else last week's. */
             const plateSetFor = recordsUnit === 'lbs' ? DEFAULT_LB_PLATE_SET : DEFAULT_PLATE_SET;
-            const heaviestLogged = (entries: SetLogEntry[] | undefined, unit: WeightUnit): number =>
-              (entries || []).reduce((max, row) => {
-                const value = parseFloat((row.weight || '').replace(',', '.'));
-                if (!Number.isFinite(value)) return max;
-                const kg = (row.unit || unit) === 'lbs' ? value / 2.2046226218 : value;
-                return Math.max(max, kg);
-              }, 0);
-            const plateWeightKg = heaviestLogged(setEntries, recordsUnit)
-              || heaviestLogged(prevWeekData?.setEntries, recordsUnit);
+            const platePick = pickPlateWeight(
+              setEntries,
+              prevWeekData?.setEntries,
+              recordsUnit,
+              editingSetRow?.exKey === exDKey ? editingSetRow.sIdx : null,
+            );
             const showPlatePanel = recordMatch.status === 'matched'
               && showsPlateCalculator(recordMatch.entry.equipment)
-              && plateWeightKg > 0;
+              && platePick !== null;
             const supersetRest = supersetHere?.next
               ? restBetweenPartners(ex.restSeconds, partner?.restSeconds, defaultRestSeconds)
               : restAfterRound(ex.restSeconds, defaultRestSeconds);
@@ -6443,7 +6443,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                       )}
 
                       {showPlatePanel && (
-                        <PlateCalculator targetKg={plateWeightKg} plateSet={plateSetFor} />
+                        <PlateCalculator targetKg={platePick.kg} plateSet={plateSetFor} source={platePick.source} />
                       )}
 
                       {(exerciseRecords || showUnmatchedRecord) && (
@@ -6560,6 +6560,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                               rtl={rtl}
                               timer={{ isThisTimer, isTimerRunning, isTimerDone, remainingSeconds: setRestTimer?.remainingSec ?? 0, defaultRestSeconds }}
                               formatClock={formatTimerClock}
+                              onFocusWeight={() => setEditingSetRow({ exKey: exDKey, sIdx })}
                               onField={(field, value) => updateSetField(plan, selectedWeek, ex, sIdx, field, value)}
                               onBlur={() => handleSetFieldBlur(plan, selectedWeek, ex, document.activeElement as HTMLElement | null)}
                               onCycleType={() => cycleSetType(plan, selectedWeek, ex, sIdx)}

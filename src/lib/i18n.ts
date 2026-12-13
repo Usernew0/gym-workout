@@ -1366,6 +1366,9 @@ export const strings: Record<string, Entry> = {
   'plates.ramp': { en: 'Warm-up ramp', ar: 'تدرّج الإحماء' },
   'plates.rampNone': { en: 'No warm-up steps fit this weight.', ar: 'مفيش خطوات إحماء مناسبة للوزن ده.' },
   'plates.rampRoundedPrefix': { en: 'rounded from', ar: 'مقرّب من' },
+  'plates.from.editing': { en: 'For the set you are filling in.', ar: 'للسِت اللي بتكتب فيه.' },
+  'plates.from.thisWeek': { en: 'For your heaviest set this week.', ar: 'لأتقل سِت عندك الأسبوع ده.' },
+  'plates.from.lastWeek': { en: 'For your best set last week.', ar: 'لأحسن سِت الأسبوع اللي فات.' },
   // Superset flow (A5)
   'superset.label': { en: 'Superset', ar: 'سوبرسِت' },
   'superset.roundOf': { en: 'round {a} of {b}', ar: 'اللفة {a} من {b}' },

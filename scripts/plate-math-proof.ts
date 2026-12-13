@@ -14,6 +14,7 @@ import {
   DEFAULT_PLATE_SET,
   formatPlateWeight,
   loadPlates,
+  pickPlateWeight,
   showsPlateCalculator,
   warmupRamp,
 } from '../src/lib/plateMath';
@@ -80,6 +81,30 @@ eq('and every one of them is the barbell equipment',
 check('no dumbbell, machine, cable or bodyweight entry is included',
   SEED_CATALOG.filter((entry) => entry.equipment !== 'barbell')
     .every((entry) => !showsPlateCalculator(entry.equipment)));
+
+// ---------------------------------------------------------------- the weight the panel describes
+const w = (weight: string, unit?: 'kg' | 'lbs') => ({ weight, unit });
+eq('a set being filled in wins over this week\'s heaviest',
+  pickPlateWeight([w('60'), w('80')], [w('100')], 'kg', 0), { kg: 60, source: 'editing' });
+eq('an empty row being edited falls back to this week\'s heaviest',
+  pickPlateWeight([w('60'), w('80')], [w('100')], 'kg', 2), { kg: 80, source: 'thisWeek' });
+eq('a row with a comma decimal is read as a number',
+  pickPlateWeight([w('72,5')], undefined, 'kg', 0), { kg: 72.5, source: 'editing' });
+eq('with nothing logged this week the panel takes last week\'s best',
+  pickPlateWeight(undefined, [w('90'), w('95')], 'kg', null), { kg: 95, source: 'lastWeek' });
+eq('with no history at all there is no panel', pickPlateWeight(undefined, undefined, 'kg', 0), null);
+eq('a pound row in a kilogram plan is converted',
+  Math.round((pickPlateWeight([w('225', 'lbs')], undefined, 'kg', 0)!.kg) * 100) / 100, 102.06);
+eq('a kilogram row in a pound plan is converted back',
+  Math.round((pickPlateWeight([w('100', 'kg')], undefined, 'lbs', 0)!.kg) * 100) / 100, 220.46);
+eq('a pound plan keeps pounds', pickPlateWeight([w('225', 'lbs')], undefined, 'lbs', 0)!.kg, 225);
+eq('an editing row with junk text does not win',
+  pickPlateWeight([w('abc'), w('50')], undefined, 'kg', 0), { kg: 50, source: 'thisWeek' });
+check('every source has its own sentence in both languages',
+  (['editing', 'thisWeek', 'lastWeek'] as const).every((source) =>
+    translate('en', `plates.from.${source}`).length > 0
+    && translate('ar', `plates.from.${source}`).length > 0
+    && translate('en', `plates.from.${source}`) !== translate('ar', `plates.from.${source}`)));
 
 // ---------------------------------------------------------------- report
 const OUT_DIR = resolve(process.cwd(), 'tmp/plate-math-proof');

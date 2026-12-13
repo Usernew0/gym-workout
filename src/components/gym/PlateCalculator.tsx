@@ -8,13 +8,19 @@
 import React from 'react';
 import { useLang } from '../../lib/lang';
 import {
-  DEFAULT_PLATE_SET, formatPlateWeight, loadPlates, warmupRamp, type PlateSet,
+  DEFAULT_PLATE_SET, formatPlateWeight, loadPlates, warmupRamp,
+  type PlateSet, type PlateWeightSource,
 } from '../../lib/plateMath';
 
 export interface PlateCalculatorProps {
   /** The weight the member is working with, in the plate set's own unit. */
   targetKg: number;
   plateSet?: PlateSet;
+  /**
+   * Where that weight came from: the set being filled in, this week's heaviest, or last
+   * week's best. The panel says which, so the number on screen is never unexplained.
+   */
+  source?: PlateWeightSource;
 }
 
 const fmt = (value: number): string => {
@@ -28,7 +34,7 @@ export const formatWeightAttr = (kg: number, unit: string): string => `${Math.ro
 const fill = (template: string, values: Record<string, string | number>): string =>
   template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ''));
 
-const PlateCalculator: React.FC<PlateCalculatorProps> = ({ targetKg, plateSet }) => {
+const PlateCalculator: React.FC<PlateCalculatorProps> = ({ targetKg, plateSet, source }) => {
   const { t } = useLang();
   const set = plateSet || DEFAULT_PLATE_SET;
   const load = loadPlates(targetKg, set);
@@ -49,6 +55,12 @@ const PlateCalculator: React.FC<PlateCalculatorProps> = ({ targetKg, plateSet })
           {load.perSide.length > 0 ? load.perSide.map((plate) => fmt(plate)).join(' + ') : t('plates.none')}
         </bdi>
       </p>
+
+      {source && (
+        <p className="text-[10px] text-neutral-500" data-plate-source={source}>
+          {t(`plates.from.${source}`)}
+        </p>
+      )}
 
       <p className={`text-[10px] leading-relaxed ${load.exact ? 'text-emerald-200' : 'text-amber-200'}`}>
         {load.exact

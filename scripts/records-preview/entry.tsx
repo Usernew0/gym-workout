@@ -156,6 +156,7 @@ const SetRows = () => {
           timer={{ isThisTimer: false, isTimerRunning: false, isTimerDone: false, remainingSeconds: 0, defaultRestSeconds: 90 }}
           formatClock={(seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}
           onField={() => {}}
+          onFocusWeight={() => { document.body.dataset.focusWeight = String(idx); }}
           onBlur={() => {}}
           onCycleType={() => {}}
           onTimerToggle={() => {}}
@@ -223,8 +224,8 @@ const App = () => (
       <SetRows />
     </Card>
     <Card title="Plates · barbell only · 100 kg, then a weight that cannot be loaded">
-      <PlateCalculator targetKg={100} />
-      <PlateCalculator targetKg={101} />
+      <PlateCalculator targetKg={100} source="editing" />
+      <PlateCalculator targetKg={101} source="thisWeek" />
     </Card>
     <Card title="Sets per muscle · with work, then an empty window">
       <ChartRow />

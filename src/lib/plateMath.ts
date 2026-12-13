@@ -47,6 +47,58 @@ export const DEFAULT_LB_PLATE_SET: PlateSet = {
  */
 export const showsPlateCalculator = (equipment?: string): boolean => equipment === 'barbell';
 
+/**
+ * Which weight the plate panel is describing, and where that number came from.
+ *
+ * The weight that matters is the one about to be loaded, so a set the member is filling in
+ * wins over history. Only when no row is being edited does the panel fall back to the
+ * heaviest set already logged this week, then to last week's best, and with no history at
+ * all it reports nothing and the panel stays away.
+ */
+export type PlateWeightSource = 'editing' | 'thisWeek' | 'lastWeek';
+
+export interface PlateWeightPick {
+  kg: number;
+  source: PlateWeightSource;
+}
+
+interface WeightRow {
+  weight?: string;
+  unit?: WeightUnit;
+}
+
+const LB_PER_KG = 2.2046226218;
+
+/** A logged row's weight in the plate set's unit: the row's own unit wins, converted if needed. */
+const rowKg = (row: WeightRow | undefined, unit: WeightUnit): number => {
+  if (!row) return 0;
+  const value = parseFloat((row.weight || '').replace(',', '.'));
+  if (!Number.isFinite(value)) return 0;
+  const rowUnit: WeightUnit = row.unit || unit;
+  if (rowUnit === unit) return value;
+  return rowUnit === 'lbs' ? value / LB_PER_KG : value * LB_PER_KG;
+};
+
+const heaviest = (rows: WeightRow[] | undefined, unit: WeightUnit): number =>
+  (rows || []).reduce((max, row) => Math.max(max, rowKg(row, unit)), 0);
+
+export function pickPlateWeight(
+  thisWeek: WeightRow[] | undefined,
+  lastWeek: WeightRow[] | undefined,
+  unit: WeightUnit,
+  editingIndex?: number | null,
+): PlateWeightPick | null {
+  if (editingIndex !== undefined && editingIndex !== null) {
+    const editingKg = rowKg(thisWeek?.[editingIndex], unit);
+    if (editingKg > 0) return { kg: editingKg, source: 'editing' };
+  }
+  const thisWeekKg = heaviest(thisWeek, unit);
+  if (thisWeekKg > 0) return { kg: thisWeekKg, source: 'thisWeek' };
+  const lastWeekKg = heaviest(lastWeek, unit);
+  if (lastWeekKg > 0) return { kg: lastWeekKg, source: 'lastWeek' };
+  return null;
+}
+
 export interface PlateLoad {
   /** Plates for one side, heaviest first. */
   perSide: number[];

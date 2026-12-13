@@ -35,6 +35,8 @@ export interface SetEntryRowProps {
   timer: SetRowTimer;
   formatClock: (seconds: number) => string;
   onField: (field: 'weight' | 'reps' | 'rpe' | 'unit', value: string) => void;
+  /** Tells the card this row's weight is the one being worked on, so the plate panel follows it. */
+  onFocusWeight?: () => void;
   onBlur: () => void;
   onCycleType: () => void;
   onTimerToggle: () => void;
@@ -44,7 +46,7 @@ export interface SetEntryRowProps {
 const SetEntryRow: React.FC<SetEntryRowProps> = ({
   setRow, sIdx, setUnit, ex, prevForThisSet, showRpe, hasSheetRirDisplay, rowGridClasses,
   sheetRirDisplay, isSuperset, rtl, timer, formatClock, onField, onBlur, onCycleType,
-  onTimerToggle, onTimerStop,
+  onTimerToggle, onTimerStop, onFocusWeight,
 }) => {
   const { t } = useLang();
   return (
@@ -70,6 +72,7 @@ const SetEntryRow: React.FC<SetEntryRowProps> = ({
             inputMode="decimal"
             value={setRow.weight}
             onChange={(e) => onField('weight', e.target.value)}
+            onFocus={() => onFocusWeight?.()}
             onBlur={(e) => onBlur()}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
