@@ -21,13 +21,16 @@ const allArabic = Object.entries(strings).map(([key, entry]) => ({ key, value: e
 // ---------------------------------------------------------------- warm-up, everywhere
 const warmupTokens = allArabic.flatMap(({ key, value }) =>
   arabicTokens(value).filter((token) => token.includes('حماء')).map((token) => ({ key, token })));
-check('the app says الإحماء or إحماء, and never الإيحاء', warmupTokens.every(({ token }) =>
-  ['إحماء', 'الإحماء', 'والإحماء', 'بإحماء'].includes(token)), warmupTokens.filter(({ token }) =>
-  !['إحماء', 'الإحماء', 'والإحماء', 'بإحماء'].includes(token)));
+const ALLOWED_WARMUP = ['إحماء', 'الإحماء', 'والإحماء', 'بإحماء'];
+const badWarmup = warmupTokens
+  .filter(({ token }) => !ALLOWED_WARMUP.includes(token))
+  .map(({ key, token }) => `src/lib/i18n.ts: ${key} reads "${token}"`);
+check('the app says الإحماء or إحماء, and never الإيحاء', badWarmup.length === 0, badWarmup);
 check('and the sweep actually found the warm-up strings, so a silent empty list cannot pass this',
   warmupTokens.length >= 3, warmupTokens.length);
 check('no Arabic string contains the wrong word', allArabic.every(({ value }) => !value.includes('الإيحاء')),
-  allArabic.filter(({ value }) => value.includes('الإيحاء')).map(({ key }) => key));
+  allArabic.filter(({ value }) => value.includes('الإيحاء'))
+    .map(({ key, value }) => `src/lib/i18n.ts: ${key} reads "${value}"`));
 
 // ---------------------------------------------------------------- words whose first letter takes a hamza
 const HAMZA_WORDS = [
@@ -36,12 +39,14 @@ const HAMZA_WORDS = [
 ];
 /** The same word written with a bare alef, which is the mistake this catches. */
 const BARE = (word: string): string => word.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا');
-const offenders: { key: string; token: string }[] = [];
+const offenders: string[] = [];
 for (const { key, value } of allArabic) {
   for (const token of arabicTokens(value)) {
     const bare = BARE(token);
     for (const correct of HAMZA_WORDS) {
-      if (token !== correct && bare === BARE(correct)) offenders.push({ key, token });
+      if (token !== correct && bare === BARE(correct)) {
+        offenders.push(`src/lib/i18n.ts: ${key} reads "${token}", which should be "${correct}"`);
+      }
     }
   }
 }
