@@ -66,8 +66,9 @@ export function planLoggedTotals(plan: WorkoutPlan): { volumeKg: number; sets: n
       (entry?.setEntries || []).forEach((s) => {
         // A warm-up is logged and kept, and it is not work: the streak leaves it out, and the chart
         // says "Warm-up, left out" under its own bars. A total that counted it would be the one
-        // screen disagreeing with the other two about the same set.
-        if ((s.setType || 'working') !== 'working') return;
+        // screen disagreeing with the other two about the same set. A drop set and a set to failure
+        // are work and stay in, which is the same answer qualifiesForRecords gives.
+        if (s.setType === 'warmup') return;
         if (!s.performedAt && !weekHasSession) return;
         const weight = num(s.weight);
         const reps = num(s.reps);
