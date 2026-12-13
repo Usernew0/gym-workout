@@ -48,6 +48,7 @@ Recorded, not settled:
 
 ## How to check this file
 
-- Every "yes" names a proof. `npx tsx scripts/<name>.ts` runs one; `scripts/live-proofs.sh` runs the
-  three that need a real Firestore.
+- Every "yes" names a proof. `npx tsx scripts/<name>.ts` runs an individual proof; `scripts/live-proofs.sh` starts fresh local emulators for the full registered set.
+- The emulator suite checks spreadsheet import and re-import through the same plan writer the app uses. It asserts saved plan counts and fields, review blocks, and that blank re-import cells leave existing notes, videos and weights intact.
+- The webhook registration proof reads the persisted armed flag in a fresh process, rather than relying on the process that wrote it.
 - If a row disagrees with the tree, the tree is right and this file is a bug.

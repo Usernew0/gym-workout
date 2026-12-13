@@ -1,7 +1,10 @@
 /* Field-by-field proof that re-importing an edited sheet updates a stored plan:
    every contract column gets a distinct value, the sheet is edited, re-imported as an
    update against the local Firestore emulator, and the document is read back. */
-process.env.FIRESTORE_EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8090';
+import assert from 'node:assert/strict';
+
+assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? '', /^127\.0\.0\.1:\d+$/,
+  'The update proof requires a loopback Firestore emulator');
 import ExcelJS from 'exceljs';
 
 const HEAD = ['Day','Exercises','Sets','Reps','RPE','RIR','Weight','Actual Reps','Notes','Video URL','Done'];
@@ -142,6 +145,7 @@ async function main() {
   const failed = rows.filter(r => !r.ok);
   console.log(JSON.stringify({ total: rows.length, failed: failed.length, rows, docCount: 2 }, null, 1));
   await deleteDoc(doc(db, 'workoutPlans', planId));
+  console.log(`checks passed: ${rows.length - failed.length}`);
   process.exit(failed.length === 0 ? 0 : 2);
 }
 main().catch(e => { console.error('FAILED', e); process.exit(1); });

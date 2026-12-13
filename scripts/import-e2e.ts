@@ -1,7 +1,11 @@
 /* End-to-end import proof against a LOCAL Firestore emulator (never a real project).
    Parses sheets, builds plans with the app's own builder, saves with the app's own
    saveWorkoutPlanDoc, reads the documents back, and cleans up after itself. */
-process.env.FIRESTORE_EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8090';
+import assert from 'node:assert/strict';
+
+process.env.FIRESTORE_EMULATOR_HOST ||= '127.0.0.1:8090';
+assert.match(process.env.FIRESTORE_EMULATOR_HOST, /^127\.0\.0\.1:\d+$/,
+  'The import proof requires a loopback Firestore emulator');
 
 import ExcelJS from 'exceljs';
 
@@ -121,11 +125,14 @@ async function mainWithoutEmulator() {
 }
 
 async function main() {
-  if (!(await emulatorIsUp())) return mainWithoutEmulator();
+  if (!(await emulatorIsUp())) {
+    assert.notEqual(process.env.IMPORT_E2E_REQUIRE_EMULATOR, '1', 'Required Firestore emulator is unavailable');
+    return mainWithoutEmulator();
+  }
   const { parseSheetFileAllSheets } = await import('../src/lib/sheetParser.js');
   const { buildWorkoutPlan, saveWorkoutPlanDoc } = await import('../src/lib/gymService.js');
   const { db } = await import('../src/lib/firebase.js');
-  const { collection, getDocs, deleteDoc, doc, setDoc } = await import('firebase/firestore');
+  const { collection, getDocs, deleteDoc, doc } = await import('firebase/firestore');
 
   const caseList = cases();
 
@@ -178,8 +185,21 @@ async function main() {
 
   // Read everything back from the emulator.
   const snap = await getDocs(collection(db, 'workoutPlans'));
-  const docs = snap.docs.map(d => ({ id: d.id, exercises: (d.data() as any).exercises?.length ?? -1, title: (d.data() as any).title }));
+  const docs = snap.docs.map(d => ({ id: d.id, exercises: (d.data() as any).exercises?.length ?? -1, title: (d.data() as any).title, sourceFileName: (d.data() as any).sourceFileName }));
   const aDocs = docs.filter(d => d.id === 'e2e_A');
+  const checks: Array<[string, boolean]> = [];
+  for (const c of caseList) {
+    const row = results.find(row => row.case === c.id);
+    const saved = docs.find(row => row.id === `e2e_${c.id}`);
+    if (c.expectBlocked) {
+      checks.push([`${c.id} blocked before any write`, row?.blockedByReview === true && !saved]);
+    } else {
+      checks.push([`${c.id} expected exercise count`, row?.savedExercises === c.expectExercises]);
+      checks.push([`${c.id} Firestore read-back`, saved?.exercises === c.expectExercises && saved.title === c.title]);
+    }
+  }
+  checks.push(['re-import updates the same plan ID', aDocs.length === 1 && aDocs[0].sourceFileName === 'A-again.xlsx']);
+  checks.push(['only expected plans were saved', docs.length === caseList.filter(c => !c.expectBlocked).length]);
 
   const out = {
     cases: results,
@@ -191,7 +211,13 @@ async function main() {
   // Cleanup: remove everything this test wrote.
   for (const id of writtenIds) await deleteDoc(doc(db, 'workoutPlans', id));
   const after = await getDocs(collection(db, 'workoutPlans'));
-  console.log(JSON.stringify({ ...out, docsAfterCleanup: after.size }, null, 2));
-  process.exit(0);
+  checks.push(['all fixtures removed', after.empty]);
+  const failures = checks.filter(([, ok]) => !ok);
+  if (failures.length || process.env.IMPORT_E2E_VERBOSE === '1') {
+    console.log(JSON.stringify({ ...out, docsAfterCleanup: after.size }, null, 2));
+  }
+  for (const [label] of failures) console.error(`FAIL: ${label}`);
+  console.log(`checks passed: ${checks.length - failures.length}`);
+  process.exit(failures.length ? 2 : 0);
 }
 main().catch(e => { console.error('FAILED', e); process.exit(1); });

@@ -38,6 +38,8 @@ REGISTERED=(
   "scripts/import-specifier-proof.ts"
   "scripts/entitlement-usage-live-proof.ts"
   "scripts/webhook-secret-live-proof.ts"
+  "scripts/import-e2e.ts"
+  "scripts/update-proof.ts"
 )
 
 fail() { echo "live-proofs: $*" >&2; exit 1; }
@@ -121,18 +123,26 @@ json.dump({
 }, open(work + '/sa.json', 'w'))
 PY
 
+for port in "$PORT" "$AUTH_PORT" "$STORAGE_PORT"; do
+  [[ "$port" =~ ^[0-9]{1,5}$ ]] && (( 10#$port > 0 && 10#$port <= 65535 )) || fail "invalid emulator port: $port"
+  if probe=$(timeout 1 bash -c 'exec 3<>"/dev/tcp/127.0.0.1/$1"' _ "$port" 2>&1); then
+    fail "port $port is already in use; choose unused LIVE_PROOF_*_PORT values. Existing emulator data will not be reused."
+  fi
+done
+
 echo "live-proofs: starting the Firestore emulator on 127.0.0.1:$PORT"
-( cd "$WORK" && $FIREBASE emulators:start --only firestore,auth,storage --project "$PROJECT" > "$WORK/emulator.log" 2>&1 ) &
+( cd "$WORK" && exec $FIREBASE emulators:start --only firestore,auth,storage --project "$PROJECT" > "$WORK/emulator.log" 2>&1 ) &
 EMU_PID=$!
 
 ready=0
 for _ in $(seq 1 60); do
+  kill -0 "$EMU_PID" 2>/dev/null || break
   if timeout 1 bash -c "exec 3<>/dev/tcp/127.0.0.1/$PORT" 2>/dev/null \
      && timeout 1 bash -c "exec 3<>/dev/tcp/127.0.0.1/$AUTH_PORT" 2>/dev/null \
      && timeout 1 bash -c "exec 3<>/dev/tcp/127.0.0.1/$STORAGE_PORT" 2>/dev/null; then ready=1; break; fi
   sleep 1
 done
-if [ "$ready" != 1 ]; then
+if [ "$ready" != 1 ] || ! kill -0 "$EMU_PID" 2>/dev/null; then
   echo "live-proofs: the emulator did not come up on $PORT. Its log:" >&2
   tail -20 "$WORK/emulator.log" >&2
   exit 3
@@ -142,6 +152,7 @@ fi
 export FIRESTORE_EMULATOR_HOST="127.0.0.1:$PORT"
 export FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:$AUTH_PORT"
 export STORAGE_EMULATOR_HOST="127.0.0.1:$STORAGE_PORT"
+export IMPORT_E2E_REQUIRE_EMULATOR=1
 export GCLOUD_PROJECT="$PROJECT"
 export FIREBASE_PROJECT_ID="$PROJECT"
 export FIREBASE_SERVICE_ACCOUNT_JSON="$(cat "$WORK/sa.json")"
