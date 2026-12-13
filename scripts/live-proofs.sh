@@ -36,6 +36,7 @@ REGISTERED=(
   "scripts/storage-rules-live-proof.ts"
   "scripts/monthly-notification-emulator.ts"
   "scripts/import-specifier-proof.ts"
+  "scripts/entitlement-usage-live-proof.ts"
 )
 
 fail() { echo "live-proofs: $*" >&2; exit 1; }
