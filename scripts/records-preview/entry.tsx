@@ -357,6 +357,12 @@ const App = () => (
     <Card title="Progress section · window picker and chart">
       <MuscleSetsSection plans={[chartPlan]} now={new Date(NOW)} />
     </Card>
+    <Card title="The final pair · the recording card and the day's list, on one screen">
+      <div className="space-y-3">
+        <FreeRow />
+        <FreeSessionList sessions={LIST_FIXTURE} day="2026-12-13" unit="kg" />
+      </div>
+    </Card>
     <Card title="Logged on this day · two workouts, one with a warm-up and one unfinished set">
       <FreeSessionList sessions={LIST_FIXTURE} day="2026-12-13" unit="kg" />
     </Card>
