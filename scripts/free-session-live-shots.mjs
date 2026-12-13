@@ -59,11 +59,15 @@ await page.evaluate(() => {
 });
 await new Promise((r) => setTimeout(r, 700));
 
-const inputs = await page.$$('input[type="text"]');
-console.log('text inputs after adding the exercise:', inputs.length);
-// The last two text inputs on the row are the weight and the reps.
-const weight = inputs[inputs.length - 2];
-const reps = inputs[inputs.length - 1];
+// One set row on the first exercise, then the two numeric fields it carries.
+await page.evaluate(() => {
+  const addSet = [...document.querySelectorAll('button')].find((b) => (b.textContent || '').trim() === 'ضيف مجموعة');
+  addSet?.click();
+});
+await new Promise((r) => setTimeout(r, 600));
+const weight = (await page.$$('input[inputmode="decimal"]'))[0];
+const reps = (await page.$$('input[inputmode="numeric"]'))[0];
+console.log('weight field:', Boolean(weight), 'reps field:', Boolean(reps));
 await weight.click();
 await weight.type('80', { delay: 20 });
 await reps.click();
