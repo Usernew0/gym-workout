@@ -149,6 +149,37 @@ const serverCappedBody = {
   },
 };
 const serverCappedPayload = parseServerReference(serverCappedBody);
+
+/** The chest section with an approved-video list attached to each exercise. */
+const chestWithVideos = (videosFor: (id: string) => { title: string; url: string }[]) => {
+  const section = localReferencePayload(index, capped).sections.find((entry) => entry.muscle === 'chest')!;
+  return {
+    ...section,
+    regions: section.regions.map((region) => ({
+      ...region,
+      angles: region.angles.map((angle) => ({
+        ...angle,
+        exercises: angle.exercises.map((exercise) => ({ ...exercise, videos: videosFor(exercise.id) })),
+      })),
+    })),
+  };
+};
+const emptyVideosBody = {
+  success: true,
+  muscle: 'chest',
+  section: chestWithVideos(() => []),
+  applied: { limits: { regionsPerMuscle: 2, exercisesPerMuscle: 3, videosPerExercise: 1 }, source: 'package', packageId: 'capped' },
+};
+const oneApprovedBody = {
+  success: true,
+  muscle: 'chest',
+  section: chestWithVideos((id) => (id === 'ex.barbell-bench-press'
+    ? [{ title: 'Reviewed bench press', url: 'https://www.youtube.com/watch?v=vcBig73ojpE' }]
+    : [])),
+  applied: { limits: { regionsPerMuscle: 2, exercisesPerMuscle: 3, videosPerExercise: 1 }, source: 'package', packageId: 'capped' },
+};
+const emptyVideosPayload = parseServerReference(emptyVideosBody);
+const oneApprovedPayload = parseServerReference(oneApprovedBody);
 const healthySummary = {
   week: aggregateMuscleFocus([healthy], { now: NOW, windowDays: 7, index }),
   month: aggregateMuscleFocus([healthy], { now: NOW, windowDays: 30, index }),
@@ -178,6 +209,20 @@ function ServerFixtures() {
         plans={[healthy]}
         entitlements={FULL_ANATOMY_ENTITLEMENTS}
         referenceResponse={serverCappedPayload ? { status: 200, payload: serverCappedPayload } : null}
+      />
+      <Label>Seam · sample source, server answer with empty video lists (samples must stay)</Label>
+      <AnatomyScreen
+        plans={[healthy]}
+        entitlements={FULL_ANATOMY_ENTITLEMENTS}
+        referenceResponse={emptyVideosPayload ? { status: 200, payload: emptyVideosPayload } : null}
+        videoSource="sample"
+      />
+      <Label>Seam · library source, one approved video (only that row may show a link)</Label>
+      <AnatomyScreen
+        plans={[healthy]}
+        entitlements={FULL_ANATOMY_ENTITLEMENTS}
+        referenceResponse={oneApprovedPayload ? { status: 200, payload: oneApprovedPayload } : null}
+        videoSource="library"
       />
       <Label>Server answer · 403 reference_closed (same closed card as entitlements off)</Label>
       <AnatomyScreen

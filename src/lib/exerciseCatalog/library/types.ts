@@ -84,3 +84,23 @@ export interface VideoDecision {
   status: VideoStatus;
   note?: string;
 }
+
+/** Why a write did not land, in the terms the screen shows. */
+export type AppendFailure = 'stale_decision' | 'invalid' | 'unauthorized' | 'network';
+
+export type AppendResult =
+  | { ok: true; row: VideoRow }
+  | { ok: false; reason: AppendFailure; message: string };
+
+/** One item of a bulk write: what landed, and why not when it did not. */
+export interface BulkItemResult {
+  key: string;
+  exerciseId: string;
+  status: 'written' | 'stale_decision' | 'failed';
+  message?: string;
+}
+
+export interface BulkResult {
+  written: number;
+  results: BulkItemResult[];
+}

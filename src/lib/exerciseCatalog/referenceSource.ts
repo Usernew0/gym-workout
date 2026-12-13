@@ -26,6 +26,8 @@ export interface AppliedLimits {
 export interface ReferencePayload {
   /** Who produced these rows. */
   source: 'server' | 'local';
+  /** Approved clips per exercise, when the source sends them. */
+  approvedVideos?: Record<string, { title: string; url: string }[]>;
   /** What the source applied, and which level answered (package, member override...). */
   applied: { limits: AppliedLimits; source: string; packageId?: string };
   /** One entry for the server (it answers per muscle), the whole catalogue for the bundle. */
@@ -65,6 +67,8 @@ export const displayLimits = (requested: AppliedLimits, applied: AppliedLimits):
 /** The offline path: the same sections, cut locally by the member's policy. */
 export const localReferencePayload = (index: CatalogIndex, policy: CatalogAccessPolicy): ReferencePayload => ({
   source: 'local',
+  // The bundle carries no approved videos: approval lives in the library, not in the seed.
+  approvedVideos: {},
   applied: { limits: limitsFromPolicy(policy), source: policy.source },
   sections: buildReference(index, policy),
 });
@@ -113,8 +117,26 @@ export function parseServerReference(body: unknown): ReferencePayload | null {
   const read = (value: unknown): number | null =>
     typeof value === 'number' && Number.isFinite(value) ? value : null;
 
+  // Approved clips ride on each exercise. The field name is read tolerantly because the
+  // endpoint's exact key is not in the doc yet: `videos` first, `videoClips` as a fallback.
+  const approvedVideos: Record<string, { title: string; url: string }[]> = {};
+  for (const region of section.regions ?? []) {
+    for (const angle of region.angles ?? []) {
+      for (const exercise of angle.exercises ?? []) {
+        const raw = (exercise as unknown as { videos?: unknown; videoClips?: unknown });
+        const list = Array.isArray(raw.videos) ? raw.videos : Array.isArray(raw.videoClips) ? raw.videoClips : [];
+        const clips = list
+          .map((item) => item as { title?: unknown; url?: unknown })
+          .filter((item) => typeof item.title === 'string' && typeof item.url === 'string')
+          .map((item) => ({ title: item.title as string, url: item.url as string }));
+        if (clips.length > 0) approvedVideos[exercise.id] = clips;
+      }
+    }
+  }
+
   return {
     source: 'server',
+    approvedVideos,
     applied: {
       limits: {
         regionsPerMuscle: read(limits.regionsPerMuscle),

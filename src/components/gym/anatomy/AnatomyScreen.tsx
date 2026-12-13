@@ -59,11 +59,13 @@ export interface AnatomyScreenProps {
    * same card an entitlement does, and anything else falls back to the local bundle.
    */
   referenceResponse?: { status: number; payload?: ReferencePayload } | null;
+  /** 'sample' keeps the approved roadmap samples; 'library' shows only approved rows. */
+  videoSource?: 'sample' | 'library';
   className?: string;
 }
 
 export default function AnatomyScreen({
-  plans, entitlements = FULL_ANATOMY_ENTITLEMENTS, referenceResponse = null, className,
+  plans, entitlements = FULL_ANATOMY_ENTITLEMENTS, referenceResponse = null, videoSource = 'sample', className,
 }: AnatomyScreenProps) {
   const { t } = useLang();
   const now = useMemo(() => new Date().toISOString(), []);
@@ -123,6 +125,8 @@ export default function AnatomyScreen({
           initialMuscle="chest"
           videos={SAMPLE_VIDEOS}
           videosAreSample
+          videoSource={videoSource}
+          approvedVideos={reference.payload.approvedVideos}
           sections={reference.payload.sections}
           // Only a server answer states limits it applied; the local bundle is cut by the
           // same policy, so it shows its cap note instead of claiming a package limit.

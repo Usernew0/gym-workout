@@ -7,23 +7,25 @@
  *   - The newest decision wins, and a stored decision always beats a seed row. That is
  *     what keeps a rejected video rejected when the seed is imported again.
  *
- * `localRepository` stores rows in the browser, which is enough while there is no admin
- * write endpoint. `apiRepository` is the same interface against the contract in
- * docs/catalogue-admin-api.md; swapping it changes nothing above this module.
+ * Three adapters share one interface: browser storage (works today), memory (proof and
+ * previews), and the admin API (docs/catalogue-admin-api.md). Every call is async so the
+ * screen treats a local write and a server write the same way, and every write reports
+ * what landed instead of assuming it did.
  */
-import type { ExerciseRow, VideoClip, VideoDecision, VideoRow, VideoStatus } from './types';
+import type {
+  AppendFailure, AppendResult, BulkResult, ExerciseRow, VideoClip, VideoDecision, VideoRow, VideoStatus,
+} from './types';
 import { SEED_VIDEO_ROWS } from './videos';
 
 export interface CatalogueRepository {
-  /** Every row: seeds and admin decisions, in append order. */
-  allVideos(): VideoRow[];
-  /** One exercise's decisions, newest first. */
-  history(key: string): VideoRow[];
-  /** Append one decision. Returns the stored row, with its sequence. */
-  appendVideo(row: Omit<VideoRow, 'seq'>): VideoRow;
-  /** Exercise field decisions, if the admin made any. */
-  allExercises(): ExerciseRow[];
-  appendExercise(row: Omit<ExerciseRow, 'seq'>): ExerciseRow;
+  /** The effective row per video: newest decision, seed only where nobody decided. */
+  effective(): Promise<VideoRow[]>;
+  /** One video's decisions, newest first. */
+  history(key: string): Promise<VideoRow[]>;
+  appendVideo(row: Omit<VideoRow, 'seq'>): Promise<AppendResult>;
+  /** One row per decision, same reviewer and timestamp; reports each item's outcome. */
+  appendMany(rows: Omit<VideoRow, 'seq'>[]): Promise<BulkResult>;
+  appendExercise(row: Omit<ExerciseRow, 'seq'>): Promise<AppendResult>;
 }
 
 /** Newest first: a later decision replaces an earlier one; seeds only fill gaps. */
@@ -55,10 +57,7 @@ export function effectiveVideos(seed: VideoRow[], stored: VideoRow[]): VideoRow[
 }
 
 /** Approved clips per exercise, capped by the package's videosPerExercise. */
-export function approvedClips(
-  rows: VideoRow[],
-  slots: number | null,
-): Record<string, VideoClip[]> {
+export function approvedClips(rows: VideoRow[], slots: number | null): Record<string, VideoClip[]> {
   const out: Record<string, VideoClip[]> = {};
   if (slots !== null && slots <= 0) return out;
   for (const row of rows) {
@@ -70,111 +69,21 @@ export function approvedClips(
   return out;
 }
 
-/** The effective rows for a repository, without the caller having to split seed from admin. */
-export function effectiveFor(repository: CatalogueRepository): VideoRow[] {
-  const all = repository.allVideos();
-  return effectiveVideos(all.filter((row) => row.origin === 'seed'), all.filter((row) => row.origin === 'admin'));
-}
-
-/** What an exercise's row is called in the admin list. */
-export function videoStatusOf(rows: VideoRow[], exerciseId: string): VideoStatus | 'none' {
-  const row = rows.find((candidate) => candidate.exerciseId === exerciseId);
-  return row ? row.status : 'none';
-}
-
-/** Rows the admin can act on in bulk: verified or proposed, never decided. */
-export const undecided = (rows: VideoRow[]): VideoRow[] =>
-  rows.filter((row) => row.status === 'verified' || row.status === 'proposed');
-
-const STORAGE_KEY = 'gym_catalogue_v1';
-
-interface StoredShape {
-  videos: VideoRow[];
-  exercises: ExerciseRow[];
-}
-
-const emptyShape = (): StoredShape => ({ videos: [], exercises: [] });
-
-function readShape(storage: Storage): StoredShape {
-  try {
-    const raw = storage.getItem(STORAGE_KEY);
-    if (!raw) return emptyShape();
-    const parsed = JSON.parse(raw) as Partial<StoredShape>;
-    return {
-      videos: Array.isArray(parsed.videos) ? parsed.videos : [],
-      exercises: Array.isArray(parsed.exercises) ? parsed.exercises : [],
-    };
-  } catch {
-    // A corrupt store must not take the catalogue down: fall back to the seed.
-    return emptyShape();
-  }
-}
-
-/** Browser storage. Enough for one admin on one device until the server endpoint exists. */
-export function localRepository(storage: Storage): CatalogueRepository {
-  const write = (shape: StoredShape) => storage.setItem(STORAGE_KEY, JSON.stringify(shape));
-  const nextSeq = (shape: StoredShape) =>
-    [...shape.videos, ...shape.exercises].reduce((max, row) => Math.max(max, row.seq ?? 0), 0) + 1;
-  return {
-    allVideos: () => [...SEED_VIDEO_ROWS, ...readShape(storage).videos],
-    history: (key) =>
-      [...SEED_VIDEO_ROWS, ...readShape(storage).videos]
-        .filter((row) => row.key === key)
-        .sort(newestFirst),
-    appendVideo: (row) => {
-      const shape = readShape(storage);
-      const stored: VideoRow = { ...row, seq: nextSeq(shape) };
-      shape.videos.push(stored);
-      write(shape);
-      return stored;
-    },
-    allExercises: () => readShape(storage).exercises,
-    appendExercise: (row) => {
-      const shape = readShape(storage);
-      const stored: ExerciseRow = { ...row, seq: nextSeq(shape) };
-      shape.exercises.push(stored);
-      write(shape);
-      return stored;
-    },
-  };
-}
-
-/** In-memory store: the proof script and the harness use this, and tests can reset it. */
-export function memoryRepository(seedVideos: VideoRow[] = SEED_VIDEO_ROWS): CatalogueRepository {
-  const shape = emptyShape();
-  let seq = 0;
-  return {
-    allVideos: () => [...seedVideos, ...shape.videos],
-    history: (key) => [...seedVideos, ...shape.videos].filter((row) => row.key === key).sort(newestFirst),
-    appendVideo: (row) => {
-      const stored = { ...row, seq: ++seq };
-      shape.videos.push(stored);
-      return stored;
-    },
-    allExercises: () => shape.exercises,
-    appendExercise: (row) => {
-      const stored = { ...row, seq: ++seq };
-      shape.exercises.push(stored);
-      return stored;
-    },
-  };
-}
-
 /**
- * The server adapter. Same interface, no behaviour until the endpoint exists; it refuses
- * loudly rather than pretending a write landed.
+ * Which clips one exercise shows, given where the screen's videos come from.
+ *
+ * `sample` keeps the approved roadmap samples, and a server answer with empty video lists
+ * cannot blank them. `library` shows only approved rows, so an exercise with nothing
+ * approved shows no link at all - not a disabled one that looks clickable.
  */
-export function apiRepository(_baseUrl: string): CatalogueRepository {
-  const refuse = (): never => {
-    throw new Error('catalogue admin API is not configured yet: see docs/catalogue-admin-api.md');
-  };
-  return {
-    allVideos: refuse,
-    history: refuse,
-    appendVideo: refuse,
-    allExercises: refuse,
-    appendExercise: refuse,
-  };
+export function clipsFor(
+  exerciseId: string,
+  source: 'sample' | 'library',
+  samples: Record<string, VideoClip[]> | undefined,
+  approved: Record<string, VideoClip[]> | undefined,
+): VideoClip[] {
+  if (source === 'library') return approved?.[exerciseId] ?? [];
+  return samples?.[exerciseId] ?? [];
 }
 
 /** A stable name for one row, so a superseded decision can point at exactly what it replaced. */
@@ -218,3 +127,234 @@ export function parseVideoUrl(url: string): { provider: VideoRow['provider']; vi
 }
 
 export const videoKey = (exerciseId: string, videoId: string): string => `${exerciseId}|${videoId}`;
+
+const STORAGE_KEY = 'gym_catalogue_v1';
+
+interface StoredShape { videos: VideoRow[]; exercises: ExerciseRow[] }
+
+const emptyShape = (): StoredShape => ({ videos: [], exercises: [] });
+
+function readShape(storage: Storage): StoredShape {
+  try {
+    const raw = storage.getItem(STORAGE_KEY);
+    if (!raw) return emptyShape();
+    const parsed = JSON.parse(raw) as Partial<StoredShape>;
+    return {
+      videos: Array.isArray(parsed.videos) ? parsed.videos : [],
+      exercises: Array.isArray(parsed.exercises) ? parsed.exercises : [],
+    };
+  } catch {
+    // A corrupt store must not take the catalogue down: fall back to the seed.
+    return emptyShape();
+  }
+}
+
+const written = (row: VideoRow): AppendResult => ({ ok: true, row });
+
+/** Browser storage. Enough for one admin on one device until the server endpoint exists. */
+export function localRepository(storage: Storage): CatalogueRepository {
+  const write = (shape: StoredShape) => storage.setItem(STORAGE_KEY, JSON.stringify(shape));
+  const nextSeq = (shape: StoredShape) =>
+    [...shape.videos, ...shape.exercises].reduce((max, row) => Math.max(max, row.seq ?? 0), 0) + 1;
+  const appendVideo = (row: Omit<VideoRow, 'seq'>): VideoRow => {
+    const shape = readShape(storage);
+    const stored: VideoRow = { ...row, seq: nextSeq(shape) };
+    shape.videos.push(stored);
+    write(shape);
+    return stored;
+  };
+  return {
+    effective: async () => effectiveVideos(SEED_VIDEO_ROWS, readShape(storage).videos),
+    history: async (key) =>
+      [...SEED_VIDEO_ROWS, ...readShape(storage).videos].filter((row) => row.key === key).sort(newestFirst),
+    appendVideo: async (row) => written(appendVideo(row)),
+    appendMany: async (rows) => {
+      const stored = rows.map(appendVideo);
+      return { written: stored.length, results: stored.map((row) => ({ key: row.key, exerciseId: row.exerciseId, status: 'written' as const })) };
+    },
+    appendExercise: async (row) => {
+      const shape = readShape(storage);
+      const stored: ExerciseRow = { ...row, seq: nextSeq(shape) };
+      shape.exercises.push(stored);
+      write(shape);
+      return written(stored as unknown as VideoRow);
+    },
+  };
+}
+
+/** In-memory store: the proof script and the harness use this, and tests can reset it. */
+export function memoryRepository(seedVideos: VideoRow[] = SEED_VIDEO_ROWS): CatalogueRepository {
+  const shape = emptyShape();
+  let seq = 0;
+  const appendVideo = (row: Omit<VideoRow, 'seq'>): VideoRow => {
+    const stored = { ...row, seq: ++seq };
+    shape.videos.push(stored);
+    return stored;
+  };
+  return {
+    effective: async () => effectiveVideos(seedVideos, shape.videos),
+    history: async (key) => [...seedVideos, ...shape.videos].filter((row) => row.key === key).sort(newestFirst),
+    appendVideo: async (row) => written(appendVideo(row)),
+    appendMany: async (rows) => {
+      const stored = rows.map(appendVideo);
+      return { written: stored.length, results: stored.map((row) => ({ key: row.key, exerciseId: row.exerciseId, status: 'written' as const })) };
+    },
+    appendExercise: async (row) => {
+      const stored: ExerciseRow = { ...row, seq: ++seq };
+      shape.exercises.push(stored);
+      return written(stored as unknown as VideoRow);
+    },
+  };
+}
+
+/** The fields a client may send. Reviewer and clock belong to the server. */
+const writeBody = (row: Omit<VideoRow, 'seq'>) => ({
+  exerciseId: row.exerciseId,
+  url: row.url,
+  title: row.title,
+  status: row.status,
+  note: row.note,
+  replaces: row.replaces,
+});
+
+const failure = (reason: AppendFailure, message: string): AppendResult => ({ ok: false, reason, message });
+
+/** Rows an admin can still act on: checked or proposed, never decided. */
+export const undecided = (rows: VideoRow[]): VideoRow[] =>
+  rows.filter((row) => row.status === 'verified' || row.status === 'proposed');
+
+/**
+ * The screen's view of a refused write. 409 is the one that is not an error in the usual
+ * sense: someone decided that video first, so the admin reloads and decides again.
+ */
+export function mapAppendFailure(status: number, body: { code?: string; error?: string }): AppendResult {
+  if (status === 409 || body.code === 'stale_decision') {
+    return failure('stale_decision', body.error || 'That decision was superseded.');
+  }
+  if (status === 401 || status === 403) return failure('unauthorized', body.error || 'Admin access required.');
+  if (status === 400) return failure('invalid', body.error || 'The server refused that decision.');
+  return failure('network', body.error || `The server answered ${status}.`);
+}
+
+/**
+ * The screen's view of a 207: which rows landed and which did not, one entry per row it
+ * sent, so nothing is reported as written that the server did not confirm.
+ */
+export function mapBulkResponse(
+  rows: Omit<VideoRow, 'seq'>[],
+  status: number,
+  body: { results?: { key?: string; exerciseId?: string; status?: string; message?: string }[]; code?: string; error?: string },
+): BulkResult {
+  if (status === 401 || status === 403) {
+    const refused = mapAppendFailure(status, body);
+    const message = 'reason' in refused ? refused.message : '';
+    return { written: 0, results: rows.map((row) => ({ key: row.key, exerciseId: row.exerciseId, status: 'failed' as const, message })) };
+  }
+  const results = body.results ?? [];
+  return {
+    written: results.filter((item) => item.status === 'written').length,
+    results: rows.map((row, index) => {
+      const item = results[index];
+      if (!item) return { key: row.key, exerciseId: row.exerciseId, status: 'failed' as const, message: body.error || 'The server did not report this row.' };
+      const mapped = item.status === 'written' ? 'written' : item.status === 'stale_decision' ? 'stale_decision' : 'failed';
+      return { key: item.key ?? row.key, exerciseId: item.exerciseId ?? row.exerciseId, status: mapped as 'written' | 'stale_decision' | 'failed', message: item.message };
+    }),
+  };
+}
+
+/**
+ * The admin API (docs/catalogue-admin-api.md).
+ *
+ * The server owns `reviewedBy` and `checkedAt`, so they are never sent. A refusal comes
+ * back as a reason the screen can show: `stale_decision` means someone decided that video
+ * first, and the admin has to reload before deciding again.
+ */
+export function apiRepository(baseUrl: string): CatalogueRepository {
+  const requireBase = (): string => {
+    if (!baseUrl.trim()) throw new Error('catalogue admin API is not configured: see docs/catalogue-admin-api.md');
+    return baseUrl.replace(/\/$/, '');
+  };
+  const call = async (path: string, init?: RequestInit): Promise<Response> => {
+    try {
+      return await fetch(`${requireBase()}${path}`, {
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        ...init,
+      });
+    } catch (error) {
+      throw new Error(`catalogue admin API unreachable: ${(error as Error).message}`);
+    }
+  };
+  const asRow = (raw: Record<string, unknown>): VideoRow => ({
+    key: String(raw.key ?? ''),
+    exerciseId: String(raw.exerciseId ?? ''),
+    url: String(raw.url ?? ''),
+    provider: (raw.provider as VideoRow['provider']) ?? 'youtube',
+    videoId: String(raw.videoId ?? ''),
+    title: String(raw.title ?? ''),
+    channel: String(raw.channel ?? ''),
+    status: (raw.status as VideoStatus) ?? 'proposed',
+    reviewedBy: String(raw.reviewedBy ?? ''),
+    checkedAt: String(raw.checkedAt ?? ''),
+    note: typeof raw.note === 'string' ? raw.note : undefined,
+    replaces: typeof raw.replaces === 'string' ? raw.replaces : undefined,
+    origin: (raw.origin as VideoRow['origin']) ?? 'admin',
+    seq: typeof raw.seq === 'number' ? raw.seq : undefined,
+  });
+
+  return {
+    effective: async () => {
+      const rows: VideoRow[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < 20; page += 1) {
+        const query = new URLSearchParams({ limit: '200' });
+        if (cursor) query.set('cursor', cursor);
+        const response = await call(`/exercises?${query.toString()}`);
+        const body = await response.json() as { exercises?: { video?: Record<string, unknown> | null }[]; cursor?: string };
+        if (!response.ok) throw new Error(`catalogue admin API refused the list: ${response.status}`);
+        for (const exercise of body.exercises ?? []) {
+          if (exercise.video) rows.push(asRow(exercise.video));
+        }
+        if (!body.cursor) break;
+        cursor = body.cursor;
+      }
+      return rows;
+    },
+    history: async (key) => {
+      const exerciseId = key.split('|')[0];
+      const response = await call(`/videos?exerciseId=${encodeURIComponent(exerciseId)}`);
+      const body = await response.json() as { rows?: Record<string, unknown>[] };
+      if (!response.ok) throw new Error(`catalogue admin API refused the history: ${response.status}`);
+      return (body.rows ?? []).map(asRow);
+    },
+    appendVideo: async (row) => {
+      const response = await call('/videos', { method: 'POST', body: JSON.stringify(writeBody(row)) });
+      const body = await response.json() as { success?: boolean; row?: Record<string, unknown>; code?: string; error?: string };
+      if (response.ok && body.row) return written(asRow(body.row));
+      return mapAppendFailure(response.status, body);
+    },
+    appendMany: async (rows) => {
+      const response = await call('/videos/bulk', {
+        method: 'POST',
+        body: JSON.stringify({ decisions: rows.map(writeBody) }),
+      });
+      const body = await response.json() as {
+        results?: { key?: string; exerciseId?: string; status?: string; message?: string }[];
+        code?: string; error?: string;
+      };
+      return mapBulkResponse(rows, response.status, body);
+    },
+    appendExercise: async (row) => {
+      const response = await call('/exercises', {
+        method: 'POST',
+        body: JSON.stringify({
+          exerciseId: row.exerciseId, name: row.name, angle: row.angle, pattern: row.pattern,
+          equipment: row.equipment, primaryForMuscle: row.primaryForMuscle, status: row.status, note: row.note,
+        }),
+      });
+      const body = await response.json() as { row?: Record<string, unknown>; code?: string; error?: string };
+      if (response.ok && body.row) return { ok: true, row: asRow(body.row) };
+      return mapAppendFailure(response.status, body);
+    },
+  };
+}

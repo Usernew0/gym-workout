@@ -15,13 +15,13 @@
  * English first as the source of truth, and the screen picks by the app's language so it
  * sits next to the Arabic packages panel without switching language mid-app.
  */
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ExternalLink, Film, Search, ShieldCheck, ShieldX, XCircle } from 'lucide-react';
 import type { CatalogExercise } from '../../../lib/exerciseCatalog/types';
 import { MUSCLES } from '../../../lib/exerciseCatalog/taxonomy';
 import type { MuscleId } from '../../../lib/exerciseCatalog/taxonomy';
-import type { VideoDecision, VideoRow, VideoStatus } from '../../../lib/exerciseCatalog/library/types';
-import { decisionRow, effectiveFor, parseVideoUrl, videoKey } from '../../../lib/exerciseCatalog/library/repository';
+import type { AppendFailure, AppendResult, BulkResult, VideoDecision, VideoRow, VideoStatus } from '../../../lib/exerciseCatalog/library/types';
+import { decisionRow, parseVideoUrl, videoKey } from '../../../lib/exerciseCatalog/library/repository';
 import type { CatalogueRepository } from '../../../lib/exerciseCatalog/library/repository';
 import { useLang } from '../../../lib/lang';
 
@@ -76,6 +76,15 @@ const COPY = {
   approve: { en: 'Approve', ar: 'اعتماد' },
   reject: { en: 'Reject', ar: 'رفض' },
   reopen: { en: 'Reopen', ar: 'رجّعه' },
+  notice: {
+    saved: { en: 'Saved', ar: 'اتسجل' },
+    bulk: { en: (n: number) => `${n} rows written`, ar: (n: number) => `اتكتب ${n} صف` },
+    notWritten: { en: 'not written', ar: 'متسجلش' },
+    stale: { en: 'superseded - reload and decide again', ar: 'اتغيّر بتسجيل أحدث — حدّث وقرر تاني' },
+    failed: { en: 'the server refused it', ar: 'السيرفر رفضه' },
+    loading: { en: 'Loading the catalogue…', ar: 'بيحمّل الكتالوج…' },
+    loadFailed: { en: 'Could not load the catalogue', ar: 'مش قادر يحمّل الكتالوج' },
+  },
   readOnly: {
     en: 'Muscle and region are set by catalogue review, not here.',
     ar: 'العضلة والمنطقة بتتحدد من مراجعة الكتالوج، مش من هنا.',
@@ -111,7 +120,9 @@ export default function CatalogueAdmin({
 }: CatalogueAdminProps) {
   const { lang } = useLang();
   const copy = (entry: { en: string; ar: string }) => entry[lang] ?? entry.en;
-  const [rows, setRows] = useState<VideoRow[]>(() => repository.allVideos());
+  const [rows, setRows] = useState<VideoRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState<{ tone: 'ok' | 'warn' | 'error'; text: string } | null>(null);
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState<MuscleId | 'all'>('all');
   const [filter, setFilter] = useState<keyof typeof COPY.filters>('all');
@@ -121,7 +132,7 @@ export default function CatalogueAdmin({
   const [form, setForm] = useState({ url: '', title: '' });
   const [formError, setFormError] = useState('');
 
-  const effective = useMemo(() => effectiveFor(repository), [repository, rows]);
+  const effective = rows;
   const videoFor = (exerciseId: string) => effective.find((row) => row.exerciseId === exerciseId);
   const list = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -144,37 +155,68 @@ export default function CatalogueAdmin({
   const approvedCount = effective.filter((row) => row.status === 'approved').length;
   const missingCount = exercises.filter((exercise) => !videoFor(exercise.id)).length;
 
-  const refresh = () => setRows(repository.allVideos());
-  const append = (decision: VideoDecision, existing: VideoRow | undefined, provider: VideoRow['provider'], videoId: string) => {
-    repository.appendVideo(decisionRow(decision, existing, admin, now(), provider, videoId));
-    refresh();
+  const refresh = useCallback(async () => {
+    try {
+      setRows(await repository.effective());
+      setLoading(false);
+    } catch (error) {
+      setLoading(false);
+      setNotice({ tone: 'error', text: `${copy(COPY.notice.loadFailed)}: ${(error as Error).message}` });
+    }
+  }, [repository, lang]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const report = (result: AppendResult) => {
+    if ('row' in result) {
+      setNotice({ tone: 'ok', text: `${copy(COPY.notice.saved)}: ${result.row.status}` });
+      return;
+    }
+    const { reason, message } = result as { reason: AppendFailure; message: string };
+    const why = reason === 'stale_decision' ? copy(COPY.notice.stale) : message || copy(COPY.notice.failed);
+    setNotice({ tone: reason === 'stale_decision' ? 'warn' : 'error', text: `${copy(COPY.notice.notWritten)} - ${why}` });
   };
-  const decide = (row: VideoRow, status: VideoStatus) => {
-    append({ key: row.key, exerciseId: row.exerciseId, title: row.title, url: row.url, status }, row, row.provider, row.videoId);
+
+  const append = async (decision: VideoDecision, existing: VideoRow | undefined, provider: VideoRow['provider'], videoId: string) => {
+    const result = await repository.appendVideo(decisionRow(decision, existing, admin, now(), provider, videoId));
+    report(result);
+    await refresh();
+  };
+  const decide = async (row: VideoRow, status: VideoStatus) => {
+    await append({ key: row.key, exerciseId: row.exerciseId, title: row.title, url: row.url, status }, row, row.provider, row.videoId);
     setSelected((current) => current.filter((id) => id !== row.exerciseId));
   };
 
   const toggle = (exerciseId: string) =>
     setSelected((current) => (current.includes(exerciseId) ? current.filter((id) => id !== exerciseId) : [...current, exerciseId]));
 
-  const commitBulk = () => {
+  const commitBulk = async () => {
     if (!pending) return;
     const at = now();
-    for (const decision of pending) {
+    const rowsToWrite = pending.map((decision) => {
       const existing = effective.find((row) => row.key === decision.key);
-      repository.appendVideo(decisionRow(decision, existing, admin, at, existing?.provider ?? 'youtube', existing?.videoId ?? ''));
-    }
-    refresh();
+      return decisionRow(decision, existing, admin, at, existing?.provider ?? 'youtube', existing?.videoId ?? '');
+    });
+    const result: BulkResult = await repository.appendMany(rowsToWrite);
+    const missed = result.results.filter((item) => item.status !== 'written');
+    const reasons = [...new Set(missed.map((item) => item.status === 'stale_decision' ? copy(COPY.notice.stale) : (item.message || copy(COPY.notice.failed))))];
+    setNotice({
+      tone: missed.length === 0 ? 'ok' : 'warn',
+      text: missed.length === 0
+        ? COPY.notice.bulk[lang](result.written)
+        : `${COPY.notice.bulk[lang](result.written)} · ${missed.length} ${copy(COPY.notice.notWritten)}: ${reasons.join('; ')}`,
+    });
+    await refresh();
     setPending(null);
     setSelected([]);
   };
 
-  const addVideo = (exercise: CatalogExercise) => {
+  const addVideo = async (exercise: CatalogExercise) => {
     const parsed = parseVideoUrl(form.url);
     if (!parsed) { setFormError('That does not look like a YouTube or Vimeo link.'); return; }
     if (!form.title.trim()) { setFormError('Give the video a title so the record reads on its own.'); return; }
     setFormError('');
-    append({ key: videoKey(exercise.id, parsed.videoId), exerciseId: exercise.id, title: form.title.trim(), url: form.url.trim(), status: 'proposed' },
+    await append({ key: videoKey(exercise.id, parsed.videoId), exerciseId: exercise.id, title: form.title.trim(), url: form.url.trim(), status: 'proposed' },
       videoFor(exercise.id), parsed.provider, parsed.videoId);
     setForm({ url: '', title: '' });
   };
@@ -195,6 +237,20 @@ export default function CatalogueAdmin({
           {COPY.counts[lang](exercises.length, effective.length, approvedCount, missingCount)}
         </p>
       </header>
+
+      {notice && (
+        <p
+          data-testid="admin-notice"
+          className={`rounded-lg border px-2 py-1 text-[10.5px] ${
+            notice.tone === 'ok' ? 'border-emerald-400/40 bg-emerald-500/10 text-emerald-100'
+              : notice.tone === 'warn' ? 'border-amber-400/40 bg-amber-500/10 text-amber-100'
+              : 'border-rose-400/40 bg-rose-500/10 text-rose-100'
+          }`}
+        >
+          {notice.text}
+        </p>
+      )}
+      {loading && <p className="text-[11px] text-neutral-500">{copy(COPY.notice.loading)}</p>}
 
       <div className="flex flex-wrap items-center gap-1.5">
         <label className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/30 px-2 py-1">
@@ -260,7 +316,7 @@ export default function CatalogueAdmin({
             })}
           </ul>
           <div className="flex gap-1.5 pt-0.5">
-            <button type="button" onClick={commitBulk} className="rounded-lg bg-emerald-500/90 px-2 py-1 text-[11px] font-semibold text-emerald-950">
+            <button type="button" onClick={() => void commitBulk()} className="rounded-lg bg-emerald-500/90 px-2 py-1 text-[11px] font-semibold text-emerald-950">
               {copy(COPY.bulkConfirm)}
             </button>
             <button type="button" onClick={() => setPending(null)} className="rounded-lg border border-white/15 px-2 py-1 text-[11px] text-neutral-300">
@@ -321,23 +377,23 @@ export default function CatalogueAdmin({
                   <span className="text-[9.5px] text-neutral-500">{video.reviewedBy} · {video.checkedAt.slice(0, 10)}</span>
                   {status !== 'approved' && status !== 'rejected' && (
                     <>
-                      <button type="button" onClick={() => decide(video, 'approved')} className="flex items-center gap-0.5 rounded-full border border-emerald-400/40 px-1.5 py-px text-[9.5px] text-emerald-200">
+                      <button type="button" onClick={() => void decide(video, 'approved')} className="flex items-center gap-0.5 rounded-full border border-emerald-400/40 px-1.5 py-px text-[9.5px] text-emerald-200">
                         <CheckCircle2 className="w-3 h-3" />{copy(COPY.approve)}
                       </button>
                       {status === 'proposed' && (
-                        <button type="button" onClick={() => decide(video, 'verified')} className="flex items-center gap-0.5 rounded-full border border-sky-400/40 px-1.5 py-px text-[9.5px] text-sky-200">
+                        <button type="button" onClick={() => void decide(video, 'verified')} className="flex items-center gap-0.5 rounded-full border border-sky-400/40 px-1.5 py-px text-[9.5px] text-sky-200">
                           <ShieldCheck className="w-3 h-3" />{copy(COPY.verify)}
                         </button>
                       )}
                     </>
                   )}
                   {status !== 'rejected' && (
-                    <button type="button" onClick={() => decide(video, 'rejected')} className="flex items-center gap-0.5 rounded-full border border-rose-400/40 px-1.5 py-px text-[9.5px] text-rose-200">
+                    <button type="button" onClick={() => void decide(video, 'rejected')} className="flex items-center gap-0.5 rounded-full border border-rose-400/40 px-1.5 py-px text-[9.5px] text-rose-200">
                       <ShieldX className="w-3 h-3" />{copy(COPY.reject)}
                     </button>
                   )}
                   {status === 'rejected' && (
-                    <button type="button" onClick={() => decide(video, 'verified')} className="flex items-center gap-0.5 rounded-full border border-white/15 px-1.5 py-px text-[9.5px] text-neutral-300">
+                    <button type="button" onClick={() => void decide(video, 'verified')} className="flex items-center gap-0.5 rounded-full border border-white/15 px-1.5 py-px text-[9.5px] text-neutral-300">
                       <XCircle className="w-3 h-3" />{copy(COPY.reopen)}
                     </button>
                   )}
@@ -360,7 +416,7 @@ export default function CatalogueAdmin({
                       placeholder={copy(COPY.videoTitle)}
                       className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/40 px-2 py-1 text-[11px] text-neutral-200 outline-none placeholder:text-neutral-600"
                     />
-                    <button type="button" onClick={() => addVideo(exercise)} className="rounded-lg border border-sky-400/40 px-2 py-1 text-[10.5px] text-sky-200">
+                    <button type="button" onClick={() => void addVideo(exercise)} className="rounded-lg border border-sky-400/40 px-2 py-1 text-[10.5px] text-sky-200">
                       {copy(COPY.add)}
                     </button>
                   </div>

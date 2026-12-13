@@ -17,15 +17,24 @@ import type { CatalogAccessPolicy } from '../../../lib/exerciseCatalog/access';
 import { buildReference } from '../../../lib/exerciseCatalog/reference';
 import type { ReferenceMuscleSection } from '../../../lib/exerciseCatalog/reference';
 import type { AppliedLimits } from '../../../lib/exerciseCatalog/referenceSource';
+import { clipsFor } from '../../../lib/exerciseCatalog/library/repository';
+import type { VideoClip } from '../../../lib/exerciseCatalog/library/types';
 
 export interface ExerciseReferenceProps {
   index: CatalogIndex;
   policy: CatalogAccessPolicy;
   initialMuscle?: MuscleId;
   /** Reviewed videos per catalogue exercise id. Absent means none yet. */
-  videos?: Record<string, { title: string; url: string }[]>;
+  videos?: Record<string, VideoClip[]>;
   /** True when those videos are roadmap samples rather than a reviewed library. */
   videosAreSample?: boolean;
+  /** Approved clips from the library or the server, keyed by catalogue exercise id. */
+  approvedVideos?: Record<string, VideoClip[]>;
+  /**
+   * Where clips come from. 'sample' keeps the approved roadmap samples and cannot be
+   * blanked by a server answer with empty lists; 'library' shows approved rows only.
+   */
+  videoSource?: 'sample' | 'library';
   /** Rows already cut by their source. Omitted means cut locally from `index` + `policy`. */
   sections?: ReferenceMuscleSection[];
   /** The limits the source says it applied. Rendered instead of the local policy's. */
@@ -36,8 +45,8 @@ export interface ExerciseReferenceProps {
 }
 
 export default function ExerciseReference({
-  index, policy, initialMuscle = 'chest', videos, videosAreSample, sections: prepared, applied,
-  onMuscleChange, className,
+  index, policy, initialMuscle = 'chest', videos, videosAreSample, approvedVideos, videoSource = 'sample',
+  sections: prepared, applied, onMuscleChange, className,
 }: ExerciseReferenceProps) {
   const { t, lang } = useLang();
   const [muscle, setMuscle] = useState<MuscleId>(initialMuscle);
@@ -101,7 +110,7 @@ export default function ExerciseReference({
                     <p className="text-[10px] uppercase tracking-wide text-sky-300/80">{angle.label[lang]}</p>
                     <ul className="mt-0.5 space-y-0.5">
                       {angle.exercises.map((exercise) => {
-                        const clips = videos?.[exercise.id] || [];
+                        const clips = clipsFor(exercise.id, videoSource, videos, approvedVideos);
                         return (
                           <li key={exercise.id} className="flex items-center gap-1.5 text-[11.5px] text-neutral-200">
                             <Dumbbell className="w-3 h-3 text-neutral-500 shrink-0" />
@@ -165,7 +174,8 @@ export default function ExerciseReference({
           </p>
         )}
         <p className="text-[10px] text-neutral-500">
-          {videosAreSample ? t('anatomy.sampleVideos') : t('anatomy.videosLater')}
+          {videoSource === 'library' ? t('anatomy.libraryVideos')
+            : videosAreSample ? t('anatomy.sampleVideos') : t('anatomy.videosLater')}
         </p>
       </footer>
     </section>

@@ -1396,6 +1396,7 @@ export const strings: Record<string, Entry> = {
   'anatomy.unlimited': { en: 'unlimited', ar: 'بلا حد' },
   'anatomy.none': { en: 'none', ar: 'مفيش' },
   'anatomy.regionsCapped': { en: 'Your package shows some regions for this muscle.', ar: 'باقتك بتظهر بعض مناطق العضلة دي.' },
+  'anatomy.libraryVideos': { en: 'Videos come from the reviewed library.', ar: 'الفيديوهات من المكتبة المراجَعة.' },
   'anatomy.sampleVideos': { en: 'Sample technique videos from the approved examples. They are replaced by the reviewed library.', ar: 'فيديوهات شرح كعينات من الأمثلة المعتمدة. هتتبدل بمكتبة مراجَعة.' },
   'anatomy.footer': { en: 'Sets come from your own logs. Counts are completed sets, not measured activation.', ar: 'الأرقام من تسجيلاتك انت. دي مجموعات خلصتها، مش قياس تنشيط للعضلة.' },
 };

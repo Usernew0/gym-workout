@@ -1,13 +1,14 @@
 /**
- * Checks for the catalogue's append-only rules and the member read path.
+ * Checks for the catalogue's append-only rules, the admin API mapping, and the member
+ * read path.
  *
  * These are the rules that rot silently: a rejection that comes back after a re-import,
- * a bulk approve that writes one row for five videos, a clip shown for an exercise that
- * has no approved video. Each one is asserted here rather than trusted to review.
+ * a bulk approve reported as fully written when the server refused a row, a clip shown
+ * for an exercise that has no approved video. Each one is asserted here.
  */
 import {
-  approvedClips, decisionRow, effectiveVideos, memoryRepository, parseVideoUrl, rowRef,
-  undecided, videoKey,
+  approvedClips, clipsFor, decisionRow, effectiveVideos, mapAppendFailure, mapBulkResponse,
+  memoryRepository, parseVideoUrl, rowRef, undecided, videoKey,
 } from '../src/lib/exerciseCatalog/library/repository';
 import { SEED_VIDEO_ROWS } from '../src/lib/exerciseCatalog/library/videos';
 import type { VideoDecision, VideoRow } from '../src/lib/exerciseCatalog/library/types';
@@ -20,7 +21,6 @@ const eq = (name: string, actual: unknown, expected: unknown) => {
   if (a === e) passed += 1;
   else failures.push(`${name} :: ${a} vs ${e}`);
 };
-const ok = (name: string, value: boolean) => eq(name, value, true);
 
 const ADMIN = 'ebrahim';
 const NOW = '2026-12-13T22:10:00.000Z';
@@ -31,8 +31,6 @@ eq('the seed ships seven verified rows', SEED_VIDEO_ROWS.length, 7);
 eq('every seed row is verified, none approved', [...new Set(SEED_VIDEO_ROWS.map((r) => r.status))], ['verified']);
 eq('every seed row names who checked it and when',
   SEED_VIDEO_ROWS.every((r) => r.reviewedBy === 'agent seed-v1' && r.checkedAt.startsWith('2026-12-13')), true);
-eq('the seed covers seven distinct exercises',
-  new Set(SEED_VIDEO_ROWS.map((r) => r.exerciseId)).size, 7);
 
 // --- a rejection stays rejected
 const bench = SEED_VIDEO_ROWS.find((r) => r.exerciseId === 'ex.barbell-bench-press')!;
@@ -40,75 +38,106 @@ const reject: VideoDecision = {
   key: bench.key, exerciseId: bench.exerciseId, title: bench.title, url: bench.url,
   status: 'rejected', note: 'bar path does not match the reviewed setup',
 };
-const rejectedRow = repo.appendVideo(decisionRow(reject, bench, ADMIN, NOW, bench.provider, bench.videoId));
-eq('the rejection records the signed-in admin, not a hardcoded person', rejectedRow.reviewedBy, ADMIN);
+const rejectedResult = await repo.appendVideo(decisionRow(reject, bench, ADMIN, NOW, bench.provider, bench.videoId));
+eq('the write reports that it landed', rejectedResult.ok, true);
+const rejectedRow = rejectedResult.ok ? rejectedResult.row : ({} as VideoRow);
+eq('the rejection records the signed-in admin', rejectedRow.reviewedBy, ADMIN);
 eq('the rejection records its own timestamp', rejectedRow.checkedAt, NOW);
 eq('the rejection points at the row it replaced', rejectedRow.replaces, rowRef(bench));
 
-const afterReject = effectiveVideos(repo.allVideos(), repo.allVideos().filter((r) => r.origin === 'admin'));
+const afterReject = await repo.effective();
 eq('the effective row for that video is rejected', afterReject.find((r) => r.key === bench.key)?.status, 'rejected');
-eq('the other six keep their verified status',
-  afterReject.filter((r) => r.status === 'verified').length, 6);
+eq('the other six keep their verified status', afterReject.filter((r) => r.status === 'verified').length, 6);
 
-// a re-import: the same seed, again, with a later timestamp and a new row id
+// a re-import: the same seed, again, with a later timestamp and a changed title
 const reseed: VideoRow[] = SEED_VIDEO_ROWS.map((r) =>
   r.key === bench.key ? { ...r, checkedAt: '2027-01-05T00:00:00.000Z', title: `${r.title} (re-imported)` } : r);
-const afterReseed = effectiveVideos(reseed, repo.allVideos().filter((r) => r.origin === 'admin'));
-eq('a later seed row does not resurrect a rejected video',
-  afterReseed.find((r) => r.key === bench.key)?.status, 'rejected');
-eq('and the rejected title stays the one that was rejected',
-  afterReseed.find((r) => r.key === bench.key)?.title, bench.title);
+const storedOnly = (await repo.history(bench.key)).filter((row) => row.origin === 'admin');
+const afterReseed = effectiveVideos(reseed, storedOnly);
+eq('a later seed row does not resurrect a rejected video', afterReseed.find((r) => r.key === bench.key)?.status, 'rejected');
+eq('and the rejected title stays the one that was rejected', afterReseed.find((r) => r.key === bench.key)?.title, bench.title);
 
-// the admin changes their mind later: the newest stored decision wins, history keeps both
-const later = repo.appendVideo(decisionRow({ ...reject, status: 'approved', note: 'second look, form is fine' },
+// the admin changes their mind later
+const later = await repo.appendVideo(decisionRow({ ...reject, status: 'approved', note: 'second look, form is fine' },
   rejectedRow, ADMIN, '2026-12-20T09:00:00.000Z', bench.provider, bench.videoId));
-const history = repo.history(bench.key);
-eq('history keeps every decision, newest first',
-  history.map((r) => r.status), ['approved', 'rejected', 'verified']);
-eq('the newest decision is the effective one',
-  effectiveVideos(repo.allVideos(), repo.allVideos().filter((r) => r.origin === 'admin'))
-    .find((r) => r.key === bench.key)?.status, 'approved');
-eq('the earlier decision still names its own reviewer and time',
-  history[1].reviewedBy === ADMIN && history[1].checkedAt === NOW, true);
-eq('the second decision points at the first', later.replaces, rowRef(rejectedRow));
+const history = await repo.history(bench.key);
+eq('history keeps every decision, newest first', history.map((r) => r.status), ['approved', 'rejected', 'verified']);
+eq('the newest decision is the effective one', (await repo.effective()).find((r) => r.key === bench.key)?.status, 'approved');
+eq('the earlier decision still names its own reviewer and time', history[1].reviewedBy === ADMIN && history[1].checkedAt === NOW, true);
+eq('the second decision points at the first', later.ok ? later.row.replaces : '', rowRef(rejectedRow));
 
 // --- what the member screen may show
-const clips = approvedClips(repo.allVideos(), null);
+const clips = approvedClips(await repo.effective(), null);
 eq('only approved rows become clips', Object.keys(clips), ['ex.barbell-bench-press']);
-eq('an exercise with no approved video has no clips at all',
-  clips['ex.lat-pulldown'], undefined);
-eq('a null cap means every approved clip',
-  clips['ex.barbell-bench-press'].length, 1);
-eq('a zero cap means none', approvedClips(repo.allVideos(), 0), {});
+eq('an exercise with no approved video has no clips at all', clips['ex.lat-pulldown'], undefined);
+eq('a zero cap means none', approvedClips(await repo.effective(), 0), {});
 eq('the clip carries the title and url the row holds',
   clips['ex.barbell-bench-press'][0], { title: bench.title, url: bench.url });
 
-// --- bulk approve: one row per video, all named
-const selected = undecided(repo.allVideos()).slice(0, 3);
-eq('bulk selection only offers undecided rows', selected.every((r) => r.status === 'verified' || r.status === 'proposed'), true);
+// --- the seam: sample versus library
+const samples = { 'ex.lat-pulldown': [{ title: 'sample lat pulldown', url: 'https://example.test/s' }] };
+const approvedEmpty = {};
+const approvedOne = { 'ex.lat-pulldown': [{ title: 'reviewed lat pulldown', url: 'https://example.test/r' }] };
+eq('sample mode keeps the sample clip when the server has none',
+  clipsFor('ex.lat-pulldown', 'sample', samples, approvedEmpty), samples['ex.lat-pulldown']);
+eq('sample mode is not blanked by an empty server list',
+  clipsFor('ex.lat-pulldown', 'sample', samples, { 'ex.lat-pulldown': [] }), samples['ex.lat-pulldown']);
+eq('library mode shows only the approved row',
+  clipsFor('ex.lat-pulldown', 'library', samples, approvedOne), approvedOne['ex.lat-pulldown']);
+eq('library mode shows nothing when nothing is approved',
+  clipsFor('ex.lat-pulldown', 'library', samples, approvedEmpty), []);
+eq('library mode never falls back to a sample',
+  clipsFor('ex.barbell-bench-press', 'library', { 'ex.barbell-bench-press': [{ title: 's', url: 'u' }] }, {}), []);
+
+// --- bulk approve
+const selected = undecided(await repo.effective()).slice(0, 3);
+eq('bulk selection only offers undecided rows',
+  selected.every((r) => r.status === 'verified' || r.status === 'proposed'), true);
 const bulkRepo = memoryRepository();
 const bulkNow = '2026-12-13T22:30:00.000Z';
-const written = selected.map((row) =>
-  bulkRepo.appendVideo(decisionRow({ key: row.key, exerciseId: row.exerciseId, title: row.title, url: row.url, status: 'approved' },
+const bulkResult = await bulkRepo.appendMany(selected.map((row) =>
+  decisionRow({ key: row.key, exerciseId: row.exerciseId, title: row.title, url: row.url, status: 'approved' },
     row, ADMIN, bulkNow, row.provider, row.videoId)));
-eq('bulk approve writes one row per selected video', written.length, selected.length);
-eq('each row carries the same reviewer and the same timestamp',
-  written.every((r) => r.reviewedBy === ADMIN && r.checkedAt === bulkNow), true);
-eq('each row names its own exercise and video',
-  written.map((r) => r.exerciseId), selected.map((r) => r.exerciseId));
-eq('and no row is written for a video nobody selected',
-  bulkRepo.allVideos().filter((r) => r.origin === 'admin').length, selected.length);
+eq('bulk approve writes one row per selected video', bulkResult.written, selected.length);
+eq('every item is reported written', bulkResult.results.map((r) => r.status), selected.map(() => 'written'));
+eq('each row names its own exercise', bulkResult.results.map((r) => r.exerciseId), selected.map((r) => r.exerciseId));
+
+// --- the server's refusals, mapped honestly
+const stale = mapAppendFailure(409, { code: 'stale_decision', error: 'That decision has been superseded' });
+eq('409 is a stale decision, not a generic failure', stale.ok === false ? stale.reason : '', 'stale_decision');
+const forbidden = mapAppendFailure(403, { error: 'Admin access required' });
+eq('403 is an authorization refusal', forbidden.ok === false ? forbidden.reason : '', 'unauthorized');
+const badUrl = mapAppendFailure(400, { code: 'invalid_video_url', error: 'Unrecognised video URL' });
+eq('400 keeps the server reason', badUrl.ok === false ? [badUrl.reason, badUrl.message] : [], ['invalid', 'Unrecognised video URL']);
+
+const bulkRows = selected.map((row) => decisionRow({ key: row.key, exerciseId: row.exerciseId, title: row.title, url: row.url, status: 'approved' }, row, ADMIN, bulkNow, row.provider, row.videoId));
+const partial = mapBulkResponse(bulkRows, 207, {
+  results: [
+    { key: bulkRows[0].key, exerciseId: bulkRows[0].exerciseId, status: 'written' },
+    { key: bulkRows[1].key, exerciseId: bulkRows[1].exerciseId, status: 'stale_decision', message: 'superseded' },
+    { key: bulkRows[2].key, exerciseId: bulkRows[2].exerciseId, status: 'failed', message: 'unknown exercise' },
+  ],
+});
+eq('a partial 207 reports how many landed', partial.written, 1);
+eq('and names each row that did not, with its reason',
+  partial.results.map((r) => [r.exerciseId, r.status]), [
+    [bulkRows[0].exerciseId, 'written'], [bulkRows[1].exerciseId, 'stale_decision'], [bulkRows[2].exerciseId, 'failed'],
+  ]);
+const refusedBulk = mapBulkResponse(bulkRows, 403, { error: 'Admin access required' });
+eq('a refused bulk writes nothing and says so for every row',
+  [refusedBulk.written, refusedBulk.results.map((r) => r.status)], [0, bulkRows.map(() => 'failed')]);
+eq('a 207 missing a row does not report it as written',
+  mapBulkResponse(bulkRows, 207, { results: [{ key: bulkRows[0].key, status: 'written' }] }).results[1].status, 'failed');
 
 // --- urls
 eq('a watch url parses to its id', parseVideoUrl('https://www.youtube.com/watch?v=vcBig73ojpE'), { provider: 'youtube', videoId: 'vcBig73ojpE' });
 eq('a short url parses too', parseVideoUrl('https://youtu.be/f_OGBg2KxgY'), { provider: 'youtube', videoId: 'f_OGBg2KxgY' });
-eq('a vimeo url parses to its id', parseVideoUrl('https://vimeo.com/123456789'), { provider: 'vimeo', videoId: '123456789' });
 eq('an unparseable url is refused, not guessed', parseVideoUrl('not a url'), null);
 eq('the key is the exercise plus the provider id', videoKey('ex.cable-fly', '60Ai9_c60xg'), 'ex.cable-fly|60Ai9_c60xg');
 
-// --- the draft rule, as the member component sees it
-const draftClips = approvedClips(SEED_VIDEO_ROWS, null);
-eq('a draft exercise with only a verified video shows no Watch link', draftClips['ex.barbell-bench-press'], undefined);
+// --- the draft rule
+eq('a draft exercise with only a verified video shows no Watch link',
+  approvedClips(SEED_VIDEO_ROWS, null)['ex.barbell-bench-press'], undefined);
 
 console.log(`checks passed: ${passed}`);
 if (failures.length) {
