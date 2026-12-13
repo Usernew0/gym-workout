@@ -139,6 +139,24 @@ eq('the tab and the chart agree on the same work', tab.sets - chartSets, 0);
 eq('the streak is still exactly one set behind the chart, the session-dated set', chartSets - streakSets, 1);
 eq('the undated set that used to be counted in an orphan week is gone from the tab',
   BEFORE_UNDATED.tabSets - tab.sets, 0);
+// ---- the tab's weekly bars must add up to the tab's total
+// They are the same rule over different spans: a warm-up and an unplaced set are out of both, and a
+// drop set is in both. A week's bar and the plan's total disagreeing about one set is the defect
+// this pins against.
+import { buildWeeklyRows, planSetIsWork } from '../src/components/gym/ProgressTrends';
+
+const weekly = buildWeeklyRows(plan, { weeks: Math.max(1, plan.weeks || 1), displayUnit: 'kg', rtl: false });
+const weeklySets = weekly.reduce((total, row) => total + row.sets, 0);
+const weeklyVolume = weekly.reduce((total, row) => total + row.volume, 0);
+eq('the weekly bars add up to the plan total, in sets', weeklySets, tab.sets);
+eq('and in volume, to within a rounding per week', Math.abs(weeklyVolume - Math.round(tab.volumeKg)) <= weekly.length, true);
+eq('a warm-up is not work for the bars either', planSetIsWork({ setType: 'warmup', weight: '40', reps: '10', performedAt: 'x' }, true), false);
+eq('a drop set is work for the bars', planSetIsWork({ setType: 'drop', weight: '60', reps: '12', performedAt: 'x' }, true), true);
+eq('a set with no time and no session is not work for the bars', planSetIsWork({ weight: '75', reps: '9' }, false), false);
+eq('and the same set is work when its week has a session', planSetIsWork({ weight: '75', reps: '9' }, true), true);
+const orphanWeekly = buildWeeklyRows(orphanPlan, { weeks: 2, displayUnit: 'kg', rtl: false });
+eq('the orphan week shows nothing on its bar', orphanWeekly.reduce((total, row) => total + row.sets, 0), 0);
+
 console.log(`\nchecks passed: ${passed}`);
 if (failures.length > 0) {
   console.log('FAILURES:');

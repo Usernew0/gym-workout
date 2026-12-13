@@ -44,6 +44,71 @@ const emptyBox = (text: string, hint: string) => (
  * top-set weight trend of a single exercise. Reads only what is already logged
  * (plan.exerciseLogs / plan.progress), so it works offline and adds no reads.
  */
+const LBS_PER_KG_CONST = 2.2046226218;
+const fromKg = (kg: number, unit: WeightUnit) => (unit === 'lbs' ? kg * LBS_PER_KG_CONST : kg);
+
+/**
+ * The weekly bars: volume, sets, top set and completion for each week of the plan.
+ *
+ * Exported and pure so a proof can hold it against planLoggedTotals: a week's bar and the plan's
+ * total are the same rule applied to different spans, and they must add up.
+ */
+export function buildWeeklyRows(
+  plan: WorkoutPlan,
+  options: { weeks: number; displayUnit: WeightUnit; rtl: boolean },
+) {
+  const { weeks, displayUnit, rtl } = options;
+  const weeksWithSession = new Set((plan.sessions || []).map((session) => session.weekKey));
+  return Array.from({ length: weeks }, (_, i) => {
+    const key = weekKey(i);
+    const logs = plan.exerciseLogs?.[key] || {};
+    const weekHasSession = weeksWithSession.has(key);
+    let volumeKg = 0;
+    let sets = 0;
+    let topKg = 0;
+
+    Object.values(logs).forEach((entry) => {
+      (entry?.setEntries || []).forEach((s) => {
+        // The same rule as the totals above these bars, so a week's bar and the plan's total
+        // cannot disagree about one set.
+        if (!planSetIsWork(s, weekHasSession)) return;
+        const kg = toKg(num(s.weight), s.unit || displayUnit);
+        volumeKg += kg * num(s.reps);
+        sets += 1;
+        if (kg > topKg) topKg = kg;
+      });
+    });
+
+    const done = (plan.progress?.[key] || []).length;
+    return {
+      week: rtl ? String(i + 1) : `W${i + 1}`,
+      volume: Math.round(fromKg(volumeKg, displayUnit)),
+      sets,
+      topSet: Math.round(fromKg(topKg, displayUnit) * 10) / 10,
+      completion: plan.exercises.length ? Math.round((done / plan.exercises.length) * 100) : 0,
+    };
+  });
+}
+
+/**
+ * Whether a logged set counts as work on this tab.
+ *
+ * One answer, used by the plan's totals and by the weekly bars under them, so the two cannot
+ * disagree: a warm-up is logged and kept and is not work, and a set that neither its own performed
+ * time nor its week's session can place belongs to no period. A drop set and a set to failure are
+ * work, which is the same answer qualifiesForRecords gives.
+ */
+export const planSetIsWork = (
+  set: { setType?: string; weight?: string; reps?: string; performedAt?: string },
+  weekHasSession: boolean,
+): boolean => {
+  if (set.setType === 'warmup') return false;
+  if (!set.performedAt && !weekHasSession) return false;
+  const weight = num(set.weight);
+  const reps = num(set.reps);
+  return weight > 0 && reps > 0;
+};
+
 /**
  * Total logged volume and logged set count for a plan, summed in kg the same way
  * this screen does it. Exported so another screen can quote the same numbers
@@ -64,16 +129,8 @@ export function planLoggedTotals(plan: WorkoutPlan): { volumeKg: number; sets: n
     const weekHasSession = weeksWithSession.has(key);
     Object.values(logs).forEach((entry) => {
       (entry?.setEntries || []).forEach((s) => {
-        // A warm-up is logged and kept, and it is not work: the streak leaves it out, and the chart
-        // says "Warm-up, left out" under its own bars. A total that counted it would be the one
-        // screen disagreeing with the other two about the same set. A drop set and a set to failure
-        // are work and stay in, which is the same answer qualifiesForRecords gives.
-        if (s.setType === 'warmup') return;
-        if (!s.performedAt && !weekHasSession) return;
-        const weight = num(s.weight);
-        const reps = num(s.reps);
-        if (weight <= 0 || reps <= 0) return;
-        volumeKg += toKg(weight, s.unit || displayUnit) * reps;
+        if (!planSetIsWork(s, weekHasSession)) return;
+        volumeKg += toKg(num(s.weight), s.unit || displayUnit) * num(s.reps);
         sets += 1;
       });
     });
@@ -114,36 +171,14 @@ export default function ProgressTrends({
     [plan.exerciseLogs, displayUnit, freeSessions],
   );
 
-  const weekly = useMemo(() => {
-    return Array.from({ length: weeks }, (_, i) => {
-      const key = weekKey(i);
-      const logs = plan.exerciseLogs?.[key] || {};
-      let volumeKg = 0;
-      let sets = 0;
-      let topKg = 0;
-
-      Object.values(logs).forEach((entry) => {
-        (entry?.setEntries || []).forEach((s) => {
-          const weight = num(s.weight);
-          const reps = num(s.reps);
-          if (weight <= 0 || reps <= 0) return;
-          const kg = toKg(weight, s.unit || displayUnit);
-          volumeKg += kg * reps;
-          sets += 1;
-          if (kg > topKg) topKg = kg;
-        });
-      });
-
-      const done = (plan.progress?.[key] || []).length;
-      return {
-        week: rtl ? String(i + 1) : `W${i + 1}`,
-        volume: Math.round(fromKg(volumeKg)),
-        sets,
-        topSet: Math.round(fromKg(topKg) * 10) / 10,
-        completion: plan.exercises.length ? Math.round((done / plan.exercises.length) * 100) : 0,
-      };
-    });
-  }, [plan, weeks, displayUnit]);
+  const weeksWithSession = useMemo(
+    () => new Set((plan.sessions || []).map((session) => session.weekKey)),
+    [plan.sessions],
+  );
+  const weekly = useMemo(
+    () => buildWeeklyRows(plan, { weeks, displayUnit, rtl }),
+    [plan, weeks, displayUnit, rtl],
+  );
 
   const loggedWeeks = weekly.filter((w) => w.sets > 0);
   const totalVolume = weekly.reduce((sum, w) => sum + w.volume, 0);
