@@ -21,6 +21,14 @@ import type { TrainedDay } from './streak';
 const LB_PER_KG = 2.2046226218;
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 
+/** The fields the loader's own check can fault on. The reason stays on the set, for the admin panel. */
+export type SetFault = 'weight' | 'reps' | 'rpe' | 'rir' | 'unit';
+
+/** A set as it comes back from the loader: it may carry the reason the check set it aside. */
+export interface FreeSessionSet extends SetLogEntry {
+  excludedReason?: SetFault;
+}
+
 export interface FreeSessionExercise {
   /** Stable id inside the session. */
   id: string;
@@ -28,7 +36,7 @@ export interface FreeSessionExercise {
   name: string;
   /** The catalogue entry it was matched to, when it was matched at all. */
   catalogueId?: string;
-  sets: SetLogEntry[];
+  sets: FreeSessionSet[];
 }
 
 export interface FreeSession {
@@ -56,7 +64,12 @@ export interface ExcludedSet {
   exerciseId: string;
   exerciseName: string;
   setNumber: number;
-  reason: SetRejectReason;
+  /**
+   * `'incomplete'` for a row with nothing in it, otherwise the field the loader's check faulted on.
+   * `'warmup'` stays in the union for older summaries; a warm-up is shown and counted, so it is
+   * never a left-out set and the grouping ignores it.
+   */
+  reason: 'warmup' | 'incomplete' | SetFault;
 }
 export interface SessionSummary {
   exercises: number;
@@ -104,15 +117,6 @@ const setVolumeKg = (set: SetLogEntry, fallbackUnit: WeightUnit): number => {
  */
 export const SET_LIMITS = { maxReps: 1000, maxRpe: 10, maxRir: 10 } as const;
 
-export type SetRejectReason = 'weight' | 'reps' | 'rpe' | 'rir' | 'unit' | 'incomplete';
-
-export interface ExcludedSet {
-  exerciseId: string;
-  exerciseName: string;
-  setNumber: number;
-  reason: SetRejectReason;
-}
-
 const KNOWN_UNITS: readonly WeightUnit[] = ['kg', 'lbs'];
 
 const numberInRange = (value: string | undefined, min: number, max: number): boolean => {
@@ -127,7 +131,7 @@ const numberInRange = (value: string | undefined, min: number, max: number): boo
  * A row nobody has typed into yet is not a failure: it holds nothing, so it is not counted
  * and not named. A row that holds something has to hold numbers the app will stand behind.
  */
-export function checkSet(set: SetLogEntry): SetRejectReason | null {
+export function checkSet(set: SetLogEntry): SetFault | null {
   if (!holdsValue(set)) return null;
   const weight = parseNumber(set.weight);
   if (!(weight > 0) || !Number.isFinite(weight)) return 'weight';
@@ -350,5 +354,33 @@ export function summaryLineParts(
     warmup: summary.warmupSets > 0 ? summary.warmupSets : null,
     moved: Math.round(moved),
     unit,
+  };
+}
+
+/**
+ * The sign between a weight and its reps.
+ *
+ * Defined once so the recording card and the list cannot drift apart on it. Both surfaces render it
+ * in its own element with margin on each side, because a plain space at this size is too narrow to
+ * read as a separator.
+ */
+export const SET_SIGN = '\u00d7';
+
+/** One set as plain text, for anywhere that cannot render the three parts. */
+export const formatSetLine = (
+  set: { weight?: string; reps?: string },
+  unit: WeightUnit,
+): string => `${(set.weight || '').trim() || '-'} ${unit} ${SET_SIGN} ${(set.reps || '').trim() || '-'}`;
+
+/**
+ * The left-out sets, grouped the way the member sees them.
+ *
+ * A row with nothing in it is its own group; every fault the check found is collapsed into one,
+ * because the member needs to know a set was left out, not which field failed.
+ */
+export function groupExclusions(summary: SessionSummary): { incomplete: number; refused: number } {
+  return {
+    incomplete: summary.excluded.filter((row) => row.reason === 'incomplete').length,
+    refused: summary.excluded.filter((row) => row.reason !== 'incomplete' && row.reason !== 'warmup').length,
   };
 }
