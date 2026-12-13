@@ -78,6 +78,19 @@ export function loadPlates(targetKg: number, set: PlateSet = DEFAULT_PLATE_SET):
   return { perSide: chosen, loadedKg, gapKg: round(Math.max(0, request - loadedKg)), exact: Math.abs(request - loadedKg) < EPS };
 }
 
+/**
+ * A weight as it should read: the number, then the unit, always in that order and never
+ * separated. Arabic renders right to left, so a bare "50.5 kg" inside an Arabic sentence
+ * can put the unit before the number; every surface wraps this phrase in its own bidi
+ * island so the pair travels together.
+ */
+export const formatPlateWeight = (kg: number, unit: WeightUnit): string =>
+  `${Math.round(kg * 100) / 100} ${unit}`;
+
+/** Fill a localized template with one weight phrase, kept whole. */
+export const fillWeight = (template: string, kg: number, unit: WeightUnit): string =>
+  (template || '').replace('{weight}', formatPlateWeight(kg, unit));
+
 export interface WarmupStep {
   /** Share of the working weight this step is for. */
   percent: number;

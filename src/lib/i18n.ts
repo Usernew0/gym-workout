@@ -1355,7 +1355,7 @@ export const strings: Record<string, Entry> = {
   'plates.belowBar': { en: 'That is under the bar, so it is the bar alone.', ar: 'الوزن ده أقل من البار، فالبار لوحده.' },
   'plates.ramp': { en: 'Warm-up ramp', ar: 'تدرّج الإحماء' },
   'plates.rampNone': { en: 'No warm-up steps fit this weight.', ar: 'مفيش خطوات إحماء مناسبة للوزن ده.' },
-  'plates.rampRounded': { en: 'rounded from {ideal} {unit}', ar: 'مقرّب من {ideal} {unit}' },
+  'plates.rampRoundedPrefix': { en: 'rounded from', ar: 'مقرّب من' },
   'plates.assumed': { en: 'Using the default plate set until your gym inventory is set.', ar: 'بنسخدم مجموعة الأقراص الافتراضية لحد ما تتحدد أقراص الجيم.' },
   // Superset flow (A5)
   'superset.label': { en: 'Superset', ar: 'سوبرسِت' },

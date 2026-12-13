@@ -12,9 +12,11 @@ import { resolve } from 'node:path';
 import {
   DEFAULT_LB_PLATE_SET,
   DEFAULT_PLATE_SET,
+  formatPlateWeight,
   loadPlates,
   warmupRamp,
 } from '../src/lib/plateMath';
+import { translate } from '../src/lib/i18n';
 
 let passed = 0;
 const failures: string[] = [];
@@ -51,6 +53,15 @@ eq('a light working weight only gets steps it can beat the bar with', warmupRamp
 eq('a working weight under the bar gets no ramp at all', warmupRamp(15), []);
 eq('the ramp is ordered lightest first', warmupRamp(140).map((step) => step.kg),
   [...warmupRamp(140).map((step) => step.kg)].sort((a, b) => a - b));
+
+// ---------------------------------------------------------------- the note reads the same in both languages
+eq('a weight phrase is the number then the unit', formatPlateWeight(50.5, 'kg'), '50.5 kg');
+eq('the Arabic prefix is a phrase the weight follows', translate('ar', 'plates.rampRoundedPrefix'), 'مقرّب من');
+eq('the English prefix is the same shape', translate('en', 'plates.rampRoundedPrefix'), 'rounded from');
+check('neither prefix carries a weight placeholder, so the number and unit cannot be split',
+  !translate('ar', 'plates.rampRoundedPrefix').includes('{')
+  && !translate('en', 'plates.rampRoundedPrefix').includes('{'));
+eq('the weight phrase the screen shows is number then unit', formatPlateWeight(50.5, 'kg'), '50.5 kg');
 
 // ---------------------------------------------------------------- report
 const OUT_DIR = resolve(process.cwd(), 'tmp/plate-math-proof');

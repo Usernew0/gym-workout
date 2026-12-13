@@ -8,7 +8,7 @@
 import React from 'react';
 import { useLang } from '../../lib/lang';
 import {
-  DEFAULT_PLATE_SET, loadPlates, warmupRamp, type PlateSet,
+  DEFAULT_PLATE_SET, formatPlateWeight, loadPlates, warmupRamp, type PlateSet,
 } from '../../lib/plateMath';
 
 export interface PlateCalculatorProps {
@@ -23,6 +23,9 @@ const fmt = (value: number): string => {
   const rounded = Math.round(value * 100) / 100;
   return Number.isInteger(rounded) ? String(rounded) : String(rounded);
 };
+
+/** The phrase the proof and the visual harness both look for, in one place. */
+export const formatWeightAttr = (kg: number, unit: string): string => `${Math.round(kg * 100) / 100} ${unit}`;
 
 const fill = (template: string, values: Record<string, string | number>): string =>
   template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ''));
@@ -70,7 +73,13 @@ const PlateCalculator: React.FC<PlateCalculatorProps> = ({ targetKg, plateSet, a
                 <bdi className="text-neutral-400">{step.plates.map((plate) => fmt(plate)).join(' + ')}</bdi>
                 {step.roundedKg > 0 && (
                   <span className="text-neutral-600">
-                    {fill(t('plates.rampRounded'), { ideal: fmt(step.idealKg), unit: set.unit })}
+                    {t('plates.rampRoundedPrefix')}{' '}
+                    {/* The weight is its own left-to-right island: inside an Arabic
+                        sentence the digits and the unit would otherwise be laid out right
+                        to left and read as "kg 50.5". */}
+                    <bdi dir="ltr" data-rounded-from={formatWeightAttr(step.idealKg, set.unit)}>
+                      {formatPlateWeight(step.idealKg, set.unit)}
+                    </bdi>
                   </span>
                 )}
               </li>
