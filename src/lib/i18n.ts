@@ -1345,6 +1345,14 @@ export const strings: Record<string, Entry> = {
   'ex.save.saved': { en: 'Saved', ar: 'اتسجل' },
   // Body map and exercise reference (src/components/gym/anatomy)
   // Per-exercise records (A1)
+  // Superset flow (A5)
+  'superset.label': { en: 'Superset', ar: 'سوبرسِت' },
+  'superset.roundOf': { en: 'round {a} of {b}', ar: 'اللفة {a} من {b}' },
+  'superset.partners': { en: '{n} exercises', ar: '{n} تمارين' },
+  'superset.next': { en: 'Next', ar: 'التالي' },
+  'superset.done': { en: 'Every round of this superset is done.', ar: 'كل لفات السوبرسِت ده خلصت.' },
+  'superset.rest': { en: 'Rest before it:', ar: 'الراحة قبل التمرين اللي بعده:' },
+  'superset.restFallback': { en: 'Rest before it, from your Profile default:', ar: 'الراحة قبل التمرين اللي بعده، من الافتراضي بتاع ملفك:' },
   // Set types (A3)
   'setType.working': { en: 'Working set', ar: 'مجموعة شغل' },
   'setType.warmup': { en: 'Warm-up set', ar: 'مجموعة إحماء' },

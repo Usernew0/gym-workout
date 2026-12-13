@@ -15,6 +15,8 @@ import { LangProvider } from '../../src/lib/lang';
 import { LANG_STORAGE_KEY } from '../../src/lib/i18n';
 import ExerciseRecordsCard from '../../src/components/gym/ExerciseRecords';
 import SetTypeButton from '../../src/components/gym/SetTypeButton';
+import SupersetStrip from '../../src/components/gym/SupersetStrip';
+import { restAfterRound, restBetweenPartners, supersetPosition } from '../../src/lib/supersetFlow';
 import { useLang } from '../../src/lib/lang';
 import {
   buildRecords, buildCatalog, SEED_CATALOG, type ExerciseRecords, type RecordEvent,
@@ -101,6 +103,29 @@ const SetTypeRow = () => {
   );
 };
 
+const supersetPlan: WorkoutPlan = {
+  ...plan,
+  id: 'plan-ss',
+  exercises: [
+    { id: 'ss1', name: 'Cable Fly', day: 'Push', sets: '3', isSuperset: true, supersetGroup: 'SS1', restSeconds: 120 },
+    { id: 'ss2', name: 'Incline Dumbbell Press', day: 'Push', sets: '2', isSuperset: true, supersetGroup: 'SS1', restSeconds: 60 },
+    { id: 'ss3', name: 'Cable Lateral Raise', day: 'Push', sets: '3', isSuperset: true, supersetGroup: 'SS1' },
+  ],
+};
+
+const SupersetRow = () => {
+  const start = supersetPosition(supersetPlan, 'ss1', {})!;
+  const midway = supersetPosition(supersetPlan, 'ss2', { ss1: 1, ss2: 1, ss3: 1 })!;
+  const done = supersetPosition(supersetPlan, 'ss3', { ss1: 2, ss2: 2, ss3: 2 })!;
+  return (
+    <div className="space-y-2">
+      <SupersetStrip position={start} rest={restBetweenPartners(120, 60, 90)} />
+      <SupersetStrip position={midway} rest={restBetweenPartners(60, undefined, 90)} />
+      <SupersetStrip position={done} rest={restAfterRound(undefined, 90)} />
+    </div>
+  );
+};
+
 const App = () => (
   <div className="min-h-screen bg-neutral-950 p-4 space-y-5 text-white">
     <Card title="Incline dumbbell press · history">
@@ -117,6 +142,9 @@ const App = () => (
     </Card>
     <Card title="Set types · tap the set number">
       <SetTypeRow />
+    </Card>
+    <Card title="Superset · where you are and what is next">
+      <SupersetRow />
     </Card>
   </div>
 );

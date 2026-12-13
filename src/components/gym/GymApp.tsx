@@ -3,6 +3,8 @@ import ProgressTrends, { planLoggedTotals } from './ProgressTrends';
 import AnatomyScreen from './anatomy/AnatomyScreen';
 import ExerciseRecordsCard from './ExerciseRecords';
 import SetTypeButton, { nextSetType } from './SetTypeButton';
+import SupersetStrip from './SupersetStrip';
+import { restAfterRound, restBetweenPartners, supersetPosition } from '../../lib/supersetFlow';
 import { SEED_CATALOG } from '../../lib/exerciseCatalog/catalog.seed';
 import { buildCatalog, matchExercise } from '../../lib/exerciseCatalog/catalog';
 import { buildRecords, detectSavedRecord, type RecordEvent } from '../../lib/exerciseCatalog/records';
@@ -2080,7 +2082,17 @@ export const GymApp: React.FC<GymAppProps> = ({
       // A2: the rest timer starts itself when a set is saved. The exercise's own rest
       // wins; with none set, the member's Profile default is used; with neither, no timer
       // starts and nothing is invented.
-      const restSec = ex.restSeconds ?? defaultRestSeconds;
+      // Inside a superset the rest between partners is the shorter of the two, and after
+      // the last set of a round the exercise's own rest applies. See lib/supersetFlow.
+      const supersetNow = ex.isSuperset
+        ? supersetPosition(plan, ex.id, supersetSetCounts(plan, wk))
+        : null;
+      const partnerNow = supersetNow?.next
+        ? plan.exercises.find(e => e.id === supersetNow.next!.exerciseId)
+        : undefined;
+      const restSec = supersetNow?.next
+        ? restBetweenPartners(ex.restSeconds, partnerNow?.restSeconds, defaultRestSeconds).seconds
+        : (ex.restSeconds ?? defaultRestSeconds);
       const lastLogged = [...cleanedEntries].reverse().findIndex((row) => (row.weight || '').trim() && (row.reps || '').trim());
       if (restSec && lastLogged >= 0) {
         const setIdx = cleanedEntries.length - 1 - lastLogged;
@@ -2128,6 +2140,19 @@ export const GymApp: React.FC<GymAppProps> = ({
     writeDraftEntries(dKey, updated);
     rememberExerciseContext(dKey, plan, wk, ex);
     void setQueueRef.current?.flush(dKey);
+  };
+
+  /** Sets each exercise of the plan holds values for this week, for the superset strip. */
+  const supersetSetCounts = (plan: WorkoutPlan, wk: number): Record<string, number> => {
+    const counts: Record<string, number> = {};
+    const wKey = weekKey(wk - 1);
+    for (const exercise of plan.exercises || []) {
+      const entry = plan.exerciseLogs?.[wKey]?.[exercise.id];
+      counts[exercise.id] = (entry?.setEntries || []).filter(
+        (row) => (row.weight || '').trim() !== '' && (row.reps || '').trim() !== '',
+      ).length;
+    }
+    return counts;
   };
 
   const saveExerciseSets = (
@@ -6115,6 +6140,15 @@ export const GymApp: React.FC<GymAppProps> = ({
             const showUnmatchedRecord = recordMatch.status === 'unmapped'
               && unmatchedRecordKeys.has((ex.name || '').trim().toLowerCase());
             const recordsUnit: WeightUnit = plan.defaultWeightUnit || 'kg';
+            const supersetHere = ex.isSuperset
+              ? supersetPosition(plan, ex.id, supersetSetCounts(plan, selectedWeek))
+              : null;
+            const partner = supersetHere?.next
+              ? plan.exercises.find(e => e.id === supersetHere.next!.exerciseId)
+              : undefined;
+            const supersetRest = supersetHere?.next
+              ? restBetweenPartners(ex.restSeconds, partner?.restSeconds, defaultRestSeconds)
+              : restAfterRound(ex.restSeconds, defaultRestSeconds);
 
             const cardClasses = isJumpHighlighted
               ? 'border-amber-400 bg-amber-950/25 ring-2 ring-amber-400/60 shadow-lg shadow-amber-950/30'
@@ -6383,6 +6417,10 @@ export const GymApp: React.FC<GymAppProps> = ({
                             </div>
                           </div>
                         </div>
+                      )}
+
+                      {supersetHere && (
+                        <SupersetStrip position={supersetHere} rest={supersetRest} />
                       )}
 
                       {(exerciseRecords || showUnmatchedRecord) && (
