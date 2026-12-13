@@ -18,6 +18,8 @@ import SetTypeButton from '../../src/components/gym/SetTypeButton';
 import SupersetStrip from '../../src/components/gym/SupersetStrip';
 import SetEntryRow from '../../src/components/gym/SetEntryRow';
 import PlateCalculator from '../../src/components/gym/PlateCalculator';
+import MuscleSetChart from '../../src/components/gym/MuscleSetChart';
+import { aggregateMuscleFocus } from '../../src/lib/exerciseCatalog/index.js';
 import { restAfterRound, restBetweenPartners, supersetPosition } from '../../src/lib/supersetFlow';
 import { useLang } from '../../src/lib/lang';
 import {
@@ -163,6 +165,39 @@ const SetRows = () => {
   );
 };
 
+const chartPlan: WorkoutPlan = {
+  ...plan,
+  id: 'plan-chart',
+  exercises: [
+    { id: 'c1', name: 'Barbell Bench Press', day: 'Push' },
+    { id: 'c2', name: 'Seated Cable Row', day: 'Pull' },
+    { id: 'c3', name: 'Back Squat', day: 'Legs' },
+    { id: 'c4', name: 'Cable Lateral Raise', day: 'Push' },
+    { id: 'c5', name: 'Exercise Nobody Reviewed', day: 'Push' },
+  ],
+  exerciseLogs: {
+    w1: {
+      c1: { setEntries: [set(1, '80', '8'), set(2, '80', '8'), set(3, '80', '8'), set(4, '75', '9')], updatedAt: day(6) },
+      c2: { setEntries: [set(1, '60', '10'), set(2, '60', '10'), set(3, '60', '10')], updatedAt: day(6) },
+      c3: { setEntries: [set(1, '100', '5'), set(2, '100', '5')], updatedAt: day(6) },
+      c4: { setEntries: [set(1, '12', '15')], updatedAt: day(6) },
+      c5: { setEntries: [set(1, '50', '10')], updatedAt: day(6) },
+    },
+  },
+  sessions: [{ id: 'sc', weekKey: 'w1', startedAt: day(6), day: 'Push' }],
+};
+
+const ChartRow = () => {
+  const { t } = useLang();
+  const summary = aggregateMuscleFocus([chartPlan], { now: new Date(NOW), windowDays: 30, index });
+  return (
+    <div className="space-y-2">
+      <MuscleSetChart summary={summary} windowLabel={t('anatomy.period30')} />
+      <MuscleSetChart summary={null} windowLabel={t('anatomy.period7')} />
+    </div>
+  );
+};
+
 const App = () => (
   <div className="min-h-screen bg-neutral-950 p-4 space-y-5 text-white">
     <Card title="Incline dumbbell press · history">
@@ -189,6 +224,9 @@ const App = () => (
     <Card title="Plates · 100 kg, then a weight that cannot be loaded">
       <PlateCalculator targetKg={100} assumed />
       <PlateCalculator targetKg={101} />
+    </Card>
+    <Card title="Sets per muscle · with work, then an empty window">
+      <ChartRow />
     </Card>
   </div>
 );

@@ -1345,6 +1345,15 @@ export const strings: Record<string, Entry> = {
   'ex.save.saved': { en: 'Saved', ar: 'اتسجل' },
   // Body map and exercise reference (src/components/gym/anatomy)
   // Per-exercise records (A1)
+  // Sets per muscle chart (B1)
+  'muscleChart.title': { en: 'Sets per muscle', ar: 'المجموعات لكل عضلة' },
+  'muscleChart.sets': { en: 'sets', ar: 'مجموعة' },
+  'muscleChart.setOne': { en: 'set', ar: 'مجموعة' },
+  'muscleChart.unmappedOne': { en: '1 set is for an exercise the catalogue does not have yet', ar: 'مجموعة واحدة لتمرين لسه مش في الكتالوج' },
+  'muscleChart.unmappedMany': { en: '{n} sets are for exercises the catalogue does not have yet', ar: '{n} مجموعة لتمارين لسه مش في الكتالوج' },
+  'muscleChart.empty': { en: 'No attributed sets in this window', ar: 'مفيش مجموعات منسوبة في الفترة دي' },
+  'muscleChart.emptyHint': { en: 'Log a session, or pick a longer window.', ar: 'سجّل جلسة، أو اختار فترة أطول.' },
+  'muscleChart.notActivation': { en: 'Counts completed sets the catalogue attributes to each muscle, not muscle activation.', ar: 'ده عدّ للمجموعات اللي خلصتها والكتالوج بينسبها لكل عضلة، مش قياس تنشيط العضلة.' },
   // Plate and warm-up calculators (A6)
   'plates.title': { en: 'Plates and warm-up', ar: 'الأقراص والإحماء' },
   'plates.perSide': { en: 'Per side', ar: 'لكل ناحية' },

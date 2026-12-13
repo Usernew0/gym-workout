@@ -1,0 +1,81 @@
+/**
+ * Sets per muscle over a window.
+ *
+ * Plain bars rather than a chart library: the app's CSS styles SVG fills for its other
+ * charts, and a bar that renders in the DOM but not on screen is worse than no bar. Each
+ * row is a label, a bar whose width is its share of the busiest muscle, and the count.
+ *
+ * It draws what the aggregation already counted: completed sets the catalogue attributed to
+ * a muscle. It is not an activation measurement, and the footnote says so. Sets whose
+ * exercise the catalogue has never seen are counted and reported separately instead of
+ * being folded into the nearest muscle.
+ */
+import React from 'react';
+import { BarChart3 } from 'lucide-react';
+import { useLang } from '../../lib/lang';
+import { buildMuscleChartRows, muscleChartIsEmpty, unattributedSets } from '../../lib/muscleChart';
+import type { MuscleFocusSummary } from '../../lib/exerciseCatalog/aggregate';
+
+export interface MuscleSetChartProps {
+  summary: MuscleFocusSummary | null | undefined;
+  /** Localized label for the window, e.g. "7 days". */
+  windowLabel: string;
+  /** How many muscles to draw. */
+  top?: number;
+}
+
+const MuscleSetChart: React.FC<MuscleSetChartProps> = ({ summary, windowLabel, top = 8 }) => {
+  const { t, lang } = useLang();
+  const rows = buildMuscleChartRows(summary, lang, top);
+  const unattributed = unattributedSets(summary);
+  const busiest = rows.reduce((max, row) => Math.max(max, row.sets), 0);
+
+  return (
+    <div className="gym-card rd-muscle-chart rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2" data-muscle-chart>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">
+          {t('muscleChart.title')}
+        </span>
+        <span className="text-[10px] text-neutral-500">{windowLabel}</span>
+      </div>
+
+      {muscleChartIsEmpty(rows) ? (
+        <div className="h-32 rounded-lg border border-dashed border-white/10 flex flex-col items-center justify-center text-center p-3">
+          <BarChart3 className="w-6 h-6 text-neutral-600 mb-1" />
+          <p className="text-xs font-semibold text-neutral-300">{t('muscleChart.empty')}</p>
+          <p className="text-[11px] text-neutral-500 mt-1">{t('muscleChart.emptyHint')}</p>
+        </div>
+      ) : (
+        <ul className="space-y-1.5">
+          {rows.map((row) => (
+            <li key={row.id} className="space-y-0.5" data-muscle-row={row.id} data-sets={row.sets}>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[11px] font-semibold text-neutral-200">{row.label}</span>
+                <span className="text-[11px] font-mono tabular-nums text-neutral-400">
+                  <bdi>{row.sets}</bdi> {row.sets === 1 ? t('muscleChart.setOne') : t('muscleChart.sets')}
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-white/5 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-amber-500"
+                  style={{ width: `${busiest > 0 ? Math.max(4, Math.round((row.sets / busiest) * 100)) : 0}%` }}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <p className="text-[10px] leading-relaxed text-neutral-600">{t('muscleChart.notActivation')}</p>
+      {unattributed > 0 && (
+        <p className="text-[10px] leading-relaxed text-amber-200/80">
+          {unattributed === 1
+            ? t('muscleChart.unmappedOne')
+            : t('muscleChart.unmappedMany').replace('{n}', String(unattributed))}
+        </p>
+      )}
+    </div>
+  );
+};
+
+export default MuscleSetChart;
