@@ -213,7 +213,9 @@ export function requireAuth(req: any, res: any, opts: { admin?: boolean } = {}):
     return null;
   }
   if (opts.admin && claims.role !== 'admin') {
-    res.status(403).json({ success: false, error: 'Forbidden' });
+    // The same shape the catalogue admin routes answer: a clear reason a client can act
+    // on, and no internal detail.
+    res.status(403).json({ success: false, error: 'Admin access required', code: 'admin_only' });
     return null;
   }
   return claims;

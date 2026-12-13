@@ -41,38 +41,90 @@ export function cleanActivityLog(input: ActivityLogInput): Omit<ActivityLogEntry
   };
 }
 
+/**
+ * Where the trail is stored. Firestore in production; the fixtures point it at memory so
+ * a save's audit lines can be asserted without a database.
+ */
+export interface ActivityLogStore {
+  write(entry: ActivityLogEntry): Promise<ActivityLogEntry>;
+  list(limit: number): Promise<ActivityLogEntry[]>;
+}
+
+export function firestoreActivityLogStore(): ActivityLogStore {
+  return {
+    async write(entry) {
+      const db = await getAdminDb();
+      if (!db) throw new Error('Database unavailable');
+      await db.collection('activityLogs').doc(entry.id).set(entry);
+      return entry;
+    },
+    async list(limit) {
+      const db = await getAdminDb();
+      if (!db) return [];
+      const snap = await db.collection('activityLogs').orderBy('timestamp', 'desc').limit(limit).get();
+      const rows: ActivityLogEntry[] = [];
+      snap.forEach((doc: any) => {
+        const data = doc.data() || {};
+        rows.push({
+          id: String(data.id || doc.id),
+          username: String(data.username || 'Unknown User'),
+          action: String(data.action || 'event'),
+          details: String(data.details || ''),
+          timestamp: String(data.timestamp || ''),
+        });
+      });
+      return rows;
+    },
+  };
+}
+
+/** In-memory store for the fixtures. Nothing in production calls this. */
+export function memoryActivityLogStore(seed: ActivityLogEntry[] = []): ActivityLogStore {
+  const rows: ActivityLogEntry[] = [...seed];
+  return {
+    async write(entry) {
+      rows.push(entry);
+      return entry;
+    },
+    async list(limit) {
+      return [...rows]
+        .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
+        .slice(0, Math.min(Math.max(limit, 1), 500));
+    },
+  };
+}
+
+let activeActivityStore: ActivityLogStore | null = null;
+
+/** Point the trail at another store. The fixtures call this; nothing else does. */
+export function setActivityLogStore(store: ActivityLogStore | null): void {
+  activeActivityStore = store;
+}
+
+function activityStore(): ActivityLogStore {
+  if (!activeActivityStore) activeActivityStore = firestoreActivityLogStore();
+  return activeActivityStore;
+}
+
 /** Returns the stored entry, or null when the server has no database configured. */
 export async function writeActivityLog(input: ActivityLogInput): Promise<ActivityLogEntry | null> {
-  const db = await getAdminDb();
-  if (!db) return null;
   const clean = cleanActivityLog(input);
   const id = `log_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
   const entry: ActivityLogEntry = { id, ...clean, timestamp: new Date().toISOString() };
-  await db.collection('activityLogs').doc(id).set(entry);
-  return entry;
+  try {
+    return await activityStore().write(entry);
+  } catch {
+    // No database configured (local run) is not an error worth failing a save over.
+    return null;
+  }
 }
 
 /** Newest first. Returns [] when the database is unavailable or the read fails. */
 export async function listActivityLogs(limit = 200): Promise<ActivityLogEntry[]> {
-  const db = await getAdminDb();
-  if (!db) return [];
   const wanted = Math.min(Math.max(Number(limit) || 200, 1), 500);
   try {
-    const snap = await db.collection('activityLogs').orderBy('timestamp', 'desc').limit(wanted).get();
-    const rows: ActivityLogEntry[] = [];
-    snap.forEach((doc: any) => {
-      const data = doc.data() || {};
-      rows.push({
-        id: String(data.id || doc.id),
-        username: String(data.username || 'Unknown User'),
-        action: String(data.action || 'event'),
-        details: String(data.details || ''),
-        timestamp: String(data.timestamp || ''),
-      });
-    });
-    return rows;
+    return await activityStore().list(wanted);
   } catch (err) {
-    // A missing index or an empty collection is not worth failing the panel over.
     // eslint-disable-next-line no-console
     console.error('[activity-log] list failed', err);
     return [];

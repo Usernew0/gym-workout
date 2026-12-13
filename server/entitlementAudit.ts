@@ -1,0 +1,142 @@
+/**
+ * What changed when an admin saved the package config, written down per member.
+ *
+ * The review screen needs the answer to "who changed this, when, and what was it
+ * before". A stored config only ever holds the current answer, so the difference has to
+ * be taken at save time: this module compares the config that was stored with the one
+ * about to be stored and returns one audit line per changed member (plus one for the
+ * package list itself). `server/entitlements.ts` writes them through
+ * `server/activityLog.ts`, which is the same trail every other admin change uses.
+ *
+ * Pure: no Firestore, no clock. The caller passes both configs, so the fixtures can
+ * assert exactly what an admin's save would write.
+ */
+import type { EntitlementConfig, MemberOverride } from '../src/lib/entitlements';
+import { ENTITLEMENT_AUDIT_ACTIONS, EntitlementAuditAction, OVERRIDE_FIELD_LABELS } from '../src/lib/entitlementReview';
+
+export interface AuditChange {
+  field: string;
+  before: string;
+  after: string;
+}
+
+export interface AuditDraft {
+  action: EntitlementAuditAction;
+  /** The member this line is about, or null for a package-level change. */
+  member: string | null;
+  changes: AuditChange[];
+}
+
+/** How a value reads in the log. `null` and "not set" are different answers. */
+export function formatAuditValue(value: unknown): string {
+  if (value === undefined) return 'not set';
+  if (value === null) return 'no cap';
+  if (Array.isArray(value)) return value.length ? value.join(', ') : 'none';
+  if (typeof value === 'boolean') return value ? 'on' : 'off';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
+
+const overrideKeys = (override: MemberOverride | undefined): (keyof MemberOverride)[] =>
+  Object.keys(override || {}) as (keyof MemberOverride)[];
+
+/** One member's assignment, field by field. Empty when nothing changed. */
+function diffAssignment(
+  before: EntitlementConfig['assignments'][string] | undefined,
+  after: EntitlementConfig['assignments'][string] | undefined
+): AuditChange[] {
+  const changes: AuditChange[] = [];
+  const push = (field: string, from: unknown, to: unknown) => {
+    const a = formatAuditValue(from);
+    const b = formatAuditValue(to);
+    if (a !== b) changes.push({ field, before: a, after: b });
+  };
+
+  push('package', before?.packageId, after?.packageId);
+  push('startsAt', before?.startsAt, after?.startsAt);
+  push('expiresAt', before?.expiresAt, after?.expiresAt);
+
+  const keys = new Set<string>([...overrideKeys(before?.overrides), ...overrideKeys(after?.overrides)]);
+  for (const key of keys) {
+    push(
+      key,
+      (before?.overrides as Record<string, unknown> | undefined)?.[key],
+      (after?.overrides as Record<string, unknown> | undefined)?.[key]
+    );
+  }
+  return changes;
+}
+
+const packageSummary = (pkg: any): string =>
+  [
+    `charts=${formatAuditValue(pkg?.charts?.mode === 'all' ? 'all' : pkg?.charts?.allowed)}`,
+    `themes=${formatAuditValue(pkg?.themes?.mode === 'all' ? 'all' : pkg?.themes?.allowed)}`,
+    `bot=${formatAuditValue(pkg?.bot?.enabled)}`,
+    `anatomy=${formatAuditValue(pkg?.anatomy?.enabled)}/${formatAuditValue(pkg?.anatomy?.maxRegions)}`,
+    `reference=${formatAuditValue(pkg?.reference?.enabled)}/${formatAuditValue(pkg?.reference?.maxRegions)}`,
+  ].join(', ');
+
+/**
+ * Every line an admin's save should leave behind. A save that changes nothing produces
+ * no lines, which is what makes the log readable.
+ */
+export function diffEntitlementConfig(before: EntitlementConfig, after: EntitlementConfig): AuditDraft[] {
+  const drafts: AuditDraft[] = [];
+
+  const members = new Set<string>([
+    ...Object.keys(before?.assignments || {}),
+    ...Object.keys(after?.assignments || {}),
+  ]);
+  for (const member of [...members].sort()) {
+    const was = before?.assignments?.[member];
+    const now = after?.assignments?.[member];
+    const changes = diffAssignment(was, now);
+    if (changes.length === 0) continue;
+    const removed = Boolean(was) && !now;
+    drafts.push({
+      action: removed ? 'entitlement.remove' : 'entitlement.assign',
+      member,
+      changes,
+    });
+  }
+
+  const packageChanges: AuditChange[] = [];
+  const pushPackage = (field: string, from: unknown, to: unknown) => {
+    const a = formatAuditValue(from);
+    const b = formatAuditValue(to);
+    if (a !== b) packageChanges.push({ field, before: a, after: b });
+  };
+
+  pushPackage('defaultPackage', before?.defaultPackageId, after?.defaultPackageId);
+  pushPackage('globalDisabled', before?.globalDisabled, after?.globalDisabled);
+
+  const beforePackages = new Map((before?.packages || []).map((pkg) => [pkg.id, pkg]));
+  const afterPackages = new Map((after?.packages || []).map((pkg) => [pkg.id, pkg]));
+  for (const id of new Set([...beforePackages.keys(), ...afterPackages.keys()])) {
+    const was = beforePackages.get(id);
+    const now = afterPackages.get(id);
+    if (was && !now) {
+      packageChanges.push({ field: `package:${id}`, before: packageSummary(was), after: 'deleted' });
+      continue;
+    }
+    if (!was && now) {
+      packageChanges.push({ field: `package:${id}`, before: 'not set', after: packageSummary(now) });
+      continue;
+    }
+    const a = packageSummary(was);
+    const b = packageSummary(now);
+    if (a !== b) packageChanges.push({ field: `package:${id}`, before: a, after: b });
+  }
+
+  if (packageChanges.length) {
+    drafts.push({ action: 'entitlement.packages', member: null, changes: packageChanges });
+  }
+  return drafts;
+}
+
+/** The audit actions this module writes, so the reader and the writer cannot drift. */
+export const AUDIT_ACTIONS = ENTITLEMENT_AUDIT_ACTIONS;
+
+/** Human label for a change field, used by the fixtures and any server-side summary. */
+export const auditFieldLabel = (field: string): string =>
+  (OVERRIDE_FIELD_LABELS as Record<string, { en: string; ar: string }>)[field]?.en || field;

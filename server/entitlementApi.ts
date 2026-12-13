@@ -2,15 +2,18 @@
  * HTTP surface for entitlements. Shared by Express (server.ts) and the Vercel
  * function (api/entitlements.ts) so both deployments answer identically.
  *
- *   GET  /api/entitlements/me      member session -> their resolved entitlements
- *   GET  /api/admin/entitlements   admin session  -> the stored config
- *   POST /api/admin/entitlements   admin session  -> replace the config
+ *   GET  /api/entitlements/me              member session -> their resolved entitlements
+ *   GET  /api/admin/entitlements           admin session  -> the stored config
+ *   POST /api/admin/entitlements           admin session  -> replace the config
+ *   GET  /api/admin/entitlements/review    admin session  -> config plus the change log
  *
  * The member endpoint is the only way the browser learns what a package allows, so
  * the panel and the member shell read one server answer instead of re-implementing
  * the precedence rules. The admin endpoints are the only writers.
  */
 import { requireAuth } from './security.js';
+import { listActivityLogs } from './activityLog.js';
+import { ENTITLEMENT_AUDIT_ACTIONS } from '../src/lib/entitlementReview.js';
 import {
   loadEntitlementConfig,
   readBotUsageToday,
@@ -84,4 +87,42 @@ export async function handleAdminEntitlements(req: any, res: any) {
   }
 
   return res.status(405).json({ success: false, error: 'Method not allowed' });
+}
+
+
+/**
+ * The review screen's read: the stored config, plus the entitlement lines from the
+ * activity log. Read-only by construction: there is no POST on this path, and the
+ * screen that consumes it has no save control.
+ *
+ * The log is filtered here rather than in the browser so a member session cannot ask
+ * for the whole activity trail, and the response never carries another member's
+ * package resolution: the preview is computed in the panel from this config with the
+ * same resolver the server uses.
+ */
+export async function handleAdminEntitlementsReview(req: any, res: any) {
+  if (req.method !== 'GET') {
+    return res.status(405).json({ success: false, error: 'Method not allowed' });
+  }
+  const claims = requireAuth(req, res, { admin: true });
+  if (!claims) return;
+
+  try {
+    const { config, degraded } = await loadEntitlementConfig({ fresh: true });
+    const entries = await listActivityLogs(400);
+    const log = entries.filter((entry) =>
+      (ENTITLEMENT_AUDIT_ACTIONS as readonly string[]).includes(entry.action)
+    );
+    return res.status(200).json({
+      success: true,
+      config,
+      degraded,
+      log,
+      now: new Date().toISOString(),
+    });
+  } catch (err: any) {
+    // eslint-disable-next-line no-console
+    console.error('[entitlements] admin review read failed', err);
+    return res.status(500).json({ success: false, error: 'Could not read the review' });
+  }
 }

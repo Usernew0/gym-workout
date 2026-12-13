@@ -62,6 +62,10 @@
       "destination": "/api/entitlements?action=admin"
     },
     {
+      "source": "/api/admin/entitlements/review",
+      "destination": "/api/entitlements?action=admin-review"
+    },
+    {
       "source": "/api/catalogue/reference",
       "destination": "/api/catalogue?action=reference"
     },
