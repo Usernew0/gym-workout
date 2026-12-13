@@ -1379,7 +1379,7 @@ export const strings: Record<string, Entry> = {
   'measure.nothingTyped': { en: 'Type at least one measurement before saving.', ar: 'اكتب قياس واحد على الأقل قبل الحفظ.' },
   'measure.latest': { en: 'Latest', ar: 'آخر قياس' },
   'measure.first': { en: 'first measurement', ar: 'أول قياس' },
-  'measure.since': { en: 'since', ar: 'من' },
+  'measure.change': { en: '{value} since your last measurement', ar: '{value} من آخر قياس' },
   'measure.delete': { en: 'Delete', ar: 'حذف' },
   'measure.deleteAria': { en: 'Delete the measurement from {date}', ar: 'احذف قياس {date}' },
   'measure.problem.notANumber': { en: 'That is not a number.', ar: 'ده مش رقم.' },

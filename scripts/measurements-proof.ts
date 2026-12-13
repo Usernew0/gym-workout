@@ -111,7 +111,7 @@ eq('a member who last measured in inches starts in inches', preferredUnit([entry
 // ---------------------------------------------------------------- the wording exists in both languages
 const KEYS = [
   'measure.title', 'measure.hint', 'measure.date', 'measure.unit', 'measure.note', 'measure.save',
-  'measure.empty', 'measure.nothingTyped', 'measure.latest', 'measure.first', 'measure.since',
+  'measure.empty', 'measure.nothingTyped', 'measure.latest', 'measure.first', 'measure.change',
   'measure.delete', 'measure.deleteAria',
   ...MEASUREMENT_SITES.map((site) => `measure.site.${site}`),
   ...['notANumber', 'tooSmall', 'tooLarge', 'futureDate', 'badDate'].map((problem) => `measure.problem.${problem}`),

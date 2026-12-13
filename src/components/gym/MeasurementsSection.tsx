@@ -234,11 +234,13 @@ const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
               ) : (
                 <span className="text-neutral-500">
                   {' · '}
-                  {/* The change and the day it is compared with each sit in their own bidi
-                      island, so an Arabic line cannot glue the number onto the date. */}
-                  <bdi>{`${row.change > 0 ? '+' : ''}${fmt(row.change)} ${row.unit}`}</bdi>{' '}
-                  {t('measure.since')}{' '}
-                  <bdi>{row.previousDate}</bdi>
+                  {/* One bidi island for the whole phrase: an Arabic line otherwise moves the
+                      separator to the end and glues the date onto the unit before it. */}
+                  {/* The day is not repeated in this phrase: a date inside an Arabic sentence
+                      reorders its own digits, and the day is already printed on the entry above. */}
+                  <bdi dir="auto">{fill(t('measure.change'), {
+                    value: `${row.change > 0 ? '+' : ''}${fmt(row.change)} ${row.unit}`,
+                  })}</bdi>
                 </span>
               )}
             </p>
