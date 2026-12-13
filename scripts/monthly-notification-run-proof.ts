@@ -1,0 +1,107 @@
+/**
+ * Proof run for the scheduled monthly summary: who it picks, what it sends, and what it does when
+ * the package surface says no.
+ *
+ *   npx tsx scripts/monthly-notification-run-proof.ts
+ *
+ * The send path, the member list and the package surface are injected, so both states of the switch
+ * are exercised here without a server. The emulator run in scripts/monthly-notification-emulator.ts
+ * covers the same function against real Firestore documents.
+ */
+import { runMonthlyNotifications, type MonthlyMember } from '../server/monthlyNotification';
+import { scanDays } from '../src/lib/streak';
+import type { ExerciseLogEntry } from '../src/types';
+
+let passed = 0;
+const failures: string[] = [];
+const check = (label: string, condition: boolean, detail?: unknown) => {
+  if (condition) { passed += 1; return; }
+  failures.push(`${label}${detail === undefined ? '' : ` :: ${JSON.stringify(detail)}`}`);
+};
+const eq = (label: string, actual: unknown, expected: unknown) =>
+  check(label, JSON.stringify(actual) === JSON.stringify(expected), { actual, expected });
+
+const CAIRO = 120;
+const setAt = (local: string): ExerciseLogEntry['setEntries'] => ([{
+  setNumber: 1, weight: '80', reps: '8', unit: 'kg',
+  performedAt: new Date(`${local}+02:00`).toISOString(), performedOffsetMinutes: CAIRO,
+}]);
+const workedScan = scanDays({ w1: { e1: { setEntries: [...setAt('2026-11-03T18:00:00'), ...setAt('2026-11-05T18:00:00')] } } }, CAIRO);
+const emptyScan = scanDays({}, CAIRO);
+
+const member = (id: string, over: Partial<MonthlyMember> = {}): MonthlyMember => ({
+  id, chatId: `chat-${id}`, todayISO: '2026-12-01', scan: workedScan, lang: 'en', ...over,
+});
+
+const sentTo: { chatId: string; text: string; kind: string }[] = [];
+const deps = (members: MonthlyMember[], allowed: (m: MonthlyMember) => boolean, sendOk = true) => ({
+  listMembers: async () => members,
+  permission: async (m: MonthlyMember) => (allowed(m) ? { allowed: true } : { allowed: false, reason: 'notification_not_in_package' }),
+  send: async (input: { chatId: string; text: string; kind: 'monthly' }) => {
+    sentTo.push(input);
+    return sendOk ? { ok: true } : { ok: false, error: 'telegram-rejected' };
+  },
+});
+
+// ---- the switch off: nobody is sent anything, and each refusal is reported with its reason
+sentTo.length = 0;
+const allOff = await runMonthlyNotifications(deps([member('a'), member('b')], () => false));
+eq('with the surface saying no, nothing is sent', sentTo.length, 0);
+eq('and both members are reported refused with the surface\'s reason', allOff.refused.map((row) => row.reason), ['notification_not_in_package', 'notification_not_in_package']);
+eq('nothing is counted as sent', allOff.sent, 0);
+
+// ---- the switch on: the due member with work gets one message, through the same send path
+sentTo.length = 0;
+const onForA = await runMonthlyNotifications(deps([member('a'), member('b')], (m) => m.id === 'a'));
+eq('only the member whose package allows it is sent', sentTo.length, 1);
+eq('and it goes to that member\'s own chat', sentTo[0]?.chatId, 'chat-a');
+eq('through the monthly kind on the existing send path', sentTo[0]?.kind, 'monthly');
+check('the message names the month and carries its numbers',
+  (sentTo[0]?.text || '').includes('2026-11') && (sentTo[0]?.text || '').includes('2 days trained'), sentTo[0]?.text);
+eq('the run reports one sent and one refused', [onForA.sent, onForA.refused.map((row) => row.id)], [1, ['b']]);
+
+// ---- a member with nothing to report is skipped, not refused
+sentTo.length = 0;
+const quiet = await runMonthlyNotifications(deps([member('a', { scan: emptyScan })], () => true));
+eq('a member with an empty month is skipped, not refused', [sentTo.length, quiet.skipped.map((row) => row.reason), quiet.refused.length], [0, ['nothing-to-report'], 0]);
+
+// ---- a member who is not on their due day is skipped
+sentTo.length = 0;
+const early = await runMonthlyNotifications(deps([member('a', { todayISO: '2026-12-02' })], () => true));
+eq('a member whose due day is not today is skipped', [sentTo.length, early.skipped.map((row) => row.reason)], [0, ['not-due']]);
+
+// ---- one member's failure does not stop the run
+sentTo.length = 0;
+const partial = await runMonthlyNotifications({
+  listMembers: async () => [member('a'), member('b'), member('c', { chatId: undefined })],
+  permission: async () => ({ allowed: true }),
+  send: async (input: { chatId: string; text: string; kind: 'monthly' }) => {
+    sentTo.push(input);
+    if (input.chatId === 'chat-a') throw new Error('network down');
+    return { ok: true };
+  },
+});
+eq('the members after a failure are still sent', sentTo.map((row) => row.chatId), ['chat-a', 'chat-b']);
+eq('the failure is reported, and a member with no chat is reported separately',
+  [partial.sent, partial.failed.map((row) => [row.id, row.reason])], [1, [['a', 'network down'], ['c', 'no-chat']]]);
+
+// ---- the caller can watch what was composed without parsing the text
+const composed: string[] = [];
+await runMonthlyNotifications({
+  ...deps([member('a')], () => true),
+  onCompose: (_m, message) => { composed.push(`${message.month}:${message.numbers.trainedDays}`); },
+});
+eq('the composed message is handed to the caller with its numbers', composed, ['2026-11:2']);
+
+// ---- a send that answers not ok is a failure, not a sent
+sentTo.length = 0;
+const refusedBySend = await runMonthlyNotifications(deps([member('a')], () => true, false));
+eq('a send path that refuses is reported as failed, and not counted as sent',
+  [refusedBySend.sent, refusedBySend.failed.map((row) => row.reason)], [0, ['telegram-rejected']]);
+
+console.log(`checks passed: ${passed}`);
+if (failures.length > 0) {
+  console.log('FAILURES:');
+  for (const failure of failures) console.log(` - ${failure}`);
+  process.exitCode = 1;
+}

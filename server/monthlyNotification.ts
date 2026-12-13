@@ -1,0 +1,107 @@
+/**
+ * The scheduled monthly summary.
+ *
+ * Runs once a day in the deployment's timezone and does one thing per member: if today is their
+ * own due day, ask the package surface whether their package includes this notification, compose
+ * the message and hand it to the send path the water and workout pushes already use.
+ *
+ * Everything it touches outside itself is injected, so the whole decision can be proved without a
+ * server, and so this file cannot quietly choose what a paid tier gates: the permission comes from
+ * the caller and is used exactly as given.
+ *
+ * It never throws for one member's failure. A refused chat or a failed send is counted and reported
+ * so the run continues for everybody else.
+ */
+import type { DayScan } from '../src/lib/streak';
+import {
+  prepareMonthlySend,
+  type MonthlyNotification,
+  type NotificationPermission,
+} from '../src/lib/monthlyNotification';
+import type { Lang } from '../src/lib/i18n';
+
+export interface MonthlyMember {
+  /** Stable member id, for the report. */
+  id: string;
+  /** The chat the send path delivers to, already resolved by the caller. */
+  chatId?: string;
+  /** The member's own local day, YYYY-MM-DD. */
+  todayISO: string;
+  /** Their saved work, as the streak scanner produces it. */
+  scan: DayScan;
+  lang: Lang;
+}
+
+export interface MonthlyNotificationDeps {
+  /** The members to consider this run. The caller decides which are due to be read. */
+  listMembers: () => Promise<MonthlyMember[]>;
+  /** The package surface's answer for this member. Never inferred here. */
+  permission: (member: MonthlyMember) => Promise<NotificationPermission>;
+  /** The existing send path: same one the water and workout pushes go through. */
+  send: (input: { chatId: string; text: string; kind: 'monthly' }) => Promise<{ ok: boolean; error?: string }>;
+  /** Day of the member's own month the summary goes out. */
+  dueDay?: number;
+  /** Called for each composed message, for a log line or a test. */
+  onCompose?: (member: MonthlyMember, message: MonthlyNotification) => void;
+}
+
+export interface MonthlyRunReport {
+  considered: number;
+  sent: number;
+  /** Members the surface refused, with its reason. */
+  refused: { id: string; reason: string }[];
+  /** Members with nothing to report, or not due today. */
+  skipped: { id: string; reason: string }[];
+  /** Members whose send path answered not ok, or who have no chat. */
+  failed: { id: string; reason: string }[];
+}
+
+/**
+ * One run. Returns what happened to every member it looked at, so a log line can say why a member
+ * did not get a message rather than leaving it to be guessed.
+ */
+export async function runMonthlyNotifications(deps: MonthlyNotificationDeps): Promise<MonthlyRunReport> {
+  const report: MonthlyRunReport = { considered: 0, sent: 0, refused: [], skipped: [], failed: [] };
+  const members = await deps.listMembers();
+
+  for (const member of members) {
+    report.considered += 1;
+
+    const outcome = prepareMonthlySend(
+      { scan: member.scan, todayISO: member.todayISO, lang: member.lang },
+      await deps.permission(member),
+      deps.dueDay ?? 1,
+    );
+
+    if (outcome.sent === false) {
+      // A refusal by the package surface is reported as a refusal, not as a skip: the two mean
+      // different things to whoever reads the log.
+      if (outcome.reason === 'not-due' || outcome.reason === 'nothing-to-report') {
+        report.skipped.push({ id: member.id, reason: outcome.reason });
+      } else {
+        report.refused.push({ id: member.id, reason: outcome.reason });
+      }
+      continue;
+    }
+
+    if (!member.chatId) {
+      report.failed.push({ id: member.id, reason: 'no-chat' });
+      continue;
+    }
+
+    deps.onCompose?.(member, outcome.message);
+    try {
+      const answer = await deps.send({
+        chatId: member.chatId,
+        text: `${outcome.message.title}\n\n${outcome.message.body}`,
+        kind: 'monthly',
+      });
+      if (answer.ok) report.sent += 1;
+      else report.failed.push({ id: member.id, reason: answer.error || 'send-refused' });
+    } catch (error) {
+      report.failed.push({ id: member.id, reason: error instanceof Error ? error.message : 'send-threw' });
+    }
+  }
+
+  return report;
+}
