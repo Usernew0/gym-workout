@@ -9,9 +9,13 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../src/index.css';
 import { LangProvider } from '../../src/lib/lang';
+import { LANG_STORAGE_KEY } from '../../src/lib/i18n';
 import { SEED_CATALOG } from '../../src/lib/exerciseCatalog/catalog.seed';
 import { memoryRepository } from '../../src/lib/exerciseCatalog/library/repository';
 import CatalogueAdmin from '../../src/components/admin/catalogue/CatalogueAdmin';
+
+/** Load with #ar to render the same screen in Arabic with RTL. */
+if (location.hash.toLowerCase().includes('ar')) localStorage.setItem(LANG_STORAGE_KEY, 'ar');
 
 const NOW = '2026-12-13T22:10:00.000Z';
 const repository = memoryRepository();

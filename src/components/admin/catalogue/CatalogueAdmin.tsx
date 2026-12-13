@@ -11,8 +11,9 @@
  * what and when. Bulk approve names every video it will touch before it writes, and
  * writes one row per video.
  *
- * Copy here is English-only on purpose: it is an operations surface, not member copy.
- * All strings sit in COPY so they can be routed through t() without touching the logic.
+ * Copy is bilingual like the member side: COPY holds English and Arabic for every string,
+ * English first as the source of truth, and the screen picks by the app's language so it
+ * sits next to the Arabic packages panel without switching language mid-app.
  */
 import { useMemo, useState } from 'react';
 import { CheckCircle2, ExternalLink, Film, Search, ShieldCheck, ShieldX, XCircle } from 'lucide-react';
@@ -22,6 +23,7 @@ import type { MuscleId } from '../../../lib/exerciseCatalog/taxonomy';
 import type { VideoDecision, VideoRow, VideoStatus } from '../../../lib/exerciseCatalog/library/types';
 import { decisionRow, effectiveFor, parseVideoUrl, videoKey } from '../../../lib/exerciseCatalog/library/repository';
 import type { CatalogueRepository } from '../../../lib/exerciseCatalog/library/repository';
+import { useLang } from '../../../lib/lang';
 
 export interface CatalogueAdminProps {
   exercises: CatalogExercise[];
@@ -33,31 +35,63 @@ export interface CatalogueAdminProps {
   className?: string;
 }
 
+type Copy = { en: string; ar: string };
+
 const COPY = {
-  title: 'Exercise catalogue',
-  sub: 'Review exercises and the video assigned to each. Every change records your name and the time.',
-  search: 'Search exercises',
-  allMuscles: 'All muscles',
-  filters: { all: 'All', needsVideo: 'Needs a video', hasVideo: 'Has a video', draft: 'Draft only' } as const,
-  empty: 'Nothing matches these filters.',
-  bulk: (n: number) => `Approve ${n} selected video${n === 1 ? '' : 's'}`,
-  bulkTitle: 'This writes one row per video',
-  bulkConfirm: 'Commit these rows',
-  cancel: 'Cancel',
-  reviewer: 'reviewed by',
-  addVideo: 'Add a video link',
-  url: 'Video URL',
-  videoTitle: 'Title',
-  add: 'Add as proposed',
-  verify: 'Mark checked',
-  approve: 'Approve',
-  reject: 'Reject',
-  reopen: 'Reopen',
-  readOnly: 'Muscle and region are set by catalogue review, not here.',
+  title: { en: 'Exercise catalogue', ar: 'كتالوج التمارين' },
+  sub: {
+    en: 'Review exercises and the video assigned to each. Every change records your name and the time.',
+    ar: 'راجع التمارين والفيديو بتاع كل واحد. كل تغيير بيتسجل باسمك والوقت.',
+  },
+  search: { en: 'Search exercises', ar: 'دوّر على تمرين' },
+  allMuscles: { en: 'All muscles', ar: 'كل العضلات' },
+  filters: {
+    all: { en: 'All', ar: 'الكل' },
+    needsVideo: { en: 'Needs a video', ar: 'من غير فيديو' },
+    hasVideo: { en: 'Has a video', ar: 'فيه فيديو' },
+    draft: { en: 'Draft only', ar: 'مسودات بس' },
+  },
+  empty: { en: 'Nothing matches these filters.', ar: 'مفيش حاجة مطابقة للفلاتر دي.' },
+  counts: {
+    en: (n: number, withVideo: number, approved: number, missing: number) =>
+      `${n} exercises · ${withVideo} with a video · ${approved} approved · ${missing} without a video`,
+    ar: (n: number, withVideo: number, approved: number, missing: number) =>
+      `${n} تمرين · ${withVideo} بفيديو · ${approved} معتمد · ${missing} من غير فيديو`,
+  },
+  bulk: {
+    en: (n: number) => `Approve ${n} selected video${n === 1 ? '' : 's'}`,
+    ar: (n: number) => `اعتماد ${n} فيديو مختار`,
+  },
+  selectedCount: { en: (n: number) => `${n} selected`, ar: (n: number) => `${n} مختار` },
+  bulkTitle: { en: 'This writes one row per video', ar: 'هيتكتب صف لكل فيديو' },
+  bulkConfirm: { en: 'Commit these rows', ar: 'سجّل الصفوف دي' },
+  cancel: { en: 'Cancel', ar: 'إلغاء' },
+  edit: { en: 'Edit', ar: 'تعديل' },
+  reviewer: { en: 'reviewed by', ar: 'راجعه' },
+  addVideo: { en: 'Add a video link', ar: 'ضيف رابط فيديو' },
+  url: { en: 'Video URL', ar: 'رابط الفيديو' },
+  videoTitle: { en: 'Title', ar: 'العنوان' },
+  add: { en: 'Add as proposed', ar: 'ضيفه كمقترح' },
+  verify: { en: 'Mark checked', ar: 'اتأكد منه' },
+  approve: { en: 'Approve', ar: 'اعتماد' },
+  reject: { en: 'Reject', ar: 'رفض' },
+  reopen: { en: 'Reopen', ar: 'رجّعه' },
+  readOnly: {
+    en: 'Muscle and region are set by catalogue review, not here.',
+    ar: 'العضلة والمنطقة بتتحدد من مراجعة الكتالوج، مش من هنا.',
+  },
   statusLabels: {
-    proposed: 'Proposed', verified: 'Checked', approved: 'Approved', rejected: 'Rejected', none: 'No video',
-  } as Record<VideoStatus | 'none', string>,
-  exerciseStatus: { draft: 'Draft', reviewed: 'Reviewed', retired: 'Retired' } as const,
+    proposed: { en: 'Proposed', ar: 'مقترح' },
+    verified: { en: 'Checked', ar: 'متأكد' },
+    approved: { en: 'Approved', ar: 'معتمد' },
+    rejected: { en: 'Rejected', ar: 'مرفوض' },
+    none: { en: 'No video', ar: 'مفيش فيديو' },
+  } as Record<VideoStatus | 'none', Copy>,
+  exerciseStatus: {
+    draft: { en: 'Draft', ar: 'مسودة' },
+    reviewed: { en: 'Reviewed', ar: 'مراجَع' },
+    retired: { en: 'Retired', ar: 'مسحوب' },
+  } as Record<'draft' | 'reviewed' | 'retired', Copy>,
 };
 
 const statusTone: Record<VideoStatus | 'none', string> = {
@@ -75,6 +109,8 @@ function Chip({ children, tone }: { children: React.ReactNode; tone: string }) {
 export default function CatalogueAdmin({
   exercises, repository, admin, now = () => new Date().toISOString(), className,
 }: CatalogueAdminProps) {
+  const { lang } = useLang();
+  const copy = (entry: { en: string; ar: string }) => entry[lang] ?? entry.en;
   const [rows, setRows] = useState<VideoRow[]>(() => repository.allVideos());
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState<MuscleId | 'all'>('all');
@@ -144,15 +180,19 @@ export default function CatalogueAdmin({
   };
 
   return (
-    <section className={`gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-3 sm:p-4 space-y-3 ${className || ''}`} data-testid="catalogue-admin">
+    <section
+      className={`gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-3 sm:p-4 space-y-3 ${className || ''}`}
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
+      data-testid="catalogue-admin"
+    >
       <header className="space-y-0.5">
         <h2 className="text-sm font-bold text-white flex items-center gap-1.5">
           <Film className="w-4 h-4 text-sky-400" />
-          {COPY.title}
+          {copy(COPY.title)}
         </h2>
-        <p className="text-[11px] text-neutral-400">{COPY.sub}</p>
+        <p className="text-[11px] text-neutral-400">{copy(COPY.sub)}</p>
         <p className="text-[10px] text-neutral-500" data-testid="admin-counts">
-          {exercises.length} exercises · {effective.length} with a video · {approvedCount} approved · {missingCount} without a video
+          {COPY.counts[lang](exercises.length, effective.length, approvedCount, missingCount)}
         </p>
       </header>
 
@@ -162,7 +202,7 @@ export default function CatalogueAdmin({
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder={COPY.search}
+            placeholder={copy(COPY.search)}
             className="w-32 bg-transparent text-[11px] text-neutral-200 outline-none placeholder:text-neutral-600"
           />
         </label>
@@ -171,9 +211,9 @@ export default function CatalogueAdmin({
           onChange={(event) => setMuscle(event.target.value as MuscleId | 'all')}
           className="rounded-lg border border-white/10 bg-black/30 px-2 py-1 text-[11px] text-neutral-300"
         >
-          <option value="all">{COPY.allMuscles}</option>
+          <option value="all">{copy(COPY.allMuscles)}</option>
           {MUSCLES.map((entry) => (
-            <option key={entry.id} value={entry.id}>{entry.label.en}</option>
+            <option key={entry.id} value={entry.id}>{entry.label[lang]}</option>
           ))}
         </select>
         {(['all', 'needsVideo', 'hasVideo', 'draft'] as const).map((key) => (
@@ -185,14 +225,14 @@ export default function CatalogueAdmin({
               filter === key ? 'border-sky-400/50 bg-sky-500/15 text-sky-200' : 'border-white/10 bg-black/30 text-neutral-400'
             }`}
           >
-            {COPY.filters[key]}
+            {copy(COPY.filters[key])}
           </button>
         ))}
       </div>
 
       {selectedRows.length > 0 && (
         <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1.5">
-          <p className="text-[11px] text-emerald-100">{selectedRows.length} video{selectedRows.length === 1 ? '' : 's'} selected</p>
+          <p className="text-[11px] text-emerald-100">{COPY.selectedCount[lang](selectedRows.length)}</p>
           <button
             type="button"
             onClick={() => setPending(selectedRows.map((row) => ({
@@ -200,31 +240,31 @@ export default function CatalogueAdmin({
             })))}
             className="rounded-lg bg-emerald-500/90 px-2 py-1 text-[11px] font-semibold text-emerald-950"
           >
-            {COPY.bulk(selectedRows.length)}
+            {COPY.bulk[lang](selectedRows.length)}
           </button>
         </div>
       )}
 
       {pending && (
         <div className="rounded-xl border border-emerald-400/40 bg-black/40 p-2.5 space-y-1.5" data-testid="admin-bulk-confirm">
-          <p className="text-[11px] font-semibold text-emerald-200">{COPY.bulkTitle}</p>
+          <p className="text-[11px] font-semibold text-emerald-200">{copy(COPY.bulkTitle)}</p>
           <ul className="space-y-1">
             {pending.map((decision) => {
               const exercise = exercises.find((entry) => entry.id === decision.exerciseId);
               return (
                 <li key={decision.key} className="text-[10.5px] text-neutral-300" data-testid="admin-bulk-row">
                   {exercise?.name.en ?? decision.exerciseId} · {decision.title}
-                  <span className="text-neutral-500"> · {COPY.reviewer} {admin}</span>
+                  <span className="text-neutral-500"> · {copy(COPY.reviewer)} {admin}</span>
                 </li>
               );
             })}
           </ul>
           <div className="flex gap-1.5 pt-0.5">
             <button type="button" onClick={commitBulk} className="rounded-lg bg-emerald-500/90 px-2 py-1 text-[11px] font-semibold text-emerald-950">
-              {COPY.bulkConfirm}
+              {copy(COPY.bulkConfirm)}
             </button>
             <button type="button" onClick={() => setPending(null)} className="rounded-lg border border-white/15 px-2 py-1 text-[11px] text-neutral-300">
-              {COPY.cancel}
+              {copy(COPY.cancel)}
             </button>
           </div>
         </div>
@@ -235,7 +275,7 @@ export default function CatalogueAdmin({
           const video = videoFor(exercise.id);
           const status = video ? video.status : 'none';
           const isEditing = editing === exercise.id;
-          const muscleLabel = MUSCLES.find((entry) => entry.id === exercise.primary.muscle)?.label.en;
+          const muscleLabel = MUSCLES.find((entry) => entry.id === exercise.primary.muscle)?.label[lang];
           return (
             <li key={exercise.id} className="px-2 py-1.5" data-testid="admin-row">
               <div className="flex items-start gap-1.5">
@@ -245,7 +285,7 @@ export default function CatalogueAdmin({
                     checked={selected.includes(exercise.id)}
                     onChange={() => toggle(exercise.id)}
                     className="mt-0.5 h-3 w-3 accent-emerald-500"
-                    aria-label={`Select ${exercise.name.en}`}
+                    aria-label={`${copy(COPY.edit)} ${exercise.name[lang]}`}
                   />
                 ) : (
                   <span className="mt-0.5 h-3 w-3 shrink-0" />
@@ -259,8 +299,8 @@ export default function CatalogueAdmin({
                     {exercise.angle} · {exercise.pattern} · {exercise.equipment}
                   </p>
                   <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                    <Chip tone={statusTone[status]}>{COPY.statusLabels[status]}</Chip>
-                    <Chip tone="border-white/10 bg-black/30 text-neutral-400">{COPY.exerciseStatus[exercise.review.status]}</Chip>
+                    <Chip tone={statusTone[status]}>{copy(COPY.statusLabels[status])}</Chip>
+                    <Chip tone="border-white/10 bg-black/30 text-neutral-400">{copy(COPY.exerciseStatus[exercise.review.status])}</Chip>
                   </div>
                 </div>
                 <button
@@ -268,7 +308,7 @@ export default function CatalogueAdmin({
                   onClick={() => { setEditing(isEditing ? null : exercise.id); setForm({ url: '', title: '' }); setFormError(''); }}
                   className="shrink-0 rounded-lg border border-white/10 px-1.5 py-0.5 text-[10px] text-neutral-300"
                 >
-                  {isEditing ? COPY.cancel : 'Edit'}
+                  {isEditing ? copy(COPY.cancel) : copy(COPY.edit)}
                 </button>
               </div>
 
@@ -282,23 +322,23 @@ export default function CatalogueAdmin({
                   {status !== 'approved' && status !== 'rejected' && (
                     <>
                       <button type="button" onClick={() => decide(video, 'approved')} className="flex items-center gap-0.5 rounded-full border border-emerald-400/40 px-1.5 py-px text-[9.5px] text-emerald-200">
-                        <CheckCircle2 className="w-3 h-3" />{COPY.approve}
+                        <CheckCircle2 className="w-3 h-3" />{copy(COPY.approve)}
                       </button>
                       {status === 'proposed' && (
                         <button type="button" onClick={() => decide(video, 'verified')} className="flex items-center gap-0.5 rounded-full border border-sky-400/40 px-1.5 py-px text-[9.5px] text-sky-200">
-                          <ShieldCheck className="w-3 h-3" />{COPY.verify}
+                          <ShieldCheck className="w-3 h-3" />{copy(COPY.verify)}
                         </button>
                       )}
                     </>
                   )}
                   {status !== 'rejected' && (
                     <button type="button" onClick={() => decide(video, 'rejected')} className="flex items-center gap-0.5 rounded-full border border-rose-400/40 px-1.5 py-px text-[9.5px] text-rose-200">
-                      <ShieldX className="w-3 h-3" />{COPY.reject}
+                      <ShieldX className="w-3 h-3" />{copy(COPY.reject)}
                     </button>
                   )}
                   {status === 'rejected' && (
                     <button type="button" onClick={() => decide(video, 'verified')} className="flex items-center gap-0.5 rounded-full border border-white/15 px-1.5 py-px text-[9.5px] text-neutral-300">
-                      <XCircle className="w-3 h-3" />{COPY.reopen}
+                      <XCircle className="w-3 h-3" />{copy(COPY.reopen)}
                     </button>
                   )}
                 </div>
@@ -306,32 +346,32 @@ export default function CatalogueAdmin({
 
               {isEditing && (
                 <div className="mt-2 space-y-2 rounded-xl border border-white/10 bg-black/30 p-2" data-testid="admin-editor">
-                  <p className="text-[10px] uppercase tracking-wide text-neutral-500">{COPY.addVideo}</p>
+                  <p className="text-[10px] uppercase tracking-wide text-neutral-500">{copy(COPY.addVideo)}</p>
                   <div className="flex flex-wrap gap-1.5">
                     <input
                       value={form.url}
                       onChange={(event) => setForm({ ...form, url: event.target.value })}
-                      placeholder={COPY.url}
+                      placeholder={copy(COPY.url)}
                       className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/40 px-2 py-1 text-[11px] text-neutral-200 outline-none placeholder:text-neutral-600"
                     />
                     <input
                       value={form.title}
                       onChange={(event) => setForm({ ...form, title: event.target.value })}
-                      placeholder={COPY.videoTitle}
+                      placeholder={copy(COPY.videoTitle)}
                       className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/40 px-2 py-1 text-[11px] text-neutral-200 outline-none placeholder:text-neutral-600"
                     />
                     <button type="button" onClick={() => addVideo(exercise)} className="rounded-lg border border-sky-400/40 px-2 py-1 text-[10.5px] text-sky-200">
-                      {COPY.add}
+                      {copy(COPY.add)}
                     </button>
                   </div>
                   {formError && <p className="text-[10px] text-rose-300">{formError}</p>}
-                  <p className="text-[10px] text-neutral-500">{COPY.readOnly}</p>
+                  <p className="text-[10px] text-neutral-500">{copy(COPY.readOnly)}</p>
                 </div>
               )}
             </li>
           );
         })}
-        {list.length === 0 && <li className="px-2 py-3 text-center text-[11px] text-neutral-500">{COPY.empty}</li>}
+        {list.length === 0 && <li className="px-2 py-3 text-center text-[11px] text-neutral-500">{copy(COPY.empty)}</li>}
       </ul>
     </section>
   );
