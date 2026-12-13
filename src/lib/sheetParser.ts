@@ -599,8 +599,13 @@ function isHeaderRowMatch(row: string[]): { map: ColumnMap; matched: boolean; ma
     if (map.targetRir === -1 && TARGET_RIR_HEADER_HINT.test(cell)) {
       map.targetRir = idx;
     }
+    // A rest column is rest, not a notes column: the generic notes hint below also matches
+    // words like "rest", so without this the same cell would be read twice and a rest of
+    // "120" would also appear as a coach note.
     if (map.rest === -1 && REST_HEADER_HINT.test(cell)) {
       map.rest = idx;
+      matches++;
+      return;
     }
 
     // Check combined "Sets x Reps" BEFORE individual sets / reps, and check video/notes/day BEFORE name
@@ -1800,6 +1805,9 @@ export function rowsToExercisesWithMeta(
     const resolvedRir = cleanedTargetRir || firstWeekRirEntry;
 
     const rawRest = activeMap.rest >= 0 ? at(cells, activeMap.rest).trim() : '';
+    // "Rest" used to be read as a coach note ("2-3 min"). When the cell is not a duration
+    // the app can use, the text is kept as the note it was instead of disappearing.
+    const restAsNote = rawRest && parseRestSeconds(rawRest) === null ? rawRest : '';
 
     const hasPrefilledData = Object.keys(nonEmptyWeeks).length > 0 || rowCompleted === true;
     if (hasPrefilledData) prefilledRowCount++;
@@ -1815,7 +1823,7 @@ export function rowsToExercisesWithMeta(
       reps: repsVal,
       ...(resolvedRpe ? { rpe: resolvedRpe } : {}),
       ...(resolvedRir ? { rir: resolvedRir } : {}),
-      notes: notesVal,
+      notes: notesVal || restAsNote,
       video: resolvedVideo,
       ...(ssInfo.isSuperset ? { isSuperset: true, supersetGroup: ssInfo.supersetGroup } : {}),
       ...(w1Primary?.weight ? { loggedWeight: w1Primary.weight } : {}),

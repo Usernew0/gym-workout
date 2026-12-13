@@ -118,6 +118,15 @@ const cases: Case[] = [
       const rows = [['Blah','Whatever','Foo'],['a','b','c'],['d','e','f']];
       return { filename: 's.xlsx', wb: sheetFrom(rows) };
     } },
+  // The two columns added after this matrix was first written: an exercise rest (A2) and
+  // the per-set types (A3). If the import path ever stops reading them, this case fails.
+  { name: 'T. rest and set types columns, as the app exports them', build: () => {
+      const rows = [
+        ['Day','Exercises','Sets','Reps','Rest (s)','Week 1 Done','Week 1 Weight (kg)','Week 1 Reps','Week 1 Set Breakdown','Week 1 Notes','Week 1 Set Times','Week 1 Set Types'],
+        ['Day 1 - Push','Bench Press','3','8','120','No','60 / 100 / 80','8 / 5 / 8','Set 1: 60 kg x 8','','','warmup | working | drop'],
+      ];
+      return { filename: 't.xlsx', wb: sheetFrom(rows) };
+    } },
 ];
 
 async function main() {
@@ -139,13 +148,51 @@ for (const c of cases) {
       missingOptional: s.missingOptionalColumns,
       weeks: s.detectedDataWeeks,
       unit: s.detectedWeightUnit,
-      first3: s.exercises.slice(0,3).map(e => ({ day: e.day, name: e.name, sets: e.sets, reps: e.reps, rpe: e.rpe, rir: e.rir, weight: e.loggedWeight, unit: e.loggedUnit, actualReps: e.loggedReps, notes: e.notes, video: e.video })),
+      first3: s.exercises.slice(0,3).map(e => ({ day: e.day, name: e.name, sets: e.sets, reps: e.reps, rpe: e.rpe, rir: e.rir, weight: e.loggedWeight, unit: e.loggedUnit, actualReps: e.loggedReps, notes: e.notes, video: e.video, rest: (e as any).rest, week1Types: (e as any).weeklyLogs?.[1]?.entries?.map((x: any) => x.setType || null), week1Times: (e as any).weeklyLogs?.[1]?.entries?.map((x: any) => x.performedAt || null) })),
     }));
     out.push({ case: c.name, ok: true, sheets: w });
   } catch (err: any) {
     out.push({ case: c.name, ok: false, error: String(err?.message || err) });
   }
 }
-console.log(JSON.stringify(out, null, 1));
+let passed = 0;
+const failures: string[] = [];
+const check = (label: string, condition: boolean, detail?: unknown) => {
+  if (condition) { passed += 1; return; }
+  failures.push(`${label}${detail === undefined ? '' : ` :: ${JSON.stringify(detail)}`}`);
+};
+
+// 1. Every case comes back with an answer: parsed, or an explicit error. Never silence.
+check('every case produced a result', out.length === cases.length, { cases: cases.length, results: out.length });
+check('every parsed case has at least one sheet', out.every((r: any) => !r.ok || (r.sheets || []).length > 0));
+
+// 2. The documented column order still maps to the right fields.
+const caseA = out.find((r: any) => r.case.startsWith('A.'));
+const firstA = caseA?.sheets?.[0]?.first3?.[0];
+check('case A maps the first exercise name', firstA?.name === 'Bench Press', firstA);
+check('case A maps sets and reps', firstA?.sets === '4' && firstA?.reps === '8-12', firstA);
+check('case A maps the day', firstA?.day === 'Day 1 - Push', firstA);
+
+// 3. Headers the app cannot read are blocked at review instead of saved as a guess.
+const caseS = out.find((r: any) => r.case.startsWith('S.'));
+check('unrecognized headers are blocked, not silently accepted',
+  !caseS?.ok || (caseS.sheets || []).some((sheet: any) => (sheet.missingRequired || []).length > 0), caseS);
+
+// 4. The columns A2 and A3 added are read back.
+const caseT = out.find((r: any) => r.case.startsWith('T.'));
+const sheetT = caseT?.sheets?.[0];
+const exerciseT = sheetT?.first3?.[0];
+check('the rest column is read on import', String(exerciseT?.rest ?? '') === '120', exerciseT);
+check('a rest column is not also read as a coach note', (exerciseT?.notes || '') !== '120', exerciseT);
+check('the set types column is read on import',
+  JSON.stringify(exerciseT?.week1Types || null) === JSON.stringify(['warmup', null, 'drop']), exerciseT?.week1Types);
+
+console.log(`checks passed: ${passed}`);
+if (failures.length > 0) {
+  console.log('FAILURES:');
+  for (const failure of failures) console.log(` - ${failure}`);
+  process.exitCode = 1;
+}
+if (process.env.IMPORT_MATRIX_VERBOSE === '1') console.log(JSON.stringify(out, null, 1));
 }
 main();

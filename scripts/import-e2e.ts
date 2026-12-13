@@ -26,13 +26,9 @@ async function toFile(wb: ExcelJS.Workbook, filename: string) {
   return new File([new Uint8Array(buf as ArrayBuffer)], filename);
 }
 
-async function main() {
-  const { parseSheetFileAllSheets } = await import('../src/lib/sheetParser.js');
-  const { buildWorkoutPlan, saveWorkoutPlanDoc } = await import('../src/lib/gymService.js');
-  const { db } = await import('../src/lib/firebase.js');
-  const { collection, getDocs, deleteDoc, doc, setDoc } = await import('firebase/firestore');
-
-  const cases: Array<{ id: string; title: string; wb: ExcelJS.Workbook; expectExercises: number; expectBlocked?: boolean }> = [
+/** The sheets this proof covers. Shared by the emulator half and the offline half. */
+function cases(): Array<{ id: string; title: string; wb: ExcelJS.Workbook; expectExercises: number; expectBlocked?: boolean }> {
+  return [
     { id: 'A', title: 'E2E A documented order', wb: sheet(pick([0,1,2,3,4,5,6,7,8])), expectExercises: 5 },
     { id: 'B', title: 'E2E B shuffled order', wb: sheet(pick([8,7,6,5,4,3,2,1,0])), expectExercises: 5 },
     { id: 'E', title: 'E2E E extra columns', wb: sheet([['Day','Notes from coach','Exercises','Rest','Sets','Reps','Weight'],
@@ -56,11 +52,87 @@ async function main() {
         ['Day 1','Bench Press','4','8-12','60'], ['Day 1','Bench Press','3','6-8','70'], ['Day 1','Bench Press','2','4-6','80']]), expectExercises: 3 },
     { id: 'S', title: 'E2E S unrecognized headers', wb: sheet([['Blah','Whatever','Foo'],['a','b','c'],['d','e','f']]), expectExercises: 3, expectBlocked: true },
   ];
+}
+
+async function emulatorIsUp(): Promise<boolean> {
+  const net = await import('node:net');
+  const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8090').split(':');
+  return new Promise((resolve) => {
+    const socket = net.connect({ host, port: Number(port) });
+    const done = (up: boolean) => { socket.destroy(); resolve(up); };
+    socket.setTimeout(800);
+    socket.once('connect', () => done(true));
+    socket.once('timeout', () => done(false));
+    socket.once('error', () => done(false));
+  });
+}
+
+/**
+ * The half that needs no emulator: parse every sheet with the app's own parser, build the
+ * plan with the app's own builder, and check the counts and the columns the app writes.
+ * This is the part a fold can break silently, so it runs everywhere.
+ */
+async function mainWithoutEmulator() {
+  const { parseSheetFileAllSheets } = await import('../src/lib/sheetParser.js');
+  const { buildWorkoutPlan } = await import('../src/lib/gymService.js');
+  const results: any[] = [];
+  let passed = 0;
+  const failures: string[] = [];
+  const check = (label: string, condition: boolean, detail?: unknown) => {
+    if (condition) { passed += 1; return; }
+    failures.push(`${label}${detail === undefined ? '' : ` :: ${JSON.stringify(detail)}`}`);
+  };
+
+  for (const c of cases()) {
+    const file = await toFile(c.wb, `${c.id}.xlsx`);
+    const sheets = await parseSheetFileAllSheets(file);
+    const workoutSheet: any = sheets.find((s: any) => s.suggestedRole === 'workout');
+    if (!workoutSheet) {
+      check(`${c.id}: a workout sheet is detected`, false);
+      results.push({ case: c.id, error: 'no workout sheet detected' });
+      continue;
+    }
+    const missing = (workoutSheet.missingRequiredColumns || []) as string[];
+    if (missing.length > 0) {
+      check(`${c.id}: blocked at review as expected`, Boolean(c.expectBlocked), { missing });
+      results.push({ case: c.id, blockedByReview: true, missingRequired: missing });
+      continue;
+    }
+    const plan = buildWorkoutPlan({
+      ownerUsername: 'e2e_member', title: c.title, weeks: 2,
+      exercises: workoutSheet.exercises, createdBy: 'e2e_admin',
+      assignedByAdmin: true, sourceFileName: `${c.id}.xlsx`, importSheetData: true,
+    });
+    check(`${c.id}: the built plan keeps every parsed exercise`,
+      plan.exercises.length === c.expectExercises, { got: plan.exercises.length, expected: c.expectExercises });
+    check(`${c.id}: every exercise keeps its name`, plan.exercises.every((e: any) => Boolean(e.name)), plan.exercises.map((e: any) => e.name));
+    results.push({ case: c.id, parsedRows: workoutSheet.exercises.length, builtExercises: plan.exercises.length });
+  }
+
+  console.log(`checks passed: ${passed}`);
+  console.log('Firestore half skipped: no emulator listening at ' + (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8090')
+    + '. Start one with `firebase emulators:start --only firestore` to run the save/read-back half.');
+  if (failures.length > 0) {
+    console.log('FAILURES:');
+    for (const failure of failures) console.log(` - ${failure}`);
+    process.exitCode = 1;
+  }
+  if (process.env.IMPORT_E2E_VERBOSE === '1') console.log(JSON.stringify(results, null, 1));
+}
+
+async function main() {
+  if (!(await emulatorIsUp())) return mainWithoutEmulator();
+  const { parseSheetFileAllSheets } = await import('../src/lib/sheetParser.js');
+  const { buildWorkoutPlan, saveWorkoutPlanDoc } = await import('../src/lib/gymService.js');
+  const { db } = await import('../src/lib/firebase.js');
+  const { collection, getDocs, deleteDoc, doc, setDoc } = await import('firebase/firestore');
+
+  const caseList = cases();
 
   const results: any[] = [];
   const writtenIds: string[] = [];
 
-  for (const c of cases) {
+  for (const c of caseList) {
     const file = await toFile(c.wb, `${c.id}.xlsx`);
     const sheets = await parseSheetFileAllSheets(file);
     const workoutSheet = sheets.find((s: any) => s.suggestedRole === 'workout');
@@ -94,11 +166,11 @@ async function main() {
   }
 
   // Update path: save case A a second time with the same id, as "update existing plan".
-  const aFile = await toFile(cases[0].wb, 'A-again.xlsx');
+  const aFile = await toFile(caseList[0].wb, 'A-again.xlsx');
   const aSheets = await parseSheetFileAllSheets(aFile);
   const aSheet = aSheets.find((s: any) => s.suggestedRole === 'workout');
   const aPlan = buildWorkoutPlan({
-    ownerUsername: 'e2e_member', title: cases[0].title, weeks: 2,
+    ownerUsername: 'e2e_member', title: caseList[0].title, weeks: 2,
     exercises: aSheet.exercises, createdBy: 'e2e_admin', sourceFileName: 'A-again.xlsx', importSheetData: true,
   });
   aPlan.id = 'e2e_A';
