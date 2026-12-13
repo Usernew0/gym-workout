@@ -9,6 +9,13 @@
  * The two decisions are pure so they can be tested without a database.
  */
 import { ResolvedEntitlements } from '../src/lib/entitlements.js';
+import {
+  LengthUnit,
+  MEASUREMENT_SITES,
+  MeasurementSite,
+  SANITY_BOUNDS_CM,
+  toCm,
+} from '../src/lib/measurements.js';
 
 export interface AccountChatRecord {
   id: string;
@@ -55,37 +62,37 @@ export function isThemeAllowedForMember(
 // ---------------------------------------------------------------------------
 
 /**
- * The measurement sites a member may record.
+ * The vocabulary and the bounds come from the member's own model, not from a copy.
  *
- * **Open item:** this list is empty until the anatomy side's model lands, and the
- * sanitizer therefore accepts any well-formed site key. That is deliberate rather than
- * finished: guessing nine names here would silently drop the real ones on the day their
- * card starts writing, which is exactly the quiet failure this module exists to prevent.
- * Fill this in with their keys and unknown sites start being dropped.
+ * `MEASUREMENT_SITES` is what the card writes and `SANITY_BOUNDS_CM` is what it refuses,
+ * so the server reads the same two tables: a site the card cannot produce is dropped
+ * here, and a number the card would refuse cannot arrive through another client. The
+ * bounds are typo guards in centimetres, not a health judgement.
  */
-export const BODY_MEASUREMENT_SITES: readonly string[] = [];
+const MEASUREMENT_SITE_KEYS: readonly string[] = MEASUREMENT_SITES;
 
 /** A daily record for about thirteen months. A member measures at most once a day. */
 export const MAX_MEASUREMENT_ENTRIES = 400;
 
-/** Nine sites today; twelve leaves room for a couple more without an unbounded map. */
-export const MAX_MEASUREMENT_SITES_PER_ENTRY = 12;
-
-/** Wide enough for centimetres and inches, narrow enough to catch a slipped decimal. */
-export const MIN_MEASUREMENT_VALUE = 0.1;
-export const MAX_MEASUREMENT_VALUE = 500;
-
 /** No member measured themselves before the app existed, and a future date is a typo. */
 export const EARLIEST_MEASUREMENT_DATE = '1990-01-01';
 
-export interface MemberMeasurement {
-  /** `YYYY-MM-DD`. */
-  date: string;
-  sites: Record<string, number>;
-}
+/** Free text on an entry: a sentence about the conditions, not a place for a document. */
+export const MAX_MEASUREMENT_NOTE_CHARS = 200;
+export const MAX_MEASUREMENT_ID_CHARS = 64;
 
 const MEASUREMENT_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const MEASUREMENT_SITE_KEY = /^[a-z][a-z0-9_-]{1,23}$/;
+const MEASUREMENT_ID = /^[A-Za-z0-9:_-]{1,64}$/;
+
+/** The stored shape, which is the shape the card reads back. */
+export interface MemberMeasurementEntry {
+  id: string;
+  date: string;
+  unit: LengthUnit;
+  values: Partial<Record<MeasurementSite, number>>;
+  note?: string;
+  updatedAt?: string;
+}
 
 /** A real calendar date in the accepted window, or null. */
 export function normalizeMeasurementDate(value: unknown, now: Date = new Date()): string | null {
@@ -96,17 +103,30 @@ export function normalizeMeasurementDate(value: unknown, now: Date = new Date())
   // Round-tripping catches 2026-02-31, which Date.parse happily rolls forward.
   if (new Date(at).toISOString().slice(0, 10) !== text) return null;
   if (text < EARLIEST_MEASUREMENT_DATE) return null;
-  const today = now.toISOString().slice(0, 10);
-  if (text > today) return null;
+  if (text > now.toISOString().slice(0, 10)) return null;
   return text;
 }
 
-/** One site's value, or null when it is not a number a body could have. */
-export function normalizeMeasurementValue(value: unknown): number | null {
+/**
+ * One site's value in the entry's own unit, or null when the card would have refused it.
+ *
+ * The number is kept exactly as it was typed, in the unit it was typed in: conversion is
+ * only used to compare it against the centimetre bounds, so a member who measures in
+ * inches never has their own number quietly rewritten.
+ */
+export function normalizeMeasurementValue(
+  site: string,
+  value: unknown,
+  unit: LengthUnit
+): number | null {
+  if (!MEASUREMENT_SITE_KEYS.includes(site)) return null;
   if (typeof value === 'boolean') return null;
   const number = typeof value === 'number' ? value : typeof value === 'string' ? Number(value.trim()) : NaN;
   if (!Number.isFinite(number)) return null;
-  if (number < MIN_MEASUREMENT_VALUE || number > MAX_MEASUREMENT_VALUE) return null;
+  const cm = toCm(number, unit);
+  const bounds = SANITY_BOUNDS_CM[site as MeasurementSite];
+  if (!bounds) return null;
+  if (cm < bounds.min || cm > bounds.max) return null;
   return Math.round(number * 10) / 10;
 }
 
@@ -116,43 +136,63 @@ export function normalizeMeasurementValue(value: unknown): number | null {
  * Returns null when the value is not an array at all, which the caller turns into a 400:
  * that is a client bug, not a member's bad entry. Anything inside the array that does not
  * survive the rules is dropped rather than refused, so one bad entry cannot cost a member
- * the twelve good ones around it. Duplicate dates keep the last entry, because a member
- * correcting today's numbers sends the corrected one.
+ * the twelve good ones around it. Duplicate dates keep the last entry, because a second
+ * save on the same day is the member correcting that day.
  */
 export function sanitizeMemberMeasurements(
   value: unknown,
-  options: { now?: Date; sites?: readonly string[] } = {}
-): MemberMeasurement[] | null {
+  options: { now?: Date } = {}
+): MemberMeasurementEntry[] | null {
   if (!Array.isArray(value)) return null;
   const now = options.now || new Date();
-  const allowed = options.sites ?? BODY_MEASUREMENT_SITES;
-  const byDate = new Map<string, MemberMeasurement>();
+  const byDate = new Map<string, MemberMeasurementEntry>();
 
   for (const entry of value) {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
     const raw = entry as Record<string, unknown>;
+
     const date = normalizeMeasurementDate(raw.date, now);
     if (!date) continue;
-    const rawSites = raw.sites;
-    if (!rawSites || typeof rawSites !== 'object' || Array.isArray(rawSites)) continue;
 
-    const sites: Record<string, number> = {};
+    // A missing or unknown unit would misread every number in the entry, so the entry
+    // goes rather than being guessed into centimetres.
+    const unit = raw.unit === 'in' ? 'in' : raw.unit === 'cm' ? 'cm' : null;
+    if (!unit) continue;
+
+    const id = typeof raw.id === 'string' && MEASUREMENT_ID.test(raw.id.trim()) ? raw.id.trim() : null;
+    if (!id) continue;
+
+    const rawValues = raw.values;
+    if (!rawValues || typeof rawValues !== 'object' || Array.isArray(rawValues)) continue;
+
+    const values: Partial<Record<MeasurementSite, number>> = {};
     let count = 0;
-    for (const [key, siteValue] of Object.entries(rawSites as Record<string, unknown>)) {
-      if (count >= MAX_MEASUREMENT_SITES_PER_ENTRY) break;
+    for (const [key, siteValue] of Object.entries(rawValues as Record<string, unknown>)) {
       const site = String(key || '').trim().toLowerCase();
-      if (!MEASUREMENT_SITE_KEY.test(site)) continue;
-      if (allowed.length > 0 && !allowed.includes(site)) continue;
-      const number = normalizeMeasurementValue(siteValue);
+      const number = normalizeMeasurementValue(site, siteValue, unit);
       if (number === null) continue;
-      sites[site] = number;
+      values[site as MeasurementSite] = number;
       count += 1;
     }
     if (count === 0) continue;
-    // Last entry for a date wins, and it keeps its position in the list.
-    byDate.set(date, { date, sites });
+
+    const note = typeof raw.note === 'string' ? raw.note.trim().slice(0, MAX_MEASUREMENT_NOTE_CHARS) : '';
+    const updatedAt =
+      typeof raw.updatedAt === 'string' && raw.updatedAt.trim()
+        ? raw.updatedAt.trim().slice(0, 40)
+        : now.toISOString();
+
+    byDate.set(date, {
+      id,
+      date,
+      unit,
+      values,
+      ...(note ? { note } : {}),
+      updatedAt,
+    });
   }
 
-  const rows = [...byDate.values()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-  return rows.slice(0, MAX_MEASUREMENT_ENTRIES);
+  return [...byDate.values()]
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+    .slice(0, MAX_MEASUREMENT_ENTRIES);
 }

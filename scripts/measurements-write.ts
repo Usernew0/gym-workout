@@ -1,22 +1,22 @@
 /**
  * The measurements key: what a member may store on their own account document.
  *
- * `bodyMeasurements` is the first member-writable key with real structure, so this is
- * the fixture that decides what "sanitized" means for it. Everything below runs the
- * shipped function from server/memberWritePolicy.ts, the same one api/seo.ts calls
- * before it writes.
+ * `bodyMeasurements` is the first member-writable key with real structure, so this is the
+ * fixture that decides what "sanitized" means for it. Everything below runs the shipped
+ * function from server/memberWritePolicy.ts, the same one api/seo.ts calls before it
+ * writes, against the same vocabulary and bounds the card uses
+ * (MEASUREMENT_SITES and SANITY_BOUNDS_CM in src/lib/measurements.ts).
  *
  * Run with: npx tsx scripts/measurements-write.ts
  */
 import {
-  BODY_MEASUREMENT_SITES,
   MAX_MEASUREMENT_ENTRIES,
-  MAX_MEASUREMENT_SITES_PER_ENTRY,
-  MAX_MEASUREMENT_VALUE,
+  MAX_MEASUREMENT_NOTE_CHARS,
   normalizeMeasurementDate,
   normalizeMeasurementValue,
   sanitizeMemberMeasurements,
 } from '../server/memberWritePolicy.js';
+import { MEASUREMENT_SITES, SANITY_BOUNDS_CM } from '../src/lib/measurements.js';
 
 let passed = 0;
 const failures: string[] = [];
@@ -31,7 +31,14 @@ function check(name: string, ok: boolean, detail?: string) {
 }
 
 const NOW = new Date('2026-12-20T09:00:00.000Z');
-const entry = (date: string, sites: Record<string, unknown>) => ({ date, sites });
+let seq = 0;
+const entry = (date: string, values: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
+  id: `m${++seq}`,
+  date,
+  unit: 'cm' as const,
+  values,
+  ...extra,
+});
 
 console.log('\n1. The value has to be a list');
 {
@@ -54,18 +61,27 @@ console.log('\n2. Dates: shape, calendar, and the future');
   check('a date before the app existed is refused', normalizeMeasurementDate('1985-06-01', NOW) === null);
 }
 
-console.log('\n3. Numbers: finite, in range, one decimal');
+console.log('\n3. Numbers: the card\'s own bounds, in the unit they were typed');
 {
-  check('a plain number passes', normalizeMeasurementValue(82.4) === 82.4);
-  check('a numeric string passes', normalizeMeasurementValue('82.4') === 82.4);
-  check('more precision is rounded to one decimal', normalizeMeasurementValue(82.44) === 82.4);
-  check('NaN is refused', normalizeMeasurementValue(NaN) === null);
-  check('Infinity is refused', normalizeMeasurementValue(Infinity) === null);
-  check('a boolean is refused', normalizeMeasurementValue(true) === null);
-  check('zero is refused', normalizeMeasurementValue(0) === null);
-  check('a negative is refused', normalizeMeasurementValue(-5) === null);
-  check(`above ${MAX_MEASUREMENT_VALUE} is refused`, normalizeMeasurementValue(501) === null);
-  check('a slipped decimal (820) is refused', normalizeMeasurementValue(820) === null);
+  check('a chest inside the bounds passes', normalizeMeasurementValue('chest', 104, 'cm') === 104);
+  check('more precision is rounded to one decimal', normalizeMeasurementValue('chest', 104.44, 'cm') === 104.4);
+  check('a numeric string passes', normalizeMeasurementValue('chest', '104.4', 'cm') === 104.4);
+  check('a waist of 4 cm is a slip and is refused', normalizeMeasurementValue('waist', 4, 'cm') === null);
+  check('a chest of 820 is a slipped decimal and is refused', normalizeMeasurementValue('chest', 820, 'cm') === null);
+  check('NaN is refused', normalizeMeasurementValue('chest', NaN, 'cm') === null);
+  check('Infinity is refused', normalizeMeasurementValue('chest', Infinity, 'cm') === null);
+  check('a boolean is refused', normalizeMeasurementValue('chest', true, 'cm') === null);
+  check('zero is refused', normalizeMeasurementValue('chest', 0, 'cm') === null);
+  check('a negative is refused', normalizeMeasurementValue('chest', -5, 'cm') === null);
+  // 41 in = 104.14 cm, inside the chest bounds; 3 in = 7.6 cm, below the waist minimum.
+  check('inches are checked in centimetres', normalizeMeasurementValue('chest', 41, 'in') === 41);
+  check('and an inch value that is too small is still refused', normalizeMeasurementValue('waist', 3, 'in') === null);
+  check('a site outside the vocabulary is refused', normalizeMeasurementValue('mystery', 100, 'cm') === null);
+  check(
+    'every site the card offers has bounds here',
+    MEASUREMENT_SITES.every((site) => Boolean(SANITY_BOUNDS_CM[site])),
+    MEASUREMENT_SITES.join(',')
+  );
 }
 
 console.log('\n4. What survives inside a list');
@@ -74,47 +90,45 @@ console.log('\n4. What survives inside a list');
     [
       entry('2026-12-01', { chest: 104, waist: 88.5, arm: '38.2' }),
       entry('2026-12-02', { chest: 104.5, waist: 'nonsense', arm: 38.4 }),
-      // Junk that must not be stored: an unknown shape, a bad date, a non-list sites map.
       'not an entry',
       entry('2026-13-01', { chest: 100 }),
-      entry('2026-12-03', { chest: 105 }),
-      { date: '2026-12-04', sites: 'chest 100' },
-      { date: '2026-12-05', sites: { chest: 100 }, extra: 'ignored' },
+      entry('2026-12-05', { chest: 100 }, { extra: 'ignored' }),
+      { date: '2026-12-04', unit: 'cm', id: 'm99', values: 'chest 100' },
     ],
     { now: NOW }
   )!;
-  // Four entries are valid: the three dated ones plus 2026-12-05, which carried an extra
-  // field that is dropped rather than disqualifying the entry.
-  check('the valid entries survive, the junk does not', rows.length === 4, rows.map((r) => r.date).join(','));
-  check('newest first', rows[0].date === '2026-12-05' && rows[3].date === '2026-12-01', rows.map((r) => r.date).join(','));
-  check('a bad site value is dropped, its neighbours kept', !('waist' in rows[2].sites) && rows[2].sites.chest === 104.5, JSON.stringify(rows[2].sites));
-  check('a numeric string is stored as a number', rows[2].sites.arm === 38.4, String(rows[2].sites.arm));
+  check('the valid entries survive, the junk does not', rows.length === 3, rows.map((r) => r.date).join(','));
+  check('newest first', rows[0].date === '2026-12-05' && rows[2].date === '2026-12-01', rows.map((r) => r.date).join(','));
+  // rows[1] is 2026-12-02, the entry with a nonsense waist beside two good numbers.
+  check('a bad site value is dropped, its neighbours kept', !('waist' in rows[1].values) && rows[1].values.chest === 104.5, JSON.stringify(rows[1].values));
+  check('a numeric string is stored as a number', rows[1].values.arm === 38.4, String(rows[1].values.arm));
   check('the bad date entry is gone', !rows.some((r) => r.date.startsWith('2026-13')));
-  check('an entry with no valid site is gone', !rows.some((r) => r.date === '2026-12-04'));
-  check('extra fields are not carried', Object.keys(rows[0]).sort().join(',') === 'date,sites', Object.keys(rows[0]).join(','));
+  check('an entry whose values are not a map is gone', !rows.some((r) => r.date === '2026-12-04'));
+  check('extra fields are not carried', Object.keys(rows[0]).sort().join(',') === 'date,id,unit,updatedAt,values', Object.keys(rows[0]).join(','));
+  check('the stored shape is the shape the card reads', rows[0].unit === 'cm' && typeof rows[0].id === 'string' && Boolean(rows[0].values), JSON.stringify(rows[0]));
 
   const duplicate = sanitizeMemberMeasurements(
     [entry('2026-12-10', { chest: 100 }), entry('2026-12-10', { chest: 101 })],
     { now: NOW }
   )!;
-  check('a corrected entry for the same day wins', duplicate.length === 1 && duplicate[0].sites.chest === 101, JSON.stringify(duplicate));
+  check('a corrected entry for the same day wins', duplicate.length === 1 && duplicate[0].values.chest === 101, JSON.stringify(duplicate));
 
-  const tooManySites: Record<string, number> = {};
-  for (let i = 0; i < MAX_MEASUREMENT_SITES_PER_ENTRY + 5; i += 1) tooManySites[`site${i}`] = 50;
-  const capped = sanitizeMemberMeasurements([entry('2026-12-11', tooManySites)], { now: NOW })!;
+  const unknown = sanitizeMemberMeasurements([entry('2026-12-12', { chest: 100, mystery: 60 })], { now: NOW })!;
+  check('an unknown site is dropped now the vocabulary is pinned', !('mystery' in unknown[0].values) && unknown[0].values.chest === 100, JSON.stringify(unknown[0].values));
   check(
-    `at most ${MAX_MEASUREMENT_SITES_PER_ENTRY} sites are kept`,
-    Object.keys(capped[0].sites).length === MAX_MEASUREMENT_SITES_PER_ENTRY,
-    String(Object.keys(capped[0].sites).length)
+    'an entry left with no known site is dropped entirely',
+    sanitizeMemberMeasurements([entry('2026-12-13', { mystery: 60 })], { now: NOW })!.length === 0
   );
 
-  const hostile = sanitizeMemberMeasurements(
-    [entry('2026-12-12', { ['x'.repeat(200)]: 50, 'CHEST': 100, 'ch est': 90, __proto__: 80 } as any)],
-    { now: NOW }
-  )!;
-  check('an oversized site key is dropped', Object.keys(hostile[0].sites).every((key) => key.length <= 24), Object.keys(hostile[0].sites).join(','));
-  check('a site key is lowercased', 'chest' in hostile[0].sites, Object.keys(hostile[0].sites).join(','));
-  check('a key with a space is dropped', !Object.keys(hostile[0].sites).some((key) => key.includes(' ')));
+  const noUnit = sanitizeMemberMeasurements([{ id: 'm1', date: '2026-12-14', values: { chest: 100 } }], { now: NOW })!;
+  check('an entry with no unit is dropped rather than guessed', noUnit.length === 0, JSON.stringify(noUnit));
+  const badUnit = sanitizeMemberMeasurements([{ id: 'm2', date: '2026-12-14', unit: 'kg', values: { chest: 100 } }], { now: NOW })!;
+  check('an entry with an unknown unit is dropped', badUnit.length === 0);
+  const noId = sanitizeMemberMeasurements([{ date: '2026-12-14', unit: 'cm', values: { chest: 100 } }], { now: NOW })!;
+  check('an entry with no id is dropped', noId.length === 0);
+
+  const longNote = sanitizeMemberMeasurements([entry('2026-12-15', { chest: 100 }, { note: 'x'.repeat(400) })], { now: NOW })!;
+  check(`a note is capped at ${MAX_MEASUREMENT_NOTE_CHARS} characters`, longNote[0].note?.length === MAX_MEASUREMENT_NOTE_CHARS, String(longNote[0].note?.length));
 }
 
 console.log('\n5. The cap on entries');
@@ -126,24 +140,10 @@ console.log('\n5. The cap on entries');
   const rows = sanitizeMemberMeasurements(many, { now: NOW })!;
   check(`the list is capped at ${MAX_MEASUREMENT_ENTRIES}`, rows.length === MAX_MEASUREMENT_ENTRIES, String(rows.length));
   check('and the cap keeps the newest, not the first sent', rows[0].date === '2026-12-20', rows[0].date);
-  check('the oldest kept is the 400th day back', rows[rows.length - 1].date === new Date(NOW.getTime() - (MAX_MEASUREMENT_ENTRIES - 1) * 86_400_000).toISOString().slice(0, 10), rows[rows.length - 1].date);
-}
-
-console.log('\n6. The site vocabulary');
-{
   check(
-    'the site list is empty today, so any well-formed key is accepted',
-    BODY_MEASUREMENT_SITES.length === 0,
-    BODY_MEASUREMENT_SITES.join(',')
-  );
-  const pinned = sanitizeMemberMeasurements([entry('2026-12-15', { chest: 100, mystery: 60 })], {
-    now: NOW,
-    sites: ['chest', 'waist'],
-  })!;
-  check('with a list set, an unknown site is dropped', !('mystery' in pinned[0].sites) && pinned[0].sites.chest === 100, JSON.stringify(pinned[0].sites));
-  check(
-    'and an entry left with nothing is dropped entirely',
-    sanitizeMemberMeasurements([entry('2026-12-16', { mystery: 60 })], { now: NOW, sites: ['chest'] })!.length === 0
+    'the oldest kept is the 400th day back',
+    rows[rows.length - 1].date === new Date(NOW.getTime() - (MAX_MEASUREMENT_ENTRIES - 1) * 86_400_000).toISOString().slice(0, 10),
+    rows[rows.length - 1].date
   );
 }
 
