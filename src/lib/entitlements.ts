@@ -154,6 +154,18 @@ export interface EntitlementAssignment {
   overrides?: MemberOverride;
   updatedAt?: string;
   updatedBy?: string;
+  /**
+   * When the subscription starts. Informational only: it is shown in the admin's
+   * review screen and never changes what the member gets.
+   */
+  startsAt?: string;
+  /**
+   * When the subscription ends. An assignment whose date has passed stops applying and
+   * the member falls back to the default package: expiry is calculated on read, so
+   * there is no job that has to run and no account to switch off. Nothing is deleted,
+   * which is why a member who comes back keeps their history.
+   */
+  expiresAt?: string;
 }
 
 export interface EntitlementConfig {
@@ -217,6 +229,18 @@ export interface ResolvedEntitlements {
     memberSend: { enabled: boolean; perDay: number | null };
     notifications: { water: boolean; workout: boolean };
     source: EntitlementSource;
+  };
+  /**
+   * The assignment's dates, carried through resolution so the member side and the
+   * admin's preview can both say when a package ends instead of guessing.
+   */
+  subscription: {
+    startsAt: string | null;
+    expiresAt: string | null;
+    /** True when the assignment's date has passed and the default package answered. */
+    expired: boolean;
+    /** Whole days until expiry (negative once past). null when there is no date. */
+    daysLeft: number | null;
   };
   globalDisabled: EntitlementFeature[];
 }
@@ -410,6 +434,33 @@ export function normalizeOverride(raw: any): MemberOverride {
   return out;
 }
 
+/** An ISO timestamp, or undefined. A date that cannot be read is dropped, not guessed. */
+export function normalizeDate(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !value.trim()) return undefined;
+  const at = Date.parse(value.trim());
+  if (!Number.isFinite(at)) return undefined;
+  return new Date(at).toISOString();
+}
+
+/**
+ * Whole days from `now` to `at`: 0 means "later today", negative means it has passed.
+ * A date 2 hours away is 0 days, not 1, so "ends today" reads correctly; two and a half
+ * days ago is -2, not -3.
+ */
+export function daysUntil(at: string | undefined | null, now: Date = new Date()): number | null {
+  if (!at) return null;
+  const target = Date.parse(at);
+  if (!Number.isFinite(target)) return null;
+  const days = (target - now.getTime()) / 86_400_000;
+  return days >= 0 ? Math.floor(days) : -Math.floor(-days);
+}
+
+/** True when an assignment carries an end date that has already passed. */
+export function isExpired(assignment: EntitlementAssignment | undefined, now: Date = new Date()): boolean {
+  const at = assignment?.expiresAt ? Date.parse(assignment.expiresAt) : NaN;
+  return Number.isFinite(at) && at <= now.getTime();
+}
+
 /** Stored config -> config this code can resolve. Never throws on bad input. */
 export function normalizeEntitlementConfig(raw: any): EntitlementConfig {
   const base = emptyEntitlementConfig();
@@ -430,6 +481,8 @@ export function normalizeEntitlementConfig(raw: any): EntitlementConfig {
       overrides: normalizeOverride(entry.overrides),
       updatedAt: typeof entry.updatedAt === 'string' ? entry.updatedAt : undefined,
       updatedBy: typeof entry.updatedBy === 'string' ? entry.updatedBy : undefined,
+      startsAt: normalizeDate(entry.startsAt),
+      expiresAt: normalizeDate(entry.expiresAt),
     };
   });
   const globalDisabled = Array.isArray(raw.globalDisabled)
@@ -456,27 +509,54 @@ function findPackage(config: EntitlementConfig, id: string): PackageDefinition |
  */
 export function resolvePackageFor(
   config: EntitlementConfig,
-  username: string | null | undefined
-): { pkg: PackageDefinition; source: EntitlementSource; isLegacyDefault: boolean; assignment?: EntitlementAssignment } {
+  username: string | null | undefined,
+  now: Date = new Date()
+): {
+  pkg: PackageDefinition;
+  source: EntitlementSource;
+  isLegacyDefault: boolean;
+  assignment?: EntitlementAssignment;
+  /** The assignment whose date has passed, when there was one. Its overrides stop too. */
+  expiredAssignment?: EntitlementAssignment;
+} {
   const key = String(username || '').trim().toLowerCase();
   const assignment = key ? config.assignments[key] : undefined;
-  if (assignment) {
-    const assigned = findPackage(config, assignment.packageId);
-    if (assigned) return { pkg: assigned, source: 'package', isLegacyDefault: false, assignment };
+  // An expired assignment is not a weaker assignment: it stops applying altogether,
+  // overrides included, and the member falls back to the default package. That is the
+  // roadmap's rule, and it is why expiry needs no job to switch anything off.
+  const expiredAssignment = isExpired(assignment, now) ? assignment : undefined;
+  const live = expiredAssignment ? undefined : assignment;
+  if (live) {
+    const assigned = findPackage(config, live.packageId);
+    if (assigned) return { pkg: assigned, source: 'package', isLegacyDefault: false, assignment: live };
   }
   const fallback = findPackage(config, config.defaultPackageId);
   if (fallback) {
-    return { pkg: fallback, source: 'default', isLegacyDefault: fallback.id === LEGACY_FULL_PACKAGE.id, assignment };
+    return {
+      pkg: fallback,
+      source: 'default',
+      isLegacyDefault: fallback.id === LEGACY_FULL_PACKAGE.id,
+      assignment: live,
+      expiredAssignment,
+    };
   }
-  return { pkg: LEGACY_FULL_PACKAGE, source: 'default', isLegacyDefault: true, assignment };
+  return {
+    pkg: LEGACY_FULL_PACKAGE,
+    source: 'default',
+    isLegacyDefault: true,
+    assignment: live,
+    expiredAssignment,
+  };
 }
 
 /** The one function every caller uses. Pure: same inputs, same answer. */
 export function resolveEntitlements(
   config: EntitlementConfig,
-  username: string | null | undefined
+  username: string | null | undefined,
+  options: { now?: Date } = {}
 ): ResolvedEntitlements {
-  const { pkg, source, isLegacyDefault, assignment } = resolvePackageFor(config, username);
+  const now = options.now || new Date();
+  const { pkg, source, isLegacyDefault, assignment, expiredAssignment } = resolvePackageFor(config, username, now);
   const override: MemberOverride = assignment?.overrides || {};
 
   // 1-3: override, then package, then default package.
@@ -622,6 +702,12 @@ export function resolveEntitlements(
         workout: bot && workoutNotifications,
       },
       source: veto.has('bot') ? 'global' : botSource,
+    },
+    subscription: {
+      startsAt: (expiredAssignment || assignment)?.startsAt ?? null,
+      expiresAt: (expiredAssignment || assignment)?.expiresAt ?? null,
+      expired: Boolean(expiredAssignment),
+      daysLeft: daysUntil((expiredAssignment || assignment)?.expiresAt, now),
     },
     globalDisabled: [...config.globalDisabled],
   };

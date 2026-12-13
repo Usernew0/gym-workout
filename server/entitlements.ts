@@ -16,6 +16,8 @@
  * never writes it, so editing your own account in devtools changes nothing.
  */
 import { getAdminDb } from './firestoreAdmin.js';
+import { writeActivityLog } from './activityLog.js';
+import { diffEntitlementConfig } from './entitlementAudit.js';
 import {
   EntitlementConfig,
   EntitlementFeature,
@@ -25,6 +27,7 @@ import {
   gateBotCommand,
   normalizeEntitlementConfig,
   normalizeOverride,
+  normalizeDate,
   normalizePackage,
   resolveEntitlements,
   gateMemberSend,
@@ -336,7 +339,10 @@ export interface EntitlementConfigInput {
   defaultPackageId?: string;
   packages?: PackageDefinition[];
   globalDisabled?: EntitlementFeature[];
-  assignments?: Record<string, { packageId?: string; overrides?: any }>;
+  assignments?: Record<
+    string,
+    { packageId?: string; overrides?: any; startsAt?: string | null; expiresAt?: string | null }
+  >;
 }
 
 /**
@@ -371,11 +377,15 @@ export async function saveEntitlementConfig(
     if (!ids.has(packageId)) {
       return { ok: false, error: `The package "${packageId}" assigned to ${username} is not in this save.` };
     }
+    const savedAt = new Date().toISOString();
     assignments[username] = {
       packageId,
       overrides: normalizeOverride(entry.overrides),
-      updatedAt: new Date().toISOString(),
+      updatedAt: savedAt,
       updatedBy,
+      // Both optional: a package with no end date behaves exactly as before.
+      startsAt: normalizeDate(entry.startsAt ?? undefined),
+      expiresAt: normalizeDate(entry.expiresAt ?? undefined),
     };
   }
   const next = {
@@ -387,7 +397,42 @@ export async function saveEntitlementConfig(
     updatedAt: new Date().toISOString(),
     updatedBy,
   };
+  // The change log is taken from the stored config before it is replaced. A read that
+  // fails (no database, a broken document) means there is nothing trustworthy to
+  // compare against, so the save goes through and no audit line is invented.
+  const previous = await loadEntitlementConfig({ fresh: true });
   await store().writeConfig(next);
   invalidateEntitlementCache();
-  return { ok: true, config: normalizeEntitlementConfig(next) };
+  const saved = normalizeEntitlementConfig(next);
+  if (!previous.degraded) {
+    await writeEntitlementAudit(previous.config, saved, updatedBy);
+  }
+  return { ok: true, config: saved };
+}
+
+/**
+ * One activity entry per changed member, plus one for the package list itself. The
+ * review screen reads these back as the override log, so the entry has to carry the
+ * value before the change, not only after it.
+ */
+async function writeEntitlementAudit(
+  before: EntitlementConfig,
+  after: EntitlementConfig,
+  actor: string
+): Promise<void> {
+  try {
+    const drafts = diffEntitlementConfig(before, after);
+    for (const draft of drafts) {
+      await writeActivityLog({
+        username: actor,
+        action: draft.action,
+        details: JSON.stringify({ member: draft.member, changes: draft.changes }),
+      });
+    }
+  } catch (err) {
+    // An audit write that fails must not fail the save: the config is already stored,
+    // and the panel would otherwise report a save that actually landed as an error.
+    // eslint-disable-next-line no-console
+    console.error('[entitlements] audit write failed', err);
+  }
 }

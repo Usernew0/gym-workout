@@ -68,9 +68,8 @@ const FEATURE_LABELS: Record<EntitlementFeature, { en: string; ar: string }> = {
   charts: { en: 'Progress charts', ar: 'رسوم التقدم' },
   themes: { en: 'Theme choice', ar: 'اختيار الشكل' },
   bot: { en: 'Telegram bot', ar: 'بوت تليجرام' },
-  // Prepared for the anatomy workstream; the fields exist, nothing reads them yet.
-  anatomy: { en: 'Body map (not built yet)', ar: 'خريطة الجسم (لسه مش مبنية)' },
-  reference: { en: 'Exercise reference (not built yet)', ar: 'مرجع التمارين (لسه مش مبني)' },
+  anatomy: { en: 'Body map', ar: 'خريطة الجسم' },
+  reference: { en: 'Exercise reference', ar: 'مرجع التمارين' },
 };
 
 const t = (lang: EntitlementsLang, en: string, ar: string) => (lang === 'ar' ? ar : en);
@@ -213,6 +212,24 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
       if (!packageId) delete assignments[key];
       else assignments[key] = { ...(assignments[key] || {}), packageId };
       return { ...prev, assignments };
+    });
+    setDirty(true);
+  };
+
+  /**
+   * The subscription's dates. Stored as a timestamp: the start at the beginning of the
+   * day and the end at the end of it, in UTC, so "ends on the 20th" covers the 20th and
+   * the member is not cut off at midnight before their last day.
+   */
+  const setAssignmentDate = (username: string, field: 'startsAt' | 'expiresAt', value: string) => {
+    setDraft((prev) => {
+      const key = username.toLowerCase();
+      const current = prev.assignments[key];
+      if (!current) return prev;
+      const next: any = { ...current };
+      if (!value) delete next[field];
+      else next[field] = field === 'startsAt' ? `${value}T00:00:00.000Z` : `${value}T23:59:59.999Z`;
+      return { ...prev, assignments: { ...prev.assignments, [key]: next } };
     });
     setDirty(true);
   };
@@ -641,7 +658,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                   testId={`anatomy-${pkg.id}`}
                   on={pkg.anatomy.enabled}
                   label={t(lang, 'Body map', 'خريطة الجسم')}
-                  hint={t(lang, 'Independent of charts. Not built yet.', 'مستقلة عن الرسوم. لسه مش مبنية.')}
+                  hint={t(lang, 'Independent of charts. Regions is a fixed count.', 'مستقلة عن الرسوم. عدد المناطق سقف ثابت.')}
                   onChange={(next) => updatePackage(pkg.id, (p) => ({ ...p, anatomy: { ...p.anatomy, enabled: next } }))}
                 />
                 <CapInput
@@ -657,7 +674,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                   testId={`reference-${pkg.id}`}
                   on={pkg.reference.enabled}
                   label={t(lang, 'Exercise reference', 'مرجع التمارين')}
-                  hint={t(lang, 'Independent of the map. Not built yet.', 'مستقل عن الخريطة. لسه مش مبني.')}
+                  hint={t(lang, 'Independent of the map. Caps are fixed counts, never a meter.', 'مستقل عن الخريطة. السقوف أعداد ثابتة، مش عدّاد.')}
                   onChange={(next) => updatePackage(pkg.id, (p) => ({ ...p, reference: { ...p.reference, enabled: next } }))}
                 />
                 <div className="grid grid-cols-3 gap-1.5">
@@ -759,6 +776,30 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                       </option>
                     ))}
                   </select>
+                  {assignment ? (
+                    <div className="flex items-center gap-2">
+                      <label className="flex-1 text-[10px] text-neutral-400">
+                        <span className="block mb-0.5">{t(lang, 'Starts', 'بتبدأ')}</span>
+                        <input
+                          type="date"
+                          data-testid={`member-${key}-starts`}
+                          value={String(assignment.startsAt || '').slice(0, 10)}
+                          onChange={(e) => setAssignmentDate(key, 'startsAt', e.target.value)}
+                          className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white outline-none focus:border-amber-500/50"
+                        />
+                      </label>
+                      <label className="flex-1 text-[10px] text-neutral-400">
+                        <span className="block mb-0.5">{t(lang, 'Ends', 'بتنتهي')}</span>
+                        <input
+                          type="date"
+                          data-testid={`member-${key}-expires`}
+                          value={String(assignment.expiresAt || '').slice(0, 10)}
+                          onChange={(e) => setAssignmentDate(key, 'expiresAt', e.target.value)}
+                          className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white outline-none focus:border-amber-500/50"
+                        />
+                      </label>
+                    </div>
+                  ) : null}
                 </div>
 
                 {open && assignment && (
