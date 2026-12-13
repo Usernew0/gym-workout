@@ -7,6 +7,8 @@ import { WorkoutPlan, WeightUnit } from '../../types';
 import { CHART_IDS, ChartId } from '../../lib/entitlements';
 import { useLang } from '../../lib/lang';
 import MuscleSetsSection from './MuscleSetsSection';
+import StreakMonthCard from './StreakMonthCard';
+import { localDateKey, localOffsetMinutes, monthOf, scanDays } from '../../lib/streak';
 
 const weekKey = (weekIdx: number) => `w${weekIdx + 1}`;
 const LBS_PER_KG = 2.2046226218;
@@ -78,6 +80,14 @@ export default function ProgressTrends({
   const weeks = Math.max(1, plan.weeks || 1);
   const displayUnit: WeightUnit = plan.defaultWeightUnit || 'kg';
   const fromKg = (kg: number) => (displayUnit === 'lbs' ? kg * LBS_PER_KG : kg);
+  /* The streak reads the plan this tab is showing, on the device's own clock: the same day the
+     water counter uses. Past sets are placed with today's offset, which is right except across a
+     daylight-saving change, where a set near midnight can land on the neighbouring day. */
+  const todayISO = localDateKey();
+  const streakScan = useMemo(
+    () => scanDays(plan.exerciseLogs, localOffsetMinutes(), displayUnit),
+    [plan.exerciseLogs, displayUnit],
+  );
 
   const weekly = useMemo(() => {
     return Array.from({ length: weeks }, (_, i) => {
@@ -190,6 +200,9 @@ export default function ProgressTrends({
 
       {/* Sets per muscle: the aggregation the body map already uses, on the plan in view. */}
       <MuscleSetsSection plans={[plan]} />
+
+      {/* The run and the month, from the same plan. */}
+      <StreakMonthCard scan={streakScan} todayISO={todayISO} month={monthOf(todayISO)} unit={displayUnit} />
 
       {shows('volume') && (
       <div data-chart="volume" className="gym-card rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
