@@ -14,7 +14,7 @@ import React, { useState } from 'react';
 import { Check, Clock, Dumbbell, Plus, Trash2, X } from 'lucide-react';
 import { useLang } from '../../lib/lang';
 import {
-  addSet, matchedExercise, newSession, removeSet, sessionHasWork, summariseSession,
+  addSet, matchedExercise, newSession, removeSet, sessionHasWork, summariseSession, summaryLineParts,
   unmatchedExercise, updateSet,
   type FreeSession,
 } from '../../lib/freeSession';
@@ -264,13 +264,14 @@ const FreeSessionCard: React.FC<FreeSessionCardProps> = ({
 
       {(summary.workingSets > 0 || summary.warmupSets > 0) && (
       <p className="text-[10px] text-neutral-400" data-free-summary={`${summary.workingSets}-${summary.warmupSets}-${Math.round(summary.volumeKg)}`}>
-        {fill(t('free.summary'), {
-          sets: phraseForCount(lang, 'set', summary.workingSets),
-          warmups: phraseForCount(lang, 'set', summary.warmupSets),
-          volume: Math.round(unit === 'lbs' ? summary.volumeKg * 2.2046226218 : summary.volumeKg)
-            .toLocaleString('en-US'),
-          unit,
-        })}
+        {(() => {
+          const parts = summaryLineParts(summary, unit);
+          return [
+            `${t('free.list.working')}: ${phraseForCount(lang, 'set', parts.working)}`,
+            parts.warmup === null ? null : `${t('free.list.warmup')}: ${phraseForCount(lang, 'set', parts.warmup)}`,
+            `${t('free.list.moved')}: ${parts.moved.toLocaleString('en-US')} ${parts.unit}`,
+          ].filter(Boolean).join(' · ');
+        })()}
       </p>
       )}
 

@@ -23,6 +23,7 @@ import MuscleSetsSection from '../../src/components/gym/MuscleSetsSection';
 import MeasurementsSection from '../../src/components/gym/MeasurementsSection';
 import StreakMonthCard from '../../src/components/gym/StreakMonthCard';
 import FreeSessionCard from '../../src/components/gym/FreeSessionCard';
+import FreeSessionList from '../../src/components/gym/FreeSessionList';
 import { newSession, type FreeSession } from '../../src/lib/freeSession';
 import { fakeWriter } from '../../src/lib/freeSessionWriter';
 import { scanDays } from '../../src/lib/streak';
@@ -281,6 +282,28 @@ const FreeRow = ({ refuse = false, counts = true, dayAlreadyTrained = false, emp
   );
 };
 
+const LIST_FIXTURE: FreeSession[] = [
+  {
+    id: 'fs-13-a', date: '2026-12-13', title: 'Push day',
+    startedAt: '2026-12-13T17:00:00+02:00', endedAt: '2026-12-13T18:05:00+02:00',
+    exercises: [
+      { id: 'fse-1', name: 'Bench Press', catalogueId: 'ex.barbell-bench-press', sets: [
+        { setNumber: 1, weight: '40', reps: '10', unit: 'kg', setType: 'warmup' },
+        { setNumber: 2, weight: '80', reps: '8', unit: 'kg' },
+        { setNumber: 3, weight: '82.5', reps: '6', unit: 'kg' },
+      ] },
+      { id: 'fse-2', name: 'Mystery Chest Machine', sets: [{ setNumber: 1, weight: '60', reps: '12', unit: 'kg' }] },
+    ],
+  },
+  {
+    id: 'fs-13-b', date: '2026-12-13', startedAt: '2026-12-13T09:00:00+02:00',
+    exercises: [{ id: 'fse-3', name: 'Back Squat', catalogueId: 'ex.back-squat', sets: [
+      { setNumber: 1, weight: '100', reps: '5', unit: 'kg' },
+      { setNumber: 2, weight: '', reps: '', unit: 'kg' },
+    ] }],
+  },
+];
+
 const App = () => (
   <div className="min-h-screen bg-neutral-950 p-4 space-y-5 text-white">
     <Card title="Incline dumbbell press · history">
@@ -313,6 +336,12 @@ const App = () => (
     </Card>
     <Card title="Progress section · window picker and chart">
       <MuscleSetsSection plans={[chartPlan]} now={new Date(NOW)} />
+    </Card>
+    <Card title="Logged on this day · two workouts, one with a warm-up and one unfinished set">
+      <FreeSessionList sessions={LIST_FIXTURE} day="2026-12-13" unit="kg" />
+    </Card>
+    <Card title="Logged on this day · nothing on this day renders nothing">
+      <FreeSessionList sessions={LIST_FIXTURE} day="2026-12-14" unit="kg" />
     </Card>
     <Card title="Workout outside the plan · nothing added yet">
       <FreeRow empty />

@@ -90,7 +90,7 @@ const setVolumeKg = (set: SetLogEntry, fallbackUnit: WeightUnit): number => {
  */
 export const SET_LIMITS = { maxReps: 1000, maxRpe: 10, maxRir: 10 } as const;
 
-export type SetRejectReason = 'weight' | 'reps' | 'rpe' | 'rir' | 'unit';
+export type SetRejectReason = 'weight' | 'reps' | 'rpe' | 'rir' | 'unit' | 'incomplete';
 
 export interface ExcludedSet {
   exerciseId: string;
@@ -232,12 +232,17 @@ export function summariseSession(session: FreeSession, fallbackUnit: WeightUnit 
   for (const exercise of session.exercises) {
     let counted = 0;
     for (const set of exercise.sets) {
-      if (!holdsValue(set)) continue;
+      if (!holdsValue(set)) {
+        // A row with nothing in it is left out of the display, so it is named.
+        excluded.push({ exerciseId: exercise.id, exerciseName: exercise.name, setNumber: set.setNumber, reason: 'incomplete' });
+        continue;
+      }
       const reason = checkSet(set);
       if (reason) {
         excluded.push({ exerciseId: exercise.id, exerciseName: exercise.name, setNumber: set.setNumber, reason });
         continue;
       }
+      // A warm-up is not an exclusion: it is shown, and it is counted as its own quantity.
       if (!isWorkingSet(set)) { warmupSets += 1; continue; }
       workingSets += 1;
       counted += 1;
@@ -313,4 +318,23 @@ export function sessionDayContribution(session: FreeSession, fallbackUnit: Weigh
   }
   if (sets === 0) return null;
   return { date: session.date, sets, volumeKg: round1(volumeKg), exercises };
+}
+
+/**
+ * The parts of the counts line that exist.
+ *
+ * A zero is not information: a session with no warm-up says nothing about warm-ups rather than
+ * "warm-up: 0". The caller turns these into sentences in the member's language.
+ */
+export function summaryLineParts(
+  summary: SessionSummary,
+  unit: WeightUnit,
+): { working: number; warmup: number | null; moved: number; unit: WeightUnit } {
+  const moved = unit === 'lbs' ? summary.volumeKg * 2.2046226218 : summary.volumeKg;
+  return {
+    working: summary.workingSets,
+    warmup: summary.warmupSets > 0 ? summary.warmupSets : null,
+    moved: Math.round(moved),
+    unit,
+  };
 }
