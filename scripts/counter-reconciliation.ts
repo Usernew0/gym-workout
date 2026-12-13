@@ -8,7 +8,8 @@
  *
  *   1. the streak and month card  - scanDays: dated working sets only
  *   2. the muscle chart           - aggregateMuscleFocus: a session-dated set is in its window
- *   3. the progress tab totals    - planLoggedTotals: raw entries, no date, no warm-up rule
+ *   3. the progress tab totals    - planLoggedTotals: a set placed by its own time or its week's
+ *                                   session, warm-ups left out
  *
  * It changes nothing. The point is to see where 3 says more than the other two, and to keep the
  * intended difference between 1 and 2 from being mistaken for a fault.
@@ -73,11 +74,13 @@ const tab = planLoggedTotals(plan);
 
 // The tab's numbers as they stood before the warm-up rule changed, so the difference is on record.
 const BEFORE = { tabSets: 4, tabVolumeKg: 2215 };
+// And before the undated rule, with the warm-up rule already in place.
+const BEFORE_UNDATED = { tabSets: 3, tabVolumeKg: 1815 };
 
 const rows = [
   { counter: 'streak (scanDays)', sets: streakSets, days: streakDays, volumeKg: streakVolume, note: 'dated working sets only' },
   { counter: 'muscle chart (aggregateMuscleFocus)', sets: chartSets, days: null, volumeKg: null, note: 'session-dated sets are in its window' },
-  { counter: 'progress tab (planLoggedTotals)', sets: tab.sets, days: null, volumeKg: Math.round(tab.volumeKg), note: 'no date rule; a warm-up is not work' },
+  { counter: 'progress tab (planLoggedTotals)', sets: tab.sets, days: null, volumeKg: Math.round(tab.volumeKg), note: 'own time or its week\'s session; a warm-up is not work' },
 ];
 
 console.log('the same plan, through each counter:');
@@ -116,6 +119,26 @@ const warmupOnly: WorkoutPlan = {
   ] } } },
 };
 eq('a plan of warm-ups alone has no sets and no volume on the tab', planLoggedTotals(warmupOnly), { volumeKg: 0, sets: 0 });
+
+// A set with neither its own time nor a session for its week belongs to no period: every surface
+// excludes it, and now the tab does too.
+const orphanPlan: WorkoutPlan = {
+  ...plan,
+  exercises: [{ id: 'a', name: 'Barbell Bench Press', day: 'Push' }],
+  exerciseLogs: { w1: { a: { setEntries: [{ setNumber: 1, weight: '75', reps: '9', unit: 'kg' }] } } },
+  sessions: [],
+};
+eq('a set with no time and no session is not counted by the tab', planLoggedTotals(orphanPlan), { volumeKg: 0, sets: 0 });
+eq('and the streak and the chart both refuse it too',
+  [scanDays(orphanPlan.exerciseLogs, CAIRO, 'kg').days.length, aggregateMuscleFocus([orphanPlan], { now: NOW, windowDays: 30, index }).totals.workingSets],
+  [0, 0]);
+
+// The agreement this change was made for, pinned: the tab equals the chart, the gap is zero, and the
+// streak-to-chart difference is still exactly one set and still the intended one.
+eq('the tab and the chart agree on the same work', tab.sets - chartSets, 0);
+eq('the streak is still exactly one set behind the chart, the session-dated set', chartSets - streakSets, 1);
+eq('the undated set that used to be counted in an orphan week is gone from the tab',
+  BEFORE_UNDATED.tabSets - tab.sets, 0);
 console.log(`\nchecks passed: ${passed}`);
 if (failures.length > 0) {
   console.log('FAILURES:');

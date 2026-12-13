@@ -54,14 +54,21 @@ export function planLoggedTotals(plan: WorkoutPlan): { volumeKg: number; sets: n
   const displayUnit: WeightUnit = plan.defaultWeightUnit || 'kg';
   let volumeKg = 0;
   let sets = 0;
+  // A set belongs to a period if it carries its own performed time, or if its plan week has a
+  // session that can place it. A set with neither belongs to no period, and every other surface
+  // excludes it for that reason.
+  const weeksWithSession = new Set((plan.sessions || []).map((session) => session.weekKey));
   for (let i = 0; i < weeks; i += 1) {
-    const logs = plan.exerciseLogs?.[weekKey(i)] || {};
+    const key = weekKey(i);
+    const logs = plan.exerciseLogs?.[key] || {};
+    const weekHasSession = weeksWithSession.has(key);
     Object.values(logs).forEach((entry) => {
       (entry?.setEntries || []).forEach((s) => {
         // A warm-up is logged and kept, and it is not work: the streak leaves it out, and the chart
         // says "Warm-up, left out" under its own bars. A total that counted it would be the one
         // screen disagreeing with the other two about the same set.
         if ((s.setType || 'working') !== 'working') return;
+        if (!s.performedAt && !weekHasSession) return;
         const weight = num(s.weight);
         const reps = num(s.reps);
         if (weight <= 0 || reps <= 0) return;
