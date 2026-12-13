@@ -78,4 +78,8 @@ export const SEED_VIDEO_ROWS: VideoRow[] = [
   { ...batch('ex.standing-calf-raise', 'YMmgqO8Jo-k', 'How To: Standing Calf (BM)', 'ScottHermanFitness'), note: 'standing calf machine' },
   { ...batch('ex.cable-crunch', '6GMKPQVERzw', 'Rope Crunch', 'Renaissance Periodization'), note: 'rope crunch on a cable' },
   { ...batch('ex.hanging-leg-raise', 'X-ACS9vpRyU', 'How To: Hanging Knee / Leg Raise | BUILD A “SCIENCED BASED” 6-PACK!', 'ScottHermanFitness'), note: 'hanging knee/leg raise, both shown' },
+  // Outside the approved three, at the owner's request for the two rows they left open.
+  // The note says so on the row, so a reviewer sees the source is new without asking.
+  { ...batch('ex.seated-calf-raise', '3ZRe_QpvRPg', 'How To Do A Seated Calf Raise', 'PureGym'), note: 'outside the approved three' },
+  { ...batch('ex.cable-pullover', 'hKrPaheywB8', 'How to do a Cable Pullover for Wide Lats | Tiger Fitness', 'Tiger Fitness'), note: 'outside the approved three' },
 ];

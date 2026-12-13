@@ -28,7 +28,7 @@ const NOW = '2026-12-13T22:10:00.000Z';
 const repo = memoryRepository();
 
 // --- the seed
-eq('the seed ships forty verified rows', SEED_VIDEO_ROWS.length, 40);
+eq('the seed ships forty-two verified rows', SEED_VIDEO_ROWS.length, 42);
 eq('every seed row is verified, none approved', [...new Set(SEED_VIDEO_ROWS.map((r) => r.status))], ['verified']);
 eq('every seed row names who checked it and when',
   SEED_VIDEO_ROWS.every((r) => ['agent seed-v1', 'agent seed-v2'].includes(r.reviewedBy) && r.checkedAt.startsWith('2026-12-13')), true);
@@ -36,6 +36,11 @@ eq('the first seven stay the first batch reviewer',
   SEED_VIDEO_ROWS.filter((r) => r.reviewedBy === 'agent seed-v1').length, 7);
 eq('a variant row carries its note so a reviewer sees it',
   SEED_VIDEO_ROWS.find((r) => r.exerciseId === 'ex.pec-deck')?.note, 'machine flye, not a pec-deck-specific machine');
+eq('a row from outside the approved three says so in its note',
+  ['ex.seated-calf-raise', 'ex.cable-pullover'].map((id) => SEED_VIDEO_ROWS.find((r) => r.exerciseId === id)?.note),
+  ['outside the approved three', 'outside the approved three']);
+eq('every catalogue exercise now has a checked video',
+  new Set(SEED_VIDEO_ROWS.map((r) => r.exerciseId)).size, 42);
 
 // --- a rejection stays rejected
 const bench = SEED_VIDEO_ROWS.find((r) => r.exerciseId === 'ex.barbell-bench-press')!;
@@ -52,7 +57,7 @@ eq('the rejection points at the row it replaced', rejectedRow.replaces, rowRef(b
 
 const afterReject = await repo.effective();
 eq('the effective row for that video is rejected', afterReject.find((r) => r.key === bench.key)?.status, 'rejected');
-eq('the other thirty-nine keep their verified status', afterReject.filter((r) => r.status === 'verified').length, 39);
+eq('the other forty-one keep their verified status', afterReject.filter((r) => r.status === 'verified').length, 41);
 
 // a re-import: the same seed, again, with a later timestamp and a changed title
 const reseed: VideoRow[] = SEED_VIDEO_ROWS.map((r) =>
