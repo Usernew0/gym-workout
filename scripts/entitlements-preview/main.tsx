@@ -10,6 +10,8 @@ import { LangProvider } from '../../src/lib/lang';
 import { EntitlementPackagesPanel } from '../../src/components/admin/EntitlementPackagesPanel';
 import { EntitlementReviewPanel } from '../../src/components/admin/EntitlementReviewPanel';
 import { normalizeEntitlementConfig } from '../../src/lib/entitlements';
+import { SubscriptionLedgerPanel } from '../../src/components/admin/SubscriptionLedgerPanel';
+import { applySubscriptionAction, SubscriptionAction } from '../../src/lib/subscriptionLedger';
 import type { AuditEntry } from '../../src/lib/entitlementReview';
 import '../../src/index.css';
 
@@ -178,13 +180,75 @@ const sampleMembers = [
   { username: 'salma', displayName: 'سلمى' },
 ];
 
+/**
+ * The ledger's sample: one member in each state the table has to show, and a history
+ * with two renewals on one of them so the "renewed 2×" chip is visible.
+ */
+const ledgerConfig = normalizeEntitlementConfig({
+  ...sampleConfig,
+  version: 9,
+  assignments: {
+    hassan: { packageId: 'pro', startsAt: iso(-60), expiresAt: iso(30), updatedBy: 'ebrahim', updatedAt: iso(-1) },
+    mariem: { packageId: 'pro', startsAt: iso(-90), expiresAt: iso(1), updatedBy: 'ebrahim', updatedAt: iso(-30) },
+    ehab: { packageId: 'starter', startsAt: iso(-40), expiresAt: iso(-5), updatedBy: 'ebrahim', updatedAt: iso(-40) },
+    nour: {
+      packageId: 'pro',
+      startsAt: iso(-20),
+      expiresAt: iso(20),
+      stoppedAt: iso(-2),
+      stoppedBy: 'ebrahim',
+      stopReason: 'سافر ومش بيروح',
+      updatedBy: 'ebrahim',
+      updatedAt: iso(-2),
+    },
+    adel: { packageId: 'starter', startsAt: iso(-10), expiresAt: '2026-12-20T23:59:59.999Z', updatedBy: 'ebrahim', updatedAt: iso(-10) },
+  },
+});
+
+const ledgerLog: AuditEntry[] = [
+  {
+    id: 'll_3',
+    username: 'ebrahim',
+    action: 'entitlement.assign',
+    details: JSON.stringify({
+      member: 'hassan',
+      changes: [{ field: 'expiresAt', before: iso(-5), after: iso(30) }],
+    }),
+    timestamp: iso(-1),
+  },
+  {
+    id: 'll_2',
+    username: 'ebrahim',
+    action: 'entitlement.assign',
+    details: JSON.stringify({
+      member: 'hassan',
+      changes: [{ field: 'expiresAt', before: iso(-40), after: iso(-5) }],
+    }),
+    timestamp: iso(-40),
+  },
+  {
+    id: 'll_1',
+    username: 'ebrahim',
+    action: 'entitlement.assign',
+    details: JSON.stringify({
+      member: 'nour',
+      changes: [
+        { field: 'stoppedAt', before: 'not set', after: iso(-2) },
+        { field: 'stoppedBy', before: 'not set', after: 'ebrahim' },
+        { field: 'stopReason', before: 'not set', after: 'سافر ومش بيروح' },
+      ],
+    }),
+    timestamp: iso(-2),
+  },
+];
+
 const Scenario = () => {
   const [config, setConfig] = useState(sampleConfig);
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const panel = scenario();
   return (
     <div style={{ background: '#0a0a0a', minHeight: '100vh', padding: 12 }}>
-      {panel !== 'review' ? (
+      {panel !== 'review' && panel !== 'ledger' ? (
         <EntitlementPackagesPanel
           config={config}
           members={sampleMembers}
@@ -196,7 +260,31 @@ const Scenario = () => {
           }}
         />
       ) : null}
-      {panel !== 'packages' ? (
+      {panel === 'ledger' ? (
+        <SubscriptionLedgerPanel
+          config={ledgerConfig}
+          members={sampleMembers}
+          log={ledgerLog}
+          lang={previewLang()}
+          now={REVIEW_NOW}
+          status={status}
+          onAction={(username, action: SubscriptionAction, options) => {
+            const applied = applySubscriptionAction(ledgerConfig, username, {
+              action,
+              months: options?.months,
+              reason: options?.reason,
+              actor: 'ebrahim',
+              now: REVIEW_NOW,
+            });
+            setStatus(
+              applied.ok
+                ? { kind: 'ok', text: `${username}: ${applied.summary}` }
+                : { kind: 'error', text: applied.error || 'refused' }
+            );
+          }}
+        />
+      ) : null}
+      {panel !== 'packages' && panel !== 'ledger' ? (
         <div style={{ marginTop: panel === 'both' ? 18 : 0 }}>
           <EntitlementReviewPanel
             config={reviewConfig}
