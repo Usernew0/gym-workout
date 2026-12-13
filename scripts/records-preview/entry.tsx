@@ -198,6 +198,36 @@ const chartPlan: WorkoutPlan = {
   sessions: [{ id: 'sc', weekKey: 'w1', startedAt: day(6), day: 'Push' }],
 };
 
+const setX = (setNumber: number, weight: string, reps: string, extra: Partial<SetLogEntry> = {}): SetLogEntry =>
+  ({ setNumber, weight, reps, unit: 'kg', ...extra });
+
+// A window with every kind of dating in it at once: a warm-up, a session-dated set, a set written
+// days after its session, and a set with no session at all.
+const evidencePlan: WorkoutPlan = {
+  ...plan,
+  id: 'plan-evidence',
+  exercises: [
+    { id: 'x1', name: 'Barbell Bench Press', day: 'Push' },
+    { id: 'x2', name: 'Seated Cable Row', day: 'Pull' },
+    { id: 'x3', name: 'Exercise Nobody Reviewed', day: 'Push' },
+  ],
+  exerciseLogs: {
+    w1: { x1: { setEntries: [setX(1, '40', '10', { setType: 'warmup' }), setX(2, '80', '8'), setX(3, '80', '8')], updatedAt: day(6) } },
+    w2: { x2: { setEntries: [setX(1, '60', '10')], updatedAt: day(3) } },
+    w3: { x3: { setEntries: [setX(1, '50', '10')], updatedAt: day(25) } },
+  },
+  sessions: [
+    { id: 'sx1', weekKey: 'w1', startedAt: day(6), day: 'Push' },
+    { id: 'sx2', weekKey: 'w2', startedAt: day(6), day: 'Pull' },
+  ],
+};
+
+const EvidenceRow = () => {
+  const { t } = useLang();
+  const summary = aggregateMuscleFocus([evidencePlan], { now: new Date(NOW), windowDays: 30, index });
+  return <MuscleSetChart summary={summary} windowLabel={t('anatomy.period30')} />;
+};
+
 const ChartRow = () => {
   const { t } = useLang();
   const summary = aggregateMuscleFocus([chartPlan], { now: new Date(NOW), windowDays: 30, index });
@@ -353,6 +383,9 @@ const App = () => (
     </Card>
     <Card title="Sets per muscle · with work, then an empty window">
       <ChartRow />
+    </Card>
+    <Card title="Sets per muscle · what the numbers are made of">
+      <EvidenceRow />
     </Card>
     <Card title="Progress section · window picker and chart">
       <MuscleSetsSection plans={[chartPlan]} now={new Date(NOW)} />

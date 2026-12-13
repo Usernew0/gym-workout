@@ -489,6 +489,10 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
           bumpMuscle(catalogEntry.primary.muscle, 'direct', at);
           bumpRegion(catalogEntry.primary.region, 'direct');
           for (const secondary of catalogEntry.secondary) {
+            // A muscle already counted as this exercise's primary is not an assisting one. Bench
+            // press lists chest-lower as a helper, and chest-lower is the same muscle as its
+            // primary chest-mid, so counting both made one set two chest sets.
+            if (secondary.muscle === catalogEntry.primary.muscle) continue;
             bumpMuscle(secondary.muscle, 'assisted', at);
             bumpRegion(secondary.region, 'assisted');
           }

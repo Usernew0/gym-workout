@@ -10,7 +10,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { WorkoutPlan } from '../src/types';
 import { aggregateMuscleFocus, buildCatalog, SEED_CATALOG } from '../src/lib/exerciseCatalog/index.js';
-import { buildMuscleChartRows, muscleChartIsEmpty, unattributedSets } from '../src/lib/muscleChart';
+import { buildMuscleChartRows, chartEvidence, muscleChartIsEmpty, unattributedSets } from '../src/lib/muscleChart';
+import { phraseForCount } from '../src/lib/counts';
 
 let passed = 0;
 const failures: string[] = [];
@@ -25,7 +26,8 @@ const NOW = '2026-12-13T10:00:00+02:00';
 const daysAgo = (days: number) => new Date(Date.parse(NOW) - days * 86400000).toISOString();
 const index = buildCatalog(SEED_CATALOG);
 
-const set = (setNumber: number, weight: string, reps: string) => ({ setNumber, weight, reps, unit: 'kg' as const });
+const set = (setNumber: number, weight: string, reps: string, extra: Record<string, unknown> = {}) =>
+  ({ setNumber, weight, reps, unit: 'kg' as const, ...extra });
 
 const plan: WorkoutPlan = {
   id: 'plan-chart', ownerUsername: 'member', title: 'Upper', weeks: 2,
@@ -50,8 +52,10 @@ const rows = buildMuscleChartRows(summary, 'en');
 const rowsAr = buildMuscleChartRows(summary, 'ar');
 
 check('the chart has rows', rows.length > 0, rows);
-eq('the busiest muscle comes first', rows[0]?.id, 'chest');
-check('the chest row holds the bench work', (rows[0]?.sets || 0) >= 3, rows[0]);
+check('the rows are sorted by the work they hold, heaviest first',
+  rows.every((row, i) => i === 0 || rows[i - 1].sets >= row.sets), rows.map((row) => [row.id, row.sets]));
+const chestRow = rows.find((row) => row.id === 'chest');
+check('the chest row holds the bench work', (chestRow?.sets || 0) >= 3, chestRow);
 check('every label comes from the catalogue in the asked language',
   rowsAr.every((row, i) => row.id === rows[i].id && typeof row.label === 'string' && row.label.length > 0), rowsAr);
 check('the Arabic labels are Arabic, not the English fallback',
@@ -74,6 +78,113 @@ eq('an exercise the catalogue has never seen adds nothing to any muscle row',
 const OUT_DIR = resolve(process.cwd(), 'tmp/muscle-chart-proof');
 mkdirSync(OUT_DIR, { recursive: true });
 writeFileSync(resolve(OUT_DIR, 'report.json'), JSON.stringify({ passed, failures, rows, rowsAr, unattributed: unattributedSets(summary) }, null, 2));
+
+
+// ---------------------------------------------------------------- the evidence under the bars
+// These lines describe how the sets were dated, not what counts as work: the rows above are the
+// same either way. Each one appears only when it is true, so a clean window carries no lines.
+const onePlan = (logs: WorkoutPlan['exerciseLogs'], sessions: WorkoutPlan['sessions']): WorkoutPlan => ({
+  id: 'p-ev', ownerUsername: 'member', title: 'Upper', weeks: 2,
+  exercises: [{ id: 'a', name: 'Barbell Bench Press', day: 'Push' }],
+  exerciseLogs: logs, sessions, createdBy: 'coach', createdAt: daysAgo(30),
+} as WorkoutPlan);
+const evidenceOf = (plan: WorkoutPlan) => chartEvidence(aggregateMuscleFocus([plan], { now: NOW, windowDays: 30, index }));
+const factKeys = (evidence: ReturnType<typeof chartEvidence>) => evidence.facts.map((fact) => fact.key);
+const setsFor = (evidence: ReturnType<typeof chartEvidence>, key: string) =>
+  evidence.facts.filter((fact) => fact.key === key).map((fact) => fact.sets);
+
+// One set, one credit per muscle: an exercise whose helper is the same muscle as its primary
+// (bench press lists chest-lower, and chest-lower is chest) must not count that muscle twice.
+const benchOnly = aggregateMuscleFocus([onePlan(
+  { w1: { a: { setEntries: [set(1, '80', '8'), set(2, '80', '8')], updatedAt: daysAgo(6) } } },
+  [{ id: 's1', weekKey: 'w1', startedAt: daysAgo(6), day: 'Push' } as never],
+)], { now: NOW, windowDays: 30, index });
+const chestRowOnly = benchOnly.muscles.find((row) => row.muscle === 'chest');
+eq('two bench sets credit the chest twice, not four times', [chestRowOnly?.direct, chestRowOnly?.assisted], [2, 0]);
+check('and no muscle is both the primary and an assisting muscle for the same exercise',
+  (chestRowOnly?.assisted || 0) === 0, chestRowOnly);
+
+
+eq('nothing to summarise means no lines at all', chartEvidence(null), { facts: [], caveats: [] });
+
+const sessionDated = evidenceOf(onePlan(
+  { w1: { a: { setEntries: [set(1, '80', '8'), set(2, '80', '8')], updatedAt: daysAgo(6) } } },
+  [{ id: 's1', weekKey: 'w1', startedAt: daysAgo(6), day: 'Push' } as never],
+));
+eq('a session-dated window counts its sets and says so', factKeys(sessionDated), ['counted', 'datedBySession']);
+eq('the counted number is the sets the bars are drawn from', setsFor(sessionDated, 'counted'), [2]);
+check('and it says a session link is an association, not a per-set time',
+  sessionDated.caveats.includes('sessionLinkIsAnAssociation'), sessionDated.caveats);
+check('a window with no late log does not claim one', !sessionDated.caveats.includes('lateLogsAreEstimates'), sessionDated.caveats);
+
+const withWarmup = evidenceOf(onePlan(
+  { w1: { a: { setEntries: [set(1, '40', '10', { setType: 'warmup' }), set(2, '80', '8')], updatedAt: daysAgo(6) } } },
+  [{ id: 's1', weekKey: 'w1', startedAt: daysAgo(6), day: 'Push' } as never],
+));
+eq('a warm-up is named as left out and is not in the count',
+  [setsFor(withWarmup, 'warmupLeftOut'), setsFor(withWarmup, 'counted')], [[1], [1]]);
+
+const noSession = evidenceOf(onePlan(
+  { w1: { a: { setEntries: [set(1, '80', '8')], updatedAt: daysAgo(6) } } },
+  [],
+));
+eq('a set with only an edit time is named as having no training date',
+  factKeys(noSession), ['noTrainingDate']);
+check('and the card says only session-dated sets are counted above',
+  noSession.caveats.includes('headlineIsSessionDatedOnly'), noSession.caveats);
+check('and that an edit time is not a workout time',
+  noSession.caveats.includes('editTimeIsNotWorkoutTime'), noSession.caveats);
+
+const late = evidenceOf(onePlan(
+  { w1: { a: { setEntries: [set(1, '80', '8')], updatedAt: daysAgo(3) } } },
+  [{ id: 's1', weekKey: 'w1', startedAt: daysAgo(6), day: 'Push' } as never],
+));
+eq('a late log is named and is not in the count',
+  [setsFor(late, 'lateLogged'), setsFor(late, 'counted')], [[1], []]);
+check('and the card says a late log is an estimate',
+  late.caveats.includes('lateLogsAreEstimates'), late.caveats);
+
+// The dating split is over the sets that were counted: a late log is linked to a session too, and
+// it is named on its own line rather than inflating the session total.
+const twoEntries: WorkoutPlan = {
+  ...onePlan({}, []),
+  exercises: [{ id: 'a', name: 'Barbell Bench Press', day: 'Push' }, { id: 'b', name: 'Barbell Bench Press', day: 'Push' }],
+  exerciseLogs: {
+    w1: {
+      a: { setEntries: [set(1, '80', '8'), set(2, '80', '8')], updatedAt: daysAgo(6) },
+      b: { setEntries: [set(1, '80', '8')], updatedAt: daysAgo(3) },
+    },
+  },
+  sessions: [{ id: 's1', weekKey: 'w1', startedAt: daysAgo(6), day: 'Push' } as never],
+};
+const sessionAndLate = evidenceOf(twoEntries);
+eq('the session-dated line counts only the sets in the count, and the late one is named apart',
+  [setsFor(sessionAndLate, 'counted'), setsFor(sessionAndLate, 'datedBySession'), setsFor(sessionAndLate, 'lateLogged')],
+  [[2], [2], [1]]);
+
+const performed = evidenceOf(onePlan(
+  { w1: { a: { setEntries: [set(1, '80', '8', { performedAt: daysAgo(5), performedOffsetMinutes: 120 })], updatedAt: daysAgo(5) } } },
+  [],
+));
+eq('a set carrying its own time is dated by that, not by a session',
+  factKeys(performed), ['counted', 'datedByPerformed']);
+check('so the association caveat is absent', !performed.caveats.includes('sessionLinkIsAnAssociation'), performed.caveats);
+
+const outside = evidenceOf(onePlan(
+  { w1: { a: { setEntries: [set(1, '80', '8')], updatedAt: daysAgo(90) } } },
+  [{ id: 's0', weekKey: 'w1', startedAt: daysAgo(90), day: 'Push' } as never],
+));
+eq('a set dated outside the window is named and is not in the count',
+  [setsFor(outside, 'outsideWindow'), setsFor(outside, 'counted')], [[1], []]);
+
+const emptyPlan = evidenceOf(onePlan({}, []));
+eq('a window with nothing logged carries no lines', { facts: emptyPlan.facts, caveats: emptyPlan.caveats }, { facts: [], caveats: [] });
+
+// The number inside each line is the count helper's, so the language writes it its own way.
+eq('the line reads as a count in Arabic, one, dual and many',
+  [phraseForCount('ar', 'set', 1), phraseForCount('ar', 'set', 2), phraseForCount('ar', 'set', 3), phraseForCount('ar', 'set', 11)],
+  ['مجموعة واحدة', 'مجموعتين', '3 مجموعات', '11 مجموعة']);
+eq('and in English', [phraseForCount('en', 'set', 1), phraseForCount('en', 'set', 2)], ['1 set', '2 sets']);
 
 console.log(`checks passed: ${passed}`);
 if (failures.length > 0) {

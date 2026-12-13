@@ -210,6 +210,21 @@ records, a member whose whole history is legacy (edit times, no sessions) and an
 member, plus the reference at full and capped visibility. Screenshots of those states are
 what the delivery includes.
 
+### What the chart says under the bars
+
+`chartEvidence` in `src/lib/muscleChart.ts` picks the lines a member sees under the bars, and each
+one appears only when it is true: the count, the warm-up left out, sets with no usable date, sets
+with no training date at all, sets dated outside the window, how the counted sets were dated (their
+own time, or a session's week and day), and sets logged late, which stay out of the count. The
+summary's own caveats follow them, as slugs mapped to the member's language.
+
+These describe how the sets were dated, not what counts as work. The bars are the same either way,
+and what the chart includes is still an open question for the member to settle.
+
+One rule the bars now follow: a muscle that is an exercise's primary is never also counted as its
+assisting muscle for the same set. Bench press lists `chest-lower` as a helper, and `chest-lower` is
+the same muscle as its primary `chest-mid`, so one set used to count as two chest sets.
+
 ## Not built here, by design
 
 - No tab, route or navigation entry for the map or the reference, no admin screen, no bot

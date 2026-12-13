@@ -51,3 +51,80 @@ export const muscleChartIsEmpty = (rows: MuscleChartRow[]): boolean => rows.leng
 export function unattributedSets(summary: MuscleFocusSummary | null | undefined): number {
   return (summary?.unmapped || []).reduce((total, row) => total + row.sets, 0);
 }
+
+// ------------------------------------------------------------------ what the numbers are made of
+
+/** A count the chart has to state beside the bars, with the sets it is about. */
+export type ChartFactKey =
+  | 'counted'
+  | 'warmupLeftOut'
+  | 'undated'
+  | 'noTrainingDate'
+  | 'outsideWindow'
+  | 'datedByPerformed'
+  | 'datedBySession'
+  | 'lateLogged';
+
+export interface ChartFact {
+  key: ChartFactKey;
+  sets: number;
+}
+
+/** A statement that has to stay next to the numbers, and is shown only when it is true. */
+export type ChartCaveatKey =
+  | 'assistingIsAttribution'
+  | 'editTimeIsNotWorkoutTime'
+  | 'headlineIsSessionDatedOnly'
+  | 'sessionLinkIsAnAssociation'
+  | 'lateLogsAreEstimates'
+  | 'editTimeBoundedByNextWeek';
+
+export interface ChartEvidence {
+  /** What the bars were counted from, in the order a member reads them. */
+  facts: ChartFact[];
+  /** Why the counts are what they are. Each one is true for this summary or it is absent. */
+  caveats: ChartCaveatKey[];
+}
+
+/**
+ * The evidence under the bars.
+ *
+ * These counters describe how the sets were dated, not what counts as work: the chart's rows
+ * are the same either way. Everything here comes from the summary the aggregation produced;
+ * nothing is re-derived, and a zero is never printed, so a clean window carries no lines.
+ */
+export function chartEvidence(summary: MuscleFocusSummary | null | undefined): ChartEvidence {
+  if (!summary) return { facts: [], caveats: [] };
+  const { totals, dateLink, inputs } = summary;
+  const facts: ChartFact[] = [];
+  const push = (key: ChartFactKey, sets: number) => { if (sets > 0) facts.push({ key, sets }); };
+
+  push('counted', totals.workingSets);
+  push('warmupLeftOut', totals.warmupSets);
+  push('undated', totals.undatedSets);
+  push('noTrainingDate', totals.editDatedSets);
+  push('outsideWindow', totals.outsideWindowSets);
+  // The split is over the sets that were counted, not over every link the aggregation found:
+  // a late log is linked to its session too, and it is not in the count, so it is named on its
+  // own line below instead of being added to the session total.
+  push('datedByPerformed', dateLink.performedAtSets);
+  push('datedBySession', Math.max(0, totals.workingSets - dateLink.performedAtSets));
+  push('lateLogged', dateLink.lateLogged);
+
+  const caveats: ChartCaveatKey[] = [];
+  // Only when a share was actually credited to an assisting muscle: the default weight alone
+  // would put this line on every window, including one where nothing was shared.
+  if (inputs.secondaryWeight > 0 && summary.muscles.some((row) => row.assisted > 0)) {
+    caveats.push('assistingIsAttribution');
+  }
+  if (totals.editDatedSets > 0) {
+    caveats.push('editTimeIsNotWorkoutTime');
+    caveats.push('headlineIsSessionDatedOnly');
+  }
+  if (dateLink.linkedBySession > 0) caveats.push('sessionLinkIsAnAssociation');
+  if (dateLink.lateLogged > 0) caveats.push('lateLogsAreEstimates');
+  if (totals.clampedSets > 0) caveats.push('editTimeBoundedByNextWeek');
+  // `unmapped` is named by the line above the caveats, with its own count, so it is not repeated.
+
+  return { facts, caveats };
+}

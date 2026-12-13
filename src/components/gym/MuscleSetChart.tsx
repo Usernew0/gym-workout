@@ -13,7 +13,8 @@
 import React from 'react';
 import { BarChart3 } from 'lucide-react';
 import { useLang } from '../../lib/lang';
-import { buildMuscleChartRows, muscleChartIsEmpty, unattributedSets } from '../../lib/muscleChart';
+import { buildMuscleChartRows, chartEvidence, muscleChartIsEmpty, unattributedSets } from '../../lib/muscleChart';
+import { phraseForCount } from '../../lib/counts';
 import type { MuscleFocusSummary } from '../../lib/exerciseCatalog/aggregate';
 
 export interface MuscleSetChartProps {
@@ -27,6 +28,7 @@ export interface MuscleSetChartProps {
 const MuscleSetChart: React.FC<MuscleSetChartProps> = ({ summary, windowLabel, top = 8 }) => {
   const { t, lang } = useLang();
   const rows = buildMuscleChartRows(summary, lang, top);
+  const evidence = chartEvidence(summary);
   const unattributed = unattributedSets(summary);
   const busiest = rows.reduce((max, row) => Math.max(max, row.sets), 0);
 
@@ -73,6 +75,34 @@ const MuscleSetChart: React.FC<MuscleSetChartProps> = ({ summary, windowLabel, t
             ? t('muscleChart.unmappedOne')
             : t('muscleChart.unmappedMany').replace('{n}', String(unattributed))}
         </p>
+      )}
+
+      {/* What the bars were counted from, and why. These describe how the sets were dated,
+          not what counts as work: the rows above are the same either way. A zero is never
+          printed, so a clean window carries no lines. */}
+      {evidence.facts.length > 0 && (
+        <div className="border-t border-white/10 pt-2 space-y-0.5" data-muscle-evidence>
+          <p className="text-[10px] font-semibold text-neutral-400">{t('muscleChart.evidenceTitle')}</p>
+          {evidence.facts.map((fact) => (
+            <p
+              key={fact.key}
+              className="text-[10px] leading-relaxed text-neutral-500"
+              data-muscle-fact={fact.key}
+              data-sets={fact.sets}
+            >
+              {t(`muscleChart.fact.${fact.key}`).replace('{value}', phraseForCount(lang, 'set', fact.sets))}
+            </p>
+          ))}
+          {evidence.caveats.map((caveat) => (
+            <p
+              key={caveat}
+              className="text-[10px] leading-relaxed text-neutral-600"
+              data-muscle-caveat={caveat}
+            >
+              {t(`muscleChart.caveat.${caveat}`)}
+            </p>
+          ))}
+        </div>
       )}
     </div>
   );
