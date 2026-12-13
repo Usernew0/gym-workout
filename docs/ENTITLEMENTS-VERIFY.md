@@ -85,3 +85,26 @@ closed card, a cap of `0` rendering as "everything", or a view counter.
 - The global veto still closes both surfaces after resolution (matrix section 15).
 - Nothing in the anatomy UI reads or writes a usage counter; the only counters in the
   system are the bot reply budget and the member-send budget.
+
+## 5. Known limitation: the body map is decided in the browser
+
+The package limits for the body map are enforced by the screen, not by the server.
+
+- The map's input is the member's own session logs, which already live on the member's
+  device. The regions-per-muscle cap decides how much detail the map draws over that
+  local data, so the browser does the cut and the server never sees the result. A member
+  who edits the browser's code can draw more regions than their package allows; what
+  they get is a differently detailed view of their own logs, not data belonging to
+  another account.
+- The reference is the opposite case and is already server-decided: `GET
+  /api/catalogue/reference` resolves the package on the server, returns only the rows the
+  package allows, and reports the limits it applied (`applied.limits`). A tampered
+  request can only narrow that answer.
+- Offline, the reference falls back to the last cached package answer with its limits
+  attached. It does not fall back to an open one.
+
+No body-map endpoint is scoped. If the map ever needs the same server-side guarantee,
+the work is a `GET /api/catalogue/map` that returns the aggregated regions under the
+server's own policy, and the screen would draw that answer instead of computing it. Until
+then this stays a stated limitation rather than a hidden one, and the paid part of the
+reference is not affected by it.
