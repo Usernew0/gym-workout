@@ -13,6 +13,7 @@ import { collection, deleteDoc, doc, getDocs, query, setDoc, where } from 'fireb
 import { db } from './firebase.js';
 import { handleFirestoreError, OperationType } from './firebaseService.js';
 import { FreeSession } from './freeSession.js';
+import type { FreeSessionWriter } from './freeSessionWriter.js';
 import {
   FREE_SESSIONS_COLLECTION,
   FreeSessionRecord,
@@ -75,4 +76,24 @@ export async function deleteFreeSessionDoc(id: string): Promise<void> {
     handleFirestoreError(err, OperationType.DELETE, `${FREE_SESSIONS_COLLECTION}/${id}`);
     throw err;
   }
+}
+
+/**
+ * The real writer, in the shape the card already takes.
+ *
+ * Swapping it in is one line in the mount: the card, its props and the draft do not change.
+ * It answers `ok: false` with the reason when the write does not land, which is what makes the
+ * screen say "not saved" instead of pretending, and what keeps the draft on the device.
+ */
+export function freeSessionWriterFor(ownerUsername: string): FreeSessionWriter {
+  return {
+    save: async (session) => {
+      try {
+        await saveFreeSession(session, ownerUsername);
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : 'free-session-write-failed' };
+      }
+    },
+  };
 }
