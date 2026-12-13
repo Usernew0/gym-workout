@@ -15,8 +15,6 @@ export interface PlateCalculatorProps {
   /** The weight the member is working with, in the plate set's own unit. */
   targetKg: number;
   plateSet?: PlateSet;
-  /** True when the plate set is the built-in default rather than the member's own. */
-  assumed?: boolean;
 }
 
 const fmt = (value: number): string => {
@@ -30,7 +28,7 @@ export const formatWeightAttr = (kg: number, unit: string): string => `${Math.ro
 const fill = (template: string, values: Record<string, string | number>): string =>
   template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ''));
 
-const PlateCalculator: React.FC<PlateCalculatorProps> = ({ targetKg, plateSet, assumed }) => {
+const PlateCalculator: React.FC<PlateCalculatorProps> = ({ targetKg, plateSet }) => {
   const { t } = useLang();
   const set = plateSet || DEFAULT_PLATE_SET;
   const load = loadPlates(targetKg, set);
@@ -88,7 +86,6 @@ const PlateCalculator: React.FC<PlateCalculatorProps> = ({ targetKg, plateSet, a
         )}
       </div>
 
-      {assumed && <p className="text-[10px] leading-relaxed text-neutral-600">{t('plates.assumed')}</p>}
     </div>
   );
 };

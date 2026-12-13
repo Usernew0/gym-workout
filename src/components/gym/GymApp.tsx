@@ -5,6 +5,8 @@ import ExerciseRecordsCard from './ExerciseRecords';
 import SetTypeButton, { nextSetType } from './SetTypeButton';
 import SetEntryRow from './SetEntryRow';
 import SupersetStrip from './SupersetStrip';
+import PlateCalculator from './PlateCalculator';
+import { DEFAULT_LB_PLATE_SET, DEFAULT_PLATE_SET, showsPlateCalculator } from '../../lib/plateMath';
 import { restAfterRound, restBetweenPartners, supersetPosition } from '../../lib/supersetFlow';
 import { SEED_CATALOG } from '../../lib/exerciseCatalog/catalog.seed';
 import { buildCatalog, matchExercise } from '../../lib/exerciseCatalog/catalog';
@@ -6147,6 +6149,22 @@ export const GymApp: React.FC<GymAppProps> = ({
             const partner = supersetHere?.next
               ? plan.exercises.find(e => e.id === supersetHere.next!.exerciseId)
               : undefined;
+            /* The plate panel describes a bar loaded with plates, so it only appears for a
+               barbell exercise the catalogue knows, and only once there is a weight to load:
+               this week's heaviest set, else last week's. */
+            const plateSetFor = recordsUnit === 'lbs' ? DEFAULT_LB_PLATE_SET : DEFAULT_PLATE_SET;
+            const heaviestLogged = (entries: SetLogEntry[] | undefined, unit: WeightUnit): number =>
+              (entries || []).reduce((max, row) => {
+                const value = parseFloat((row.weight || '').replace(',', '.'));
+                if (!Number.isFinite(value)) return max;
+                const kg = (row.unit || unit) === 'lbs' ? value / 2.2046226218 : value;
+                return Math.max(max, kg);
+              }, 0);
+            const plateWeightKg = heaviestLogged(setEntries, recordsUnit)
+              || heaviestLogged(prevWeekData?.setEntries, recordsUnit);
+            const showPlatePanel = recordMatch.status === 'matched'
+              && showsPlateCalculator(recordMatch.entry.equipment)
+              && plateWeightKg > 0;
             const supersetRest = supersetHere?.next
               ? restBetweenPartners(ex.restSeconds, partner?.restSeconds, defaultRestSeconds)
               : restAfterRound(ex.restSeconds, defaultRestSeconds);
@@ -6422,6 +6440,10 @@ export const GymApp: React.FC<GymAppProps> = ({
 
                       {supersetHere && (
                         <SupersetStrip position={supersetHere} rest={supersetRest} />
+                      )}
+
+                      {showPlatePanel && (
+                        <PlateCalculator targetKg={plateWeightKg} plateSet={plateSetFor} />
                       )}
 
                       {(exerciseRecords || showUnmatchedRecord) && (

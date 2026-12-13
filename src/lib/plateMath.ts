@@ -37,6 +37,16 @@ export const DEFAULT_LB_PLATE_SET: PlateSet = {
   unit: 'lbs',
 };
 
+/**
+ * Does the plate calculator apply to this exercise at all?
+ *
+ * Only a barbell is loaded with plates on a bar. A dumbbell, a machine, a cable stack or a
+ * bodyweight movement is not, so the calculator shows nothing for them rather than a
+ * breakdown that describes different equipment. The answer comes from the catalogue's own
+ * equipment field, never from the exercise's name.
+ */
+export const showsPlateCalculator = (equipment?: string): boolean => equipment === 'barbell';
+
 export interface PlateLoad {
   /** Plates for one side, heaviest first. */
   perSide: number[];

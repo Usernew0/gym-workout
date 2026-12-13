@@ -1366,7 +1366,6 @@ export const strings: Record<string, Entry> = {
   'plates.ramp': { en: 'Warm-up ramp', ar: 'تدرّج الإحماء' },
   'plates.rampNone': { en: 'No warm-up steps fit this weight.', ar: 'مفيش خطوات إحماء مناسبة للوزن ده.' },
   'plates.rampRoundedPrefix': { en: 'rounded from', ar: 'مقرّب من' },
-  'plates.assumed': { en: 'Using the default plate set until your gym inventory is set.', ar: 'بنسخدم مجموعة الأقراص الافتراضية لحد ما تتحدد أقراص الجيم.' },
   // Superset flow (A5)
   'superset.label': { en: 'Superset', ar: 'سوبرسِت' },
   'superset.roundOf': { en: 'round {a} of {b}', ar: 'اللفة {a} من {b}' },

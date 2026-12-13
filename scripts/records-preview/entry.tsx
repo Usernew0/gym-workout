@@ -222,8 +222,8 @@ const App = () => (
     <Card title="One set row · weight, reps, set number and type">
       <SetRows />
     </Card>
-    <Card title="Plates · 100 kg, then a weight that cannot be loaded">
-      <PlateCalculator targetKg={100} assumed />
+    <Card title="Plates · barbell only · 100 kg, then a weight that cannot be loaded">
+      <PlateCalculator targetKg={100} />
       <PlateCalculator targetKg={101} />
     </Card>
     <Card title="Sets per muscle · with work, then an empty window">
