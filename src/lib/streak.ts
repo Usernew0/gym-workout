@@ -14,7 +14,7 @@
  * 4. A month is the member's calendar month, and the report names the first and last day it
  *    actually saw work, so an empty month cannot look like a busy one.
  */
-import type { ExerciseLogEntry, SetLogEntry, WeightUnit } from '../types';
+import type { ExerciseLogEntry, SetLogEntry, WeightUnit } from '../types.js';
 
 /** Minutes to add to UTC to get the member's local time, e.g. Cairo is 120. */
 export type OffsetMinutes = number;

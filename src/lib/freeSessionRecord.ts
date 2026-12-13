@@ -11,8 +11,8 @@
  * summary that names it, and a document that is not a session at all is refused here rather
  * than rendered as one.
  */
-import type { SetLogEntry, SetType, WeightUnit } from '../types';
-import { FreeSession, FreeSessionExercise, sortSessions } from './freeSession';
+import type { SetLogEntry, SetType, WeightUnit } from '../types.js';
+import { FreeSession, FreeSessionExercise, sortSessions } from './freeSession.js';
 
 export const FREE_SESSIONS_COLLECTION = 'freeSessions';
 

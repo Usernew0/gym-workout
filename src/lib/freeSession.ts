@@ -15,8 +15,8 @@
  *    reported as unmatched, never folded into the nearest catalogue entry.
  * 4. A session with no working set is not a session. It is not saved and not counted.
  */
-import type { SetLogEntry, WeightUnit } from '../types';
-import type { TrainedDay } from './streak';
+import type { SetLogEntry, WeightUnit } from '../types.js';
+import type { TrainedDay } from './streak.js';
 
 const LB_PER_KG = 2.2046226218;
 const round1 = (value: number): number => Math.round(value * 10) / 10;

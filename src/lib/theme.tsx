@@ -22,8 +22,8 @@
  * The admin panel never mounts the hook, so it keeps its own look.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AdminSetting, UserAccount } from '../types';
-import { saveUserAccountDoc } from './syncService';
+import { AdminSetting, UserAccount } from '../types.js';
+import { saveUserAccountDoc } from './syncService.js';
 
 export type ThemeId = 'current' | 'volt' | 'calm' | 'scoreboard' | 'poster';
 

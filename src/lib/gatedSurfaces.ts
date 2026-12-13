@@ -15,7 +15,7 @@
  * rule reads the member's resolved entitlements, so a surface can be gated on anything the package
  * answer already carries.
  */
-import type { ResolvedEntitlements } from './entitlements';
+import type { ResolvedEntitlements } from './entitlements.js';
 
 export type BotSurface = 'documentSend' | 'scheduledNotification';
 

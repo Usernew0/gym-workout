@@ -14,7 +14,7 @@
  * The plate list is the member's own until the admin inventory exists: a default set is
  * assumed only when nothing is stored, and the answer says which list was used.
  */
-import type { WeightUnit } from '../types';
+import type { WeightUnit } from '../types.js';
 
 export interface PlateSet {
   /** The bar's own weight, in the same unit as the plates. */

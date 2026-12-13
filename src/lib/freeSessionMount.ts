@@ -6,10 +6,10 @@
  * plan's own logged days: a session recorded on a day the plan already covers adds to that day, and
  * one recorded on a day the plan does not cover is the day itself.
  */
-import { scanDays, type DayScan, type TrainedDay } from './streak';
-import { summariseSession, type FreeSession } from './freeSession';
-import type { FreeSessionWriter } from './freeSessionWriter';
-import type { ExerciseLogEntry, WeightUnit } from '../types';
+import { scanDays, type DayScan, type TrainedDay } from './streak.js';
+import { summariseSession, type FreeSession } from './freeSession.js';
+import type { FreeSessionWriter } from './freeSessionWriter.js';
+import type { ExerciseLogEntry, WeightUnit } from '../types.js';
 
 export interface FreeSessionMountInput {
   planLogs: Record<string, Record<string, ExerciseLogEntry>> | undefined;

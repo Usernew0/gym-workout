@@ -26,7 +26,7 @@ import {
   overrideFieldKeys,
   resolveEntitlements,
   resolvePackageFor,
-} from './entitlements';
+} from './entitlements.js';
 
 /** A subscription that ends within this many days is flagged as running out. */
 export const EXPIRING_SOON_DAYS = 7;

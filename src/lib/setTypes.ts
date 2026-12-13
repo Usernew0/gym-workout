@@ -9,7 +9,7 @@
  * without a type has always meant. It is never guessed into a warm-up, because that would
  * quietly remove a set from the member's volume.
  */
-import type { SetLogEntry, SetType } from '../types';
+import type { SetLogEntry, SetType } from '../types.js';
 
 export const SET_TYPES: SetType[] = ['working', 'warmup', 'drop', 'failure'];
 

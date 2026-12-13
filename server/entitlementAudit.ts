@@ -11,8 +11,8 @@
  * Pure: no Firestore, no clock. The caller passes both configs, so the fixtures can
  * assert exactly what an admin's save would write.
  */
-import type { EntitlementConfig, MemberOverride } from '../src/lib/entitlements';
-import { ENTITLEMENT_AUDIT_ACTIONS, EntitlementAuditAction, OVERRIDE_FIELD_LABELS } from '../src/lib/entitlementReview';
+import type { EntitlementConfig, MemberOverride } from '../src/lib/entitlements.js';
+import { ENTITLEMENT_AUDIT_ACTIONS, EntitlementAuditAction, OVERRIDE_FIELD_LABELS } from '../src/lib/entitlementReview.js';
 
 export interface AuditChange {
   field: string;

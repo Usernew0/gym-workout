@@ -16,7 +16,7 @@
  * The storage is passed in, so this is provable without a browser and the app decides which
  * storage it uses.
  */
-import type { FreeSession } from './freeSession';
+import type { FreeSession } from './freeSession.js';
 
 export interface DraftStorage {
   getItem: (key: string) => string | null;

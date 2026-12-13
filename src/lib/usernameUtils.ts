@@ -1,4 +1,4 @@
-import { AdminAccount, AdminSetting, UserAccount } from '../types';
+import { AdminAccount, AdminSetting, UserAccount } from '../types.js';
 
 export interface UsernameValidationResult {
   valid: boolean;

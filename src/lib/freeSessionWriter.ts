@@ -6,7 +6,7 @@
  * answers honestly that it did not land, so the screen says so and the draft keeps the workout.
  * Swapping in the real writer is one line: the card and its props do not change.
  */
-import type { FreeSession } from './freeSession';
+import type { FreeSession } from './freeSession.js';
 
 export interface SaveResult {
   ok: boolean;

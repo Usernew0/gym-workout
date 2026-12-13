@@ -21,7 +21,7 @@
  *
  * Nothing here reads React, Firebase or the DOM.
  */
-import type { WorkoutPlan, WorkoutExercise } from '../types';
+import type { WorkoutPlan, WorkoutExercise } from '../types.js';
 
 export interface SupersetPartner {
   exerciseId: string;

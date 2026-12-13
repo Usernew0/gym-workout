@@ -32,8 +32,8 @@ import {
   normalizeDate,
   overrideFieldKeys,
   resolvePackageFor,
-} from './entitlements';
-import { AuditEntry, buildAuditRows } from './entitlementReview';
+} from './entitlements.js';
+import { AuditEntry, buildAuditRows } from './entitlementReview.js';
 
 export type SubscriptionState = 'stopped' | 'ranOut' | 'endsToday' | 'active' | 'open';
 

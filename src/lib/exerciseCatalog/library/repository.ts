@@ -14,8 +14,8 @@
  */
 import type {
   AppendFailure, AppendResult, BulkResult, ExerciseRow, VideoClip, VideoDecision, VideoRow, VideoStatus,
-} from './types';
-import { SEED_VIDEO_ROWS } from './videos';
+} from './types.js';
+import { SEED_VIDEO_ROWS } from './videos.js';
 
 export interface CatalogueRepository {
   /** The effective row per video: newest decision, seed only where nobody decided. */

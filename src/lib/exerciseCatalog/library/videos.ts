@@ -7,7 +7,7 @@
  * The other 33 catalogue exercises have no row here on purpose - nothing is invented to
  * fill the sheet.
  */
-import type { VideoRow } from './types';
+import type { VideoRow } from './types.js';
 
 const SEED_REVIEWER = 'agent seed-v1';
 const SEED_DATE = '2026-12-13T00:00:00.000Z';

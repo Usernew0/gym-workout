@@ -16,7 +16,7 @@
  *    grouped or filtered would be a second opinion about the same data.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { FreeSession } from './freeSession';
+import type { FreeSession } from './freeSession.js';
 
 export type SessionReader = (ownerUsername: string) => Promise<FreeSession[]>;
 

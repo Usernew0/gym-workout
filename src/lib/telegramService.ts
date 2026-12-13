@@ -1,5 +1,5 @@
-import { authFetch } from './authClient';
-import { deriveTelegramWebhookSecret } from './telegramWebhookSecret';
+import { authFetch } from './authClient.js';
+import { deriveTelegramWebhookSecret } from './telegramWebhookSecret.js';
 import { 
   TelegramConfig, 
   DEFAULT_TELEGRAM_CONFIG, 
@@ -9,7 +9,7 @@ import {
   TelegramCapturedSender,
   TelegramAlertOptions,
   TelegramDiagnosticReport
-} from '../types';
+} from '../types.js';
 
 /**
  * Resolves active Telegram configuration from AdminSettings, local cache, or defaults

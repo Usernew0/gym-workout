@@ -15,7 +15,7 @@
  *
  * The reference workstream replaces this file with reviewed video data.
  */
-import type { CatalogVideo } from './types';
+import type { CatalogVideo } from './types.js';
 
 const checkedAt = '2026-12-13';
 

@@ -10,7 +10,7 @@
  * or legacy rows, and inventing a time for them would be exactly the guessing the body map
  * refuses to do.
  */
-import type { ExerciseLogEntry, SetLogEntry } from '../types';
+import type { ExerciseLogEntry, SetLogEntry } from '../types.js';
 
 export const setHasValues = (set?: SetLogEntry | null): boolean => {
   if (!set) return false;

@@ -16,10 +16,10 @@
  *    package surface. A refusal is honoured as given: this module never decides what a paid tier
  *    gates, and an empty switch stays empty.
  */
-import type { DayScan, MonthReport } from './streak';
-import { monthReport, streaks } from './streak';
-import { phraseForCount } from './counts';
-import type { Lang } from './i18n';
+import type { DayScan, MonthReport } from './streak.js';
+import { monthReport, streaks } from './streak.js';
+import { phraseForCount } from './counts.js';
+import type { Lang } from './i18n.js';
 
 export interface MonthlyNotificationInput {
   /** The member's saved sessions, as the streak scanner already produces them. */

@@ -33,7 +33,7 @@
  * diagnostics basis: it keeps the bounded edit times in the counts so a developer or the
  * admin can see an estimate, and it must not be presented as the member's training dates.
  */
-import type { ExerciseLogEntry, WorkoutPlan } from '../../types';
+import type { ExerciseLogEntry, WorkoutPlan } from '../../types.js';
 import { parseSetsCount } from '../sheetParser.js';
 import { matchExercise } from './catalog.js';
 import { MUSCLE_BY_ID, MUSCLES, REGIONS } from './taxonomy.js';

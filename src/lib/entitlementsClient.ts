@@ -18,10 +18,10 @@ import {
   emptyEntitlementConfig,
   normalizeEntitlementConfig,
   resolveEntitlements,
-} from './entitlements';
-import { authFetch } from './authClient';
-import type { AuditEntry } from './entitlementReview';
-import type { SubscriptionAction } from './subscriptionLedger';
+} from './entitlements.js';
+import { authFetch } from './authClient.js';
+import type { AuditEntry } from './entitlementReview.js';
+import type { SubscriptionAction } from './subscriptionLedger.js';
 
 const CACHE_PREFIX = 'gym_entitlements_v1:';
 

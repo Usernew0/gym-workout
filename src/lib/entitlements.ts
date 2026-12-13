@@ -17,7 +17,7 @@
  * `legacy_full` package, which grants exactly what the app does today. That is how
  * existing members keep their current experience when packages ship.
  */
-import type { ThemeId } from './theme';
+import type { ThemeId } from './theme.js';
 
 export const ENTITLEMENT_FEATURES = ['charts', 'themes', 'bot', 'anatomy', 'reference'] as const;
 export type EntitlementFeature = (typeof ENTITLEMENT_FEATURES)[number];

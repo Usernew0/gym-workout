@@ -7,8 +7,8 @@
  *
  * Counts are completed sets, not muscle activation. A screen that draws these says so.
  */
-import type { Lang } from './i18n';
-import type { MuscleFocusSummary } from './exerciseCatalog/aggregate';
+import type { Lang } from './i18n.js';
+import type { MuscleFocusSummary } from './exerciseCatalog/aggregate.js';
 
 export interface MuscleChartRow {
   id: string;

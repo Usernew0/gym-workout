@@ -12,16 +12,16 @@
  * It never throws for one member's failure. A refused chat or a failed send is counted and reported
  * so the run continues for everybody else.
  */
-import { scanDays, type DayScan } from '../src/lib/streak';
-import { trainedDaysFromSessions } from '../src/lib/freeSessionMount';
-import type { FreeSession } from '../src/lib/freeSession';
-import type { ExerciseLogEntry, WeightUnit } from '../src/types';
+import { scanDays, type DayScan } from '../src/lib/streak.js';
+import { trainedDaysFromSessions } from '../src/lib/freeSessionMount.js';
+import type { FreeSession } from '../src/lib/freeSession.js';
+import type { ExerciseLogEntry, WeightUnit } from '../src/types.js';
 import {
   prepareMonthlySend,
   type MonthlyNotification,
   type NotificationPermission,
-} from '../src/lib/monthlyNotification';
-import type { Lang } from '../src/lib/i18n';
+} from '../src/lib/monthlyNotification.js';
+import type { Lang } from '../src/lib/i18n.js';
 
 export interface MonthlyMember {
   /** Stable member id, for the report. */

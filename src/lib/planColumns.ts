@@ -3,7 +3,7 @@
  * Deliberately dependency-free: importing this must NOT pull in the browser Firebase
  * client, because the Vercel serverless functions load the exporters in Node.
  */
-import type { WorkoutPlan, ExerciseLogEntry } from '../types';
+import type { WorkoutPlan, ExerciseLogEntry } from '../types.js';
 
 export function anyLogMapHasField(
   logsMap: { [weekKey: string]: { [exerciseId: string]: ExerciseLogEntry } } | undefined,

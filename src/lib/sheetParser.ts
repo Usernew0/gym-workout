@@ -1,5 +1,5 @@
 import { parseSetTypeToken } from './setTypes.js';
-import type { SetType } from '../types';
+import type { SetType } from '../types.js';
 
 /**
  * Workout sheet parser

@@ -9,7 +9,7 @@
  * These are records, not screen state: no React, no storage, no network. The repository
  * module owns how they are stored; the admin screen owns how they are edited.
  */
-import type { AngleId, EquipmentId, PatternId } from '../taxonomy';
+import type { AngleId, EquipmentId, PatternId } from '../taxonomy.js';
 
 /** Where a video row stands. */
 export type VideoStatus =

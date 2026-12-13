@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { applyDocumentLang, isRtl, Lang, readStoredLang, storeLang, translate } from './i18n';
+import { applyDocumentLang, isRtl, Lang, readStoredLang, storeLang, translate } from './i18n.js';
 
 interface LangContextValue {
   lang: Lang;

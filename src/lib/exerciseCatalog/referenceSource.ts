@@ -10,11 +10,11 @@
  * to this shape. When there is no server answer, or it fails, the screen uses the local
  * bundle cut by the same policy, which keeps the reference working offline.
  */
-import { buildReference } from './reference';
-import { resolveCatalogAccess } from './access';
-import type { CatalogAccessPolicy } from './access';
-import type { CatalogIndex } from './types';
-import type { ReferenceMuscleSection } from './reference';
+import { buildReference } from './reference.js';
+import { resolveCatalogAccess } from './access.js';
+import type { CatalogAccessPolicy } from './access.js';
+import type { CatalogIndex } from './types.js';
+import type { ReferenceMuscleSection } from './reference.js';
 
 /** The caps a source says it applied. null means unlimited, 0 means none. */
 export interface AppliedLimits {

@@ -7,9 +7,9 @@
  * - Media & Attachments -> Supabase Storage (storageService.ts)
  */
 
-export * from './firebaseService';
-export * from './supabaseService';
-export * from './storageService';
+export * from './firebaseService.js';
+export * from './supabaseService.js';
+export * from './storageService.js';
 
 import { useState, useEffect, useCallback } from 'react';
 import {
@@ -26,7 +26,7 @@ import {
   saveFirestoreWorkoutPlanDoc,
   updateFirestoreWorkoutPlanFields,
   sanitizeForFirestore
-} from './firebaseService';
+} from './firebaseService.js';
 import {
   verifySupabaseConnection,
   saveAdminSettingDoc,
@@ -38,16 +38,16 @@ import {
   ensureSupabaseConfigured,
   supabaseSelect,
   supabaseInsert
-} from './supabaseService';
-import { saveWorkoutPlanDoc } from './gymService';
-import { getUserBgSettingIdForUsername } from './usernameUtils';
-import { isSupabaseConfigured, isAnySupabaseConfigured } from './supabase';
+} from './supabaseService.js';
+import { saveWorkoutPlanDoc } from './gymService.js';
+import { getUserBgSettingIdForUsername } from './usernameUtils.js';
+import { isSupabaseConfigured, isAnySupabaseConfigured } from './supabase.js';
 import {
   UserAccount,
   AdminSetting,
   UserActivityLog,
   WorkoutPlan
-} from '../types';
+} from '../types.js';
 
 export interface DatabaseConnectionStatus {
   firebase: {
