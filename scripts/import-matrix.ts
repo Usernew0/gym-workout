@@ -1,5 +1,7 @@
 import * as XLSX from 'xlsx';
 import { parseSheetFileAllSheets } from '../src/lib/sheetParser';
+import { exportWorkoutPlanToExcelBuffer } from '../src/lib/workoutExcelExport';
+import type { WorkoutPlan } from '../src/types';
 
 type Case = { name: string; build: () => { filename: string; wb: XLSX.WorkBook } };
 
@@ -220,6 +222,29 @@ const cycleTwo = await cycle(`Superset (${cycleOne?.supersetGroup})`);
 check('a second export and import keeps the same label',
   cycleOne?.supersetGroup === 'A' && cycleTwo?.supersetGroup === 'A',
   { first: cycleOne?.supersetGroup, second: cycleTwo?.supersetGroup });
+
+// 6. The same round trip through the app's own workbook writer, which is the path that showed
+// the label growing: the writer emits "Superset (A)" in the Type column, so a hand-built sheet
+// with a different header would never reproduce it.
+const planWithGroup = (group: string): WorkoutPlan => ({
+  id: 'cycle-plan', ownerUsername: 'member', title: 'Cycle', weeks: 1, defaultWeightUnit: 'kg',
+  createdBy: 'admin', createdAt: '2026-12-01T10:00:00Z',
+  exercises: [
+    { id: 'e1', name: 'Dumbbell Curl', day: 'Day 1', sets: '3', reps: '10', isSuperset: true, supersetGroup: group },
+    { id: 'e2', name: 'Skull Crusher', day: 'Day 1', sets: '3', reps: '10', isSuperset: true, supersetGroup: group },
+  ],
+  exerciseLogs: {},
+});
+const exportedGroup = async (group: string): Promise<string | null> => {
+  const xl = await exportWorkoutPlanToExcelBuffer(planWithGroup(group));
+  const sheets = await parseSheetFileAllSheets(new File([xl.buffer as any], 'plan.xlsx'));
+  const workout = (sheets as any[]).find((sheet) => sheet.suggestedRole === 'workout') || sheets[0];
+  return (workout.exercises as any[]).find((e) => e.isSuperset)?.supersetGroup ?? null;
+};
+const realCycleOne = await exportedGroup('A');
+const realCycleTwo = await exportedGroup(realCycleOne as string);
+check('the app\'s own export keeps the label on the first cycle', realCycleOne === 'A', realCycleOne);
+check('and on the second cycle through the real writer', realCycleTwo === 'A', realCycleTwo);
 
 console.log(`checks passed: ${passed}`);
 if (failures.length > 0) {
