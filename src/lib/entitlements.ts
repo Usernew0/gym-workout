@@ -166,6 +166,15 @@ export interface EntitlementAssignment {
    * which is why a member who comes back keeps their history.
    */
   expiresAt?: string;
+  /**
+   * When an admin stopped this subscription, and who. A stop is an act, not a date: it
+   * ends access at the moment it is recorded rather than at the end date, and it
+   * carries a reason because someone will ask why. `expiresAt` is left untouched, so
+   * resuming restores the term the member already had.
+   */
+  stoppedAt?: string;
+  stoppedBy?: string;
+  stopReason?: string;
 }
 
 export interface EntitlementConfig {
@@ -239,6 +248,13 @@ export interface ResolvedEntitlements {
     expiresAt: string | null;
     /** True when the assignment's date has passed and the default package answered. */
     expired: boolean;
+    /**
+     * True when an admin stopped it. Kept apart from `expired` because the two are
+     * different facts: someone decided this, and their reason is on the record.
+     */
+    stopped: boolean;
+    stoppedAt: string | null;
+    stopReason: string | null;
     /** Whole days until expiry (negative once past). null when there is no date. */
     daysLeft: number | null;
   };
@@ -461,6 +477,16 @@ export function isExpired(assignment: EntitlementAssignment | undefined, now: Da
   return Number.isFinite(at) && at <= now.getTime();
 }
 
+/**
+ * True when an admin stopped this subscription. A stop needs its timestamp: a reason
+ * on its own never ends anyone's access, so a half-written document cannot cut a
+ * member off by accident.
+ */
+export function isStopped(assignment: EntitlementAssignment | undefined): boolean {
+  const at = assignment?.stoppedAt ? Date.parse(assignment.stoppedAt) : NaN;
+  return Number.isFinite(at);
+}
+
 /** Stored config -> config this code can resolve. Never throws on bad input. */
 export function normalizeEntitlementConfig(raw: any): EntitlementConfig {
   const base = emptyEntitlementConfig();
@@ -483,6 +509,17 @@ export function normalizeEntitlementConfig(raw: any): EntitlementConfig {
       updatedBy: typeof entry.updatedBy === 'string' ? entry.updatedBy : undefined,
       startsAt: normalizeDate(entry.startsAt),
       expiresAt: normalizeDate(entry.expiresAt),
+      // A stop is only a stop when it has a timestamp. A reason without one is a
+      // leftover from an older save and must not silently end someone's access.
+      stoppedAt: normalizeDate(entry.stoppedAt),
+      stoppedBy:
+        normalizeDate(entry.stoppedAt) && typeof entry.stoppedBy === 'string'
+          ? entry.stoppedBy.trim() || undefined
+          : undefined,
+      stopReason:
+        normalizeDate(entry.stoppedAt) && typeof entry.stopReason === 'string'
+          ? entry.stopReason.trim() || undefined
+          : undefined,
     };
   });
   const globalDisabled = Array.isArray(raw.globalDisabled)
@@ -518,14 +555,20 @@ export function resolvePackageFor(
   assignment?: EntitlementAssignment;
   /** The assignment whose date has passed, when there was one. Its overrides stop too. */
   expiredAssignment?: EntitlementAssignment;
+  /** The assignment an admin stopped. Its overrides stop too, exactly like an expiry. */
+  stoppedAssignment?: EntitlementAssignment;
 } {
   const key = String(username || '').trim().toLowerCase();
   const assignment = key ? config.assignments[key] : undefined;
-  // An expired assignment is not a weaker assignment: it stops applying altogether,
-  // overrides included, and the member falls back to the default package. That is the
-  // roadmap's rule, and it is why expiry needs no job to switch anything off.
-  const expiredAssignment = isExpired(assignment, now) ? assignment : undefined;
-  const live = expiredAssignment ? undefined : assignment;
+  // An assignment stops applying for two reasons, and they are different facts: a stop
+  // is an admin's decision, recorded with a name and a reason; an expiry is a date
+  // passing with nobody deciding anything. Both leave the member on the default
+  // package, overrides included, and both are reported so a screen can say which one
+  // happened instead of showing one word for two things.
+  const stoppedAssignment = isStopped(assignment) ? assignment : undefined;
+  const expiredAssignment =
+    !stoppedAssignment && isExpired(assignment, now) ? assignment : undefined;
+  const live = stoppedAssignment || expiredAssignment ? undefined : assignment;
   if (live) {
     const assigned = findPackage(config, live.packageId);
     if (assigned) return { pkg: assigned, source: 'package', isLegacyDefault: false, assignment: live };
@@ -538,6 +581,7 @@ export function resolvePackageFor(
       isLegacyDefault: fallback.id === LEGACY_FULL_PACKAGE.id,
       assignment: live,
       expiredAssignment,
+      stoppedAssignment,
     };
   }
   return {
@@ -546,6 +590,7 @@ export function resolvePackageFor(
     isLegacyDefault: true,
     assignment: live,
     expiredAssignment,
+    stoppedAssignment,
   };
 }
 
@@ -556,7 +601,8 @@ export function resolveEntitlements(
   options: { now?: Date } = {}
 ): ResolvedEntitlements {
   const now = options.now || new Date();
-  const { pkg, source, isLegacyDefault, assignment, expiredAssignment } = resolvePackageFor(config, username, now);
+  const { pkg, source, isLegacyDefault, assignment, expiredAssignment, stoppedAssignment } =
+    resolvePackageFor(config, username, now);
   const override: MemberOverride = assignment?.overrides || {};
 
   // 1-3: override, then package, then default package.
@@ -704,10 +750,14 @@ export function resolveEntitlements(
       source: veto.has('bot') ? 'global' : botSource,
     },
     subscription: {
-      startsAt: (expiredAssignment || assignment)?.startsAt ?? null,
-      expiresAt: (expiredAssignment || assignment)?.expiresAt ?? null,
+      startsAt: (expiredAssignment || stoppedAssignment || assignment)?.startsAt ?? null,
+      expiresAt: (expiredAssignment || stoppedAssignment || assignment)?.expiresAt ?? null,
       expired: Boolean(expiredAssignment),
-      daysLeft: daysUntil((expiredAssignment || assignment)?.expiresAt, now),
+      /** True when an admin stopped it. A stop and an expiry are not the same event. */
+      stopped: Boolean(stoppedAssignment),
+      stoppedAt: stoppedAssignment?.stoppedAt ?? null,
+      stopReason: stoppedAssignment?.stopReason ?? null,
+      daysLeft: daysUntil((expiredAssignment || stoppedAssignment || assignment)?.expiresAt, now),
     },
     globalDisabled: [...config.globalDisabled],
   };

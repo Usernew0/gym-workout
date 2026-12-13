@@ -55,6 +55,13 @@ function diffAssignment(
   push('package', before?.packageId, after?.packageId);
   push('startsAt', before?.startsAt, after?.startsAt);
   push('expiresAt', before?.expiresAt, after?.expiresAt);
+  // The stop and the resume are changes like any other, and they are the ones an admin
+  // will be asked about months later: who ended it, when, and why. A resume clears the
+  // three fields, which writes its own line, so the stop stays in the trail with its
+  // reason instead of disappearing when it is undone.
+  push('stoppedAt', before?.stoppedAt, after?.stoppedAt);
+  push('stoppedBy', before?.stoppedBy, after?.stoppedBy);
+  push('stopReason', before?.stopReason, after?.stopReason);
 
   const keys = new Set<string>([...overrideKeys(before?.overrides), ...overrideKeys(after?.overrides)]);
   for (const key of keys) {

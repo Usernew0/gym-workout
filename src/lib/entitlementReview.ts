@@ -258,6 +258,9 @@ const fieldLabel = (field: string): { en: string; ar: string } => {
   if (field === 'defaultPackage') return { en: 'Default package', ar: 'الباقة الافتراضية' };
   if (field === 'expiresAt') return { en: 'End date', ar: 'تاريخ الانتهاء' };
   if (field === 'startsAt') return { en: 'Start date', ar: 'تاريخ البداية' };
+  if (field === 'stoppedAt') return { en: 'Stopped on', ar: 'اتوقف في' };
+  if (field === 'stoppedBy') return { en: 'Stopped by', ar: 'اتوقف بواسطة' };
+  if (field === 'stopReason') return { en: 'Stop reason', ar: 'سبب الإيقاف' };
   return { en: field, ar: field };
 };
 
