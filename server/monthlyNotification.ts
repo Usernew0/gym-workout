@@ -23,6 +23,8 @@ import type { Lang } from '../src/lib/i18n';
 export interface MonthlyMember {
   /** Stable member id, for the report. */
   id: string;
+  /** The member's username, which is what the package surface is asked about. */
+  username?: string;
   /** The chat the send path delivers to, already resolved by the caller. */
   chatId?: string;
   /** The member's own local day, YYYY-MM-DD. */
@@ -44,6 +46,20 @@ export interface MonthlyNotificationDeps {
   /** Called for each composed message, for a log line or a test. */
   onCompose?: (member: MonthlyMember, message: MonthlyNotification) => void;
 }
+
+/**
+ * The permission resolver, from the package surface's own gate.
+ *
+ * The caller passes the gate it already has, so this file still decides nothing about tiers: a
+ * member's package answers, and a missing username answers no rather than guessing.
+ */
+export const permissionFromGate = (
+  check: (username: string, kind: 'monthly') => Promise<{ allowed: boolean }>,
+) => async (member: MonthlyMember): Promise<NotificationPermission> => {
+  if (!member.username) return { allowed: false, reason: 'notification_not_in_package' };
+  const answer = await check(member.username, 'monthly');
+  return answer.allowed ? { allowed: true } : { allowed: false, reason: 'notification_not_in_package' };
+};
 
 export interface MonthlyRunReport {
   considered: number;

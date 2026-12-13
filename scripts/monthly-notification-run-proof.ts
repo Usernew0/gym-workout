@@ -8,7 +8,7 @@
  * are exercised here without a server. The emulator run in scripts/monthly-notification-emulator.ts
  * covers the same function against real Firestore documents.
  */
-import { runMonthlyNotifications, type MonthlyMember } from '../server/monthlyNotification';
+import { permissionFromGate, runMonthlyNotifications, type MonthlyMember } from '../server/monthlyNotification';
 import { scanDays } from '../src/lib/streak';
 import type { ExerciseLogEntry } from '../src/types';
 
@@ -98,6 +98,18 @@ sentTo.length = 0;
 const refusedBySend = await runMonthlyNotifications(deps([member('a')], () => true, false));
 eq('a send path that refuses is reported as failed, and not counted as sent',
   [refusedBySend.sent, refusedBySend.failed.map((row) => row.reason)], [0, ['telegram-rejected']]);
+
+// ---- the resolver handed to the caller asks the package surface, and guesses nothing
+const asked: string[] = [];
+const gate = permissionFromGate(async (username, kind) => {
+  asked.push(`${username}:${kind}`);
+  return { allowed: username === 'sam' };
+});
+eq('the gate is asked about the member\'s own username and the monthly kind', await gate(member('a', { username: 'sam' })), { allowed: true });
+eq('and what it asked is the monthly kind', asked, ['sam:monthly']);
+eq('a member with no username is refused rather than guessed', await gate(member('b')), { allowed: false, reason: 'notification_not_in_package' });
+eq('a package that does not include it is refused with the same reason',
+  await gate(member('c', { username: 'other' })), { allowed: false, reason: 'notification_not_in_package' });
 
 console.log(`checks passed: ${passed}`);
 if (failures.length > 0) {
