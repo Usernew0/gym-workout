@@ -32,10 +32,10 @@ eq('the seed ships forty-two verified rows', SEED_VIDEO_ROWS.length, 42);
 eq('every seed row is verified, none approved', [...new Set(SEED_VIDEO_ROWS.map((r) => r.status))], ['verified']);
 eq('every seed row names who checked it and when',
   SEED_VIDEO_ROWS.every((r) => ['agent seed-v1', 'agent seed-v2'].includes(r.reviewedBy) && r.checkedAt.startsWith('2026-12-13')), true);
-// Six, not seven: the bench press row was replaced on 2026-12-13 by the pass that made
-// every link land on the movement, so it now carries that pass's reviewer.
-eq('six of the first seven keep the first batch reviewer',
-  SEED_VIDEO_ROWS.filter((r) => r.reviewedBy === 'agent seed-v1').length, 6);
+// Five, not seven: the bench press and lateral raise rows were replaced on 2026-12-13 by
+// the pass that made every link land on the movement, so they carry that pass's reviewer.
+eq('five of the first seven keep the first batch reviewer',
+  SEED_VIDEO_ROWS.filter((r) => r.reviewedBy === 'agent seed-v1').length, 5);
 eq('a row whose equipment differs is a variant that names the difference',
   SEED_VIDEO_ROWS.find((r) => r.exerciseId === 'ex.machine-chest-press')?.matchNote,
   'plate-loaded chest press, not the generic seated machine');
