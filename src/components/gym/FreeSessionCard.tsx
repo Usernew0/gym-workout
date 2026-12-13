@@ -262,6 +262,7 @@ const FreeSessionCard: React.FC<FreeSessionCardProps> = ({
         </button>
       </div>
 
+      {(summary.workingSets > 0 || summary.warmupSets > 0) && (
       <p className="text-[10px] text-neutral-400" data-free-summary={`${summary.workingSets}-${summary.warmupSets}-${Math.round(summary.volumeKg)}`}>
         {fill(t('free.summary'), {
           sets: phraseForCount(lang, 'set', summary.workingSets),
@@ -271,6 +272,7 @@ const FreeSessionCard: React.FC<FreeSessionCardProps> = ({
           unit,
         })}
       </p>
+      )}
 
       <button
         type="button"

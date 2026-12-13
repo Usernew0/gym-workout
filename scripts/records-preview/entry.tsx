@@ -265,8 +265,8 @@ const freeSeed = (): FreeSession => ({
   ],
 });
 
-const FreeRow = ({ refuse = false, counts = true, dayAlreadyTrained = false }: { refuse?: boolean; counts?: boolean; dayAlreadyTrained?: boolean }) => {
-  const [session, setSession] = React.useState<FreeSession>(freeSeed());
+const FreeRow = ({ refuse = false, counts = true, dayAlreadyTrained = false, empty = false }: { refuse?: boolean; counts?: boolean; dayAlreadyTrained?: boolean; empty?: boolean }) => {
+  const [session, setSession] = React.useState<FreeSession>(empty ? newSession('2026-12-13', 1765620000000) : freeSeed());
   return (
     <FreeSessionCard
       session={session}
@@ -313,6 +313,9 @@ const App = () => (
     </Card>
     <Card title="Progress section · window picker and chart">
       <MuscleSetsSection plans={[chartPlan]} now={new Date(NOW)} />
+    </Card>
+    <Card title="Workout outside the plan · nothing added yet">
+      <FreeRow empty />
     </Card>
     <Card title="Workout outside the plan · one matched exercise, one the catalogue does not know">
       <FreeRow />
