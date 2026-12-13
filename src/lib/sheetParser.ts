@@ -323,8 +323,14 @@ function detectSupersetInfo(
 
   // 1. Explicit superset column cell: "SS", "SS1", "Superset", "A1", "A2", "B1", "B2", "Super Set", "Yes"
   if (ssCell) {
+    // The app's own export writes "Superset (A)". Reading that cell back as the whole phrase
+    // made the label grow a wrapper on every export/import cycle, so the bracket is unwrapped
+    // and only the label inside it is kept.
+    const wrappedLabel = ssCell.match(/^superset\s*\(\s*(.+?)\s*\)$/i);
     if (/^(no|none|normal|standard|-|—)$/i.test(ssCell)) {
       // explicitly not superset
+    } else if (wrappedLabel && wrappedLabel[1]) {
+      return { isSuperset: true, supersetGroup: wrappedLabel[1] };
     } else if (/superset|super\s*set|giant|سوبر|^ss\d*$/i.test(ssCell)) {
       return { isSuperset: true, supersetGroup: ssCell.toUpperCase() };
     } else if (/^[a-z]\d+$/i.test(ssCell)) {

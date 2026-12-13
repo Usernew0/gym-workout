@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import type { ExerciseLogEntry, SetLogEntry, WeightUnit, WorkoutExercise, WorkoutPlan } from '../types.js';
-import { dayTableColumns, dayTableLegend, weekRowColumns } from './exportContract.js';
+import { dayTableColumns, dayTableLegend, supersetCellText, weekRowColumns } from './exportContract.js';
 import { planHasRirColumn, planHasRpeColumn } from './planColumns.js';
 import { parseSetsCount, splitSetsAndReps } from './sheetParser.js';
 
@@ -761,6 +761,7 @@ function renderPlanIntoPdfDoc(
 
       const cellText: string[] = [
         String(rowIdx + 1),
+        supersetCellText(ex),
         pdfSafeText(ex.name || ''),
         setsDisplay || '-',
         repsDisplay || '-',
@@ -785,7 +786,7 @@ function renderPlanIntoPdfDoc(
 
       let rx = margin + 4.5;
       wrappedCells.forEach((cellLines, i) => {
-        const isName = i === 1;
+        const isName = i === 2;
         doc.setFont('helvetica', isName ? 'bold' : 'normal');
         doc.setFontSize(7.2);
         doc.setTextColor(isName ? 15 : 51, isName ? 23 : 65, isName ? 42 : 85);

@@ -127,6 +127,17 @@ const cases: Case[] = [
       ];
       return { filename: 't.xlsx', wb: sheetFrom(rows) };
     } },
+  // The superset grouping (A5). The app writes "Superset (A)" in the Type column; reading that
+  // cell back as the whole phrase made the label grow a wrapper on every round trip.
+  { name: 'U. superset grouping as the app exports it', build: () => {
+      const rows = [
+        ['#','Day','Type','Exercise','Sets','Reps','Rest (s)'],
+        ['1','Day 1 - Push','Superset (A)','Bench Press','3','8','90'],
+        ['2','Day 1 - Push','Superset (A)','Barbell Row','3','8','60'],
+        ['3','Day 1 - Push','Standard','Squat','3','6','120'],
+      ];
+      return { filename: 'u.xlsx', wb: sheetFrom(rows) };
+    } },
 ];
 
 async function main() {
@@ -148,7 +159,7 @@ for (const c of cases) {
       missingOptional: s.missingOptionalColumns,
       weeks: s.detectedDataWeeks,
       unit: s.detectedWeightUnit,
-      first3: s.exercises.slice(0,3).map(e => ({ day: e.day, name: e.name, sets: e.sets, reps: e.reps, rpe: e.rpe, rir: e.rir, weight: e.loggedWeight, unit: e.loggedUnit, actualReps: e.loggedReps, notes: e.notes, video: e.video, rest: (e as any).rest, week1Types: (e as any).weeklyLogs?.[1]?.entries?.map((x: any) => x.setType || null), week1Times: (e as any).weeklyLogs?.[1]?.entries?.map((x: any) => x.performedAt || null) })),
+      first3: s.exercises.slice(0,3).map(e => ({ day: e.day, name: e.name, sets: e.sets, reps: e.reps, rpe: e.rpe, rir: e.rir, weight: e.loggedWeight, unit: e.loggedUnit, actualReps: e.loggedReps, notes: e.notes, video: e.video, rest: (e as any).rest, isSuperset: (e as any).isSuperset ?? null, supersetGroup: (e as any).supersetGroup ?? null, week1Types: (e as any).weeklyLogs?.[1]?.entries?.map((x: any) => x.setType || null), week1Times: (e as any).weeklyLogs?.[1]?.entries?.map((x: any) => x.performedAt || null) })),
     }));
     out.push({ case: c.name, ok: true, sheets: w });
   } catch (err: any) {
@@ -186,6 +197,29 @@ check('the rest column is read on import', String(exerciseT?.rest ?? '') === '12
 check('a rest column is not also read as a coach note', (exerciseT?.notes || '') !== '120', exerciseT);
 check('the set types column is read on import',
   JSON.stringify(exerciseT?.week1Types || null) === JSON.stringify(['warmup', null, 'drop']), exerciseT?.week1Types);
+
+// 5. A superset keeps its label through a round trip, and a second trip does not grow it.
+const caseU = out.find((r: any) => r.case.startsWith('U.'));
+const firstU = caseU?.sheets?.[0]?.first3?.[0];
+const secondU = caseU?.sheets?.[0]?.first3?.[1];
+const thirdU = caseU?.sheets?.[0]?.first3?.[2];
+check('the exported superset phrase is read back as its label',
+  firstU?.isSuperset === true && firstU?.supersetGroup === 'A', firstU);
+check('both partners carry the same label', secondU?.supersetGroup === 'A', secondU);
+check('a Standard row is not read as a superset',
+  thirdU?.isSuperset !== true, thirdU);
+
+const cycle = async (typeCell: string) => {
+  const rows = [['Day','Type','Exercises','Sets','Reps'], ['Day 1', typeCell, 'Bench Press', '3', '8']];
+  const buf = XLSX.write(sheetFrom(rows), { type: 'array', bookType: 'xlsx' });
+  const sheets = await parseSheetFileAllSheets(new File([buf], 'cycle.xlsx') as any);
+  return (sheets[0].exercises as any[])[0];
+};
+const cycleOne = await cycle('Superset (A)');
+const cycleTwo = await cycle(`Superset (${cycleOne?.supersetGroup})`);
+check('a second export and import keeps the same label',
+  cycleOne?.supersetGroup === 'A' && cycleTwo?.supersetGroup === 'A',
+  { first: cycleOne?.supersetGroup, second: cycleTwo?.supersetGroup });
 
 console.log(`checks passed: ${passed}`);
 if (failures.length > 0) {

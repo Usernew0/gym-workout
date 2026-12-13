@@ -1,3 +1,4 @@
+import { supersetCellText } from './exportContract.js';
 import type {
   ExerciseLogEntry,
   SetLogEntry,
@@ -478,11 +479,7 @@ function populatePlanWorkoutSheet(
 
     dayItems.forEach(({ ex, globalIdx }) => {
       const { setsDisplay, repsDisplay } = getTargetText(ex);
-      const typeCell = ex.isSuperset
-        ? ex.supersetGroup && ex.supersetGroup.trim()
-          ? `Superset (${ex.supersetGroup.trim()})`
-          : 'Superset'
-        : 'Standard';
+      const typeCell = supersetCellText(ex);
 
       const rowData: Array<string | number> = [
         globalIdx + 1,

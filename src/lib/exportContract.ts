@@ -228,9 +228,24 @@ export function weekRowColumns(shape: ExportShape): ExportColumn[] {
  * names as the plan sheet. Weeks are collapsed into a single cell per exercise so the table
  * still fits a page.
  */
+/**
+ * What the Type cell says for one exercise, in every export that has a Type column.
+ *
+ * The workbook and the printed plan must agree on this, because the sheet is also what the
+ * importer reads back: "Superset (A)" is written here and unwrapped by the parser to "A".
+ */
+export function supersetCellText(exercise: { isSuperset?: boolean; supersetGroup?: string }): string {
+  if (!exercise.isSuperset) return 'Standard';
+  const group = (exercise.supersetGroup || '').trim();
+  return group ? `Superset (${group})` : 'Superset';
+}
+
 export function dayTableColumns(shape: ExportShape): ExportColumn[] {
   const cols: ExportColumn[] = [
     base('index', '#', '#', 8, 'center'),
+    // The plan sheet's Type column, so a printed plan says which exercises are paired
+    // instead of leaving the pairing to the member's memory.
+    base('type', 'Type', 'النوع', 34, 'center'),
     base('exercise', 'Exercise', 'التمرين', 30),
     base('sets', 'Sets', 'المجموعات', 10, 'center'),
     base('reps', 'Reps', 'التكرارات', 12, 'center'),
@@ -238,8 +253,8 @@ export function dayTableColumns(shape: ExportShape): ExportColumn[] {
   if (shape.hasRpe) cols.push({ ...base('targetRpe', 'Target RPE', 'RPE المستهدف', 14, 'center'), pdfShort: 'RPE' });
   if (shape.hasRir) cols.push({ ...base('targetRir', 'Target RIR', 'RIR المستهدف', 14, 'center'), pdfShort: 'RIR' });
   cols.push(
-    base('notes', 'Coach Notes', 'ملاحظات المدرب', 34),
-    base('weeks', 'Weekly Logs', 'سجل الأسابيع', 90),
+    base('notes', 'Coach Notes', 'ملاحظات المدرب', 32),
+    base('weeks', 'Weekly Logs', 'سجل الأسابيع', 88),
   );
   return cols;
 }

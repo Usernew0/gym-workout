@@ -20,6 +20,8 @@ const plan: WorkoutPlan = {
     { id: 'e3', name: 'Cable Fly', day: 'Day 1 - Push', sets: '3', reps: '12-15' },
     { id: 'e4', name: 'Lat Pulldown', day: 'Day 2 - Pull', sets: '4', reps: '8-10' },
     { id: 'e5', name: 'Barbell Row', day: 'Day 2 - Pull', sets: '3', reps: '8-12' },
+    { id: 'e6', name: 'Dumbbell Curl', day: 'Day 2 - Pull', sets: '3', reps: '10-12', isSuperset: true, supersetGroup: 'A' },
+    { id: 'e7', name: 'Skull Crusher', day: 'Day 2 - Pull', sets: '3', reps: '10-12', isSuperset: true, supersetGroup: 'A' },
   ],
   exerciseLogs: {
     w1: { e1: { sets: '2', reps: '10', weight: '60', unit: 'kg', setEntries: [
@@ -49,7 +51,10 @@ async function main() {
       sample: (s.exercises || []).slice(0, 3).map((e: any) => ({
         day: e.day, name: e.name, sets: e.sets, reps: e.reps,
         rpe: e.rpe, rir: e.rir, notes: e.notes, weight: e.loggedWeight, actualReps: e.loggedReps,
+        isSuperset: e.isSuperset ?? null, supersetGroup: e.supersetGroup ?? null,
       })),
+      supersets: (s.exercises || []).filter((e: any) => e.isSuperset)
+        .map((e: any) => ({ name: e.name, group: e.supersetGroup ?? null })),
     })),
   };
   console.log(JSON.stringify(out, null, 2));
