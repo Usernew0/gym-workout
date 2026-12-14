@@ -84,7 +84,7 @@ export const Dialog: React.FC<DialogProps> = ({ title, subtitle, onClose, footer
         </header>
         <div className="overflow-y-auto px-4 py-3 space-y-3">{children}</div>
         {footer && (
-          <footer className="flex items-center justify-end gap-2 border-t border-white/10 px-4 py-3">{footer}</footer>
+          <footer className="flex items-center justify-end rtl:justify-start gap-2 border-t border-white/10 px-4 py-3">{footer}</footer>
         )}
       </div>
     </div>

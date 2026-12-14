@@ -3055,10 +3055,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               >
               {editingUser ? (
                 <form onSubmit={handleUpdateUserPassword} className="space-y-4">
-                  <div className="flex justify-between items-center">
-                    <h3 className="text-xs font-semibold text-indigo-300 uppercase tracking-widest font-mono">
-                      {t('adm.editDetailsFor')} <span className="text-white capitalize">{editingUser.username}</span>
-                    </h3>
+                  <div className="flex justify-end items-center">
                     <button
                       type="button"
                       onClick={closeUserForm}
@@ -3135,7 +3132,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex justify-end pt-2">
+                  <div className="flex justify-end rtl:justify-start pt-2">
                     <button
                       type="submit"
                       disabled={isSyncing}
@@ -3148,10 +3145,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </form>
               ) : (
                 <form onSubmit={handleCreateUser} className="space-y-4">
-                  <h3 className="text-xs font-semibold text-indigo-300 uppercase tracking-widest font-mono flex items-center gap-1.5">
-                    <UserPlus className="w-3.5 h-3.5" />
-                    {t('usr.createUser')}
-                  </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('usr.username')}</label>
@@ -3219,7 +3212,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex justify-end pt-2">
+                  <div className="flex justify-end rtl:justify-start pt-2">
                     <button
                       type="submit"
                       disabled={isSyncing}
@@ -6829,7 +6822,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </button>
               </div>
 
-              <div className="flex justify-end pt-2">
+              <div className="flex justify-end rtl:justify-start pt-2">
                 <button
                   onClick={() => setShowSqlSetupModal(false)}
                   className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold rounded-xl cursor-pointer"
