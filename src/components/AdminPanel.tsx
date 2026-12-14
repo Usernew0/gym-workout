@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { DbCopyPanel } from './DbCopyPanel';
+import { Dialog } from './admin/Dialog';
 import { 
   Users, KeyRound, UserPlus, Lock, LogOut, CheckCircle, AlertCircle, 
   Trash2, Edit3, ShieldAlert, ShieldCheck, Database, RefreshCw, Home,
@@ -300,7 +301,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [newPassword, setNewPassword] = useState('');
   const [newUserGender, setNewUserGender] = useState<string>('male');
   const [newUserTelegram, setNewUserTelegram] = useState('');
+  /** The create/edit user form is a dialog, opened by the button or a row's pencil. */
+  const [userFormOpen, setUserFormOpen] = useState(false);
+  /** The SEO form is a dialog: the section keeps the status, the editing happens over it. */
+  const [seoFormOpen, setSeoFormOpen] = useState(false);
+  /** Authorizing a Telegram user is a dialog; the directory below it is the section. */
+  const [tgAuthorizeOpen, setTgAuthorizeOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserAccount | null>(null);
+  const closeUserForm = useCallback(() => {
+    setUserFormOpen(false);
+    setEditingUser(null);
+    setEditingUsername('');
+    setEditingDisplayName('');
+    setEditingPassword('');
+    setEditingUserTelegram('');
+    setUserErrorMsg(null);
+  }, []);
   const [editingUsername, setEditingUsername] = useState('');
   const [editingDisplayName, setEditingDisplayName] = useState('');
   const [editingPassword, setEditingPassword] = useState('');
@@ -999,6 +1015,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setNewAuthUsername('');
     setNewAuthAppUsername('');
     setNewAuthChatId('');
+    setTgAuthorizeOpen(false);
     
     // Auto-save to persistence
     try {
@@ -1217,6 +1234,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.success) throw new Error(data?.error || 'Could not save the SEO settings');
       setSeoStored(true);
+      setSeoFormOpen(false);
       showToast('success', 'SEO settings saved. Reload the site to see them in the HTML.');
     } catch (err: any) {
       showToast('error', err?.message || 'Could not save the SEO settings');
@@ -1909,6 +1927,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setNewPassword('');
       setNewUserGender('male');
       setNewUserTelegram('');
+      setUserFormOpen(false);
       const okMsg = `User account "${newUser.username}" created successfully (Password Cryptographically Hashed)!`;
       setUserSuccessMsg(okMsg);
       showToast('success', okMsg);
@@ -2013,6 +2032,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         : `User account "${cleanNewUsername}" updated successfully!`;
       setUserSuccessMsg(okMsg);
       showToast('success', okMsg);
+      setUserFormOpen(false);
       setEditingUser(null);
       setEditingUsername('');
       setEditingDisplayName('');
@@ -2706,7 +2726,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       <style>{`[data-admin-paged] [id$="_section"]{display:none} [data-admin-paged] #${activeSectionId}{display:block}`}</style>
       <nav
         aria-label={t('admin.sectionIndex')}
-        className="hidden lg:flex fixed top-0 bottom-0 start-0 z-40 w-60 flex-col gap-1 overflow-y-auto border-e border-white/10 bg-neutral-950/95 px-3 py-4 backdrop-blur-xl"
+        className="hidden lg:flex fixed top-0 bottom-0 start-0 z-40 w-[272px] flex-col gap-1 overflow-y-auto border-e border-white/10 bg-neutral-950/95 px-3 py-4 backdrop-blur-xl"
       >
         <div className="px-2 pb-3">
           <p className="font-serif text-sm font-bold text-white flex items-center gap-2">
@@ -2742,7 +2762,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         })}
       </nav>
 
-      <main data-admin-paged className="relative z-10 flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:ps-64 pt-20 pb-6 flex flex-col gap-6">
+      <main data-admin-paged className="relative z-10 flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:ps-[288px] pt-20 pb-6 flex flex-col gap-6">
 
         {/* GLOBAL SYNC NOTIFICATION TOAST */}
         <AnimatePresence>
@@ -2835,6 +2855,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {t('admin.seo.help')}
           </p>
 
+          <button
+            type="button"
+            data-testid="open-seo-form"
+            onClick={() => setSeoFormOpen(true)}
+            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+          >
+            <Globe className="w-4 h-4" />
+            {lang === 'ar' ? 'تعديل إعدادات SEO' : 'Edit SEO settings'}
+          </button>
+
+          {seoFormOpen && (
+          <Dialog
+            size="lg"
+            title={lang === 'ar' ? 'إعدادات SEO' : 'SEO settings'}
+            subtitle={t('admin.sub.seo')}
+            onClose={() => setSeoFormOpen(false)}
+          >
           <form onSubmit={saveSeo} className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <label className="flex flex-col gap-1.5">
               <span className="text-[11px] font-mono text-neutral-400">{t('admin.seo.pageTitle')}</span>
@@ -2936,6 +2973,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </a>
             </div>
           </form>
+          </Dialog>
+          )}
         </div>
 
         <div id="workout_plans_section" className="w-full bg-neutral-900/60 border border-red-500/20 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-red-500/35 scroll-mt-24">
@@ -2989,8 +3028,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               )}
             </AnimatePresence>
 
-            {/* Create / Edit Form */}
-            <div className="mb-8 p-5 bg-neutral-950/40 border border-white/5 rounded-2xl">
+            {/* Create / Edit Form: a dialog, so the account list stays the whole section. */}
+            <div className="mb-8 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-testid="open-user-form"
+                onClick={() => {
+                  setEditingUser(null);
+                  setUserFormOpen(true);
+                }}
+                className="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs py-2 px-4 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shadow-md"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                {t('usr.createUser')}
+              </button>
+            </div>
+
+            {userFormOpen && (
+              <Dialog
+                size="lg"
+                title={editingUser ? `${t('adm.editDetailsFor')} ${editingUser.username}` : t('usr.createUser')}
+                onClose={closeUserForm}
+              >
               {editingUser ? (
                 <form onSubmit={handleUpdateUserPassword} className="space-y-4">
                   <div className="flex justify-between items-center">
@@ -2999,20 +3058,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </h3>
                     <button
                       type="button"
-                      onClick={() => {
-                        setEditingUser(null);
-                        setEditingUsername('');
-                        setEditingDisplayName('');
-                        setEditingPassword('');
-                        setEditingUserTelegram('');
-                        setUserErrorMsg(null);
-                      }}
+                      onClick={closeUserForm}
                       className="text-xs text-neutral-400 hover:text-white transition-all"
                     >
                       {t('adm.cancelEdit')}
                     </button>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('usr.username')}</label>
                       <input
@@ -3097,7 +3149,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <UserPlus className="w-3.5 h-3.5" />
                     {t('usr.createUser')}
                   </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('usr.username')}</label>
                       <input
@@ -3176,7 +3228,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                 </form>
               )}
-            </div>
+              </Dialog>
+            )}
 
             {/* List of Accounts */}
             <div className="space-y-3">
@@ -3293,6 +3346,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => {
+                                    setUserFormOpen(true);
                                     setEditingUser(user);
                                     setEditingUsername(user.username || '');
                                     setEditingDisplayName(user.displayName || user.username || '');
@@ -3372,6 +3426,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </button>
                           <button
                             onClick={() => {
+                              setUserFormOpen(true);
                               setEditingUser(user);
                               setEditingUsername(user.username || '');
                               setEditingDisplayName(user.displayName || user.username || '');
@@ -4154,8 +4209,27 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
                   )}
 
-                  {/* Unified Add/Authorize User Input Row */}
-                  <form onSubmit={handleAddTelegramAuthorizedUser} className="bg-neutral-900/90 border border-white/10 rounded-xl p-3 pt-2.5 space-y-2.5">
+                  {/* Authorizing a user is a dialog, so the directory below is not pushed down. */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      data-testid="open-telegram-authorize"
+                      onClick={() => setTgAuthorizeOpen(true)}
+                      className="px-3.5 py-1.5 bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-sm"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{t('admin.tg.authorize')}</span>
+                    </button>
+                    <span className="text-[10px] text-neutral-400 font-mono">{t('admin.tg.strictNote')}</span>
+                  </div>
+
+                  {tgAuthorizeOpen && (
+                  <Dialog
+                    title={t('admin.tg.authorizeTitle')}
+                    subtitle={t('admin.tg.strictNote')}
+                    onClose={() => setTgAuthorizeOpen(false)}
+                  >
+                  <form onSubmit={handleAddTelegramAuthorizedUser} className="space-y-2.5">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-white flex items-center gap-1.5">
                         <Plus className="w-3.5 h-3.5 text-sky-400" />
@@ -4247,6 +4321,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </div>
                     </div>
                   </form>
+                  </Dialog>
+                  )}
                 </div>
 
                 {/* Unified User Directory List */}
@@ -6450,31 +6526,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
         {/* ADD ADMIN MODAL */}
         {isAddingAdmin && (
-          <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-neutral-900 border border-white/10 rounded-3xl p-6 max-w-md w-full shadow-2xl relative overflow-hidden"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl text-indigo-400">
-                    <UserPlus className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-serif font-bold text-white">{t('adm.addCredential')}</h3>
-                    <p className="text-[10px] text-neutral-400 font-mono">{t('adm.createLogin')}</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setIsAddingAdmin(false)}
-                  className="p-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-neutral-400 hover:text-white transition-all cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
+          <Dialog
+            title={t('adm.addCredential')}
+            subtitle={t('adm.createLogin')}
+            onClose={() => setIsAddingAdmin(false)}
+          >
               <form onSubmit={handleAddAdminAccount} className="space-y-4">
                 {adminErrorMsg && (
                   <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300 flex items-center gap-2">
@@ -6546,37 +6602,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </button>
                 </div>
               </form>
-            </motion.div>
-          </div>
+          </Dialog>
         )}
 
         {/* EDIT ADMIN MODAL */}
         {editingAdmin && (
-          <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-neutral-900 border border-white/10 rounded-3xl p-6 max-w-md w-full shadow-2xl relative overflow-hidden"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl text-indigo-400">
-                    <Edit3 className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-serif font-bold text-white">{t('adm.editAdmin')}</h3>
-                    <p className="text-[10px] text-neutral-400 font-mono">{t('adm.updateHint')}</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setEditingAdmin(null)}
-                  className="p-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-neutral-400 hover:text-white transition-all cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
+          <Dialog
+            title={t('adm.editAdmin')}
+            subtitle={t('adm.updateHint')}
+            onClose={() => setEditingAdmin(null)}
+          >
               <form onSubmit={handleUpdateAdminAccount} className="space-y-4">
                 {adminErrorMsg && (
                   <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300 flex items-center gap-2">
@@ -6646,8 +6681,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </button>
                 </div>
               </form>
-            </motion.div>
-          </div>
+          </Dialog>
         )}
 
         {/* DELETE ADMIN CONFIRMATION MODAL */}

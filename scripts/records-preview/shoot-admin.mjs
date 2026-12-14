@@ -80,7 +80,27 @@ for (const lang of ['en', 'ar']) {
   await page.screenshot({ path: `${outDir}/admin-shell-packages-${lang}.png` });
   console.log(`${lang}: admin-shell-packages-${lang}.png`);
 
-  // 3. the package editor as a dialog
+  // 3. the create-user form as a dialog (the section list stays behind it)
+  await open(lang);
+  await isolate('Admin panel · the section sidebar');
+  await page.evaluate(() => document.querySelector('[data-testid="open-user-form"]')?.click());
+  await new Promise((r) => setTimeout(r, 500));
+  await clearToasts();
+  await page.screenshot({ path: `${outDir}/admin-user-dialog-${lang}.png` });
+  console.log(`${lang}: admin-user-dialog-${lang}.png`);
+
+  // 4. the SEO form as a dialog
+  await open(lang);
+  await isolate('Admin panel · the section sidebar');
+  await page.evaluate(() => document.querySelector('[data-testid="admin-nav-seo_section"]')?.click());
+  await new Promise((r) => setTimeout(r, 500));
+  await page.evaluate(() => document.querySelector('[data-testid="open-seo-form"]')?.click());
+  await new Promise((r) => setTimeout(r, 500));
+  await clearToasts();
+  await page.screenshot({ path: `${outDir}/admin-seo-dialog-${lang}.png` });
+  console.log(`${lang}: admin-seo-dialog-${lang}.png`);
+
+  // 5. the package editor as a dialog
   await open(lang);
   await isolate('Packages and entitlements · the package editor in a dialog');
   const clicked = await page.evaluate(() => {

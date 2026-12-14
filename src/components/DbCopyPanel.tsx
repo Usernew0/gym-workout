@@ -2,6 +2,7 @@ import { useLang } from '../lib/lang';
 import { translateServerMessage } from '../lib/i18n';
 import React, { useCallback, useEffect, useState } from 'react';
 import { authFetch } from '../lib/authClient';
+import { Dialog } from './admin/Dialog';
 
 /**
  * Cross-database copy: target credentials, connection test and (later) the copy itself.
@@ -75,6 +76,8 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
   const [supabase, setSupabase] = useState({ ...emptySupabase });
   const [firebase, setFirebase] = useState({ ...emptyFirebase });
   const [error, setError] = useState<string | null>(null);
+  /** Adding a target is a dialog: the credentials form does not sit above the saved list. */
+  const [addOpen, setAddOpen] = useState(false);
   const [dryRunning, setDryRunning] = useState<string | null>(null);
   const [dryRun, setDryRun] = useState<any>(null);
   const [mode, setMode] = useState<'skip' | 'overwrite'>('skip');
@@ -143,6 +146,7 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
       setSupabase({ ...emptySupabase });
       setFirebase({ ...emptyFirebase });
       showToast('success', t('dbcopy.toastSaved'));
+      setAddOpen(false);
       await refresh();
     } catch (err: any) {
       setError(trErr(String(err?.message || err)));
@@ -362,10 +366,22 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="rounded-2xl border border-white/10 bg-neutral-950/40 p-4 flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          data-testid="open-dbcopy-add"
+          onClick={() => setAddOpen(true)}
+          className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-500/20 border border-indigo-500/40 text-indigo-200 hover:bg-indigo-500/30 cursor-pointer"
+        >
+          {t('dbcopy.addTarget')}
+        </button>
+        <HintButton open={openHint === 'addTarget'} label={t('dbcopy.hintOpen')} onClick={() => toggleHint('addTarget')} />
+      </div>
+      {addOpen && (
+      <Dialog title={t('dbcopy.addTarget')} subtitle={t('dbcopy.credsNote')} onClose={() => setAddOpen(false)}>
+      <div className="flex flex-col gap-3">
         <div className="flex items-center gap-1.5">
           <div className="text-xs font-semibold uppercase tracking-wider text-neutral-300">{t('dbcopy.addTarget')}</div>
-          <HintButton open={openHint === 'addTarget'} label={t('dbcopy.hintOpen')} onClick={() => toggleHint('addTarget')} />
         </div>
         {openHint === 'addTarget' && <HintPanel>{t('dbcopy.hintAddTarget')}</HintPanel>}
         <p className="text-[11px] text-neutral-500">
@@ -460,6 +476,8 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
           </button>
         </div>
       </div>
+      </Dialog>
+      )}
 
       <div className="rounded-2xl border border-white/10 bg-neutral-950/40 p-4 flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">

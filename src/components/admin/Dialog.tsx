@@ -8,9 +8,11 @@
  *
  * Behaviour worth knowing: the backdrop and Escape close it, the page behind it cannot
  * scroll while it is open, and the first focusable control takes focus so a keyboard
- * user is inside the dialog rather than behind it.
+ * user is inside the dialog rather than behind it. It renders into document.body, because
+ * a dialog opened inside a section would otherwise paint under the sections below it.
  */
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useLang } from '../../lib/lang';
 
@@ -47,7 +49,7 @@ export const Dialog: React.FC<DialogProps> = ({ title, subtitle, onClose, footer
     };
   }, [onClose]);
 
-  return (
+  const overlay = (
     <div
       className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4"
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
@@ -87,6 +89,8 @@ export const Dialog: React.FC<DialogProps> = ({ title, subtitle, onClose, footer
       </div>
     </div>
   );
+
+  return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
 };
 
 export default Dialog;
