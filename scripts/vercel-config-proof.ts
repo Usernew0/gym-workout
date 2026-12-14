@@ -34,8 +34,8 @@ check('and ends with one newline, with no stray characters after the closing bra
 
 const crons = Array.isArray(config?.crons) ? config.crons : [];
 check('it carries a crons array', Array.isArray(config?.crons));
-check('with the monthly summary on it at 06:00 daily, through the one api function',
-  crons.length === 1 && crons[0]?.path === '/api/app?action=monthly' && crons[0]?.schedule === '0 6 * * *',
+check('with the monthly summary on it at 22:05 UTC daily, which is 00:05 in Cairo, through the one api function',
+  crons.length === 1 && crons[0]?.path === '/api/app?action=monthly' && crons[0]?.schedule === '5 22 * * *',
   crons);
 
 /** The api file a path names, the way this repo lays them out: /api/name -> api/name.ts. */

@@ -24,8 +24,10 @@ One parser (`src/lib/sheetParser.ts`) reads uploaded sheets and infers every col
 ## Scheduled sending
 
 The monthly summary is the only message the deployment sends on a schedule of its own. A cron in
-`vercel.json` hits `/api/app?action=monthly` at 06:00 daily. Whether a cron invocation passes that
-query string through to the function is unverified here, and it is the first thing to check when
+`vercel.json` hits `/api/app?action=monthly` at 22:05 UTC daily. Vercel evaluates cron expressions
+in UTC only, so that is 00:05 in Africa/Cairo while Egypt is on standard time (UTC+2), and 01:05
+local during the summer daylight saving. Whether a cron invocation passes that query string
+through to the function is unverified here, and it is the first thing to check when
 crons are actually switched on. Vercel runs its configured cron jobs on the production deployment,
 not on preview branches. `scripts/monthly-route-proof.ts` checks the local dispatch and the refusal
 responses but does not test Vercel scheduling. The route checks the caller against
