@@ -13,6 +13,7 @@
  */
 import React, { useMemo, useState } from 'react';
 import { AlertCircle, Check, Crown, Plus, Search, ShieldOff, Trash2, Users } from 'lucide-react';
+import { Dialog } from './Dialog';
 import {
   ALL_THEMES,
   CHART_IDS,
@@ -164,6 +165,8 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
   const [dirty, setDirty] = useState(false);
   const [search, setSearch] = useState('');
   const [openMember, setOpenMember] = useState<string | null>(null);
+  /** Which package's editor is open. The editor writes, so it lives in a dialog. */
+  const [editingPackage, setEditingPackage] = useState<string | null>(null);
 
   // The panel is remounted by the caller when a save returns, so a fresh config
   // replaces the draft. Until then the admin's edits are kept.
@@ -383,6 +386,14 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
               </label>
               <button
                 type="button"
+                onClick={() => setEditingPackage(pkg.id)}
+                data-testid={`edit-package-${pkg.id}`}
+                className="rounded-lg border border-white/15 px-2.5 py-1 text-[11px] font-bold text-neutral-200 hover:bg-white/5 cursor-pointer"
+              >
+                {t(lang, 'Edit', 'تعديل')}
+              </button>
+              <button
+                type="button"
                 onClick={() => removePackage(pkg.id)}
                 className="p-1.5 rounded-lg text-neutral-500 hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
                 aria-label={t(lang, 'Delete package', 'احذف الباقة')}
@@ -391,6 +402,22 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
               </button>
             </div>
 
+            {editingPackage === pkg.id && (
+              <Dialog
+                size="lg"
+                title={t(lang, 'Edit package', 'تعديل الباقة')}
+                subtitle={lang === 'ar' ? pkg.nameAr : pkg.nameEn}
+                onClose={() => setEditingPackage(null)}
+                footer={
+                  <button
+                    type="button"
+                    onClick={() => setEditingPackage(null)}
+                    className="rounded-xl border border-white/15 px-3 py-1.5 text-[11px] font-bold text-neutral-200 hover:bg-white/5 cursor-pointer"
+                  >
+                    {t(lang, 'Done', 'تم')}
+                  </button>
+                }
+              >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div className="rounded-xl border border-white/10 bg-neutral-950/60 px-3 py-2 space-y-1.5">
                 <p className="text-[12px] font-semibold text-neutral-100">
@@ -703,6 +730,8 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                 </div>
               </div>
             </div>
+              </Dialog>
+            )}
           </div>
         ))}
       </div>

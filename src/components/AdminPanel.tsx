@@ -1149,7 +1149,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   // Floating Section Index Navigation & Real-time Scroll Tracking State
-  const [activeSectionId, setActiveSectionId] = useState<string>('users_section');
+  const [activeSectionId, setActiveSectionId] = useState<string>(() => {
+    // A section is a page, so it has to survive a reload and a shared link.
+    const fromHash = typeof window === 'undefined' ? '' : window.location.hash.replace('#', '');
+    return fromHash && /_section$/.test(fromHash) ? fromHash : 'users_section';
+  });
+
+  // The address bar follows the page, so a reload lands on the same section.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.location.hash.replace('#', '') !== activeSectionId) {
+      window.history.replaceState(null, '', `#${activeSectionId}`);
+    }
+  }, [activeSectionId]);
 
   // SEO settings: stored in Firestore (seo_settings/site), served into the HTML shell.
   const [seoLoading, setSeoLoading] = useState(false);
@@ -2456,8 +2468,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <div className="hidden md:flex items-center gap-2.5">
-            {/* INTEGRATED SECTION INDEX DROPDOWN */}
-            <div className="relative">
+            {/* INTEGRATED SECTION INDEX DROPDOWN. Hidden from lg up: the sidebar lists the same
+                sections there, and two switchers for one panel is the clutter this replaced. */}
+            <div className="relative lg:hidden">
               <button
                 type="button"
                 onClick={() => setIsSectionMenuOpen(!isSectionMenuOpen)}
@@ -2689,7 +2702,47 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       </header>
 
       {/* MAIN CONTAINER */}
-      <main className="relative z-10 flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 pt-20 pb-6 flex flex-col gap-6">
+      {/* SECTION SIDEBAR: one section per page, the way the panel is actually used. */}
+      <style>{`[data-admin-paged] [id$="_section"]{display:none} [data-admin-paged] #${activeSectionId}{display:block}`}</style>
+      <nav
+        aria-label={t('admin.sectionIndex')}
+        className="hidden lg:flex fixed top-0 bottom-0 start-0 z-40 w-60 flex-col gap-1 overflow-y-auto border-e border-white/10 bg-neutral-950/95 px-3 py-4 backdrop-blur-xl"
+      >
+        <div className="px-2 pb-3">
+          <p className="font-serif text-sm font-bold text-white flex items-center gap-2">
+            <Dumbbell className="w-4 h-4 text-red-400" /> Gym Workout
+          </p>
+          <p className="text-[10px] uppercase tracking-widest text-neutral-500 font-mono mt-0.5">
+            {t('admin.badge.admin')}
+          </p>
+        </div>
+        {SECTION_LIST.map((sec) => {
+          const Icon = sec.icon;
+          const active = sec.id === activeSectionId;
+          return (
+            <button
+              key={sec.id}
+              type="button"
+              onClick={() => {
+                setActiveSectionId(sec.id);
+                window.scrollTo({ top: 0 });
+              }}
+              aria-current={active ? 'page' : undefined}
+              data-testid={`admin-nav-${sec.id}`}
+              className={`flex items-center gap-2.5 rounded-xl border px-2.5 py-2 text-start text-[12px] font-semibold transition-colors cursor-pointer ${
+                active
+                  ? 'border-indigo-500/30 bg-indigo-500/15 text-white'
+                  : 'border-transparent text-neutral-400 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              {Icon ? <Icon className="h-4 w-4 shrink-0" /> : null}
+              <span className="min-w-0 flex-1 truncate">{sec.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      <main data-admin-paged className="relative z-10 flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:ps-64 pt-20 pb-6 flex flex-col gap-6">
 
         {/* GLOBAL SYNC NOTIFICATION TOAST */}
         <AnimatePresence>
@@ -3817,9 +3870,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {/* UNIFIED TELEGRAM & SECURITY HUB                            */}
           {/* ========================================================= */}
           {/* PACKAGES & ENTITLEMENTS */}
-        <AdminPackagesSection
-          members={userAccounts.map((u) => ({ username: u.username, displayName: u.displayName }))}
-        />
+        <div id="packages_section">
+          <AdminPackagesSection
+            members={userAccounts.map((u) => ({ username: u.username, displayName: u.displayName }))}
+          />
+        </div>
 
         <div id="telegram_alerts_section" className="bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24 space-y-6">
             

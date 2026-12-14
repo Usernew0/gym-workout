@@ -33,6 +33,20 @@ import type { MeasurementEntry } from '../../src/lib/measurements';
 import { aggregateMuscleFocus } from '../../src/lib/exerciseCatalog/index.js';
 import { restAfterRound, restBetweenPartners, supersetPosition } from '../../src/lib/supersetFlow';
 import { useLang } from '../../src/lib/lang';
+
+// The harness renders panels that fetch their data. Nothing is served under /api here, so the
+// calls answer with an empty object instead of 404ing into an error toast in every screenshot.
+const realFetch = window.fetch.bind(window);
+window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  if (url.includes('/api/')) {
+    return Promise.resolve(new Response('{"success":true}', { status: 200, headers: { 'content-type': 'application/json' } }));
+  }
+  return realFetch(input as RequestInfo, init);
+}) as typeof window.fetch;
+import AdminPanel from '../../src/components/AdminPanel';
+import { EntitlementPackagesPanel } from '../../src/components/admin/EntitlementPackagesPanel';
+import { emptyEntitlementConfig, LEGACY_FULL_PACKAGE } from '../../src/lib/entitlements';
 import {
   buildRecords, buildCatalog, SEED_CATALOG, type ExerciseRecords, type RecordEvent,
 } from '../../src/lib/exerciseCatalog/index.js';
@@ -83,6 +97,65 @@ const record: RecordEvent = {
   previousWeightKg: 85,
   previousOneRepMaxKg: 99.17,
 };
+
+
+const ADMIN_FIXTURE_USERS = [
+  { id: 'u1', username: 'ebrahim', displayName: 'Ebrahim Ayman', role: 'member', createdAt: '2026-11-01T00:00:00Z' },
+  { id: 'u2', username: 'sara', displayName: 'Sara', role: 'member', createdAt: '2026-11-02T00:00:00Z' },
+  { id: 'u3', username: 'omar', displayName: 'Omar', role: 'member', createdAt: '2026-11-03T00:00:00Z' },
+] as never[];
+
+const ADMIN_MEMBERS: { username: string; displayName?: string }[] = [
+  { username: 'ebrahim', displayName: 'Ebrahim Ayman' },
+  { username: 'sara', displayName: 'Sara' },
+  { username: 'omar', displayName: 'Omar' },
+];
+
+const PACKAGE_FIXTURE = (() => {
+  const base = emptyEntitlementConfig();
+  return {
+    ...base,
+    defaultPackageId: 'pkg.full',
+    packages: [
+      {
+        ...LEGACY_FULL_PACKAGE,
+        id: 'pkg.full',
+        nameEn: 'Full access',
+        nameAr: 'وصول كامل',
+        charts: { ...LEGACY_FULL_PACKAGE.charts, allowed: [...LEGACY_FULL_PACKAGE.charts.allowed] },
+        themes: { ...LEGACY_FULL_PACKAGE.themes, allowed: [...LEGACY_FULL_PACKAGE.themes.allowed] },
+        bot: {
+          ...LEGACY_FULL_PACKAGE.bot,
+          commands: [...LEGACY_FULL_PACKAGE.bot.commands],
+          memberSend: { ...LEGACY_FULL_PACKAGE.bot.memberSend },
+          notifications: { ...LEGACY_FULL_PACKAGE.bot.notifications },
+        },
+        anatomy: { ...LEGACY_FULL_PACKAGE.anatomy },
+        reference: { ...LEGACY_FULL_PACKAGE.reference },
+        note: 'Everything, for the fixture.',
+      },
+      {
+        ...LEGACY_FULL_PACKAGE,
+        id: 'pkg.core',
+        nameEn: 'Core',
+        nameAr: 'أساسي',
+        charts: { mode: 'list', allowed: ['volume'], max: null },
+        themes: { mode: 'list', allowed: ['volt'], max: null },
+        anatomy: { enabled: true, maxRegions: 3 },
+        reference: { enabled: true, maxRegions: 3, maxExercisesPerMuscle: 6, maxVideosPerExercise: 1 },
+        bot: {
+          enabled: true,
+          commands: ['plan', 'log'],
+          dailyMessages: 20,
+          dataScope: 'summary',
+          memberSend: { enabled: false, perDay: null },
+          notifications: { water: true, workout: false },
+        },
+        note: 'A smaller package, for the fixture.',
+      },
+    ],
+  } as never;
+})();
 
 const Card: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <section className="space-y-2">
@@ -465,8 +538,29 @@ const App = () => (
     <Card title="Streak · the same free session with every set failing the check (the run stops)">
       <StreakMonthCard scan={FREE_FAILED_SCAN} todayISO="2026-12-13" month="2026-12" />
     </Card>
+    <Card title="Admin panel · the section sidebar">
+      <div className="h-[620px] overflow-hidden rounded-xl border border-white/10">
+        <AdminPanel userAccounts={ADMIN_FIXTURE_USERS} adminSettings={[]} onLogout={() => {}} />
+      </div>
+    </Card>
+    <Card title="Packages and entitlements · the package editor in a dialog">
+      <PackagesCard />
+    </Card>
   </div>
 );
+
+const PackagesCard: React.FC = () => {
+  const { lang } = useLang();
+  return (
+    <EntitlementPackagesPanel
+      lang={lang}
+      config={PACKAGE_FIXTURE}
+      saving={false}
+      onSave={() => {}}
+      members={ADMIN_MEMBERS}
+    />
+  );
+};
 
 createRoot(document.getElementById('root')!).render(
   <LangProvider>
