@@ -20,6 +20,13 @@ import BodyMap from './BodyMap';
 export interface MuscleFocusCardProps {
   week: MuscleFocusSummary;
   month: MuscleFocusSummary;
+  /**
+   * The same two windows with late-written sets kept in. Used only when the dated
+   * windows have nothing at all to show, so a member whose history was imported sees
+   * their own work labelled as an estimate rather than an empty map.
+   */
+  weekEstimate?: MuscleFocusSummary;
+  monthEstimate?: MuscleFocusSummary;
   initialPeriod?: 7 | 30;
   /** Region detail the member's package allows. Unlimited when omitted. */
   policy?: CatalogAccessPolicy;
@@ -40,12 +47,17 @@ const REASON_KEY: Record<string, string> = {
 };
 
 export default function MuscleFocusCard({
-  week, month, initialPeriod = 7, policy, initialSelected, className,
+  week, month, weekEstimate, monthEstimate, initialPeriod = 7, policy, initialSelected, className,
 }: MuscleFocusCardProps) {
   const { t, lang } = useLang();
   const [period, setPeriod] = useState<7 | 30>(initialPeriod);
   const [selected, setSelected] = useState<MuscleId | null>(initialSelected ?? null);
-  const summary = period === 7 ? week : month;
+  const dated = period === 7 ? week : month;
+  const estimate = period === 7 ? weekEstimate : monthEstimate;
+  // The dated map wins whenever it has anything to show. The estimate only steps in
+  // when the honest answer would be an empty body, and it says so on the card.
+  const usingEstimate = dated.totals.workingSets === 0 && (estimate?.totals.workingSets ?? 0) > 0;
+  const summary = usingEstimate && estimate ? estimate : dated;
   const max = useMemo(() => Math.max(...summary.muscles.map((m) => m.estimated), 0), [summary]);
   const top = summary.muscles.filter((m) => m.estimated > 0).slice(0, 6);
   const selectedRow = summary.muscles.find((m) => m.muscle === selected) || null;
@@ -206,6 +218,12 @@ export default function MuscleFocusCard({
       )}
 
       <div className="rounded-xl bg-black/25 border border-white/5 p-2.5 space-y-1">
+        {usingEstimate && (
+          <p className="text-[11px] text-amber-200/80 flex items-start gap-1.5" data-testid="anatomy-estimate">
+            <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+            <span>{t('anatomy.estimateNote')}</span>
+          </p>
+        )}
         {summary.totals.editDatedSets > 0 && (
           <p className="text-[11px] text-amber-200/80 flex items-start gap-1.5">
             <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />

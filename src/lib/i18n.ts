@@ -161,6 +161,8 @@ export const strings: Record<string, Entry> = {
     ar: 'الجلسات اللي اتسجلت قبل التحديث ده محفوظ فيها الأسبوع بس، فمفيش يوم.',
   },
   'sessions.empty': { en: 'No sessions yet', ar: 'مفيش جلسات لسه' },
+  'sessions.showAll': { en: 'Show the other {n}', ar: 'اعرض الـ {n} الباقيين' },
+  'sessions.showLess': { en: 'Show fewer', ar: 'اعرض أقل' },
   'sessions.emptyHint': {
     en: "Press Start today's workout and the time is saved when you finish.",
     ar: 'دوس ابدأ تمرين النهارده والوقت بيتحفظ لما تخلّص.',
@@ -1522,6 +1524,10 @@ export const strings: Record<string, Entry> = {
   'anatomy.regionsNone': { en: 'No region detail for this muscle yet.', ar: 'مفيش تفاصيل مناطق للعضلة دي لسه.' },
   'anatomy.excludedEdit': { en: 'sets had only an edit time, so they are not counted in the map above', ar: 'مجموعة عندها وقت تعديل بس، فمش محسوبة على الخريطة فوق' },
   'anatomy.ambiguous': { en: 'sets had two sessions on the same day, so their date is unclear', ar: 'مجموعة عندها جلستين في نفس اليوم، فتاريخها مش واضح' },
+  'anatomy.estimateNote': {
+    en: 'No set in this window has a date the app can prove on its own, so this map is built from sets written later, the way an imported history is. Treat it as an estimate, not a record of when you trained.',
+    ar: 'مفيش مجموعة في الفترة دي ليها تاريخ التطبيق يقدر يثبته لوحده، فالخريطة دي مبنية على مجموعات اتسجلت بعدين، زي التاريخ المستورد. اعتبرها تقدير، مش سجل لوقت تمرينك.',
+  },
   'anatomy.unmapped': { en: 'sets are for exercises not in the catalogue yet', ar: 'مجموعة لتمارين لسه مش في الكتالوج' },
   'anatomy.notActivation': { en: 'Counts completed sets, not muscle activation.', ar: 'ده عدّ للمجموعات اللي خلصتها، مش قياس تنشيط العضلة.' },
   'anatomy.empty.title': { en: 'No session-dated sets in this period', ar: 'مفيش مجموعات بتاريخ جلسة في الفترة دي' },

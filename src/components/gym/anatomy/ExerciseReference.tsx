@@ -14,7 +14,7 @@ import { MUSCLES } from '../../../lib/exerciseCatalog/taxonomy';
 import type { MuscleId } from '../../../lib/exerciseCatalog/taxonomy';
 import type { CatalogIndex } from '../../../lib/exerciseCatalog/types';
 import type { CatalogAccessPolicy } from '../../../lib/exerciseCatalog/access';
-import { buildReference } from '../../../lib/exerciseCatalog/reference';
+import { buildReference, musclesWithReference } from '../../../lib/exerciseCatalog/reference';
 import type { ReferenceMuscleSection } from '../../../lib/exerciseCatalog/reference';
 import type { AppliedLimits } from '../../../lib/exerciseCatalog/referenceSource';
 import { clipsFor } from '../../../lib/exerciseCatalog/library/repository';
@@ -57,8 +57,13 @@ export default function ExerciseReference({
   const appliedForView = served ? applied : undefined;
   const limitLabel = (value: number | null) =>
     value === null ? t('anatomy.unlimited') : value === 0 ? t('anatomy.none') : String(value);
-  const available = sections.filter((section) => section.totalExercises > 0);
-  const section = sections.find((s) => s.muscle === muscle) || available[0];
+  // The tab strip is built from the catalogue alone, in vocabulary order, so a late
+  // server answer cannot add, drop or reorder a tab: the tab under the member's finger
+  // stays where it was between loads.
+  const tabs = useMemo(() => musclesWithReference(index, policy), [index, policy]);
+  // The member's choice is never reassigned: a muscle with nothing to show says so
+  // instead of quietly displaying another muscle's rows under the wrong heading.
+  const section = sections.find((s) => s.muscle === muscle) || null;
   // Both counts come from the section the screen is showing: rows it lists, and rows the
   // package or region cap kept out. Never a number computed here.
   const visibleCount = section?.totalExercises ?? 0;
@@ -79,7 +84,7 @@ export default function ExerciseReference({
       </header>
 
       <div className="flex flex-wrap gap-1.5">
-        {available.map((row) => {
+        {tabs.map((row) => {
           const label = MUSCLES.find((m) => m.id === row.muscle)?.label;
           const active = section?.muscle === row.muscle;
           return (

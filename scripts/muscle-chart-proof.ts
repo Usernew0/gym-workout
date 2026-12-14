@@ -10,6 +10,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { WorkoutPlan } from '../src/types';
 import { aggregateMuscleFocus, buildCatalog, SEED_CATALOG } from '../src/lib/exerciseCatalog/index.js';
+import { matchExercise } from '../src/lib/exerciseCatalog/catalog.js';
+import { musclesWithReference } from '../src/lib/exerciseCatalog/reference.js';
+import { resolveCatalogAccess } from '../src/lib/exerciseCatalog/access.js';
+import { MUSCLES } from '../src/lib/exerciseCatalog/taxonomy.js';
 import { buildMuscleChartRows, chartConfidence, chartEvidence, chartValueLabel, muscleChartIsEmpty, unattributedSets, unmappedLines } from '../src/lib/muscleChart';
 import { phraseForCount } from '../src/lib/counts';
 
@@ -240,6 +244,42 @@ const unknownConfidence = chartConfidence(unknownHeavy);
 eq('a window of exercises the catalogue does not know is low and says why',
   [unknownConfidence?.level, unknownConfidence?.reasons.includes('many-unmapped-exercises')], ['low', true]);
 check('and it never carries more than two reasons', (unknownConfidence?.reasons.length || 0) <= 2, unknownConfidence);
+
+// ---- the three fixes the member asked for on the live app -------------------
+
+// 1. A legacy spelling resolves to the same entry as the catalogue's own name.
+const shortSpelling = matchExercise(index, 'BB Bench Press');
+const longSpelling = matchExercise(index, 'Barbell Bench Press');
+eq('an abbreviated legacy name resolves to the catalogue entry',
+  [shortSpelling.status, shortSpelling.status === 'matched' ? shortSpelling.entry.id : null],
+  ['matched', longSpelling.status === 'matched' ? longSpelling.entry.id : null]);
+eq('and a name the catalogue has never seen still stays unmapped',
+  matchExercise(index, 'Zercher Sandbag Clean').status, 'unmapped');
+
+// A history imported from a sheet is written in one go, so every set looks late.
+// The dated map has nothing; the estimate basis keeps them and the card labels it.
+const imported: WorkoutPlan = {
+  ...onePlan({}, []),
+  exercises: [{ id: 'a', name: 'Barbell Bench Press', day: 'Push' }],
+  exerciseLogs: {
+    w1: { a: { setEntries: [set(1, '80', '8'), set(2, '80', '8'), set(3, '80', '8')], updatedAt: daysAgo(20) } },
+  },
+  sessions: [{ id: 'si', weekKey: 'w1', startedAt: daysAgo(40), day: 'Push' } as never],
+};
+const importedDated = aggregateMuscleFocus([imported], { now: NOW, windowDays: 60, index });
+const importedEstimate = aggregateMuscleFocus([imported], { now: NOW, windowDays: 60, index, lateLoggedPolicy: 'include' });
+eq('an imported history has no set the app can date on its own', importedDated.totals.workingSets, 0);
+check('and it says why, as late-written sets', importedDated.totals.lateLoggedSets > 0, importedDated.totals);
+check('the estimate basis counts the same history', importedEstimate.totals.workingSets > 0, importedEstimate.totals);
+
+// 2. The reference tab strip is the catalogue's order, and nothing the server sends
+// can add, drop or reorder it, so the selected tab stays where it is between loads.
+const tabsLocal = musclesWithReference(index, resolveCatalogAccess({})).map((s) => s.muscle);
+const tabsAgain = musclesWithReference(index, resolveCatalogAccess({})).map((s) => s.muscle);
+eq('the reference tabs follow the catalogue order and repeat exactly', tabsAgain, tabsLocal);
+check('and the order is the vocabulary order, not the order rows arrive in',
+  tabsLocal.every((muscle, i) => i === 0 || MUSCLES.findIndex((m) => m.id === tabsLocal[i - 1])
+    < MUSCLES.findIndex((m) => m.id === muscle)), tabsLocal);
 
 console.log(`checks passed: ${passed}`);
 if (failures.length > 0) {

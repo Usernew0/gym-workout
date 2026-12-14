@@ -17,7 +17,29 @@ import type {
   CatalogExercise, CatalogIndex, CatalogIssue, CatalogMatch, ReviewStatus,
 } from './types.js';
 
-export const nameKey = (name?: string): string => normalizeExerciseMatchKey(name, true);
+/**
+ * Reviewed spellings the catalogue's own names do not carry, expanded on both sides of a
+ * match. A plan sheet and an older log write "DB Bench Press" where the catalogue says
+ * "Dumbbell Bench Press", and the same movement must land on the same entry. This only
+ * joins two spellings of the same words: it never infers a muscle, and a name that is
+ * still unknown stays unmapped and reported.
+ */
+const TOKEN_EXPANSIONS: Record<string, string> = {
+  db: 'dumbbell',
+  dbs: 'dumbbell',
+  bb: 'barbell',
+  rdl: 'romanian deadlift',
+  ohp: 'overhead press',
+};
+
+export const nameKey = (name?: string): string => {
+  const base = normalizeExerciseMatchKey(name, true);
+  if (!base) return base;
+  return base
+    .split(' ')
+    .map((token) => TOKEN_EXPANSIONS[token] || token)
+    .join(' ');
+};
 
 const isKnownMuscle = (value: string) => (MUSCLE_IDS as readonly string[]).includes(value);
 const isKnownRegion = (value: string) => Boolean(REGION_BY_ID[value as keyof typeof REGION_BY_ID]);

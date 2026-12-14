@@ -5,6 +5,9 @@ import { useLang } from '../../lib/lang';
 import { formatDateParts } from '../../lib/i18n';
 import { patchWorkoutPlanFields } from '../../lib/gymService';
 
+/** How many sessions the list shows before the member asks for the rest. */
+const SESSIONS_SHOWN = 5;
+
 const weekNoOf = (key?: string): number => {
   const n = parseInt(String(key || '').replace(/[^0-9]/g, ''), 10);
   return Number.isFinite(n) && n > 0 ? n : 0;
@@ -81,6 +84,8 @@ export default function SessionList({ plan }: { plan: WorkoutPlan }) {
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
+  /** The list opens at the newest few and only grows when the member asks for it. */
+  const [showAll, setShowAll] = useState(false);
 
   const rows = useMemo(
     () =>
@@ -187,7 +192,7 @@ export default function SessionList({ plan }: { plan: WorkoutPlan }) {
         </div>
       ) : (
         <ul className="m-0 list-none p-0">
-          {rows.map((row) => {
+          {(showAll ? rows : rows.slice(0, SESSIONS_SHOWN)).map((row) => {
             const busy = busyId === row.id;
             return (
               <li
@@ -351,6 +356,19 @@ export default function SessionList({ plan }: { plan: WorkoutPlan }) {
             );
           })}
         </ul>
+      )}
+
+      {rows.length > SESSIONS_SHOWN && (
+        <button
+          type="button"
+          onClick={() => setShowAll((open) => !open)}
+          aria-expanded={showAll}
+          className="w-full rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] font-bold text-neutral-300 hover:border-white/25 hover:text-white cursor-pointer"
+        >
+          {showAll
+            ? t('sessions.showLess')
+            : t('sessions.showAll').replace('{n}', String(rows.length - SESSIONS_SHOWN))}
+        </button>
       )}
 
       {notice && (

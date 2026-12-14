@@ -107,11 +107,23 @@ export default function AnatomyScreen({
     () => aggregateMuscleFocus(plans, { now, windowDays: 30, index }),
     [plans, now, index],
   );
+  // The same two windows with late-written sets kept in. A member whose history came
+  // from an imported sheet has no set the app can date on its own, so without this the
+  // map is empty on data he does have. The card only uses it when the dated map has
+  // nothing, and labels it as an estimate.
+  const weekEstimate = useMemo(
+    () => aggregateMuscleFocus(plans, { now, windowDays: 7, index, lateLoggedPolicy: 'include' }),
+    [plans, now, index],
+  );
+  const monthEstimate = useMemo(
+    () => aggregateMuscleFocus(plans, { now, windowDays: 30, index, lateLoggedPolicy: 'include' }),
+    [plans, now, index],
+  );
 
   return (
     <div className={`space-y-3 ${className || ''}`}>
       {entitlements.anatomy.enabled ? (
-        <MuscleFocusCard week={week} month={month} policy={anatomyPolicy} />
+        <MuscleFocusCard week={week} month={month} weekEstimate={weekEstimate} monthEstimate={monthEstimate} policy={anatomyPolicy} />
       ) : (
         <LockedSurface testId="charts-locked" titleKey="anatomy.locked" hintKey="anatomy.lockedHint" />
       )}
