@@ -100,7 +100,20 @@ for (const lang of ['en', 'ar']) {
   await page.screenshot({ path: `${outDir}/admin-seo-dialog-${lang}.png` });
   console.log(`${lang}: admin-seo-dialog-${lang}.png`);
 
-  // 5. the package editor as a dialog
+  // 5. the Telegram bot settings as a dialog
+  await open(lang);
+  await isolate('Admin panel · the section sidebar');
+  await page.evaluate(() => document.querySelector('[data-testid="admin-nav-telegram_alerts_section"]')?.click());
+  await new Promise((r) => setTimeout(r, 500));
+  await page.evaluate(() => document.querySelector('[data-testid="tg-tab-settings"]')?.click());
+  await new Promise((r) => setTimeout(r, 400));
+  await page.evaluate(() => document.querySelector('[data-testid="open-telegram-settings"]')?.click());
+  await new Promise((r) => setTimeout(r, 500));
+  await clearToasts();
+  await page.screenshot({ path: `${outDir}/admin-telegram-dialog-${lang}.png` });
+  console.log(`${lang}: admin-telegram-dialog-${lang}.png`);
+
+  // 6. the package editor as a dialog
   await open(lang);
   await isolate('Packages and entitlements · the package editor in a dialog');
   const clicked = await page.evaluate(() => {

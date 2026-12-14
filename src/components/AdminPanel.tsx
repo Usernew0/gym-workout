@@ -307,6 +307,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [seoFormOpen, setSeoFormOpen] = useState(false);
   /** Authorizing a Telegram user is a dialog; the directory below it is the section. */
   const [tgAuthorizeOpen, setTgAuthorizeOpen] = useState(false);
+  /** The bot token, group chat and webhook form is a dialog on the settings sub-tab. */
+  const [tgSettingsOpen, setTgSettingsOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserAccount | null>(null);
   const closeUserForm = useCallback(() => {
     setUserFormOpen(false);
@@ -632,6 +634,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         await saveAdminSettingDoc(setting);
       });
       setTelegramSaveStatus(t('admin.tg.okConfigSaved'));
+      setTgSettingsOpen(false);
       setTimeout(() => setTelegramSaveStatus(null), 4000);
     } catch (err: any) {
       setTelegramTestStatus({
@@ -4078,6 +4081,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               <button
                 type="button"
+                data-testid="tg-tab-settings"
                 onClick={() => setTelegramHubActiveTab('settings')}
                 className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                   telegramHubActiveTab === 'settings'
@@ -4701,7 +4705,46 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {/* ========================================================================= */}
             {telegramHubActiveTab === 'settings' && (
               <div className="space-y-6">
-                {/* Credentials Grid */}
+                {/* The bot settings are a dialog: this sub-tab keeps the status and one button. */}
+                <div className="rounded-2xl border border-white/10 bg-neutral-950/40 p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-white">{t('admin.tg.settingsTitle')}</p>
+                    <p className="text-[11px] text-neutral-400 font-mono truncate">
+                      {telegramConfig.botToken
+                        ? `${t('admin.tg.botTokenLabel')}: ****${telegramConfig.botToken.slice(-4)}`
+                        : t('admin.tg.noToken')}
+                      {' / '}
+                      {telegramConfig.webhookUrl ? t('admin.tg.webhookSet') : t('admin.tg.webhookNotSet')}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="open-telegram-settings"
+                    onClick={() => setTgSettingsOpen(true)}
+                    className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-500/20 border border-sky-500/40 text-sky-200 hover:bg-sky-500/30 cursor-pointer shrink-0"
+                  >
+                    {t('admin.tg.editSettings')}
+                  </button>
+                </div>
+
+                {tgSettingsOpen && (
+                <Dialog
+                  size="lg"
+                  title={t('admin.tg.settingsTitle')}
+                  subtitle={t('admin.tg.settingsHint')}
+                  onClose={() => setTgSettingsOpen(false)}
+                  footer={
+                    <button
+                      type="button"
+                      onClick={() => handleSaveTelegramConfig()}
+                      disabled={isSavingTelegram}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
+                    >
+                      {t('admin.tg.saveSettings')}
+                    </button>
+                  }
+                >
+                <div className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* Bot Token */}
                   <div className="bg-neutral-950/70 border border-white/10 rounded-2xl p-4 space-y-2">
@@ -4903,6 +4946,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </div>
                   )}
                 </div>
+                </div>
+                </Dialog>
+                )}
               </div>
             )}
 
