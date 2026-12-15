@@ -1,0 +1,9 @@
+// Emulator-only rules: allow everything, so a proof can exercise a code path without auth.
+// Never deploy this file. firebase.json points the deploy at firestore.rules; the emulator
+// config (firebase.emulator.json) is the one that points here.
+rules_version = "2";
+service cloud.firestore {
+  match /databases/{db}/documents {
+    match /{document=**} { allow read, write: if true; }
+  }
+}
