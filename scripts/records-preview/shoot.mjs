@@ -40,10 +40,12 @@ const page = await browser.newPage();
 await page.setViewport({ width: 390, height: 900, deviceScaleFactor: 2 });
 
 for (const lang of ['en', 'ar']) {
-  await page.goto('http://127.0.0.1:5237/scripts/records-preview/index.html', { waitUntil: 'networkidle0' });
+  await page.goto('http://127.0.0.1:5237/scripts/records-preview/index.html' + (process.env.HARNESS_QUERY || ''), { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.waitForSelector('section', { timeout: 60000 });
   // The harness reads the language from the same key the app uses.
   await page.evaluate((value) => localStorage.setItem('love_app_lang', value), lang);
-  await page.reload({ waitUntil: 'networkidle0' });
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.waitForSelector('section', { timeout: 60000 });
   await new Promise((resolve) => setTimeout(resolve, 700));
 
   const handle = await page.evaluateHandle((needle) => (

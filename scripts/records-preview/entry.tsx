@@ -20,6 +20,7 @@ import SetEntryRow from '../../src/components/gym/SetEntryRow';
 import PlateCalculator from '../../src/components/gym/PlateCalculator';
 import MuscleSetChart from '../../src/components/gym/MuscleSetChart';
 import MuscleSetsSection from '../../src/components/gym/MuscleSetsSection';
+import MuscleFocusCard from '../../src/components/gym/anatomy/MuscleFocusCard';
 import ProgressTrends from '../../src/components/gym/ProgressTrends';
 import MeasurementsSection from '../../src/components/gym/MeasurementsSection';
 import StreakMonthCard from '../../src/components/gym/StreakMonthCard';
@@ -332,6 +333,71 @@ const EvidenceRow = () => {
   return <MuscleSetChart summary={summary} windowLabel={t('anatomy.period30')} />;
 };
 
+// The map counts a set by the day it was performed. These fixtures carry only the day their row
+// was written, so stamp that day onto each set instead of leaving it undated.
+const withPerformed = <T extends Record<string, { setEntries: SetLogEntry[]; updatedAt?: string }>>(logs: T): T =>
+  Object.fromEntries(Object.entries(logs).map(([key, row]) => [key, {
+    ...row,
+    setEntries: row.setEntries.map((entry) => ({ ...entry, performedAt: row.updatedAt, performedOffsetMinutes: 120 })),
+  }])) as T;
+
+// A month that reaches most of the body, so the map shows every state at once: muscles with a
+// lot of work, muscles with a little, and muscles with none.
+const anatomyPlan: WorkoutPlan = {
+  ...plan,
+  id: 'plan-anatomy',
+  exercises: [
+    { id: 'a1', name: 'Barbell Bench Press', day: 'Push' },
+    { id: 'a2', name: 'Incline Dumbbell Press', day: 'Push' },
+    { id: 'a3', name: 'Seated Cable Row', day: 'Pull' },
+    { id: 'a4', name: 'Barbell Row', day: 'Pull' },
+    { id: 'a5', name: 'Back Squat', day: 'Legs' },
+    { id: 'a6', name: 'Leg Press', day: 'Legs' },
+    { id: 'a7', name: 'Romanian Deadlift', day: 'Legs' },
+    { id: 'a8', name: 'Leg Curl', day: 'Legs' },
+    { id: 'a9', name: 'Hip Thrust', day: 'Legs' },
+    { id: 'a10', name: 'Seated Calf Raise', day: 'Legs' },
+    { id: 'a11', name: 'Cable Lateral Raise', day: 'Push' },
+    { id: 'a12', name: 'Dumbbell Shoulder Press', day: 'Push' },
+    { id: 'a13', name: 'Barbell Curl', day: 'Pull' },
+    { id: 'a14', name: 'Cable Triceps Pushdown', day: 'Push' },
+    { id: 'a15', name: 'Cable Crunch', day: 'Core' },
+    { id: 'a16', name: 'Barbell Shrug', day: 'Pull' },
+  ],
+  exerciseLogs: {
+    w1: withPerformed({
+      a1: { setEntries: [set(1, '80', '8'), set(2, '80', '8'), set(3, '80', '7'), set(4, '75', '9'), set(5, '75', '8'), set(6, '75', '8')], updatedAt: day(6) },
+      a2: { setEntries: [set(1, '30', '10'), set(2, '30', '10'), set(3, '30', '9'), set(4, '28', '10')], updatedAt: day(6) },
+      a3: { setEntries: [set(1, '60', '10'), set(2, '60', '10'), set(3, '60', '9'), set(4, '60', '9'), set(5, '58', '10')], updatedAt: day(5) },
+      a4: { setEntries: [set(1, '70', '8'), set(2, '70', '8'), set(3, '70', '7'), set(4, '65', '9')], updatedAt: day(5) },
+      a5: { setEntries: [set(1, '100', '5'), set(2, '100', '5'), set(3, '100', '5'), set(4, '95', '6'), set(5, '95', '6'), set(6, '95', '5')], updatedAt: day(4) },
+      a6: { setEntries: [set(1, '180', '10'), set(2, '180', '10'), set(3, '180', '9'), set(4, '180', '9')], updatedAt: day(4) },
+      a7: { setEntries: [set(1, '90', '8'), set(2, '90', '8'), set(3, '90', '7'), set(4, '85', '9')], updatedAt: day(3) },
+      a8: { setEntries: [set(1, '45', '12'), set(2, '45', '11'), set(3, '45', '10')], updatedAt: day(3) },
+      a9: { setEntries: [set(1, '120', '10'), set(2, '120', '10'), set(3, '120', '9')], updatedAt: day(3) },
+      a10: { setEntries: [set(1, '40', '15'), set(2, '40', '14'), set(3, '40', '14'), set(4, '40', '13')], updatedAt: day(3) },
+      a11: { setEntries: [set(1, '12', '15'), set(2, '12', '15'), set(3, '12', '14'), set(4, '12', '13')], updatedAt: day(2) },
+      a12: { setEntries: [set(1, '26', '10'), set(2, '26', '9'), set(3, '24', '10')], updatedAt: day(2) },
+      a13: { setEntries: [set(1, '35', '10'), set(2, '35', '9'), set(3, '35', '9')], updatedAt: day(2) },
+      a14: { setEntries: [set(1, '40', '12'), set(2, '40', '12'), set(3, '40', '11')], updatedAt: day(2) },
+      a15: { setEntries: [set(1, '55', '12'), set(2, '55', '12'), set(3, '55', '11')], updatedAt: day(1) },
+      a16: { setEntries: [set(1, '80', '12'), set(2, '80', '12'), set(3, '80', '11')], updatedAt: day(1) },
+    }),
+  },
+  sessions: [{ id: 'sa', weekKey: 'w1', startedAt: day(6), day: 'Push' }],
+};
+
+const BodyMapWorked = () => {
+  const week = aggregateMuscleFocus([anatomyPlan], { now: new Date(NOW), windowDays: 7, index });
+  const month = aggregateMuscleFocus([anatomyPlan], { now: new Date(NOW), windowDays: 30, index });
+  return <MuscleFocusCard week={week} month={month} initialPeriod={30} initialSelected="chest" />;
+};
+
+const BodyMapEmpty = () => {
+  const none = aggregateMuscleFocus([], { now: new Date(NOW), windowDays: 30, index });
+  return <MuscleFocusCard week={none} month={none} initialPeriod={30} />;
+};
+
 const ChartRow = () => {
   const { t } = useLang();
   const summary = aggregateMuscleFocus([chartPlan], { now: new Date(NOW), windowDays: 30, index });
@@ -458,7 +524,20 @@ const LIST_FIXTURE: FreeSession[] = [
   },
 ];
 
-const App = () => (
+const BODY_MAP_ONLY = new URLSearchParams(window.location.search).get('only') === 'bodymap';
+
+const BodyMapOnly = () => (
+  <div className="min-h-screen bg-neutral-950 p-4 space-y-5 text-white">
+    <Card title="Body map · a month across the body, with one muscle picked">
+      <BodyMapWorked />
+    </Card>
+    <Card title="Body map · a window with nothing in it">
+      <BodyMapEmpty />
+    </Card>
+  </div>
+);
+
+const FullHarness = () => (
   <div className="min-h-screen bg-neutral-950 p-4 space-y-5 text-white">
     <Card title="Incline dumbbell press · history">
       <ExerciseRecordsCard records={incline} unit="kg" />
@@ -484,6 +563,12 @@ const App = () => (
     <Card title="Plates · barbell only · 100 kg, then a weight that cannot be loaded">
       <PlateCalculator targetKg={100} source="editing" />
       <PlateCalculator targetKg={101} source="thisWeek" />
+    </Card>
+    <Card title="Body map · a month across the body, with one muscle picked">
+      <BodyMapWorked />
+    </Card>
+    <Card title="Body map · a window with nothing in it">
+      <BodyMapEmpty />
     </Card>
     <Card title="Sets per muscle · with work, then an empty window">
       <ChartRow />
@@ -555,6 +640,8 @@ const App = () => (
     </Card>
   </div>
 );
+
+const App = () => (BODY_MAP_ONLY ? <BodyMapOnly /> : <FullHarness />);
 
 const PackagesCard: React.FC = () => {
   const { lang } = useLang();
