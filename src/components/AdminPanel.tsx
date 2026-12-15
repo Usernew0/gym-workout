@@ -1211,7 +1211,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     try {
       const res = await authFetch('/api/seo/get');
       const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.success) throw new Error(data?.error || 'Could not load the SEO settings');
+      // A success without settings is not a usable answer: reading through it threw a raw
+      // TypeError into the toast, which told the admin nothing about what went wrong.
+      if (!res.ok || !data?.success || !data.settings) {
+        throw new Error(data?.error || 'Could not load the SEO settings');
+      }
       setSeoForm({
         title: data.settings.title,
         description: data.settings.description,
