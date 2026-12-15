@@ -17,8 +17,10 @@
  * one muscle meet the strength does not stack; the shape is stroked and feathered inside that
  * mask so a hairline gap between regions cannot leave a grey speck inside a coloured muscle.
  *
- * A picked muscle is drawn with a white outline on each of its regions. That outline is this
- * app's own affordance and is deliberately outside the blue encoding.
+ * A picked muscle is ringed in white. The ring is drawn beneath the colour, so the half that
+ * falls inside the muscle is covered and only the outer half shows: no white line runs through
+ * a muscle whose regions meet. That ring is this app's own affordance, deliberately outside
+ * the blue encoding.
  *
  * Shading is proportional to the window's largest muscle, so the picture shows where the work
  * went relative to the rest of the body, not an absolute volume. A muscle with no counted sets
@@ -187,6 +189,27 @@ function View({
         style={{ mixBlendMode: 'multiply' }}
         preserveAspectRatio="xMidYMid meet"
       />
+      {/* The picked muscle's ring is drawn under the colour, so the half that falls inside
+          the muscle is covered and only the outer half shows: a clean ring, no line through
+          the middle of a muscle whose regions meet. */}
+      <g mask={`url(#${bodyId})`} pointerEvents="none">
+        {muscles.filter((entry) => selected === entry.muscle).map((entry) => (
+          <g key={`ring-${entry.muscle}`}>
+            {entry.regions.map((region, i) => (
+              <g key={i}>
+                <path d={region.d} fill="none" stroke="#ffffff" strokeWidth="13" strokeOpacity="0.3" strokeLinejoin="round" />
+                <path d={region.d} fill="none" stroke="#ffffff" strokeWidth="8" strokeLinejoin="round" />
+                {region.mirror && (
+                  <>
+                    <path d={region.d} transform={mirrorOf(region.d)} fill="none" stroke="#ffffff" strokeWidth="13" strokeOpacity="0.3" strokeLinejoin="round" />
+                    <path d={region.d} transform={mirrorOf(region.d)} fill="none" stroke="#ffffff" strokeWidth="8" strokeLinejoin="round" />
+                  </>
+                )}
+              </g>
+            ))}
+          </g>
+        ))}
+      </g>
       <g mask={`url(#${tintId})`}>
         <image
           href={plate.src}
@@ -215,18 +238,6 @@ function View({
                 <g key={`hit-${i}`}>
                   <path d={region.d} fill="transparent" pointerEvents="all" />
                   {region.mirror && <path d={region.d} transform={mirrorOf(region.d)} fill="transparent" pointerEvents="all" />}
-                </g>
-              ))}
-              {isSelected && entry.regions.map((region, i) => (
-                <g key={`sel-${i}`}>
-                  <path d={region.d} fill="none" stroke="#ffffff" strokeWidth="3.4" strokeOpacity="0.3" strokeLinejoin="round" />
-                  <path d={region.d} fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinejoin="round" />
-                  {region.mirror && (
-                    <>
-                      <path d={region.d} transform={mirrorOf(region.d)} fill="none" stroke="#ffffff" strokeWidth="3.4" strokeOpacity="0.3" strokeLinejoin="round" />
-                      <path d={region.d} transform={mirrorOf(region.d)} fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinejoin="round" />
-                    </>
-                  )}
                 </g>
               ))}
             </g>
