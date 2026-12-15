@@ -5779,7 +5779,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 {/* INDIVIDUAL TABLE CARDS GRID */}
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5 w-full">
+                <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-2.5 w-full min-w-0">
                   {SYNC_TABLES_LIST.map((table, idx) => {
                     const isSyncingToSupa = syncingTableState[table.key] === 'to_supabase';
                     const isSyncingToFire = syncingTableState[table.key] === 'to_firestore';
@@ -5792,15 +5792,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         key={`sync-table-box-${table.key}-${idx}`}
                         className="p-3 bg-neutral-950/60 border border-white/5 rounded-2xl flex flex-col justify-between gap-2.5 hover:border-white/10 transition-all"
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="flex items-center gap-2">
+                        <div className="flex items-start justify-between gap-2 min-w-0">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
                               <span className="text-xs font-semibold text-neutral-200">{t('sync.tbl.' + table.key)}</span>
-                              <span className="text-[9px] font-mono text-neutral-500 bg-white/5 px-1.5 py-0.5 rounded">
+                              <span className="text-[9px] font-mono text-neutral-500 bg-white/5 px-1.5 py-0.5 rounded truncate max-w-full">
                                 {table.supabaseTable}
                               </span>
                             </div>
-                            <p className="text-[10px] text-neutral-400 mt-0.5 leading-tight">
+                            <p className="text-[10px] text-neutral-400 mt-0.5 leading-tight break-words">
                               {t('sync.desc.' + table.key)}
                             </p>
                           </div>

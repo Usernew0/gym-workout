@@ -873,9 +873,13 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                   {assignment ? (
                     <div className="flex items-center gap-2">
                       <label className="flex-1 text-[10px] text-neutral-400">
-                        <span className="block mb-0.5">{t(lang, 'Starts', 'بتبدأ')}</span>
+                        <span className="block mb-0.5">
+                          {t(lang, 'Starts', 'بتبدأ')}
+                          <span className="text-neutral-600"> · {t(lang, 'day/month/year', 'يوم/شهر/سنة')}</span>
+                        </span>
                         <input
                           type="date"
+                          lang={lang}
                           data-testid={`member-${key}-starts`}
                           value={String(assignment.startsAt || '').slice(0, 10)}
                           onChange={(e) => setAssignmentDate(key, 'startsAt', e.target.value)}
@@ -883,9 +887,13 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                         />
                       </label>
                       <label className="flex-1 text-[10px] text-neutral-400">
-                        <span className="block mb-0.5">{t(lang, 'Ends', 'بتنتهي')}</span>
+                        <span className="block mb-0.5">
+                          {t(lang, 'Ends', 'بتنتهي')}
+                          <span className="text-neutral-600"> · {t(lang, 'day/month/year', 'يوم/شهر/سنة')}</span>
+                        </span>
                         <input
                           type="date"
+                          lang={lang}
                           data-testid={`member-${key}-expires`}
                           value={String(assignment.expiresAt || '').slice(0, 10)}
                           onChange={(e) => setAssignmentDate(key, 'expiresAt', e.target.value)}
@@ -904,9 +912,11 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                       <label className="flex-1 text-[10px] text-neutral-400">
                         <span className="block mb-0.5">
                           {t(lang, 'Exception ends (optional)', 'الاستثناء ينتهي (اختياري)')}
+                          <span className="text-neutral-600"> · {t(lang, 'day/month/year', 'يوم/شهر/سنة')}</span>
                         </span>
                         <input
                           type="date"
+                          lang={lang}
                           data-testid={`member-${key}-exception-expires`}
                           value={String(overrides.expiresAt || '').slice(0, 10)}
                           onChange={(e) =>
