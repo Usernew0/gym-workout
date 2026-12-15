@@ -96,6 +96,43 @@ function blankPackage(index: number): PackageDefinition {
   };
 }
 
+/** One readable line about what a package grants, so the list can be read without opening it. */
+function packageSummary(pkg: PackageDefinition, lang: EntitlementsLang): string {
+  const count = (n: number, total: number) =>
+    n >= total ? t(lang, 'all', 'الكل') : `${n}/${total}`;
+  const charts = pkg.charts.mode === 'all' ? CHART_IDS.length : pkg.charts.allowed.length;
+  const themes = pkg.themes.mode === 'all' ? ALL_THEMES.length : pkg.themes.allowed.length;
+  const off = t(lang, 'off', 'مقفول');
+  const bot = pkg.bot.enabled
+    ? `${pkg.bot.commands.length} ${t(lang, 'commands', 'أوامر')}${
+        pkg.bot.dailyMessages === null
+          ? `, ${t(lang, 'no daily cap', 'من غير حد يومي')}`
+          : `, ${pkg.bot.dailyMessages}/${t(lang, 'day', 'يوم')}`
+      }`
+    : off;
+  const bodyMap = pkg.anatomy.enabled
+    ? pkg.anatomy.maxRegions === null
+      ? t(lang, 'all regions', 'كل المناطق')
+      : `${pkg.anatomy.maxRegions} ${t(lang, 'regions', 'مناطق')}`
+    : off;
+  return [
+    `${t(lang, 'Charts', 'الرسوم')}: ${count(charts, CHART_IDS.length)}`,
+    `${t(lang, 'Themes', 'الثيمات')}: ${count(themes, ALL_THEMES.length)}`,
+    `${t(lang, 'Bot', 'البوت')}: ${bot}`,
+    `${t(lang, 'Body map', 'خريطة الجسم')}: ${bodyMap}`,
+    `${t(lang, 'Reference', 'المرجع')}: ${pkg.reference.enabled ? t(lang, 'open', 'مفتوح') : off}`,
+  ].join(' · ');
+}
+
+/** What each global switch actually closes, in the member's own terms. */
+const FEATURE_HINTS: Record<EntitlementFeature, { en: string; ar: string }> = {
+  charts: { en: 'The progress charts on the member screen', ar: 'رسوم التقدم في شاشة العضو' },
+  themes: { en: 'Choosing a colour theme', ar: 'اختيار شكل الألوان' },
+  bot: { en: 'The Telegram bot and its commands', ar: 'بوت تيليجرام وأوامره' },
+  anatomy: { en: 'The body map of the muscles a session worked', ar: 'خريطة الجسم للعضلات اللي اشتغلت' },
+  reference: { en: 'The exercise reference: muscles, exercises, videos', ar: 'مرجع التمارين: العضلات والتمارين والفيديوهات' },
+};
+
 const Toggle: React.FC<{
   on: boolean;
   onChange: (next: boolean) => void;
@@ -271,7 +308,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
   return (
     <div className="space-y-4" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
       {!compact && (
-        <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4 sm:p-5">
+        <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4 sm:p-5 space-y-3">
           <div className="flex items-start gap-3">
             <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300">
               <Crown className="w-4 h-4" />
@@ -283,47 +320,47 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
               <p className="text-[11px] text-neutral-400 mt-1 leading-relaxed">
                 {t(
                   lang,
-                  'Each package decides what a member gets: charts, which themes, which bot commands, how many bot replies a day, and whether the bot shows full detail. A member with no package stays on full access, exactly as today.',
-                  'كل باقة بتحدد العضو بياخد إيه: الرسوم، أنهي ثيمات، أنهي أوامر بوت، كام رسالة بوت في اليوم، وهل البوت يعرض التفاصيل كاملة. العضو اللي من غير باقة بيفضل على الوصول الكامل زي دلوقتي.'
+                  'A package is one set of what a member can use: which progress charts, which colour themes, which Telegram commands and how often, the body map, and the exercise reference.',
+                  'الباقة هي مجموعة واحدة بتحدد العضو يقدر يستخدم إيه: أنهي رسوم تقدم، أنهي ثيمات ألوان، أنهي أوامر تيليجرام وكام مرة، خريطة الجسم، ومرجع التمارين.'
                 )}
               </p>
             </div>
           </div>
+          <ol className="space-y-1.5 text-[11px] text-neutral-300 leading-relaxed">
+            <li className="flex gap-2">
+              <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-[9px] font-bold text-amber-200">1</span>
+              <span>
+                {t(
+                  lang,
+                  'Packages decide what one member gets. The line under each package name says what it opens right now.',
+                  'الباقات بتحدد العضو بياخد إيه. السطر اللي تحت اسم كل باقة بيقول هي بتفتح إيه دلوقتي.'
+                )}
+              </span>
+            </li>
+            <li className="flex gap-2">
+              <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-[9px] font-bold text-amber-200">2</span>
+              <span>
+                {t(
+                  lang,
+                  'Each member is on one package. A member with no package, or whose package has ended, gets the fallback package.',
+                  'كل عضو على باقة واحدة. العضو اللي من غير باقة، أو باقة انتهت، بياخد الباقة الاحتياطية.'
+                )}
+              </span>
+            </li>
+            <li className="flex gap-2">
+              <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-red-500/20 text-[9px] font-bold text-red-200">3</span>
+              <span>
+                {t(
+                  lang,
+                  'The red switches at the bottom apply to everyone: they close something for the whole app, whatever a package says.',
+                  'المفاتيح الحمرا تحت بتتطبق على الكل: بتقفل حاجة في التطبيق كله، مهما كانت الباقة بتقول.'
+                )}
+              </span>
+            </li>
+          </ol>
         </div>
       )}
 
-      {/* Global hard disable */}
-      <div className="gym-card rounded-2xl border border-red-500/20 bg-red-500/5 p-4 space-y-2.5">
-        <div className="flex items-center gap-2">
-          <ShieldOff className="w-4 h-4 text-red-300" />
-          <h3 className="text-[12px] font-bold text-red-200">
-            {t(lang, 'Closed for everyone (hard disable)', 'مقفول للكل (تعطيل كامل)')}
-          </h3>
-        </div>
-        <p className="text-[10px] text-neutral-400 leading-relaxed">
-          {t(
-            lang,
-            'Applied after the package and the individual exception: nothing below can open it.',
-            'بيتطبق بعد الباقة والاستثناء الفردي: مفيش حاجة تحته تقدر تفتحه.'
-          )}
-        </p>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          {(Object.keys(FEATURE_LABELS) as EntitlementFeature[]).map((feature) => (
-            <Toggle
-              key={feature}
-              testId={`global-${feature}`}
-              on={globalSet.has(feature)}
-              label={t(lang, FEATURE_LABELS[feature].en, FEATURE_LABELS[feature].ar)}
-              onChange={(next) => {
-                const list = new Set(draft.globalDisabled);
-                if (next) list.add(feature);
-                else list.delete(feature);
-                update({ globalDisabled: [...list] });
-              }}
-            />
-          ))}
-        </div>
-      </div>
 
       {/* Packages */}
       <div className="space-y-3">
@@ -375,15 +412,26 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                 className="flex-1 min-w-[140px] rounded-lg border border-white/10 bg-neutral-950/70 px-2.5 py-1.5 text-[12px] font-bold text-white outline-none focus:border-amber-500/50"
                 aria-label={t(lang, 'Package name', 'اسم الباقة')}
               />
-              <label className="inline-flex items-center gap-1.5 text-[10px] text-neutral-400">
-                <input
-                  type="radio"
-                  name="defaultPackage"
-                  checked={draft.defaultPackageId === pkg.id}
-                  onChange={() => update({ defaultPackageId: pkg.id })}
-                />
-                {t(lang, 'default', 'الافتراضية')}
-              </label>
+              <button
+                type="button"
+                data-testid={`fallback-${pkg.id}`}
+                aria-pressed={draft.defaultPackageId === pkg.id}
+                onClick={() => update({ defaultPackageId: pkg.id })}
+                title={t(
+                  lang,
+                  'Members with no package, or whose package has ended, get this one.',
+                  'الأعضاء اللي من غير باقة، أو باقة انتهت، بياخدوا الباقة دي.'
+                )}
+                className={`rounded-lg border px-2 py-1 text-[10px] font-semibold cursor-pointer ${
+                  draft.defaultPackageId === pkg.id
+                    ? 'border-amber-500/50 bg-amber-500/15 text-amber-200'
+                    : 'border-white/10 bg-white/5 text-neutral-400 hover:text-neutral-200'
+                }`}
+              >
+                {draft.defaultPackageId === pkg.id
+                  ? t(lang, 'Fallback package', 'الباقة الاحتياطية')
+                  : t(lang, 'Make fallback', 'خليها الاحتياطية')}
+              </button>
               <button
                 type="button"
                 onClick={() => setEditingPackage(pkg.id)}
@@ -401,6 +449,13 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
+
+            <p
+              data-testid={`package-summary-${pkg.id}`}
+              className="text-[10px] text-neutral-400 font-mono leading-relaxed"
+            >
+              {packageSummary(pkg, lang)}
+            </p>
 
             {editingPackage === pkg.id && (
               <Dialog
@@ -739,14 +794,23 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
       {/* Members */}
       <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-neutral-400" />
-            <h3 className="text-[12px] font-bold text-neutral-200">
-              {t(lang, 'Members', 'الأعضاء')}{' '}
-              <span className="text-neutral-500 font-normal">
-                ({assignedCount} {t(lang, 'assigned', 'معينين')})
-              </span>
-            </h3>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-neutral-400" />
+              <h3 className="text-[12px] font-bold text-neutral-200">
+                {t(lang, 'Who is on what', 'مين على إيه')}{' '}
+                <span className="text-neutral-500 font-normal">
+                  ({assignedCount} {t(lang, 'assigned', 'معينين')})
+                </span>
+              </h3>
+            </div>
+            <p className="text-[10px] text-neutral-500 mt-0.5">
+              {t(
+                lang,
+                'Each member is on one package. Leaving it empty means the fallback package.',
+                'كل عضو على باقة واحدة. لو سيبتها فاضية يعني الباقة الاحتياطية.'
+              )}
+            </p>
           </div>
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-neutral-500 absolute start-2 top-1/2 -translate-y-1/2" />
@@ -798,7 +862,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                     aria-label={t(lang, 'Package', 'الباقة')}
                   >
                     <option value="">
-                      {t(lang, 'No package (full access)', 'من غير باقة (وصول كامل)')}
+                      {t(lang, 'No package (uses fallback)', 'من غير باقة (بتاخد الاحتياطية)')}
                     </option>
                     {draft.packages.map((pkg) => (
                       <option key={pkg.id} value={pkg.id}>
@@ -1086,6 +1150,45 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
               {t(lang, 'No member matches that search.', 'مفيش عضو بالبحث ده.')}
             </p>
           )}
+        </div>
+      </div>
+
+      {/* Everyone: the global switches sit last, after packages and members, because they
+          override both. Red on purpose: this is the only block that can close something
+          for the whole app. */}
+      <div className="gym-card rounded-2xl border border-red-500/25 bg-red-500/5 p-4 space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <ShieldOff className="w-4 h-4 text-red-300" />
+          <h3 className="text-[12px] font-bold text-red-200">
+            {t(lang, 'Applies to everyone', 'بيتطبق على الكل')}
+          </h3>
+          <span className="rounded-full border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-red-300">
+            {t(lang, 'Everyone', 'الكل')}
+          </span>
+        </div>
+        <p className="text-[10px] text-neutral-400 leading-relaxed">
+          {t(
+            lang,
+            'A switch turned on here is closed for every member, whatever their package or their own exceptions say. Packages can narrow what one member gets; only this can close something for the whole app.',
+            'أي مفتاح يتفتح هنا بيبقى مقفول على كل الأعضاء، مهما كانت الباقة أو الاستثناءات بتاعتهم. الباقات تقدر تضيّق على عضو واحد؛ ده بس اللي يقفل حاجة في التطبيق كله.'
+          )}
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {(Object.keys(FEATURE_LABELS) as EntitlementFeature[]).map((feature) => (
+            <Toggle
+              key={feature}
+              testId={`global-${feature}`}
+              on={globalSet.has(feature)}
+              label={t(lang, FEATURE_LABELS[feature].en, FEATURE_LABELS[feature].ar)}
+              hint={t(lang, FEATURE_HINTS[feature].en, FEATURE_HINTS[feature].ar)}
+              onChange={(next) => {
+                const list = new Set(draft.globalDisabled);
+                if (next) list.add(feature);
+                else list.delete(feature);
+                update({ globalDisabled: [...list] });
+              }}
+            />
+          ))}
         </div>
       </div>
 

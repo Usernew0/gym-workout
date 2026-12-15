@@ -113,6 +113,13 @@ for (const lang of ['en', 'ar']) {
   await page.screenshot({ path: `${outDir}/admin-telegram-dialog-${lang}.png` });
   console.log(`${lang}: admin-telegram-dialog-${lang}.png`);
 
+  // 5b. the packages section itself, whole page
+  await open(lang);
+  await isolate('Packages and entitlements · the reworked section');
+  await clearToasts();
+  await page.screenshot({ path: `${outDir}/admin-packages-section-${lang}.png`, fullPage: true });
+  console.log(`${lang}: admin-packages-section-${lang}.png`);
+
   // 6. one section at a time: the maintenance card belongs only to Database Diagnostics
   for (const [section, name] of [
     ['users_section', 'users'],

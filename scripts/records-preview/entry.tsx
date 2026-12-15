@@ -116,6 +116,10 @@ const PACKAGE_FIXTURE = (() => {
   return {
     ...base,
     defaultPackageId: 'pkg.full',
+    assignments: {
+      ebrahim: { packageId: 'pkg.full' },
+      sara: { packageId: 'pkg.core' },
+    },
     packages: [
       {
         ...LEGACY_FULL_PACKAGE,
@@ -542,6 +546,9 @@ const App = () => (
       <div className="h-[620px] overflow-hidden rounded-xl border border-white/10">
         <AdminPanel userAccounts={ADMIN_FIXTURE_USERS} adminSettings={[]} onLogout={() => {}} />
       </div>
+    </Card>
+    <Card title="Packages and entitlements · the reworked section">
+      <PackagesCard />
     </Card>
     <Card title="Packages and entitlements · the package editor in a dialog">
       <PackagesCard />
