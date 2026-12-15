@@ -4,20 +4,22 @@
  *
  * The figure is drawn, not traced from anyone's anatomy plate. The body is one silhouette
  * path per part (head, neck, torso, arm, leg) at ordinary human proportion, about seven and
- * a half heads tall, with a hand at the end of each arm and a foot under each leg. Each
- * muscle is then its own shape sitting on that body, tapering at its tendons, with a shadow,
- * a fill and a sheen so it reads as rounded rather than flat. Where two muscles meet there is
- * a dark seam, which is what makes the contours visible. Every shape is clipped to the
- * silhouette, so a muscle can never spill outside the body.
+ * a half heads tall, standing in a relaxed A-pose with a closed hand at each hip and a foot
+ * turned slightly out under each leg. Each muscle is its own shape sitting on that body,
+ * tapering at its tendons, drawn as a grey anatomical plate: a soft per-muscle gradient, fine
+ * fibre striations running along the muscle, and a thin dark contour. Worked muscles take one
+ * translucent blue, laid over the grey with a multiply blend at one of three depths, so the
+ * shading and the fibres stay visible underneath it. Every shape is clipped to the silhouette,
+ * so a muscle can never spill outside the body.
  *
  * A muscle made of more than one shape (the chest, the abs, the quads, the lats, the
  * hamstrings, the calves, the glutes) draws a single group outline when it is picked, so the
- * selection reads as one muscle rather than several rings.
+ * selection reads as one muscle rather than several rings. That selection is this app's own
+ * affordance and is drawn in white, deliberately outside the blue data encoding.
  *
  * Shapes are grouped by the same muscle ids the catalogue uses. Shading is proportional to
  * the window's largest muscle, so the picture shows where the work went relative to the rest
- * of the body, not an absolute volume. A muscle with no counted sets is drawn as a faint
- * contour, never as a zero.
+ * of the body, not an absolute volume. A muscle with no counted sets stays grey, never a zero.
  *
  * Nothing here claims activation. The only input is `MuscleFocusSummary`, which counts
  * completed sets attributed through the reviewed catalogue.
@@ -27,79 +29,101 @@ import type { MuscleId } from '../../../lib/exerciseCatalog/taxonomy';
 import type { MuscleFocusSummary } from '../../../lib/exerciseCatalog/aggregate';
 import { useLang } from '../../../lib/lang';
 
-type Shape = { muscle: MuscleId; mirror: boolean; d: string };
-type Outline = { mirror: boolean; d: string };
+type Shape = { muscle: MuscleId; mirror: boolean; d: string; fib: string; xf: string };
+type Outline = { mirror: boolean; d: string; xf: string };
 
 /** One silhouette path per part; the arm and the leg are drawn once and mirrored. */
 const HEAD = 'M100 8 C87 8 79 19 79 37 C79 55 87 65 100 65 C113 65 121 55 121 37 C121 19 113 8 100 8 Z';
 const NECK = 'M92 56 C91 66 89 77 86 90 L114 90 C111 77 109 66 108 56 Z';
-const TORSO = 'M100 80 C93 80 85 83 79 88 C71 93 65 100 63 110 C62 120 64 130 67 137 C70 145 71 154 72 163 C74 176 76 188 78 198 C74 210 72 224 73 238 C78 252 90 262 100 266 C110 262 122 252 127 238 C128 224 126 210 122 198 C124 188 126 176 128 163 C129 154 130 145 133 137 C136 130 138 120 136 110 C135 100 129 93 122 88 C115 83 107 80 100 80 Z';
-const ARM = 'M78 86 C68 90 62 100 60 114 C59 130 58 146 59 160 C56 176 54 194 54 210 C54 218 55 224 57 228 C53 236 53 246 58 250 C64 253 69 249 69 242 C69 234 67 230 67 226 C69 210 71 192 71 174 C73 158 75 144 74 128 C75 114 78 100 81 92 C82 88 81 84 78 86 Z';
-const LEG = 'M74 232 C66 250 64 274 65 296 C65 316 67 330 69 342 C67 360 67 386 69 404 C70 412 71 418 73 422 C68 428 70 435 77 436 C86 438 93 433 93 427 C89 422 87 418 86 414 C85 396 85 374 86 356 C87 342 88 330 89 316 C91 296 93 272 95 250 C97 244 95 236 91 230 C87 226 80 228 74 232 Z';
+const TORSO = 'M100 80 C93 80 85 83 79 88 C72 93 66 100 64 110 C62 120 64 130 67 137 C70 145 71 154 72 163 C74 176 76 188 78 198 C74 210 72 224 73 238 C78 252 90 262 100 266 C110 262 122 252 127 238 C128 224 126 210 122 198 C124 188 126 176 128 163 C129 154 130 145 133 137 C136 130 138 120 136 110 C135 100 129 93 122 88 C115 83 107 80 100 80 Z';
+const ARM = 'M78 85 C69 89 63 100 61 116 C59 134 57 152 56 168 C52 184 49 202 47 218 C46 226 46 232 47 236 C42 242 41 252 46 257 C52 261 58 257 58 250 C58 244 56 240 56 236 C58 220 60 202 61 184 C63 166 66 148 68 130 C70 116 74 102 78 92 C80 88 80 84 78 85 Z';
+const LEG = 'M74 232 C66 250 64 274 65 296 C65 316 67 330 69 342 C67 360 67 386 69 404 C70 412 71 418 73 422 C68 428 70 435 77 437 C86 439 94 434 94 427 C92 421 89 417 87 413 C86 396 85 374 86 356 C87 342 88 330 89 316 C91 296 93 272 95 250 C97 244 95 236 91 230 C87 226 80 228 74 232 Z';
 
 const FRONT_SHAPES: Shape[] = [
-  { muscle: 'neck', mirror: true, d: 'M93.11 60.15 C93.14 68.53 94.42 76.21 97.11 84.15 A0.90 0.90 0 0 1 98.89 83.85 C98.86 75.47 97.58 67.79 94.89 59.85 A0.90 0.90 0 0 1 93.11 60.15 Z' },
-  { muscle: 'traps', mirror: true, d: 'M93.05 68.84 C81.77 70.32 74.73 76.08 70.48 86.14 A2.40 2.40 0 0 1 73.52 89.86 C84.23 87.68 91.27 81.92 94.95 71.16 A1.50 1.50 0 0 1 93.05 68.84 Z' },
-  { muscle: 'shoulders', mirror: true, d: 'M64.28 86.90 C58.08 100.58 56.16 114.02 61.84 129.41 A4.20 4.20 0 0 1 70.16 130.59 C79.92 117.42 81.84 103.98 79.72 89.10 A7.80 7.80 0 0 1 64.28 86.90 Z' },
-  { muscle: 'chest', mirror: true, d: 'M98 86 C88 85 78 91 74 100 C71 109 76 118 85 122 C92 125 97 121 98 115 Z' },
-  { muscle: 'biceps', mirror: true, d: 'M62.52 121.61 C56.67 136.86 55.39 151.58 60.01 167.74 A3.00 3.00 0 0 1 65.99 168.26 C73.33 153.14 74.61 138.42 71.48 122.39 A4.50 4.50 0 0 1 62.52 121.61 Z' },
-  { muscle: 'forearms', mirror: true, d: 'M58.22 165.52 C50.51 185.36 48.59 204.56 54.61 225.76 A2.40 2.40 0 0 1 59.39 226.24 C69.49 206.64 71.41 187.44 67.78 166.48 A4.80 4.80 0 0 1 58.22 165.52 Z' },
-  { muscle: 'core', mirror: true, d: 'M86 112 C84 132 84 166 86 192 C91 195 96 195 99 192 L99 112 C95 109 90 109 86 112 Z' },
-  { muscle: 'core', mirror: true, d: 'M74 120 C70 138 70 166 76 184 C81 189 85 187 85 181 C80 162 80 138 81 122 Z' },
-  { muscle: 'adductors', mirror: true, d: 'M84.02 244.39 C82.93 263.20 85.17 280.48 92.21 298.23 A1.80 1.80 0 0 1 95.79 297.77 C98.07 278.80 95.83 261.52 89.98 243.61 A3.00 3.00 0 0 1 84.02 244.39 Z' },
-  { muscle: 'quads', mirror: true, d: 'M81.80 239.95 C77.66 267.78 77.34 294.02 82.00 321.96 A3.00 3.00 0 0 1 88.00 322.04 C93.34 294.22 93.66 267.98 90.20 240.05 A4.20 4.20 0 0 1 81.80 239.95 Z' },
-  { muscle: 'quads', mirror: true, d: 'M66.92 246.44 C66.57 270.44 68.49 292.84 75.01 316.26 A3.00 3.00 0 0 1 80.99 315.74 C83.43 291.56 81.51 269.16 77.08 245.56 A5.10 5.10 0 0 1 66.92 246.44 Z' },
-  { muscle: 'quads', mirror: true, d: 'M84.71 298.24 C82.20 307.98 82.84 316.94 87.91 326.15 A2.10 2.10 0 0 1 92.09 325.85 C95.80 316.02 95.16 307.06 91.29 297.76 A3.30 3.30 0 0 1 84.71 298.24 Z' },
-  { muscle: 'calves', mirror: true, d: 'M77.40 333.90 C73.82 358.30 73.18 381.34 77.20 405.95 A1.80 1.80 0 0 1 80.80 406.05 C86.18 381.70 86.82 358.66 84.60 334.10 A3.60 3.60 0 0 1 77.40 333.90 Z' },
+  { muscle: 'neck', mirror: true, d: 'M92.05 58.14 C92.08 67.85 93.36 76.81 96.11 86.13 A0.90 0.90 0 0 1 97.89 85.87 C97.92 76.15 96.64 67.19 93.95 57.86 A0.96 0.96 0 0 1 92.05 58.14 Z', fib: 'M94.10 63.56 Q95.55 71.92 96.75 80.32 M93.50 63.64 Q94.45 72.08 95.65 80.48', xf: 'translate(48.05 48.96) scale(1.0) translate(-48.05 -48.96)' },
+  { muscle: 'traps', mirror: true, d: 'M93.05 68.84 C81.77 70.32 74.73 76.08 70.48 86.14 A2.40 2.40 0 0 1 73.52 89.86 C84.23 87.68 91.27 81.92 94.95 71.16 A1.50 1.50 0 0 1 93.05 68.84 Z', fib: 'M90.19 74.32 Q83.70 79.85 77.48 85.72 M89.60 73.60 Q82.62 78.54 76.40 84.40 M89.01 72.88 Q81.54 77.22 75.32 83.08', xf: 'translate(46.52 47.48) scale(1.0) translate(-46.52 -47.48)' },
+  { muscle: 'shoulders', mirror: true, d: 'M69.40 84.62 C64.30 90.50 62.38 96.90 64.55 104.97 A3.60 3.60 0 0 1 71.45 107.03 C77.70 101.50 79.62 95.10 78.60 87.38 A4.80 4.80 0 0 1 69.40 84.62 Z', fib: 'M74.70 90.57 Q74.75 97.12 72.66 103.04 M72.80 90.00 Q71.29 96.09 69.20 102.00 M70.90 89.43 Q67.83 95.05 65.74 100.96', xf: 'translate(53.52 52.48) scale(1.0) translate(-53.52 -52.48)' },
+  { muscle: 'shoulders', mirror: true, d: 'M64.67 91.11 C60.07 102.92 58.15 114.44 61.04 127.51 A3.00 3.00 0 0 1 66.96 128.49 C73.93 117.08 75.85 105.56 75.33 92.89 A5.40 5.40 0 0 1 64.67 91.11 Z', fib: 'M71.43 99.64 Q72.37 110.90 69.98 121.60 M69.68 99.35 Q69.18 110.36 66.79 121.07 M67.92 99.05 Q66.00 109.83 63.61 120.53 M66.17 98.76 Q62.81 109.30 60.42 120.00', xf: 'translate(64.25 63.76) scale(1.0) translate(-64.25 -63.76)' },
+  { muscle: 'chest', mirror: true, d: 'M97 86 C88 84 79 89 75 97 C80 94 88 92 97 92 Z', fib: 'M80 94 L96 90 M78 97 L96 93', xf: 'translate(86.00 90.50) scale(1.0) translate(-86.00 -90.50)' },
+  { muscle: 'chest', mirror: true, d: 'M98 92 C88 91 78 96 74 104 C71 113 77 121 86 124 C93 126 97 122 98 116 Z', fib: 'M97.0 88.0 Q86.2 92.7 79.7 99.1 M97.0 88.0 Q88.4 94.6 82.4 102.3 M97.0 88.0 Q90.6 96.5 85.1 105.4 M97.0 88.0 Q92.9 98.5 87.9 108.6 M97.0 88.0 Q95.1 100.4 90.6 111.7 M97.0 88.0 Q97.3 102.3 93.3 114.9', xf: 'translate(84.50 108.50) scale(1.0) translate(-84.50 -108.50)' },
+  { muscle: 'core', mirror: true, d: 'M78.89 128.45 C79.93 135.91 82.49 142.31 86.89 148.45 A1.20 1.20 0 0 1 89.11 147.55 C88.07 140.09 85.51 133.69 81.11 127.55 A1.20 1.20 0 0 1 78.89 128.45 Z', fib: '', xf: 'translate(73.78 74.22) scale(1.0) translate(-73.78 -74.22)' },
+  { muscle: 'core', mirror: true, d: 'M77.90 140.49 C78.98 147.34 81.54 153.10 85.90 158.49 A1.20 1.20 0 0 1 88.10 157.51 C87.02 150.66 84.46 144.90 80.10 139.51 A1.20 1.20 0 0 1 77.90 140.49 Z', fib: '', xf: 'translate(78.75 79.25) scale(1.0) translate(-78.75 -79.25)' },
+  { muscle: 'core', mirror: true, d: 'M76.93 152.54 C78.48 158.56 81.04 163.68 84.93 168.54 A1.20 1.20 0 0 1 87.07 167.46 C85.52 161.44 82.96 156.32 79.07 151.46 A1.20 1.20 0 0 1 76.93 152.54 Z', fib: '', xf: 'translate(83.73 84.27) scale(1.0) translate(-83.73 -84.27)' },
+  { muscle: 'biceps', mirror: true, d: 'M63.53 119.44 C57.03 135.20 55.11 150.56 59.02 167.63 A3.00 3.00 0 0 1 64.98 168.37 C72.97 152.80 74.89 137.44 72.47 120.56 A4.50 4.50 0 0 1 63.53 119.44 Z', fib: 'M69.10 129.89 Q69.18 144.52 67.38 158.92 M67.57 129.70 Q66.39 144.17 64.59 158.57 M66.03 129.50 Q63.61 143.83 61.81 158.23 M64.50 129.31 Q60.82 143.48 59.02 157.88', xf: 'translate(84.19 83.81) scale(1.0) translate(-84.19 -83.81)' },
+  { muscle: 'biceps', mirror: true, d: 'M63.92 149.68 C60.19 158.16 58.91 166.48 60.52 175.77 A1.50 1.50 0 0 1 63.48 176.23 C67.81 167.84 69.09 159.52 68.08 150.32 A2.10 2.10 0 0 1 63.92 149.68 Z', fib: '', xf: 'translate(88.11 87.89) scale(1.0) translate(-88.11 -87.89)' },
+  { muscle: 'forearms', mirror: true, d: 'M58.23 167.51 C50.52 186.64 48.60 205.20 54.61 225.75 A2.40 2.40 0 0 1 59.39 226.25 C69.48 207.36 71.40 188.80 67.77 168.49 A4.80 4.80 0 0 1 58.23 167.51 Z', fib: 'M64.36 179.86 Q64.05 197.42 62.85 214.88 M63.08 179.73 Q61.73 197.18 60.53 214.64 M61.80 179.60 Q59.40 196.94 58.20 214.40 M60.52 179.47 Q57.08 196.70 55.87 214.16 M59.24 179.34 Q54.75 196.46 53.55 213.92', xf: 'translate(113.12 112.88) scale(1.0) translate(-113.12 -112.88)' },
+  { muscle: 'forearms', mirror: true, d: 'M55.63 175.65 C51.17 191.67 48.93 207.03 49.52 223.78 A1.50 1.50 0 0 1 52.48 224.22 C57.83 208.33 60.07 192.97 60.37 176.35 A2.40 2.40 0 0 1 55.63 175.65 Z', fib: '', xf: 'translate(112.11 111.89) scale(1.0) translate(-112.11 -111.89)' },
+  { muscle: 'core', mirror: true, d: 'M91 111 H95.5 Q98.5 111 98.5 114 V129 Q98.5 132 95.5 132 H91 Q88 132 88 129 V114 Q88 111 91 111 Z', fib: 'M90 121 L96 121', xf: 'translate(110.00 110.00) scale(1.0) translate(-110.00 -110.00)' },
+  { muscle: 'core', mirror: true, d: 'M90.5 135 H95.5 Q98.5 135 98.5 138 V152 Q98.5 155 95.5 155 H90.5 Q87.5 155 87.5 152 V138 Q87.5 135 90.5 135 Z', fib: 'M89 145 L96 145', xf: 'translate(121.25 121.25) scale(1.0) translate(-121.25 -121.25)' },
+  { muscle: 'core', mirror: true, d: 'M90 158 H95 Q98 158 98 161 V175 Q98 178 95 178 H90 Q87 178 87 175 V161 Q87 158 90 158 Z', fib: 'M89 168 L95 168', xf: 'translate(132.50 132.50) scale(1.0) translate(-132.50 -132.50)' },
+  { muscle: 'core', mirror: true, d: 'M76 122 C72 140 72 166 77 182 C81 186 84 185 84 180 C80 162 80 140 81 124 Z', fib: 'M78 126 L84 130 M76 142 L83 146 M76 158 L83 162 M77 172 L84 176', xf: 'translate(78.00 154.00) scale(1.0) translate(-78.00 -154.00)' },
+  { muscle: 'adductors', mirror: true, d: 'M84.02 244.39 C82.93 263.20 85.17 280.48 92.21 298.23 A1.80 1.80 0 0 1 95.79 297.77 C98.07 278.80 95.83 261.52 89.98 243.61 A3.00 3.00 0 0 1 84.02 244.39 Z', fib: 'M89.73 254.63 Q92.92 270.69 95.02 286.89 M88.40 254.80 Q90.50 271.00 92.60 287.20 M87.07 254.97 Q88.08 271.31 90.18 287.51', xf: 'translate(148.88 149.12) scale(1.0) translate(-148.88 -149.12)' },
+  { muscle: 'quads', mirror: true, d: 'M81.80 239.95 C77.16 270.85 76.84 299.97 81.40 330.96 A3.60 3.60 0 0 1 88.60 331.04 C93.84 300.15 94.16 271.03 90.20 240.05 A4.20 4.20 0 0 1 81.80 239.95 Z', fib: 'M87.97 258.22 Q89.45 285.54 89.15 312.84 M86.52 258.21 Q86.82 285.51 86.52 312.81 M85.08 258.19 Q84.18 285.49 83.88 312.79 M83.63 258.18 Q81.55 285.46 81.25 312.76', xf: 'translate(165.52 165.48) scale(1.0) translate(-165.52 -165.48)' },
+  { muscle: 'quads', mirror: true, d: 'M66.91 246.32 C66.21 273.67 67.81 299.27 73.41 326.22 A3.60 3.60 0 0 1 80.59 325.78 C82.79 298.33 81.19 272.73 77.09 245.68 A5.10 5.10 0 0 1 66.91 246.32 Z', fib: 'M75.52 261.84 Q79.68 285.68 80.58 309.71 M73.84 261.95 Q76.63 285.87 77.53 309.90 M72.16 262.05 Q73.57 286.06 74.47 310.10 M70.48 262.16 Q70.52 286.25 71.42 310.29', xf: 'translate(162.89 163.11) scale(1.0) translate(-162.89 -163.11)' },
+  { muscle: 'quads', mirror: true, d: 'M84.71 300.21 C82.19 310.96 82.83 320.88 87.60 331.15 A2.40 2.40 0 0 1 92.40 330.85 C95.81 320.04 95.17 310.12 91.29 299.79 A3.30 3.30 0 0 1 84.71 300.21 Z', fib: 'M89.33 306.14 Q90.70 315.39 91.30 324.69 M87.47 306.26 Q87.30 315.61 87.90 324.91', xf: 'translate(165.43 165.57) scale(1.0) translate(-165.43 -165.57)' },
+  { muscle: 'calves', mirror: true, d: 'M77.40 333.90 C73.82 358.30 73.18 381.34 77.20 405.95 A1.80 1.80 0 0 1 80.80 406.05 C86.18 381.70 86.82 358.66 84.60 334.10 A3.60 3.60 0 0 1 77.40 333.90 Z', fib: 'M82.35 348.45 Q83.19 370.09 82.59 391.69 M81.18 348.42 Q81.06 370.03 80.46 391.63 M80.02 348.38 Q78.94 369.97 78.34 391.57 M78.85 348.35 Q76.81 369.91 76.21 391.51', xf: 'translate(203.03 202.97) scale(1.0) translate(-203.03 -202.97)' },
 ];
 
 const BACK_SHAPES: Shape[] = [
-  { muscle: 'traps', mirror: false, d: 'M100 78 C91 80 80 88 69 98 C84 103 93 108 100 112 C107 108 116 103 131 98 C120 88 109 80 100 78 Z' },
-  { muscle: 'traps', mirror: false, d: 'M100 112 C96 127 95 143 100 158 C105 143 104 127 100 112 Z' },
-  { muscle: 'shoulders', mirror: true, d: 'M64.28 86.90 C58.08 100.58 56.16 114.02 61.84 129.41 A4.20 4.20 0 0 1 70.16 130.59 C79.92 117.42 81.84 103.98 79.72 89.10 A7.80 7.80 0 0 1 64.28 86.90 Z' },
-  { muscle: 'back', mirror: true, d: 'M77 98 C68 113 66 141 73 165 C77 179 88 187 96 189 C99 173 98 141 94 121 C92 108 85 98 77 98 Z' },
-  { muscle: 'back', mirror: true, d: 'M92.60 148.09 C91.18 165.85 91.82 182.49 94.90 200.08 A2.10 2.10 0 0 1 99.10 199.92 C100.82 182.15 100.18 165.51 97.40 147.91 A2.40 2.40 0 0 1 92.60 148.09 Z' },
-  { muscle: 'triceps', mirror: true, d: 'M62.52 121.61 C56.67 136.86 55.39 151.58 60.01 167.74 A3.00 3.00 0 0 1 65.99 168.26 C73.33 153.14 74.61 138.42 71.48 122.39 A4.50 4.50 0 0 1 62.52 121.61 Z' },
-  { muscle: 'forearms', mirror: true, d: 'M58.22 165.52 C50.51 185.36 48.59 204.56 54.61 225.76 A2.40 2.40 0 0 1 59.39 226.24 C69.49 206.64 71.41 187.44 67.78 166.48 A4.80 4.80 0 0 1 58.22 165.52 Z' },
-  { muscle: 'glutes', mirror: true, d: 'M73 230 C68 244 68 262 76 272 C83 281 93 282 99 275 C101 259 100 241 96 231 C87 224 79 224 73 230 Z' },
-  { muscle: 'hamstrings', mirror: true, d: 'M72.20 268.15 C68.68 289.37 69.32 309.21 76.00 330.10 A3.00 3.00 0 0 1 82.00 329.90 C87.32 308.63 86.68 288.79 81.80 267.85 A4.80 4.80 0 0 1 72.20 268.15 Z' },
-  { muscle: 'hamstrings', mirror: true, d: 'M85.70 274.06 C83.34 291.80 83.66 308.44 87.90 326.04 A2.10 2.10 0 0 1 92.10 325.96 C95.66 308.20 95.34 291.56 92.30 273.94 A3.30 3.30 0 0 1 85.70 274.06 Z' },
-  { muscle: 'calves', mirror: true, d: 'M76.80 336.00 C73.00 359.80 73.00 382.20 78.60 406.00 A2.40 2.40 0 0 1 83.40 406.00 C89.00 382.20 89.00 359.80 85.20 336.00 A4.20 4.20 0 0 1 76.80 336.00 Z' },
-  { muscle: 'calves', mirror: true, d: 'M85.00 376.00 C82.50 388.24 82.50 399.76 86.20 412.00 A1.80 1.80 0 0 1 89.80 412.00 C93.50 399.76 93.50 388.24 91.00 376.00 A3.00 3.00 0 0 1 85.00 376.00 Z' },
+  { muscle: 'traps', mirror: false, d: 'M100 78 C91 80 80 88 69 98 C84 103 93 108 100 112 C107 108 116 103 131 98 C120 88 109 80 100 78 Z', fib: 'M100.0 112.0 Q88.3 101.4 79.8 92.0 M100.0 112.0 Q91.7 101.6 85.6 92.0 M100.0 112.0 Q95.0 101.7 91.3 92.0 M100.0 112.0 Q98.3 101.9 97.1 92.0 M100.0 112.0 Q101.7 102.1 102.9 92.0 M100.0 112.0 Q105.0 102.3 108.7 92.0 M100.0 112.0 Q108.3 102.4 114.4 92.0 M100.0 112.0 Q111.7 102.6 120.2 92.0', xf: 'translate(100.00 95.00) scale(1.0) translate(-100.00 -95.00)' },
+  { muscle: 'traps', mirror: false, d: 'M100 112 C96 127 95 143 100 158 C105 143 104 127 100 112 Z', fib: 'M100 114 L100 156', xf: 'translate(100.00 135.00) scale(1.0) translate(-100.00 -135.00)' },
+  { muscle: 'shoulders', mirror: true, d: 'M69.40 84.62 C64.30 90.50 62.38 96.90 64.55 104.97 A3.60 3.60 0 0 1 71.45 107.03 C77.70 101.50 79.62 95.10 78.60 87.38 A4.80 4.80 0 0 1 69.40 84.62 Z', fib: 'M74.70 90.57 Q74.75 97.12 72.66 103.04 M72.80 90.00 Q71.29 96.09 69.20 102.00 M70.90 89.43 Q67.83 95.05 65.74 100.96', xf: 'translate(53.52 52.48) scale(1.0) translate(-53.52 -52.48)' },
+  { muscle: 'shoulders', mirror: true, d: 'M64.67 91.11 C60.07 102.92 58.15 114.44 61.04 127.51 A3.00 3.00 0 0 1 66.96 128.49 C73.93 117.08 75.85 105.56 75.33 92.89 A5.40 5.40 0 0 1 64.67 91.11 Z', fib: 'M71.43 99.64 Q72.37 110.90 69.98 121.60 M69.68 99.35 Q69.18 110.36 66.79 121.07 M67.92 99.05 Q66.00 109.83 63.61 120.53 M66.17 98.76 Q62.81 109.30 60.42 120.00', xf: 'translate(64.25 63.76) scale(1.0) translate(-64.25 -63.76)' },
+  { muscle: 'back', mirror: true, d: 'M90.52 102.52 C84.74 104.90 80.90 108.74 78.73 114.73 A1.80 1.80 0 0 1 81.27 117.27 C87.26 115.10 91.10 111.26 93.48 105.48 A2.10 2.10 0 0 1 90.52 102.52 Z', fib: '', xf: 'translate(58.63 57.37) scale(1.0) translate(-58.63 -57.37)' },
+  { muscle: 'back', mirror: true, d: 'M77 98 C68 113 66 141 73 165 C77 179 88 187 96 189 C99 173 98 141 94 121 C92 108 85 98 77 98 Z', fib: 'M95.0 108.0 Q87.9 120.0 75.0 129.7 M95.0 108.0 Q88.2 123.4 78.0 137.4 M95.0 108.0 Q88.6 126.8 81.0 145.1 M95.0 108.0 Q88.9 130.2 84.0 152.9 M95.0 108.0 Q89.3 133.6 87.0 160.6 M95.0 108.0 Q89.6 137.0 90.0 168.3', xf: 'translate(82.50 143.50) scale(1.0) translate(-82.50 -143.50)' },
+  { muscle: 'back', mirror: true, d: 'M92.90 146.06 C91.34 157.68 91.66 168.56 93.90 180.06 A2.10 2.10 0 0 1 98.10 179.94 C99.66 168.32 99.34 157.44 97.10 145.94 A2.10 2.10 0 0 1 92.90 146.06 Z', fib: 'M96.08 152.77 Q97.09 162.95 97.39 173.15 M95.20 152.80 Q95.50 163.00 95.80 173.20 M94.32 152.83 Q93.91 163.05 94.21 173.25', xf: 'translate(89.97 90.03) scale(1.0) translate(-89.97 -90.03)' },
+  { muscle: 'triceps', mirror: true, d: 'M63.53 119.44 C57.03 135.20 55.11 150.56 59.02 167.63 A3.00 3.00 0 0 1 64.98 168.37 C72.97 152.80 74.89 137.44 72.47 120.56 A4.50 4.50 0 0 1 63.53 119.44 Z', fib: 'M69.10 129.89 Q69.18 144.52 67.38 158.92 M67.57 129.70 Q66.39 144.17 64.59 158.57 M66.03 129.50 Q63.61 143.83 61.81 158.23 M64.50 129.31 Q60.82 143.48 59.02 157.88', xf: 'translate(84.19 83.81) scale(1.0) translate(-84.19 -83.81)' },
+  { muscle: 'triceps', mirror: true, d: 'M61.92 149.68 C58.19 158.16 56.91 166.48 58.52 175.77 A1.50 1.50 0 0 1 61.48 176.23 C65.81 167.84 67.09 159.52 66.08 150.32 A2.10 2.10 0 0 1 61.92 149.68 Z', fib: '', xf: 'translate(88.11 87.89) scale(1.0) translate(-88.11 -87.89)' },
+  { muscle: 'forearms', mirror: true, d: 'M58.23 167.51 C50.52 186.64 48.60 205.20 54.61 225.75 A2.40 2.40 0 0 1 59.39 226.25 C69.48 207.36 71.40 188.80 67.77 168.49 A4.80 4.80 0 0 1 58.23 167.51 Z', fib: 'M64.36 179.86 Q64.05 197.42 62.85 214.88 M63.08 179.73 Q61.73 197.18 60.53 214.64 M61.80 179.60 Q59.40 196.94 58.20 214.40 M60.52 179.47 Q57.08 196.70 55.87 214.16 M59.24 179.34 Q54.75 196.46 53.55 213.92', xf: 'translate(113.12 112.88) scale(1.0) translate(-113.12 -112.88)' },
+  { muscle: 'glutes', mirror: true, d: 'M73 230 C68 244 68 262 76 272 C83 281 93 282 99 275 C101 259 100 241 96 231 C87 224 79 224 73 230 Z', fib: 'M98.0 232.0 Q89.3 239.8 76.7 246.0 M98.0 232.0 Q89.7 242.4 79.3 252.0 M98.0 232.0 Q90.0 245.0 82.0 258.0 M98.0 232.0 Q90.3 247.6 84.7 264.0 M98.0 232.0 Q90.7 250.2 87.3 270.0', xf: 'translate(84.50 253.00) scale(1.0) translate(-84.50 -253.00)' },
+  { muscle: 'hamstrings', mirror: true, d: 'M72.20 268.15 C68.68 290.71 69.32 311.83 75.70 334.10 A3.30 3.30 0 0 1 82.30 333.90 C87.32 311.29 86.68 290.17 81.80 267.85 A4.80 4.80 0 0 1 72.20 268.15 Z', fib: 'M79.78 281.13 Q82.33 300.87 82.93 320.67 M78.19 281.18 Q79.44 300.96 80.04 320.76 M76.61 281.22 Q76.56 301.04 77.16 320.84 M75.02 281.27 Q73.67 301.13 74.27 320.93', xf: 'translate(166.95 167.05) scale(1.0) translate(-166.95 -167.05)' },
+  { muscle: 'hamstrings', mirror: true, d: 'M85.70 274.06 C83.34 293.15 83.66 311.07 87.60 330.04 A2.40 2.40 0 0 1 92.40 329.96 C95.66 310.85 95.34 292.93 92.30 273.94 A3.30 3.30 0 0 1 85.70 274.06 Z', fib: 'M90.54 285.18 Q91.94 301.96 92.24 318.76 M89.20 285.20 Q89.50 302.00 89.80 318.80 M87.86 285.22 Q87.06 302.04 87.36 318.84', xf: 'translate(164.98 165.02) scale(1.0) translate(-164.98 -165.02)' },
+  { muscle: 'calves', mirror: true, d: 'M76.80 336.00 C73.00 359.80 73.00 382.20 78.60 406.00 A2.40 2.40 0 0 1 83.40 406.00 C89.00 382.20 89.00 359.80 85.20 336.00 A4.20 4.20 0 0 1 76.80 336.00 Z', fib: 'M83.34 350.00 Q85.25 371.00 85.25 392.00 M82.17 350.00 Q83.12 371.00 83.12 392.00 M81.00 350.00 Q81.00 371.00 81.00 392.00 M79.83 350.00 Q78.88 371.00 78.88 392.00 M78.66 350.00 Q76.75 371.00 76.75 392.00', xf: 'translate(203.00 203.00) scale(1.0) translate(-203.00 -203.00)' },
+  { muscle: 'calves', mirror: true, d: 'M85.00 376.00 C82.50 388.24 82.50 399.76 86.20 412.00 A1.80 1.80 0 0 1 89.80 412.00 C93.50 399.76 93.50 388.24 91.00 376.00 A3.00 3.00 0 0 1 85.00 376.00 Z', fib: 'M88.82 383.20 Q89.49 394.00 89.49 404.80 M87.18 383.20 Q86.51 394.00 86.51 404.80', xf: 'translate(206.00 206.00) scale(1.0) translate(-206.00 -206.00)' },
 ];
 
 /** Seams drawn in the body's own dark tone, where one muscle meets the next. */
 const FRONT_SEAMS: string[] = [
-  'M100 84 V194',
-  'M86 132 H99',
-  'M86 152 H99',
-  'M86 172 H99',
-  'M79 92 C85 89 91 88 97 88',
-  'M85 240 V322',
+  'M100 92 V186',
+  'M79 96 C85 92 91 90 97 90',
+  'M85 240 V328',
+  'M45 242 C47 246 47 250 46 253',
+  'M45 250 C48 252 52 252 55 250',
+  'M71 430 C77 433 86 433 91 429',
 ];
 
 const BACK_SEAMS: string[] = [
-  'M100 112 V206',
-  'M84 270 C88 277 94 279 99 275',
+  'M100 96 V196',
+  'M45 242 C47 246 47 250 46 253',
+  'M45 250 C48 252 52 252 55 250',
+  'M71 430 C77 433 86 433 91 429',
 ];
 
 /** One outline per muscle group, drawn instead of per-shape rings when that muscle is picked. */
 const FRONT_OUTLINES: Partial<Record<MuscleId, Outline>> = {
-  chest: { mirror: false, d: 'M73 96 C71 110 78 122 90 125 L110 125 C122 122 129 110 127 96 C124 86 113 82 100 82 C87 82 76 86 73 96 Z' },
-  core: { mirror: false, d: 'M74 122 C71 140 71 168 77 186 C84 192 92 192 99 188 L101 188 C108 192 116 192 123 186 C129 168 129 140 126 122 C124 113 118 109 110 109 L90 109 C82 109 76 113 74 122 Z' },
-  quads: { mirror: true, d: 'M72 240 C68 258 68 288 72 310 C74 320 80 328 86 330 C91 331 94 327 95 320 C96 296 96 264 93 246 C91 236 84 232 78 233 C75 234 73 236 72 240 Z' },
-  shoulders: { mirror: true, d: 'M72 86 C64 92 60 104 60 118 C60 130 64 138 71 141 C75 132 77 116 76 104 C76 94 75 89 72 86 Z' },
-  calves: { mirror: true, d: 'M77 334 C72 350 71 380 76 404 C79 414 87 415 90 406 C92 390 91 358 87 340 C85 333 80 331 77 334 Z' },
-  adductors: { mirror: true, d: 'M86 240 C83 252 83 282 87 296 C90 302 94 301 95 295 C96 276 96 254 93 243 C92 239 88 238 86 240 Z' },
+  chest: { mirror: false, d: 'M97 87 C88 85 79 90 75 98 C71 109 78 121 87 124 C94 126 98 121 99 115 L101 115 C102 121 106 126 113 124 C122 121 129 109 125 98 C121 90 112 85 103 87 L100 91 Z', xf: 'translate(100.00 105.50) scale(1.0) translate(-100.00 -105.50)' },
+  core: { mirror: false, d: 'M74 122 C71 140 71 168 77 186 C84 192 92 192 99 188 L101 188 C108 192 116 192 123 186 C129 168 129 140 126 122 C124 113 118 109 110 109 L90 109 C82 109 76 113 74 122 Z', xf: 'translate(100.00 150.50) scale(1.0) translate(-100.00 -150.50)' },
+  quads: { mirror: true, d: 'M72 240 C68 258 68 288 72 310 C74 320 80 328 86 330 C91 331 94 327 95 320 C96 296 96 264 93 246 C91 236 84 232 78 233 C75 234 73 236 72 240 Z', xf: 'translate(82.00 281.50) scale(1.0) translate(-82.00 -281.50)' },
+  shoulders: { mirror: true, d: 'M76 84 C66 90 60 104 59 120 C59 134 64 142 71 145 C75 134 77 116 76 102 C76 92 77 87 76 84 Z', xf: 'translate(68.00 114.50) scale(1.0) translate(-68.00 -114.50)' },
+  calves: { mirror: true, d: 'M77 334 C72 350 71 380 76 404 C79 414 87 415 90 406 C92 390 91 358 87 340 C85 333 80 331 77 334 Z', xf: 'translate(81.50 373.00) scale(1.0) translate(-81.50 -373.00)' },
+  adductors: { mirror: true, d: 'M86 240 C83 252 83 282 87 296 C90 302 94 301 95 295 C96 276 96 254 93 243 C92 239 88 238 86 240 Z', xf: 'translate(89.50 270.00) scale(1.0) translate(-89.50 -270.00)' },
+  forearms: { mirror: true, d: 'M64 166 C58 184 53 208 50 228 C49 234 53 238 57 234 C61 216 65 192 68 172 C69 167 67 164 64 166 Z', xf: 'translate(59.00 201.00) scale(1.0) translate(-59.00 -201.00)' },
 };
 
 const BACK_OUTLINES: Partial<Record<MuscleId, Outline>> = {
-  back: { mirror: true, d: 'M77 96 C68 112 66 140 73 166 C77 180 88 188 96 190 C99 174 98 140 94 120 C92 106 85 96 77 96 Z' },
-  shoulders: { mirror: true, d: 'M72 86 C64 92 60 104 60 118 C60 130 64 138 71 141 C75 132 77 116 76 104 C76 94 75 89 72 86 Z' },
-  glutes: { mirror: true, d: 'M72 228 C67 243 67 262 76 273 C83 282 93 283 99 276 C102 258 101 239 96 229 C87 221 78 221 72 228 Z' },
-  hamstrings: { mirror: true, d: 'M74 264 C70 282 70 314 75 332 C78 340 86 342 90 336 C93 322 94 290 91 272 C88 262 79 259 74 264 Z' },
-  calves: { mirror: true, d: 'M77 336 C72 352 71 382 76 406 C79 416 87 417 90 408 C92 392 91 360 87 342 C85 335 80 333 77 336 Z' },
+  back: { mirror: true, d: 'M77 96 C68 112 66 140 73 166 C77 180 88 188 96 190 C99 174 98 140 94 120 C92 106 85 96 77 96 Z', xf: 'translate(82.50 143.00) scale(1.0) translate(-82.50 -143.00)' },
+  shoulders: { mirror: true, d: 'M76 84 C66 90 60 104 59 120 C59 134 64 142 71 145 C75 134 77 116 76 102 C76 92 77 87 76 84 Z', xf: 'translate(68.00 114.50) scale(1.0) translate(-68.00 -114.50)' },
+  glutes: { mirror: true, d: 'M72 228 C67 243 67 262 76 273 C83 282 93 283 99 276 C102 258 101 239 96 229 C87 221 78 221 72 228 Z', xf: 'translate(84.50 252.00) scale(1.0) translate(-84.50 -252.00)' },
+  hamstrings: { mirror: true, d: 'M74 264 C70 282 70 314 75 332 C78 340 86 342 90 336 C93 322 94 290 91 272 C88 262 79 259 74 264 Z', xf: 'translate(82.00 300.50) scale(1.0) translate(-82.00 -300.50)' },
+  calves: { mirror: true, d: 'M77 336 C72 352 71 382 76 406 C79 416 87 417 90 408 C92 392 91 360 87 342 C85 335 80 333 77 336 Z', xf: 'translate(81.50 375.00) scale(1.0) translate(-81.50 -375.00)' },
+  traps: { mirror: false, d: 'M100 78 C91 80 80 88 69 98 C84 103 93 108 100 112 C107 108 116 103 131 98 C120 88 109 80 100 78 Z', xf: 'translate(100.00 95.00) scale(1.0) translate(-100.00 -95.00)' },
 };
+
+/** A few marks that keep the head from reading as a blank oval. */
+const FACE: string[] = [
+  'M92 38 C96 36 99 37 100 40',
+  'M108 38 C104 36 101 37 100 40',
+];
 
 export interface BodyMapProps {
   summary: MuscleFocusSummary;
@@ -111,11 +135,16 @@ export interface BodyMapProps {
   className?: string;
 }
 
-/** How strongly a muscle is shaded: nothing for no sets, then proportional to the busiest one. */
-const shade = (value: number, max: number): number => {
+/** Three depths of the one accent hue, by how the muscle ranks against the busiest one. */
+const depth = (value: number, max: number): 0 | 1 | 2 | 3 => {
   if (value <= 0 || max <= 0) return 0;
-  return 0.24 + 0.7 * Math.min(1, value / max);
+  const share = value / max;
+  if (share >= 0.85) return 3;
+  if (share >= 0.55) return 2;
+  return 1;
 };
+
+const DEPTH_OPACITY = [0, 0.42, 0.62, 0.82];
 
 function View({
   view, shapes, seams, outlines, summary, selected, onSelect, label,
@@ -131,9 +160,9 @@ function View({
 }) {
   const byMuscle = new Map(summary.muscles.map((row) => [row.muscle, row]));
   const max = Math.max(...summary.muscles.map((row) => row.estimated), 0);
-  const fillId = `muscle-fill-${view}`;
-  const idleId = `muscle-idle-${view}`;
-  const sheenId = `muscle-sheen-${view}`;
+  const plateId = `plate-${view}`;
+  const plateShadeId = `plate-shade-${view}`;
+  const blueId = `blue-${view}`;
   const bodyId = `body-fill-${view}`;
   const clipId = `body-clip-${view}`;
   const shadowId = `body-shadow-${view}`;
@@ -154,35 +183,36 @@ function View({
   return (
     <svg viewBox="0 0 200 440" role="img" aria-label={label} className="w-full h-auto max-h-[380px]">
       <defs>
-        <linearGradient id={bodyId} x1="0.15" y1="0" x2="0.75" y2="1">
-          <stop offset="0" stopColor="#3f4756" />
-          <stop offset="0.45" stopColor="#2c3341" />
-          <stop offset="1" stopColor="#191d25" />
+        <linearGradient id={bodyId} x1="0.2" y1="0" x2="0.8" y2="1">
+          <stop offset="0" stopColor="#d3d6da" />
+          <stop offset="0.5" stopColor="#bcc0c5" />
+          <stop offset="1" stopColor="#9aa0a7" />
         </linearGradient>
-        <linearGradient id={fillId} x1="0.25" y1="0" x2="0.65" y2="1">
-          <stop offset="0" stopColor="#9df7d4" />
-          <stop offset="0.3" stopColor="#4ade9f" />
-          <stop offset="0.72" stopColor="#1a9d7e" />
-          <stop offset="1" stopColor="#0b5d4e" />
+        <linearGradient id={plateId} x1="0.2" y1="0" x2="0.7" y2="1">
+          <stop offset="0" stopColor="#eceded" />
+          <stop offset="0.45" stopColor="#dcdee1" />
+          <stop offset="1" stopColor="#c2c6cb" />
         </linearGradient>
-        <linearGradient id={idleId} x1="0.25" y1="0" x2="0.65" y2="1">
-          <stop offset="0" stopColor="rgba(255,255,255,0.10)" />
-          <stop offset="1" stopColor="rgba(255,255,255,0.02)" />
-        </linearGradient>
-        <linearGradient id={sheenId} x1="0.3" y1="0" x2="0.5" y2="0.85">
-          <stop offset="0" stopColor="rgba(255,255,255,0.55)" />
-          <stop offset="0.45" stopColor="rgba(255,255,255,0.10)" />
-          <stop offset="1" stopColor="rgba(255,255,255,0)" />
+        <radialGradient id={plateShadeId} cx="0.5" cy="0.42" r="0.72">
+          <stop offset="0" stopColor="rgba(84,92,102,0)" />
+          <stop offset="0.62" stopColor="rgba(84,92,102,0.10)" />
+          <stop offset="1" stopColor="rgba(64,72,82,0.42)" />
+        </radialGradient>
+        <linearGradient id={blueId} x1="0.25" y1="0.05" x2="0.7" y2="0.95">
+          <stop offset="0" stopColor="#8fbde4" />
+          <stop offset="0.5" stopColor="#4d8fc9" />
+          <stop offset="1" stopColor="#2f6aa8" />
         </linearGradient>
         <filter id={shadowId} x="-20%" y="-20%" width="140%" height="140%">
-          <feDropShadow dx="0" dy="0.7" stdDeviation="1.2" floodColor="#000" floodOpacity="0.5" />
+          <feDropShadow dx="0" dy="1.4" stdDeviation="2.2" floodColor="#05070a" floodOpacity="0.55" />
         </filter>
         <clipPath id={clipId}>{silhouette}</clipPath>
       </defs>
 
       <g fill={`url(#${bodyId})`} filter={`url(#${shadowId})`}>{silhouette}</g>
-      <g fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="0.9" strokeLinejoin="round">
+      <g fill="none" stroke="#6f757d" strokeWidth="0.55" strokeLinejoin="round" strokeOpacity="0.9">
         <path d={HEAD} />
+        <path d={NECK} />
         <path d={TORSO} />
         <path d={ARM} />
         <path d={LEG} />
@@ -194,31 +224,40 @@ function View({
         {shapes.map((shape, i) => {
           const row = byMuscle.get(shape.muscle);
           const value = row?.estimated ?? 0;
-          const strength = shade(value, max);
+          const level = depth(value, max);
           const isSelected = selected === shape.muscle;
           const name = MUSCLE_BY_ID[shape.muscle].label;
           const onClick = onSelect ? () => onSelect(isSelected ? null : shape.muscle) : undefined;
           const parts = (
             <>
-              {strength > 0 ? (
-                <>
-                  <path d={shape.d} fill="#04150f" opacity="0.55" transform="translate(0 0.7)" />
-                  <path d={shape.d} fill={`url(#${fillId})`} opacity={strength} />
-                  <path d={shape.d} fill={`url(#${sheenId})`} opacity={strength * 0.4} />
-                  <path d={shape.d} fill="none" stroke="rgba(10,26,22,0.85)" strokeWidth="1.3" strokeLinejoin="round" />
-                </>
-              ) : (
-                <>
-                  <path d={shape.d} fill={`url(#${idleId})`} />
-                  <path
-                    d={shape.d}
-                    fill="none"
-                    stroke={isSelected && !selectedOutline ? '#ffffff' : 'rgba(255,255,255,0.26)'}
-                    strokeWidth={isSelected && !selectedOutline ? 1.6 : 1}
-                    strokeLinejoin="round"
-                  />
-                </>
+              <path d={shape.d} fill={`url(#${plateId})`} />
+              <path d={shape.d} fill={`url(#${plateShadeId})`} />
+              {shape.fib && (
+                <path
+                  d={shape.fib}
+                  fill="none"
+                  stroke="#6d747c"
+                  strokeWidth="0.32"
+                  strokeOpacity="0.5"
+                  strokeLinecap="round"
+                />
               )}
+              {level > 0 && (
+                <path
+                  d={shape.d}
+                  fill={`url(#${blueId})`}
+                  opacity={DEPTH_OPACITY[level]}
+                  style={{ mixBlendMode: 'multiply' }}
+                />
+              )}
+              <path
+                d={shape.d}
+                fill="none"
+                stroke={isSelected && !selectedOutline ? '#ffffff' : '#4d545c'}
+                strokeWidth={isSelected && !selectedOutline ? 1.5 : 0.5}
+                strokeLinejoin="round"
+                strokeOpacity={isSelected && !selectedOutline ? 1 : 0.85}
+              />
             </>
           );
           return (
@@ -230,39 +269,75 @@ function View({
               <title>{`${name.en} · ${value} ${summary.windowDays === 7 ? '7d' : '30d'}`}</title>
               {shape.mirror ? (
                 <>
-                  {parts}
-                  <g transform="translate(200 0) scale(-1 1)">{parts}</g>
+                  <g transform={shape.xf}>{parts}</g>
+                  <g transform={`translate(200 0) scale(-1 1) ${shape.xf}`}>{parts}</g>
                 </>
-              ) : parts}
+              ) : (
+                <g transform={shape.xf}>{parts}</g>
+              )}
             </g>
           );
         })}
+        {FACE.map((d, i) => (
+          <path
+            key={`face-${i}`}
+            d={d}
+            fill="none"
+            stroke="#5c636b"
+            strokeWidth="0.6"
+            strokeOpacity="0.75"
+            strokeLinecap="round"
+          />
+        ))}
         {seams.map((d, i) => (
           <g key={`seam-${i}`}>
-            <path d={d} fill="none" stroke="rgba(5,8,12,0.6)" strokeWidth="1.2" strokeLinecap="round" />
-            <path d={d} fill="none" stroke="rgba(5,8,12,0.6)" strokeWidth="1.2" strokeLinecap="round" transform="translate(200 0) scale(-1 1)" />
+            <path d={d} fill="none" stroke="#4d545c" strokeWidth="0.55" strokeOpacity="0.9" strokeLinecap="round" />
+            <path d={d} fill="none" stroke="#4d545c" strokeWidth="0.55" strokeOpacity="0.9" strokeLinecap="round" transform="translate(200 0) scale(-1 1)" />
           </g>
         ))}
         {selectedOutline && (
           <>
-            <path
-              d={selectedOutline.d}
-              fill="none"
-              stroke="#ffffff"
-              strokeWidth="1.8"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-            {selectedOutline.mirror && (
+            <g transform={selectedOutline.xf}>
               <path
                 d={selectedOutline.d}
                 fill="none"
                 stroke="#ffffff"
-                strokeWidth="1.8"
+                strokeWidth="2.8"
+                strokeOpacity="0.2"
                 strokeLinejoin="round"
                 strokeLinecap="round"
-                transform="translate(200 0) scale(-1 1)"
               />
+              <path
+                d={selectedOutline.d}
+                fill="none"
+                stroke="#ffffff"
+                strokeWidth="1.3"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            </g>
+            {selectedOutline.mirror && (
+              <>
+                <g transform={`translate(200 0) scale(-1 1) ${selectedOutline.xf}`}>
+                  <path
+                    d={selectedOutline.d}
+                    fill="none"
+                    stroke="#ffffff"
+                    strokeWidth="2.8"
+                    strokeOpacity="0.2"
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d={selectedOutline.d}
+                    fill="none"
+                    stroke="#ffffff"
+                    strokeWidth="1.3"
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                  />
+                </g>
+              </>
             )}
           </>
         )}
@@ -287,15 +362,15 @@ export default function BodyMap({ summary, lang, selected, onSelect, labels, cla
       </div>
       <ul className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 mt-2 text-[10px] text-neutral-400">
         <li className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-[3px]" style={{ background: 'linear-gradient(160deg,#4ade9f,#0b5d4e)' }} />
+          <span className="w-2.5 h-2.5 rounded-[3px]" style={{ background: 'linear-gradient(160deg,#63a3dd,#245e9c)' }} />
           {t('anatomy.legend.worked')}
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-[3px] border border-white/25" style={{ background: 'rgba(255,255,255,0.06)' }} />
+          <span className="w-2.5 h-2.5 rounded-[3px] border border-neutral-500" style={{ background: 'linear-gradient(160deg,#eceded,#c2c6cb)' }} />
           {t('anatomy.legend.idle')}
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-[3px] border border-white" style={{ background: 'rgba(74,222,159,0.5)' }} />
+          <span className="w-2.5 h-2.5 rounded-[3px] border border-white" style={{ background: 'rgba(255,255,255,0.18)' }} />
           {t('anatomy.legend.selected')}
         </li>
       </ul>
