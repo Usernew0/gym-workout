@@ -28,6 +28,13 @@ export interface MuscleFocusCardProps {
   weekEstimate?: MuscleFocusSummary;
   monthEstimate?: MuscleFocusSummary;
   initialPeriod?: 7 | 30;
+  /**
+   * The period when the caller owns it. The map and the focus panel sit side by side, so the
+   * screen lifts this state: the panel has to know which window the map is showing to say
+   * that its own judgement is on a different one.
+   */
+  period?: 7 | 30;
+  onPeriodChange?: (period: 7 | 30) => void;
   /** Region detail the member's package allows. Unlimited when omitted. */
   policy?: CatalogAccessPolicy;
   /** Open the card with a muscle already selected. */
@@ -47,10 +54,16 @@ const REASON_KEY: Record<string, string> = {
 };
 
 export default function MuscleFocusCard({
-  week, month, weekEstimate, monthEstimate, initialPeriod = 7, policy, initialSelected, className,
+  week, month, weekEstimate, monthEstimate, initialPeriod = 7, period: controlledPeriod,
+  onPeriodChange, policy, initialSelected, className,
 }: MuscleFocusCardProps) {
   const { t, lang } = useLang();
-  const [period, setPeriod] = useState<7 | 30>(initialPeriod);
+  const [ownPeriod, setOwnPeriod] = useState<7 | 30>(initialPeriod);
+  const period = controlledPeriod ?? ownPeriod;
+  const setPeriod = (next: 7 | 30) => {
+    setOwnPeriod(next);
+    onPeriodChange?.(next);
+  };
   const [selected, setSelected] = useState<MuscleId | null>(initialSelected ?? null);
   const dated = period === 7 ? week : month;
   const estimate = period === 7 ? weekEstimate : monthEstimate;

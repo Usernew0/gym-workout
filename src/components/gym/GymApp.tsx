@@ -1,6 +1,9 @@
 import { apiChangePassword, apiTwoFactorSetup, authFetch } from '../../lib/authClient';
 import ProgressTrends, { planLoggedTotals } from './ProgressTrends';
 import AnatomyScreen from './anatomy/AnatomyScreen';
+import TrainingSetupCard from './TrainingSetupCard';
+import { isTrainingProfileAnswered } from '../../lib/trainingProfile';
+import type { TrainingProfile } from '../../lib/trainingProfile';
 import ExerciseRecordsCard from './ExerciseRecords';
 import SetTypeButton, { nextSetType } from './SetTypeButton';
 import SetEntryRow from './SetEntryRow';
@@ -1199,6 +1202,10 @@ export const GymApp: React.FC<GymAppProps> = ({
   const [bodyWeightChartUnit, setBodyWeightChartUnit] = useState<WeightUnit>(() => matchedAccount?.weightUnitPreference || 'kg');
   const [bodyWeightNoteInput, setBodyWeightNoteInput] = useState<string>('');
   const [bodyWeightNotice, setBodyWeightNotice] = useState<string | null>(null);
+  // The setup card's three answers, read from the member's own account document. The card
+  // is dismissed for this visit only; an unanswered profile brings it back next time.
+  const [trainingSetupDismissed, setTrainingSetupDismissed] = useState(false);
+  const trainingProfile = matchedAccount?.trainingProfile ?? null;
   const [quickWaterWeightInput, setQuickWaterWeightInput] = useState<string>('');
   const [quickWaterWeightUnit, setQuickWaterWeightUnit] = useState<WeightUnit>(() => matchedAccount?.weightUnitPreference || 'kg');
 
@@ -3150,6 +3157,18 @@ export const GymApp: React.FC<GymAppProps> = ({
     () => computeWaterGoalFromBodyWeightEntries(bodyWeightEntries),
     [bodyWeightEntries]
   );
+
+  /**
+   * Save the three answers on the member's own account document, the same way the body
+   * weight history is saved. An admin account is skipped: it has no member record to write.
+   */
+  const handleSaveTrainingProfile = (profile: TrainingProfile) => {
+    const base = matchedAccountRef.current;
+    if (!base || base.username?.toLowerCase().trim() === 'admin') return;
+    const nextAccount: UserAccount = { ...base, trainingProfile: profile };
+    setLocalAccountOverride(nextAccount);
+    saveUserAccountDoc(nextAccount).catch(() => {});
+  };
 
   const handleQuickWaterWeightSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -7755,7 +7774,27 @@ export const GymApp: React.FC<GymAppProps> = ({
   const renderProgress = () => (
     <div className="space-y-4">
       <h2 className="rd-bar-label">{t('progress.title')}</h2>
-      <AnatomyScreen plans={plans} entitlements={entitlements} />
+      {/* A member only: an admin account has no member record to write the answers to. */}
+      {!trainingSetupDismissed
+        && Boolean(matchedAccount)
+        && matchedAccount?.username?.toLowerCase().trim() !== 'admin'
+        && !isTrainingProfileAnswered(trainingProfile) && (
+        <TrainingSetupCard
+          profile={trainingProfile}
+          defaultUnit={matchedAccount?.weightUnitPreference || 'kg'}
+          onSave={(profile) => {
+            handleSaveTrainingProfile(profile);
+            setTrainingSetupDismissed(true);
+          }}
+          onSkip={() => setTrainingSetupDismissed(true)}
+        />
+      )}
+      <AnatomyScreen
+        plans={plans}
+        entitlements={entitlements}
+        profile={trainingProfile}
+        bodyWeightKg={waterGoalSummary.weightKg}
+      />
       {myPlans.length === 0 ? (
         <EmptyPlans onUpload={() => setActiveTab('upload')} />
       ) : (

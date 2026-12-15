@@ -27,10 +27,13 @@ import { SAMPLE_VIDEOS } from '../../../lib/exerciseCatalog/sampleVideos';
 import { localReferencePayload, referenceView } from '../../../lib/exerciseCatalog/referenceSource';
 import type { ReferencePayload } from '../../../lib/exerciseCatalog/referenceSource';
 import MuscleFocusCard from './MuscleFocusCard';
+import FocusPanel from './FocusPanel';
 import ExerciseReference from './ExerciseReference';
 import LockedSurface from './LockedSurface';
 import { useCatalogueReference } from './useCatalogueReference';
 import type { MuscleId } from '../../../lib/exerciseCatalog/taxonomy';
+import { buildFocus } from '../../../lib/exerciseCatalog/focus';
+import type { TrainingProfile } from '../../../lib/trainingProfile';
 
 /** The slice of the entitlements contract these two surfaces read. */
 export interface AnatomyEntitlements {
@@ -61,11 +64,16 @@ export interface AnatomyScreenProps {
   referenceResponse?: { status: number; payload?: ReferencePayload } | null;
   /** 'sample' keeps the approved roadmap samples; 'library' shows only approved rows. */
   videoSource?: 'sample' | 'library';
+  /** What the member answered at sign-up. Absent means the focus panel has no context. */
+  profile?: TrainingProfile | null;
+  /** Latest recorded body weight in kilograms, used only for relative strength. */
+  bodyWeightKg?: number | null;
   className?: string;
 }
 
 export default function AnatomyScreen({
-  plans, entitlements = FULL_ANATOMY_ENTITLEMENTS, referenceResponse = null, videoSource = 'sample', className,
+  plans, entitlements = FULL_ANATOMY_ENTITLEMENTS, referenceResponse = null, videoSource = 'sample',
+  profile = null, bodyWeightKg = null, className,
 }: AnatomyScreenProps) {
   const { t } = useLang();
   const now = useMemo(() => new Date().toISOString(), []);
@@ -84,6 +92,9 @@ export default function AnatomyScreen({
     }),
     [entitlements.reference.maxRegions, entitlements.reference.maxExercisesPerMuscle, entitlements.reference.maxVideosPerExercise],
   );
+  // The map's period is lifted here so the focus panel can say which window the map is
+  // showing: the two sit side by side and must never imply they are the same window.
+  const [mapPeriod, setMapPeriod] = useState<7 | 30>(7);
   const catalogue = useCatalogueReference();
   const [referenceMuscle, setReferenceMuscle] = useState<MuscleId>('chest');
   useEffect(() => {
@@ -122,13 +133,33 @@ export default function AnatomyScreen({
     [plans, now, index],
   );
 
+  // The focus panel reads the same plans as the map, so the two can never disagree about
+  // what a set counted for. It sits beside the map on a wide screen and under it on a phone.
+  const focus = useMemo(
+    () => buildFocus({ plans, index, now, profile, bodyWeightKg }),
+    [plans, index, now, profile, bodyWeightKg],
+  );
+
   return (
     <div className={`space-y-3 ${className || ''}`}>
-      {entitlements.anatomy.enabled ? (
-        <MuscleFocusCard week={week} month={month} weekEstimate={weekEstimate} monthEstimate={monthEstimate} policy={anatomyPolicy} />
-      ) : (
-        <LockedSurface testId="charts-locked" titleKey="anatomy.locked" hintKey="anatomy.lockedHint" />
-      )}
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] items-start">
+        {entitlements.anatomy.enabled ? (
+          <MuscleFocusCard
+            week={week}
+            month={month}
+            weekEstimate={weekEstimate}
+            monthEstimate={monthEstimate}
+            policy={anatomyPolicy}
+            period={mapPeriod}
+            onPeriodChange={setMapPeriod}
+          />
+        ) : (
+          <LockedSurface testId="charts-locked" titleKey="anatomy.locked" hintKey="anatomy.lockedHint" />
+        )}
+        {/* The panel is text derived from his own logs, so it stays open even when the
+            package closes the map. */}
+        <FocusPanel focus={focus} mapPeriodDays={mapPeriod} />
+      </div>
 
       {reference.status === 'open' ? (
         // Sample videos from the approved roadmap examples; the reference workstream

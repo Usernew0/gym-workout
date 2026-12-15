@@ -1,3 +1,5 @@
+import type { TrainingProfile } from './lib/trainingProfile';
+
 export interface BodyWeightEntry {
   id: string;
   date: string;       // YYYY-MM-DD
@@ -44,6 +46,11 @@ export interface UserAccount {
     reminderIntervalMinutes?: number;
   };
   bodyWeightHistory?: BodyWeightEntry[];
+  /**
+   * The three answers from the setup card: training age, whether he follows a programme,
+   * and his core lifts when he knows them. Optional because a member can skip the card.
+   */
+  trainingProfile?: TrainingProfile;
   restTimerPrefs?: {
     seconds?: number;
     sound?: string;
