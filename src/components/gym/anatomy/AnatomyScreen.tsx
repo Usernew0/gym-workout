@@ -88,7 +88,9 @@ export default function AnatomyScreen({
   const [referenceMuscle, setReferenceMuscle] = useState<MuscleId>('chest');
   useEffect(() => {
     if (!referenceResponse && entitlements.reference.enabled) catalogue.load(referenceMuscle);
-  }, [referenceMuscle, referenceResponse, entitlements.reference.enabled, catalogue]);
+    // `load` is stable and already a no-op for a muscle it has answered, so this asks once per
+    // muscle. Depending on the hook object itself would re-run on every render and every answer.
+  }, [referenceMuscle, referenceResponse, entitlements.reference.enabled, catalogue.load]);
 
   const reference = useMemo(
     () => referenceView({
