@@ -12,14 +12,16 @@
  * stands against the grey.
  *
  * Nothing about the figure is redrawn here. The colour is cut out of the artwork itself: one
- * greyscale mask per muscle, taken from the painted muscle and grown out to its own drawn
- * edge, so the whole muscle is coloured and no grey rim is left inside it. A muscle with
- * several parts is one mask, so the parts cannot leave a seam or stack their strength. The
- * traced region paths survive only as hit targets and as the shape the mask was grown from.
+ * outline per muscle, walked off the painted muscle's own drawn edge, so the whole muscle is
+ * coloured and no grey rim is left inside it. A muscle with several parts is one outline, so
+ * the parts cannot leave a seam or stack their strength. Those outlines are curves, not a
+ * bitmap, so their edges stay smooth at any size. The traced region paths survive only as
+ * hit targets and as the shape the outline was grown from.
  *
- * A picked muscle is ringed in white. The ring is the muscle's own cut-out grown a couple of
- * pixels with the muscle taken back out, so it outlines the whole muscle and never draws a line
- * through it. That ring is this app's own affordance, deliberately outside the blue encoding.
+ * A picked muscle is ringed in white. The ring is a stroke on that same outline, masked to its
+ * outer half, so it outlines the whole muscle and never draws a line through it. Being a stroke
+ * on a curve, its edge is smooth however far it is zoomed. That ring is this app's own
+ * affordance, deliberately outside the blue encoding.
  *
  * Shading is proportional to the window's largest muscle, so the picture shows where the work
  * went relative to the rest of the body, not an absolute volume. A muscle with no counted sets
@@ -31,27 +33,8 @@
 import frontPlate from '../../../assets/anatomy/front.png';
 import backPlate from '../../../assets/anatomy/back.png';
 import frontMask from '../../../assets/anatomy/front-mask.png';
-import frontMChest from '../../../assets/anatomy/masks/front-chest.png';
-import frontMShoulders from '../../../assets/anatomy/masks/front-shoulders.png';
-import frontMBiceps from '../../../assets/anatomy/masks/front-biceps.png';
-import frontMForearms from '../../../assets/anatomy/masks/front-forearms.png';
-import frontMTraps from '../../../assets/anatomy/masks/front-traps.png';
-import frontMQuads from '../../../assets/anatomy/masks/front-quads.png';
-import frontMAdductors from '../../../assets/anatomy/masks/front-adductors.png';
-import frontMCore from '../../../assets/anatomy/masks/front-core.png';
-import frontMCalves from '../../../assets/anatomy/masks/front-calves.png';
-import frontMNeck from '../../../assets/anatomy/masks/front-neck.png';
-import backMTraps from '../../../assets/anatomy/masks/back-traps.png';
-import backMShoulders from '../../../assets/anatomy/masks/back-shoulders.png';
-import backMBack from '../../../assets/anatomy/masks/back-back.png';
-import backMTriceps from '../../../assets/anatomy/masks/back-triceps.png';
-import backMForearms from '../../../assets/anatomy/masks/back-forearms.png';
-import backMGlutes from '../../../assets/anatomy/masks/back-glutes.png';
-import backMHamstrings from '../../../assets/anatomy/masks/back-hamstrings.png';
-import backMAdductors from '../../../assets/anatomy/masks/back-adductors.png';
-import backMCalves from '../../../assets/anatomy/masks/back-calves.png';
-import backMNeck from '../../../assets/anatomy/masks/back-neck.png';
 import backMask from '../../../assets/anatomy/back-mask.png';
+import { MUSCLE_SHAPES } from './muscleShapes';
 import { MUSCLE_BY_ID } from '../../../lib/exerciseCatalog/taxonomy';
 import type { MuscleId } from '../../../lib/exerciseCatalog/taxonomy';
 import type { MuscleFocusSummary } from '../../../lib/exerciseCatalog/aggregate';
@@ -84,33 +67,9 @@ const FRONT_REGIONS: Region[] = [
 ];
 
 
-/** One cut-out per muscle, taken from the artwork itself, so the colour reaches the
- *  painted boundary instead of stopping at the traced outline. */
-const FRONT_MASKS: Partial<Record<MuscleId, string>> = {
-  chest: frontMChest,
-  shoulders: frontMShoulders,
-  biceps: frontMBiceps,
-  forearms: frontMForearms,
-  traps: frontMTraps,
-  quads: frontMQuads,
-  adductors: frontMAdductors,
-  core: frontMCore,
-  calves: frontMCalves,
-  neck: frontMNeck,
-};
-
-const BACK_MASKS: Partial<Record<MuscleId, string>> = {
-  traps: backMTraps,
-  shoulders: backMShoulders,
-  back: backMBack,
-  triceps: backMTriceps,
-  forearms: backMForearms,
-  glutes: backMGlutes,
-  hamstrings: backMHamstrings,
-  adductors: backMAdductors,
-  calves: backMCalves,
-  neck: backMNeck,
-};
+/** One outline per muscle, walked off the artwork's own edge: see muscleShapes.ts. */
+const FRONT_SHAPES = MUSCLE_SHAPES.front;
+const BACK_SHAPES = MUSCLE_SHAPES.back;
 
 const BACK_REGIONS: Region[] = [
   { muscle: 'traps', mirror: false, d: 'M258.0 152.5 C249.3 152.5 240.5 153.6 232.0 155.6 C223.5 157.7 214.4 161.0 207.0 164.9 C199.6 168.8 191.9 174.0 187.5 179.1 C183.1 184.3 180.3 190.3 180.9 195.8 C181.4 201.2 185.5 206.8 190.8 211.6 C196.0 216.5 204.7 221.0 212.2 224.9 C219.8 228.7 228.6 232.4 236.2 234.6 C243.9 236.9 250.8 238.5 258.0 238.5 C265.2 238.5 272.1 236.9 279.8 234.6 C287.4 232.4 296.2 228.7 303.8 224.9 C311.3 221.0 320.0 216.5 325.2 211.6 C330.5 206.8 334.6 201.2 335.1 195.8 C335.7 190.3 332.9 184.3 328.5 179.1 C324.1 174.0 316.4 168.8 309.0 164.9 C301.6 161.0 292.5 157.7 284.0 155.6 C275.5 153.6 266.7 152.5 258.0 152.5 Z', dm: 'M258.0 152.5 C249.3 152.5 240.5 153.6 232.0 155.6 C223.5 157.7 214.4 161.0 207.0 164.9 C199.6 168.8 191.9 174.0 187.5 179.1 C183.1 184.3 180.3 190.3 180.9 195.8 C181.4 201.2 185.5 206.8 190.8 211.6 C196.0 216.5 204.7 221.0 212.2 224.9 C219.8 228.7 228.6 232.4 236.2 234.6 C243.9 236.9 250.8 238.5 258.0 238.5 C265.2 238.5 272.1 236.9 279.8 234.6 C287.4 232.4 296.2 228.7 303.8 224.9 C311.3 221.0 320.0 216.5 325.2 211.6 C330.5 206.8 334.6 201.2 335.1 195.8 C335.7 190.3 332.9 184.3 328.5 179.1 C324.1 174.0 316.4 168.8 309.0 164.9 C301.6 161.0 292.5 157.7 284.0 155.6 C275.5 153.6 266.7 152.5 258.0 152.5 Z' },
@@ -168,9 +127,8 @@ function View({
   const tintId = `tint-${view}`;
   const featherId = `feather-${view}`;
   const colouriseId = `colourise-${view}`;
-  const masks = view === 'front' ? FRONT_MASKS : BACK_MASKS;
+  const shapes = view === 'front' ? FRONT_SHAPES : BACK_SHAPES;
   const softenId = `soften-${view}`;
-  const dilateId = `dilate-${view}`;
   const ringId = `ring-${view}`;
 
   // One entry per muscle, so its regions share a single strength and a single mask group.
@@ -215,7 +173,7 @@ function View({
         {/* Which muscles take colour, and how strongly. */}
         <mask id={tintId} maskUnits="userSpaceOnUse" x="0" y="0" width="535" height="1000">
           <g mask={`url(#${bodyId})`}>
-            {muscles.filter((entry) => entry.level > 0 && masks[entry.muscle]).map((entry) => (
+            {muscles.filter((entry) => entry.level > 0 && shapes[entry.muscle]).map((entry) => (
               <g key={entry.muscle} opacity={DEPTH_OPACITY[entry.level]} mask={`url(#m-${view}-${entry.muscle})`}>
                 <rect x="0" y="0" width="535" height="1000" fill="#ffffff" />
               </g>
@@ -226,33 +184,19 @@ function View({
           <feGaussianBlur stdDeviation="0.55" />
         </filter>
         {muscles.map((entry) => {
-          const src = masks[entry.muscle];
-          if (!src) return null;
+          const shape = shapes[entry.muscle];
+          if (!shape) return null;
           return (
-            <>
             <mask key={`m-${entry.muscle}`} id={`m-${view}-${entry.muscle}`} maskUnits="userSpaceOnUse" x="0" y="0" width="535" height="1000">
-              <g filter={`url(#${softenId})`}>
-                <image href={src} x={plate.x} y={plate.y} width={plate.w} height={plate.h} preserveAspectRatio="none" />
-              </g>
+              <path d={shape} fill="#ffffff" fillRule="evenodd" filter={`url(#${softenId})`} />
             </mask>
-            <mask key={`mr-${entry.muscle}`} id={`mr-${view}-${entry.muscle}`} maskUnits="userSpaceOnUse" x="0" y="0" width="535" height="1000">
-              <image href={src} x={plate.x} y={plate.y} width={plate.w} height={plate.h} preserveAspectRatio="none" />
-            </mask>
-            </>
           );
         })}
-        {selectedEntry && masks[selectedEntry.muscle] && (
-          <>
-            <filter id={dilateId} x="-4%" y="-4%" width="108%" height="108%">
-              <feMorphology operator="dilate" radius="2.2" />
-            </filter>
-            <mask id={ringId} maskUnits="userSpaceOnUse" x="0" y="0" width="535" height="1000">
-              <g filter={`url(#${dilateId})`}>
-                <rect x="0" y="0" width="535" height="1000" fill="#ffffff" mask={`url(#mr-${view}-${selectedEntry.muscle})`} />
-              </g>
-              <rect x="0" y="0" width="535" height="1000" fill="#000000" mask={`url(#mr-${view}-${selectedEntry.muscle})`} />
-            </mask>
-          </>
+        {selectedEntry && shapes[selectedEntry.muscle] && (
+          <mask id={ringId} maskUnits="userSpaceOnUse" x="0" y="0" width="535" height="1000">
+            <rect x="0" y="0" width="535" height="1000" fill="#ffffff" />
+            <path d={shapes[selectedEntry.muscle]} fill="#000000" fillRule="evenodd" />
+          </mask>
         )}
       </defs>
 
@@ -267,9 +211,19 @@ function View({
         preserveAspectRatio="xMidYMid meet"
       />
       {/* One ring around the whole muscle. */}
-      {selectedEntry && masks[selectedEntry.muscle] && (
+      {selectedEntry && shapes[selectedEntry.muscle] && (
         <g mask={`url(#${bodyId})`} pointerEvents="none">
-          <rect x="0" y="0" width="535" height="1000" fill="#ffffff" mask={`url(#${ringId})`} opacity="0.92" filter={`url(#${softenId})`} />
+          <path
+            d={shapes[selectedEntry.muscle]}
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth="4.4"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            mask={`url(#${ringId})`}
+            opacity="0.92"
+            filter={`url(#${softenId})`}
+          />
         </g>
       )}
       <g mask={`url(#${tintId})`}>
