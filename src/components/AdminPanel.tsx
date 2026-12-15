@@ -282,6 +282,14 @@ const getLogIcon = (action: string) => {
   return <Database className="w-3.5 h-3.5 text-blue-400" />;
 };
 
+// The sync grid prints the raw status string from the diagnostics probe. Map the
+// words it can return to translated labels; anything unmapped keeps the raw value.
+const SYNC_STATUS_KEY: Record<string, string> = {
+  unconfigured: 'sync.status.unconfigured',
+  missing: 'sync.status.missing',
+  error: 'sync.status.error',
+};
+
 interface AdminPanelProps {
   userAccounts: UserAccount[];
   adminSettings: AdminSetting[];
@@ -5609,7 +5617,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-rose-600/80 hover:bg-rose-500 text-white border border-rose-400/40 shadow-sm transition-all cursor-pointer flex items-center gap-1"
                               title={t('adm.fixSchemaTip')}
                             >
-                              <Wrench className="w-3 h-3" /> Fix
+                              <Wrench className="w-3 h-3" /> {t('admin.db.fixShort')}
                             </button>
                           </div>
                         )}
@@ -5623,13 +5631,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-amber-600/80 hover:bg-amber-500 text-white border border-amber-400/40 shadow-sm transition-all cursor-pointer flex items-center gap-1"
                               title={t('adm.fixDbErrorTip')}
                             >
-                              <Wrench className="w-3 h-3" /> Fix
+                              <Wrench className="w-3 h-3" /> {t('admin.db.fixShort')}
                             </button>
                           </div>
                         )}
                         {tbl.status === 'unconfigured' && (
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-neutral-800 text-neutral-400 border border-neutral-700">
-                            Offline
+                            {t('db.offline')}
                           </span>
                         )}
                       </div>
@@ -5813,7 +5821,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 </span>
                               ) : (
                                 <span className="px-1.5 py-0.5 bg-rose-500/10 border border-rose-500/20 text-rose-400 font-mono rounded-md">
-                                  {diagStatus.status}
+                                  {SYNC_STATUS_KEY[diagStatus.status] ? t(SYNC_STATUS_KEY[diagStatus.status]) : diagStatus.status}
                                 </span>
                               )}
                             </div>
