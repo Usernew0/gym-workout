@@ -5758,7 +5758,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <p className="text-[11px] text-neutral-400 mt-0.5">
                       {canUseSupabase
                         ? t('sync.gridDesc')
-                        : 'Firestore cloud is active. Set SUPABASE_URL & SUPABASE_ANON_KEY (or SUPABASE_SERVICE_ROLE_KEY) in server env and restart to enable Supabase mirroring.'}
+                        : t('sync.gridDescNoSupabase')}
                     </p>
                   </div>
 

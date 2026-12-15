@@ -899,6 +899,7 @@ export const strings: Record<string, Entry> = {
   'sync.migrationRun': { en: 'Run Migration & Purge Old Firestore Data', ar: 'تشغيل الترحيل وتنظيف بيانات Firestore القديمة' },
   'sync.migrationRunning': { en: 'Processing Deduplication & Purge...', ar: 'بنجرّي إزالة التكرار والتنظيف...' },
   'sync.gridDesc': { en: 'Sync specific Firestore & Supabase tables individually in either direction (via private server proxy).', ar: 'زامن كل جدول من Firestore وSupabase لوحده في أي اتجاه (عن طريق بروكسي السيرفر الخاص).' },
+  'sync.gridDescNoSupabase': { en: 'Firestore cloud is active. Set SUPABASE_URL & SUPABASE_ANON_KEY (or SUPABASE_SERVICE_ROLE_KEY) in server env and restart to enable Supabase mirroring.', ar: 'Firestore شغال على السحابة. اضبط SUPABASE_URL و SUPABASE_ANON_KEY (أو SUPABASE_SERVICE_ROLE_KEY) في إعدادات السيرفر واعمل إعادة تشغيل عشان تتشغّل مرآة Supabase.' },
   'sync.syncAllSupa': { en: 'Sync All ➔ Supabase', ar: 'مزامنة الكل إلى Supabase' },
   'sync.syncAllFs': { en: 'Sync All ➔ Firestore', ar: 'مزامنة الكل إلى Firestore' },
   'sync.tbl.profiles': { en: 'User Profiles', ar: 'ملفات الأعضاء' },
