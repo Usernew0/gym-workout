@@ -12,8 +12,8 @@
  * named under the counts rather than quietly missing from them, because a member comparing their
  * sheet to the screen will notice the difference before they notice anything else.
  */
-import React from 'react';
-import { Clock, Dumbbell } from 'lucide-react';
+import React, { useState } from 'react';
+import { Clock, Dumbbell, Trash2 } from 'lucide-react';
 import { useLang } from '../../lib/lang';
 import {
   SET_SIGN,
@@ -32,6 +32,15 @@ export interface FreeSessionListProps {
   day: string;
   /** The unit the numbers are shown in. */
   unit?: WeightUnit;
+  /**
+   * Deletes one saved session and says whether it went. Absent means the list is read-only, and
+   * the control is not shown at all rather than shown and dead.
+   *
+   * The deletion is confirmed in place first: the row asks, and only a second press removes it.
+   * A saved workout is the only copy of what the member did that day, so one mis-tap must not be
+   * enough.
+   */
+  onDelete?: (id: string) => Promise<boolean> | boolean;
 }
 
 const fill = (template: string, values: Record<string, string | number>): string =>
@@ -47,8 +56,27 @@ const formatDay = (dateISO: string, lang: string): string => {
   });
 };
 
-const FreeSessionList: React.FC<FreeSessionListProps> = ({ sessions, day, unit = 'kg' }) => {
+const FreeSessionList: React.FC<FreeSessionListProps> = ({ sessions, day, unit = 'kg', onDelete }) => {
   const { t, lang } = useLang();
+  // Which row is asking for confirmation, which one is being deleted, and which one failed.
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [failedId, setFailedId] = useState<string | null>(null);
+  const remove = async (id: string) => {
+    if (!onDelete) return;
+    setDeletingId(id);
+    setFailedId(null);
+    let ok = true;
+    try {
+      ok = (await onDelete(id)) !== false;
+    } catch {
+      ok = false;
+    }
+    setDeletingId(null);
+    setConfirmId(null);
+    // The caller drops the row from the list it passes back in; a failure keeps it and says so.
+    if (!ok) setFailedId(id);
+  };
   const onDay = sessions.filter((session) => session.date === day);
   if (onDay.length === 0) return null;
 
@@ -89,7 +117,48 @@ const FreeSessionList: React.FC<FreeSessionListProps> = ({ sessions, day, unit =
                 ? fill(t('free.duration'), { n: summary.durationMinutes })
                 : t(`free.noDuration.${summary.durationMissing || 'noStart'}`)}
             </span>
+            {onDelete && (
+              <button
+                type="button"
+                onClick={() => { setFailedId(null); setConfirmId(confirmId === session.id ? null : session.id); }}
+                disabled={deletingId === session.id}
+                aria-label={`${t('free.list.delete')} · ${session.title || t('free.list.untitled')}`}
+                className="shrink-0 rounded p-1 text-neutral-400 hover:text-rose-300 hover:bg-white/10 cursor-pointer disabled:opacity-40"
+                data-free-delete={session.id}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
+
+          {onDelete && confirmId === session.id && (
+            <div className="rounded border border-rose-400/30 bg-rose-500/10 px-2 py-1.5 space-y-1" data-free-delete-confirm={session.id}>
+              <p className="text-[10px] text-rose-200">{t('free.list.deleteConfirm')}</p>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => remove(session.id)}
+                  disabled={deletingId === session.id}
+                  className="rounded bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white cursor-pointer disabled:opacity-50"
+                  data-free-delete-yes={session.id}
+                >
+                  {t('free.list.deleteYes')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmId(null)}
+                  className="rounded bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-neutral-200 cursor-pointer"
+                  data-free-delete-no={session.id}
+                >
+                  {t('free.list.deleteNo')}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {failedId === session.id && (
+            <p className="text-[10px] text-rose-300" data-free-delete-failed={session.id}>{t('free.list.deleteFailed')}</p>
+          )}
 
           {session.exercises.map((exercise) => (
             <div key={exercise.id} className="space-y-0.5">

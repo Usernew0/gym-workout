@@ -589,7 +589,7 @@ const FullHarness = () => (
       </div>
     </Card>
     <Card title="Logged on this day · two workouts, one with a warm-up and one unfinished set">
-      <FreeSessionList sessions={LIST_FIXTURE} day="2026-12-13" unit="kg" />
+      <FreeSessionList sessions={LIST_FIXTURE} day="2026-12-13" unit="kg" onDelete={() => true} />
     </Card>
     <Card title="Logged on this day · nothing on this day renders nothing">
       <FreeSessionList sessions={LIST_FIXTURE} day="2026-12-14" unit="kg" />

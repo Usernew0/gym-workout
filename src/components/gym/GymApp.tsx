@@ -14,7 +14,7 @@ import { newSession, type FreeSession } from '../../lib/freeSession';
 import { clearDraft, readDraft, writeDraft } from '../../lib/freeSessionDraft';
 import { freeSessionCardProps } from '../../lib/freeSessionMount';
 import type { FreeSessionWriter } from '../../lib/freeSessionWriter';
-import { freeSessionWriterFor, loadFreeSessions } from '../../lib/freeSessionStore';
+import { deleteFreeSessionDoc, freeSessionWriterFor, loadFreeSessions } from '../../lib/freeSessionStore';
 import { refreshAfterSave, useFreeSessions } from '../../lib/freeSessionLoader';
 import FreeSessionList from './FreeSessionList';
 import { localOffsetMinutes } from '../../lib/streak';
@@ -8733,6 +8733,17 @@ export const GymApp: React.FC<GymAppProps> = ({
                       sessions={freeSessions}
                       day={freeSession.date || getTodayDateKey()}
                       unit={(activePlan?.defaultWeightUnit || 'kg') as WeightUnit}
+                      /* The owner may delete their own session; the rules allow it, and the list
+                         re-reads from the collection so the row leaves without a reload. */
+                      onDelete={async (id) => {
+                        try {
+                          await deleteFreeSessionDoc(id);
+                        } catch {
+                          return false;
+                        }
+                        refreshFreeSessions();
+                        return true;
+                      }}
                     />
                     <button
                       type="button"
