@@ -5677,336 +5677,336 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
               )}
             </div>
-          </div>
-
-          {/* DATABASE MAINTENANCE & DEDUPLICATION MIGRATION ROUTINE CARD */}
-          <div className="bg-neutral-900/50 border border-white/10 rounded-3xl p-6 relative overflow-hidden">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl text-indigo-400 shrink-0">
-                  <Database className="w-5 h-5" />
+            {/* DATABASE MAINTENANCE & DEDUPLICATION MIGRATION ROUTINE CARD */}
+            <div className="bg-neutral-900/50 border border-white/10 rounded-3xl p-6 relative overflow-hidden">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl text-indigo-400 shrink-0">
+                    <Database className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-serif font-bold text-white">{t('admin.h.maintenance')}</h2>
+                    <p className="text-[10px] text-neutral-400 font-mono uppercase tracking-wider">{t('admin.sub.maintenance')}</p>
+                  </div>
                 </div>
-                <div>
-                  <h2 className="text-base font-serif font-bold text-white">{t('admin.h.maintenance')}</h2>
-                  <p className="text-[10px] text-neutral-400 font-mono uppercase tracking-wider">{t('admin.sub.maintenance')}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => refreshDbStatus()}
-                disabled={isCheckingDb}
-                className="p-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs text-neutral-300 transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
-                title={t('adm.pingTip')}
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isCheckingDb ? 'animate-spin text-indigo-400' : ''}`} />
-                <span className="hidden sm:inline">{t('adm.ping')}</span>
-              </button>
-            </div>
-
-            <p className="text-xs text-neutral-400 leading-relaxed mb-3">
-              {t('diag.healthDesc')}
-            </p>
-
-            {/* Connection latency details in compact row */}
-            <div className="grid grid-cols-2 gap-2 mb-3">
-              <div className="p-2.5 bg-neutral-950/50 border border-white/5 rounded-2xl flex items-center justify-between">
-                <div>
-                  <span className="text-[9px] text-neutral-500 uppercase tracking-widest font-mono block">{t('usr.firebaseDb')}</span>
-                  <span className={`text-xs font-semibold ${dbStatus.firebase.online ? 'text-emerald-400' : 'text-rose-400'}`}>
-                    {dbStatus.firebase.online ? t('db.connected') : t('db.offline')}
-                  </span>
-                </div>
-                <span className="text-[10px] text-neutral-400 font-mono px-1.5 py-0.5 bg-white/5 rounded-md">{dbStatus.firebase.latencyMs}ms</span>
+                <button
+                  onClick={() => refreshDbStatus()}
+                  disabled={isCheckingDb}
+                  className="p-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs text-neutral-300 transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
+                  title={t('adm.pingTip')}
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isCheckingDb ? 'animate-spin text-indigo-400' : ''}`} />
+                  <span className="hidden sm:inline">{t('adm.ping')}</span>
+                </button>
               </div>
 
-              <div className="p-2.5 bg-neutral-950/50 border border-white/5 rounded-2xl flex items-center justify-between">
-                <div>
-                  <span className="text-[9px] text-neutral-500 uppercase tracking-widest font-mono block">{t('usr.supabaseDb')}</span>
-                  <span className={`text-xs font-semibold ${dbStatus.supabase.online ? 'text-emerald-400' : dbStatus.supabase.configured ? 'text-rose-400' : 'text-amber-400'}`}>
-                    {dbStatus.supabase.online ? t('db.connected') : dbStatus.supabase.configured ? t('db.unreachable') : t('db.notConfigured')}
-                  </span>
-                </div>
-                <span className="text-[10px] text-neutral-400 font-mono px-1.5 py-0.5 bg-white/5 rounded-md">{dbStatus.supabase.latencyMs}ms</span>
-              </div>
-            </div>
+              <p className="text-xs text-neutral-400 leading-relaxed mb-3">
+                {t('diag.healthDesc')}
+              </p>
 
-            <div className="grid grid-cols-1 gap-2">
-              <button
-                onClick={handleRunMigration}
-                disabled={isMigrating || !canUseSupabase}
-                className="w-full bg-gradient-to-r from-indigo-600 to-rose-600 hover:from-indigo-500 hover:to-rose-500 text-white font-semibold text-xs py-2.5 px-4 rounded-2xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
-                title={!canUseSupabase ? 'Requires private SUPABASE_URL & SUPABASE_ANON_KEY (or SUPABASE_SERVICE_ROLE_KEY) in server environment' : 'Migrate & deduplicate activity logs to Supabase'}
-              >
-                <RefreshCw className={`w-4 h-4 ${isMigrating ? 'animate-spin' : ''}`} />
-                {isMigrating ? t('sync.migrationRunning') : t('sync.migrationRun')}
-              </button>
-            </div>
-
-            {/* BULK & TABLE-BY-TABLE BIDIRECTIONAL SYNC SECTION */}
-            <div className="mt-4 pt-4 border-t border-white/10 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                    <Database className="w-4 h-4 text-teal-400" />
-                    {t('diag.syncTitle')}
-                  </h3>
-                  <p className="text-[11px] text-neutral-400 mt-0.5">
-                    {canUseSupabase
-                      ? t('sync.gridDesc')
-                      : 'Firestore cloud is active. Set SUPABASE_URL & SUPABASE_ANON_KEY (or SUPABASE_SERVICE_ROLE_KEY) in server env and restart to enable Supabase mirroring.'}
-                  </p>
+              {/* Connection latency details in compact row */}
+              <div className="grid grid-cols-2 gap-2 mb-3">
+                <div className="p-2.5 bg-neutral-950/50 border border-white/5 rounded-2xl flex items-center justify-between">
+                  <div>
+                    <span className="text-[9px] text-neutral-500 uppercase tracking-widest font-mono block">{t('usr.firebaseDb')}</span>
+                    <span className={`text-xs font-semibold ${dbStatus.firebase.online ? 'text-emerald-400' : 'text-rose-400'}`}>
+                      {dbStatus.firebase.online ? t('db.connected') : t('db.offline')}
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-neutral-400 font-mono px-1.5 py-0.5 bg-white/5 rounded-md">{dbStatus.firebase.latencyMs}ms</span>
                 </div>
 
-                {/* Bulk Actions */}
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => handleBulkSyncTables('firestore_to_supabase')}
-                    disabled={isSyncingAllData || !canUseSupabase}
-                    className="px-3 py-1.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-medium text-[11px] rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shadow disabled:opacity-40"
-                    title={t('adm.syncFsToSbTip')}
-                  >
-                    <Upload className={`w-3.5 h-3.5 ${bulkSyncDirection === 'to_supabase' ? 'animate-spin' : ''}`} />
-                    <span>{t('sync.syncAllSupa')}</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleBulkSyncTables('supabase_to_firestore')}
-                    disabled={isSyncingAllData || !canUseSupabase}
-                    className="px-3 py-1.5 bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-medium text-[11px] rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shadow disabled:opacity-40"
-                    title={t('adm.syncSbToFsTip')}
-                  >
-                    <Download className={`w-3.5 h-3.5 ${bulkSyncDirection === 'to_firestore' ? 'animate-spin' : ''}`} />
-                    <span>{t('sync.syncAllFs')}</span>
-                  </button>
+                <div className="p-2.5 bg-neutral-950/50 border border-white/5 rounded-2xl flex items-center justify-between">
+                  <div>
+                    <span className="text-[9px] text-neutral-500 uppercase tracking-widest font-mono block">{t('usr.supabaseDb')}</span>
+                    <span className={`text-xs font-semibold ${dbStatus.supabase.online ? 'text-emerald-400' : dbStatus.supabase.configured ? 'text-rose-400' : 'text-amber-400'}`}>
+                      {dbStatus.supabase.online ? t('db.connected') : dbStatus.supabase.configured ? t('db.unreachable') : t('db.notConfigured')}
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-neutral-400 font-mono px-1.5 py-0.5 bg-white/5 rounded-md">{dbStatus.supabase.latencyMs}ms</span>
                 </div>
               </div>
 
-              {/* INDIVIDUAL TABLE CARDS GRID */}
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5 w-full">
-                {SYNC_TABLES_LIST.map((table, idx) => {
-                  const isSyncingToSupa = syncingTableState[table.key] === 'to_supabase';
-                  const isSyncingToFire = syncingTableState[table.key] === 'to_firestore';
-                  const isBusy = isSyncingToSupa || isSyncingToFire || isSyncingAllData || !canUseSupabase;
-                  const lastResult = tableSyncResults[table.key];
-                  const diagStatus = tableDiagnostics?.tables?.find(t => t.tableName === table.supabaseTable);
+              <div className="grid grid-cols-1 gap-2">
+                <button
+                  onClick={handleRunMigration}
+                  disabled={isMigrating || !canUseSupabase}
+                  className="w-full bg-gradient-to-r from-indigo-600 to-rose-600 hover:from-indigo-500 hover:to-rose-500 text-white font-semibold text-xs py-2.5 px-4 rounded-2xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
+                  title={!canUseSupabase ? 'Requires private SUPABASE_URL & SUPABASE_ANON_KEY (or SUPABASE_SERVICE_ROLE_KEY) in server environment' : 'Migrate & deduplicate activity logs to Supabase'}
+                >
+                  <RefreshCw className={`w-4 h-4 ${isMigrating ? 'animate-spin' : ''}`} />
+                  {isMigrating ? t('sync.migrationRunning') : t('sync.migrationRun')}
+                </button>
+              </div>
 
-                  return (
-                    <div 
-                      key={`sync-table-box-${table.key}-${idx}`}
-                      className="p-3 bg-neutral-950/60 border border-white/5 rounded-2xl flex flex-col justify-between gap-2.5 hover:border-white/10 transition-all"
+              {/* BULK & TABLE-BY-TABLE BIDIRECTIONAL SYNC SECTION */}
+              <div className="mt-4 pt-4 border-t border-white/10 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                      <Database className="w-4 h-4 text-teal-400" />
+                      {t('diag.syncTitle')}
+                    </h3>
+                    <p className="text-[11px] text-neutral-400 mt-0.5">
+                      {canUseSupabase
+                        ? t('sync.gridDesc')
+                        : 'Firestore cloud is active. Set SUPABASE_URL & SUPABASE_ANON_KEY (or SUPABASE_SERVICE_ROLE_KEY) in server env and restart to enable Supabase mirroring.'}
+                    </p>
+                  </div>
+
+                  {/* Bulk Actions */}
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleBulkSyncTables('firestore_to_supabase')}
+                      disabled={isSyncingAllData || !canUseSupabase}
+                      className="px-3 py-1.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-medium text-[11px] rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shadow disabled:opacity-40"
+                      title={t('adm.syncFsToSbTip')}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-semibold text-neutral-200">{t('sync.tbl.' + table.key)}</span>
-                            <span className="text-[9px] font-mono text-neutral-500 bg-white/5 px-1.5 py-0.5 rounded">
-                              {table.supabaseTable}
-                            </span>
+                      <Upload className={`w-3.5 h-3.5 ${bulkSyncDirection === 'to_supabase' ? 'animate-spin' : ''}`} />
+                      <span>{t('sync.syncAllSupa')}</span>
+                    </button>
+
+                    <button
+                      onClick={() => handleBulkSyncTables('supabase_to_firestore')}
+                      disabled={isSyncingAllData || !canUseSupabase}
+                      className="px-3 py-1.5 bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-medium text-[11px] rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shadow disabled:opacity-40"
+                      title={t('adm.syncSbToFsTip')}
+                    >
+                      <Download className={`w-3.5 h-3.5 ${bulkSyncDirection === 'to_firestore' ? 'animate-spin' : ''}`} />
+                      <span>{t('sync.syncAllFs')}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* INDIVIDUAL TABLE CARDS GRID */}
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5 w-full">
+                  {SYNC_TABLES_LIST.map((table, idx) => {
+                    const isSyncingToSupa = syncingTableState[table.key] === 'to_supabase';
+                    const isSyncingToFire = syncingTableState[table.key] === 'to_firestore';
+                    const isBusy = isSyncingToSupa || isSyncingToFire || isSyncingAllData || !canUseSupabase;
+                    const lastResult = tableSyncResults[table.key];
+                    const diagStatus = tableDiagnostics?.tables?.find(t => t.tableName === table.supabaseTable);
+
+                    return (
+                      <div 
+                        key={`sync-table-box-${table.key}-${idx}`}
+                        className="p-3 bg-neutral-950/60 border border-white/5 rounded-2xl flex flex-col justify-between gap-2.5 hover:border-white/10 transition-all"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-semibold text-neutral-200">{t('sync.tbl.' + table.key)}</span>
+                              <span className="text-[9px] font-mono text-neutral-500 bg-white/5 px-1.5 py-0.5 rounded">
+                                {table.supabaseTable}
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-neutral-400 mt-0.5 leading-tight">
+                              {t('sync.desc.' + table.key)}
+                            </p>
                           </div>
-                          <p className="text-[10px] text-neutral-400 mt-0.5 leading-tight">
-                            {t('sync.desc.' + table.key)}
-                          </p>
+
+                          {diagStatus && (
+                            <div className="flex items-center gap-1 text-[10px] shrink-0">
+                              {diagStatus.status === 'active' ? (
+                                <span className="px-1.5 py-0.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono rounded-md">
+                                  {t('sync.active')}
+                                </span>
+                              ) : (
+                                <span className="px-1.5 py-0.5 bg-rose-500/10 border border-rose-500/20 text-rose-400 font-mono rounded-md">
+                                  {diagStatus.status}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
 
-                        {diagStatus && (
-                          <div className="flex items-center gap-1 text-[10px] shrink-0">
-                            {diagStatus.status === 'active' ? (
-                              <span className="px-1.5 py-0.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono rounded-md">
-                                {t('sync.active')}
+                        {/* Sync Result Banner for Table */}
+                        {lastResult && (
+                          <div className={`p-1.5 rounded-lg text-[10px] font-mono flex items-center justify-between gap-2 ${
+                            lastResult.errors.length > 0
+                              ? 'bg-amber-500/10 border border-amber-500/20 text-amber-300'
+                              : 'bg-teal-500/10 border border-teal-500/20 text-teal-300'
+                          }`}>
+                            <div className="flex items-center gap-1.5 truncate">
+                              <CheckCircle className="w-3 h-3 shrink-0 text-teal-400" />
+                              <span className="truncate">
+                                {lastResult.direction === 'firestore_to_supabase' ? 'FS ➔ Supa' : 'Supa ➔ FS'}: {lastResult.syncedCount} synced / {lastResult.processedCount} processed
                               </span>
-                            ) : (
-                              <span className="px-1.5 py-0.5 bg-rose-500/10 border border-rose-500/20 text-rose-400 font-mono rounded-md">
-                                {diagStatus.status}
-                              </span>
+                            </div>
+                            {lastResult.errors.length > 0 && (
+                              <span className="text-amber-400 font-bold shrink-0">({lastResult.errors.length} notices)</span>
                             )}
                           </div>
                         )}
-                      </div>
 
-                      {/* Sync Result Banner for Table */}
-                      {lastResult && (
-                        <div className={`p-1.5 rounded-lg text-[10px] font-mono flex items-center justify-between gap-2 ${
-                          lastResult.errors.length > 0
-                            ? 'bg-amber-500/10 border border-amber-500/20 text-amber-300'
-                            : 'bg-teal-500/10 border border-teal-500/20 text-teal-300'
-                        }`}>
-                          <div className="flex items-center gap-1.5 truncate">
-                            <CheckCircle className="w-3 h-3 shrink-0 text-teal-400" />
-                            <span className="truncate">
-                              {lastResult.direction === 'firestore_to_supabase' ? 'FS ➔ Supa' : 'Supa ➔ FS'}: {lastResult.syncedCount} synced / {lastResult.processedCount} processed
-                            </span>
-                          </div>
-                          {lastResult.errors.length > 0 && (
-                            <span className="text-amber-400 font-bold shrink-0">({lastResult.errors.length} notices)</span>
-                          )}
+                        {/* Directional Action Buttons */}
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            onClick={() => handleSyncSingleTable(table.key, 'firestore_to_supabase')}
+                            disabled={isBusy}
+                            className="w-full bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30 text-teal-300 hover:text-teal-100 text-[11px] font-medium py-1.5 px-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-40"
+                            title={`Sync Firestore ${t('sync.tbl.' + table.key)} to Supabase`}
+                          >
+                            <Upload className={`w-3 h-3 ${isSyncingToSupa ? 'animate-spin' : ''}`} />
+                            <span>{isSyncingToSupa ? 'Uploading...' : 'FS ➔ Supabase'}</span>
+                          </button>
+
+                          <button
+                            onClick={() => handleSyncSingleTable(table.key, 'supabase_to_firestore')}
+                            disabled={isBusy}
+                            className="w-full bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 text-sky-300 hover:text-sky-100 text-[11px] font-medium py-1.5 px-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-40"
+                            title={`Sync Supabase ${t('sync.tbl.' + table.key)} to Firestore`}
+                          >
+                            <Download className={`w-3.5 h-3.5 ${isSyncingToFire ? 'animate-spin' : ''}`} />
+                            <span>{isSyncingToFire ? 'Downloading...' : 'Supabase ➔ FS'}</span>
+                          </button>
                         </div>
-                      )}
-
-                      {/* Directional Action Buttons */}
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          onClick={() => handleSyncSingleTable(table.key, 'firestore_to_supabase')}
-                          disabled={isBusy}
-                          className="w-full bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30 text-teal-300 hover:text-teal-100 text-[11px] font-medium py-1.5 px-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-40"
-                          title={`Sync Firestore ${t('sync.tbl.' + table.key)} to Supabase`}
-                        >
-                          <Upload className={`w-3 h-3 ${isSyncingToSupa ? 'animate-spin' : ''}`} />
-                          <span>{isSyncingToSupa ? 'Uploading...' : 'FS ➔ Supabase'}</span>
-                        </button>
-
-                        <button
-                          onClick={() => handleSyncSingleTable(table.key, 'supabase_to_firestore')}
-                          disabled={isBusy}
-                          className="w-full bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 text-sky-300 hover:text-sky-100 text-[11px] font-medium py-1.5 px-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-40"
-                          title={`Sync Supabase ${t('sync.tbl.' + table.key)} to Firestore`}
-                        >
-                          <Download className={`w-3.5 h-3.5 ${isSyncingToFire ? 'animate-spin' : ''}`} />
-                          <span>{isSyncingToFire ? 'Downloading...' : 'Supabase ➔ FS'}</span>
-                        </button>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
-            </div>
 
-            <AnimatePresence>
-              {syncDataSummary && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="mt-3 p-3 bg-teal-500/10 border border-teal-500/20 rounded-2xl text-xs space-y-2 text-teal-200 overflow-hidden"
-                >
-                  <div className="flex items-center justify-between pb-2 border-b border-teal-500/20 gap-2">
-                    <div className="flex items-center gap-1.5 text-teal-300 font-bold truncate">
-                      <CheckCircle className="w-4 h-4 text-teal-400 shrink-0" />
-                      <span className="truncate">
-                        {syncDataSummary.mode === 'firestore_and_supabase'
-                          ? 'Firestore + Supabase Data Sync Completed'
-                          : 'Firestore Cloud Sync Verified'}
-                      </span>
-                    </div>
-                    <button 
-                      onClick={() => setSyncDataSummary(null)}
-                      className="p-1 hover:bg-teal-500/20 rounded-md transition-all cursor-pointer text-neutral-400 hover:text-white shrink-0"
-                      title={t('adm.dismissSummary')}
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px]">
-                    <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-teal-500/10 flex justify-between">
-                      <span className="text-neutral-400">{t('diag.userAccounts')}</span>
-                      <strong className="text-teal-300">{syncDataSummary?.userAccountsSynced ?? 0}</strong>
-                    </div>
-                    <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-teal-500/10 flex justify-between">
-                      <span className="text-neutral-400">{t('diag.adminSettings')}</span>
-                      <strong className="text-teal-300">{syncDataSummary?.adminSettingsSynced ?? 0}</strong>
-                    </div>
-                    <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-teal-500/10 flex justify-between">
-                      <span className="text-neutral-400">{t('diag.workoutPlans')}</span>
-                      <strong className="text-teal-300">{syncDataSummary?.workoutPlansSynced ?? 0}</strong>
-                    </div>
-                    <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-teal-500/10 flex justify-between">
-                      <span className="text-neutral-400">{t('diag.activityLogs')}</span>
-                      <strong className="text-teal-300">{syncDataSummary?.activityLogsSynced ?? 0}</strong>
-                    </div>
-                  </div>
-
-                  {syncDataSummary?.errors && syncDataSummary.errors.length > 0 && (
-                    <div className="mt-1 pt-1 border-t border-teal-500/20 text-[9px] text-rose-300 space-y-0.5 max-h-16 overflow-y-auto">
-                      <span className="font-semibold text-rose-400 block">{t('diag.notices')}</span>
-                      {syncDataSummary.errors.map((err, idx) => (
-                        <p key={`sync-data-err-${idx}`} className="truncate">• {err}</p>
-                      ))}
-                    </div>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            <AnimatePresence>
-              {migrationError && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="mt-2 p-2.5 bg-rose-500/10 border border-rose-500/20 rounded-xl text-xs text-rose-300 flex items-center justify-between gap-2 overflow-hidden"
-                >
-                  <div className="flex items-center gap-2 truncate">
-                    <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0" />
-                    <span className="truncate">{migrationError}</span>
-                  </div>
-                  <button onClick={() => setMigrationError(null)} className="p-1 hover:bg-white/10 rounded cursor-pointer shrink-0">
-                    <X className="w-3.5 h-3.5 text-neutral-400" />
-                  </button>
-                </motion.div>
-              )}
-
-              {migrationResult && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="mt-3 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl text-xs space-y-2 text-emerald-200 overflow-hidden"
-                >
-                  <div className="flex items-center justify-between pb-2 border-b border-emerald-500/20 gap-2">
-                    <div className="flex items-center gap-1.5 text-emerald-300 font-bold truncate">
-                      <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span className="truncate">{t('diag.maintenanceDone')}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        onClick={handleDownloadReport}
-                        className="px-2 py-1 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 rounded-lg text-[10px] font-semibold text-emerald-200 transition-all cursor-pointer flex items-center gap-1 shadow-sm"
-                        title={t('adm.downloadTxtTip')}
-                      >
-                        <Download className="w-3 h-3 text-emerald-300" />
-                        <span>{t('adm.reportTxt')}</span>
-                      </button>
+              <AnimatePresence>
+                {syncDataSummary && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="mt-3 p-3 bg-teal-500/10 border border-teal-500/20 rounded-2xl text-xs space-y-2 text-teal-200 overflow-hidden"
+                  >
+                    <div className="flex items-center justify-between pb-2 border-b border-teal-500/20 gap-2">
+                      <div className="flex items-center gap-1.5 text-teal-300 font-bold truncate">
+                        <CheckCircle className="w-4 h-4 text-teal-400 shrink-0" />
+                        <span className="truncate">
+                          {syncDataSummary.mode === 'firestore_and_supabase'
+                            ? 'Firestore + Supabase Data Sync Completed'
+                            : 'Firestore Cloud Sync Verified'}
+                        </span>
+                      </div>
                       <button 
-                        onClick={() => setMigrationResult(null)}
-                        className="p-1 hover:bg-emerald-500/20 rounded-md transition-all cursor-pointer text-neutral-400 hover:text-white"
+                        onClick={() => setSyncDataSummary(null)}
+                        className="p-1 hover:bg-teal-500/20 rounded-md transition-all cursor-pointer text-neutral-400 hover:text-white shrink-0"
                         title={t('adm.dismissSummary')}
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                  </div>
 
-                  {/* Compact stats pill strip */}
-                  <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-                    <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-emerald-500/10 flex justify-between">
-                      <span className="text-neutral-400">{t('diag.logsMigrated')}</span>
-                      <strong className="text-emerald-300">{migrationResult?.logsMigrated ?? 0}</strong>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px]">
+                      <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-teal-500/10 flex justify-between">
+                        <span className="text-neutral-400">{t('diag.userAccounts')}</span>
+                        <strong className="text-teal-300">{syncDataSummary?.userAccountsSynced ?? 0}</strong>
+                      </div>
+                      <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-teal-500/10 flex justify-between">
+                        <span className="text-neutral-400">{t('diag.adminSettings')}</span>
+                        <strong className="text-teal-300">{syncDataSummary?.adminSettingsSynced ?? 0}</strong>
+                      </div>
+                      <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-teal-500/10 flex justify-between">
+                        <span className="text-neutral-400">{t('diag.workoutPlans')}</span>
+                        <strong className="text-teal-300">{syncDataSummary?.workoutPlansSynced ?? 0}</strong>
+                      </div>
+                      <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-teal-500/10 flex justify-between">
+                        <span className="text-neutral-400">{t('diag.activityLogs')}</span>
+                        <strong className="text-teal-300">{syncDataSummary?.activityLogsSynced ?? 0}</strong>
+                      </div>
                     </div>
-                    <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-emerald-500/10 flex justify-between">
-                      <span className="text-neutral-400">{t('diag.logsPurged')}</span>
-                      <strong className="text-rose-300">{migrationResult?.logsPurgedFromFirestore ?? 0}</strong>
-                    </div>
-                    <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-emerald-500/10 flex justify-between">
-                      <span className="text-neutral-400">{t('diag.settingsMigrated')}</span>
-                      <strong className="text-emerald-300">{migrationResult?.settingsMigrated ?? 0}</strong>
-                    </div>
-                    <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-emerald-500/10 flex justify-between">
-                      <span className="text-neutral-400">{t('diag.settingsPurged')}</span>
-                      <strong className="text-rose-300">{migrationResult?.settingsPurgedFromFirestore ?? 0}</strong>
-                    </div>
-                  </div>
 
-                  {migrationResult?.errors && migrationResult.errors.length > 0 && (
-                    <div className="mt-1 pt-1 border-t border-emerald-500/20 text-[9px] text-rose-300 space-y-0.5 max-h-16 overflow-y-auto">
-                      <span className="font-semibold text-rose-400 block">{t('diag.notices')}</span>
-                      {migrationResult.errors.map((err, idx) => (
-                        <p key={`mig-res-err-${idx}`} className="truncate">• {err}</p>
-                      ))}
+                    {syncDataSummary?.errors && syncDataSummary.errors.length > 0 && (
+                      <div className="mt-1 pt-1 border-t border-teal-500/20 text-[9px] text-rose-300 space-y-0.5 max-h-16 overflow-y-auto">
+                        <span className="font-semibold text-rose-400 block">{t('diag.notices')}</span>
+                        {syncDataSummary.errors.map((err, idx) => (
+                          <p key={`sync-data-err-${idx}`} className="truncate">• {err}</p>
+                        ))}
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <AnimatePresence>
+                {migrationError && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="mt-2 p-2.5 bg-rose-500/10 border border-rose-500/20 rounded-xl text-xs text-rose-300 flex items-center justify-between gap-2 overflow-hidden"
+                  >
+                    <div className="flex items-center gap-2 truncate">
+                      <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0" />
+                      <span className="truncate">{migrationError}</span>
                     </div>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
+                    <button onClick={() => setMigrationError(null)} className="p-1 hover:bg-white/10 rounded cursor-pointer shrink-0">
+                      <X className="w-3.5 h-3.5 text-neutral-400" />
+                    </button>
+                  </motion.div>
+                )}
+
+                {migrationResult && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="mt-3 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl text-xs space-y-2 text-emerald-200 overflow-hidden"
+                  >
+                    <div className="flex items-center justify-between pb-2 border-b border-emerald-500/20 gap-2">
+                      <div className="flex items-center gap-1.5 text-emerald-300 font-bold truncate">
+                        <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span className="truncate">{t('diag.maintenanceDone')}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          onClick={handleDownloadReport}
+                          className="px-2 py-1 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 rounded-lg text-[10px] font-semibold text-emerald-200 transition-all cursor-pointer flex items-center gap-1 shadow-sm"
+                          title={t('adm.downloadTxtTip')}
+                        >
+                          <Download className="w-3 h-3 text-emerald-300" />
+                          <span>{t('adm.reportTxt')}</span>
+                        </button>
+                        <button 
+                          onClick={() => setMigrationResult(null)}
+                          className="p-1 hover:bg-emerald-500/20 rounded-md transition-all cursor-pointer text-neutral-400 hover:text-white"
+                          title={t('adm.dismissSummary')}
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Compact stats pill strip */}
+                    <div className="grid grid-cols-2 gap-1.5 text-[10px]">
+                      <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-emerald-500/10 flex justify-between">
+                        <span className="text-neutral-400">{t('diag.logsMigrated')}</span>
+                        <strong className="text-emerald-300">{migrationResult?.logsMigrated ?? 0}</strong>
+                      </div>
+                      <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-emerald-500/10 flex justify-between">
+                        <span className="text-neutral-400">{t('diag.logsPurged')}</span>
+                        <strong className="text-rose-300">{migrationResult?.logsPurgedFromFirestore ?? 0}</strong>
+                      </div>
+                      <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-emerald-500/10 flex justify-between">
+                        <span className="text-neutral-400">{t('diag.settingsMigrated')}</span>
+                        <strong className="text-emerald-300">{migrationResult?.settingsMigrated ?? 0}</strong>
+                      </div>
+                      <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-emerald-500/10 flex justify-between">
+                        <span className="text-neutral-400">{t('diag.settingsPurged')}</span>
+                        <strong className="text-rose-300">{migrationResult?.settingsPurgedFromFirestore ?? 0}</strong>
+                      </div>
+                    </div>
+
+                    {migrationResult?.errors && migrationResult.errors.length > 0 && (
+                      <div className="mt-1 pt-1 border-t border-emerald-500/20 text-[9px] text-rose-300 space-y-0.5 max-h-16 overflow-y-auto">
+                        <span className="font-semibold text-rose-400 block">{t('diag.notices')}</span>
+                        {migrationResult.errors.map((err, idx) => (
+                          <p key={`mig-res-err-${idx}`} className="truncate">• {err}</p>
+                        ))}
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
+
 
         {/* AUTOMATED WEBSITE TEST REPORT SECTION */}
         <div id="test_report_section" className="w-full bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-8 relative shadow-2xl backdrop-blur-xl transition-all hover:border-white/15 overflow-hidden scroll-mt-24">

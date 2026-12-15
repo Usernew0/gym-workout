@@ -113,7 +113,32 @@ for (const lang of ['en', 'ar']) {
   await page.screenshot({ path: `${outDir}/admin-telegram-dialog-${lang}.png` });
   console.log(`${lang}: admin-telegram-dialog-${lang}.png`);
 
-  // 6. the package editor as a dialog
+  // 6. one section at a time: the maintenance card belongs only to Database Diagnostics
+  for (const [section, name] of [
+    ['users_section', 'users'],
+    ['seo_section', 'seo'],
+    ['db_diagnostics_section', 'diagnostics'],
+  ]) {
+    await open(lang);
+    await isolate('Admin panel · the section sidebar');
+    await page.evaluate((id) => document.querySelector(`[data-testid="admin-nav-${id}"]`)?.click(), section);
+    await new Promise((r) => setTimeout(r, 700));
+    // the harness box clips the panel at 620px; open it so the whole section page is photographed
+    await page.evaluate(() => {
+      document.querySelectorAll('div').forEach((el) => {
+        if ((el.getAttribute('class') || '').includes('h-[620px]')) {
+          el.style.height = 'auto';
+          el.style.overflow = 'visible';
+        }
+      });
+    });
+    await new Promise((r) => setTimeout(r, 300));
+    await clearToasts();
+    await page.screenshot({ path: `${outDir}/admin-${name}-page-${lang}.png`, fullPage: true });
+    console.log(`${lang}: admin-${name}-page-${lang}.png`);
+  }
+
+  // 7. the package editor as a dialog
   await open(lang);
   await isolate('Packages and entitlements · the package editor in a dialog');
   const clicked = await page.evaluate(() => {
