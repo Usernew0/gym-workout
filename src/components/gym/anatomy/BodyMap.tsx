@@ -4,13 +4,16 @@
  *
  * The body itself is a painted anatomical illustration, one greyscale plate per view, drawn
  * on a light panel inside the dark card. Over it sit invisible region paths traced from the
- * artwork: one per muscle, and the chest, the deltoids and the trunk split into the parts the
- * painting shows. A region is only ever a tint - the painted shading and striations stay
- * visible through it, because the tint is one translucent blue laid over the artwork with a
- * multiply blend, at one of three depths.
+ * artwork: one per muscle, and the chest, the deltoids, the trunk and the calf split into the
+ * parts the painting shows. A region is only ever a tint - the painted shading and striations
+ * stay visible through it, because the tint is one translucent blue laid over the artwork with
+ * a multiply blend, at one of three depths.
  *
  * Nothing about the figure is redrawn here. The paths follow the painted boundaries closely
- * enough that a tint sits inside its own muscle and does not cross into its neighbour.
+ * enough that a tint sits inside its own muscle and does not cross into its neighbour. The
+ * tint of one muscle is composited as a single layer, so where two of its regions meet the
+ * opacity does not stack, and each region is stroked in its own paint so the hairline gaps
+ * between them cannot leave untinted specks inside a tinted muscle.
  *
  * A picked muscle is drawn with a white outline on each of its regions. That outline is this
  * app's own affordance and is deliberately outside the blue encoding.
@@ -48,10 +51,13 @@ const FRONT_REGIONS: Region[] = [
   { muscle: 'traps', mirror: true, d: 'M220.0 161.0 C219.8 161.3 221.0 161.6 221.0 161.8 C221.0 162.0 220.0 162.1 219.8 162.3 C219.6 162.5 219.8 162.8 219.7 163.0 C219.6 163.2 219.7 163.5 219.4 163.6 C219.2 163.7 218.3 163.5 218.2 163.7 C218.1 163.9 218.8 164.6 218.7 164.7 C218.6 164.8 217.7 164.3 217.5 164.5 C217.3 164.7 217.8 165.6 217.7 165.7 C217.6 165.8 216.9 165.1 216.7 165.2 C216.5 165.3 216.7 166.2 216.6 166.4 C216.5 166.7 216.1 166.3 216.0 166.7 C215.9 167.1 216.0 168.4 215.8 168.8 C215.6 169.2 215.2 168.9 214.9 168.9 C214.6 168.9 214.3 168.5 214.0 169.0 C213.7 169.5 213.2 171.5 212.8 171.9 C212.4 172.3 212.1 171.6 211.6 171.7 C211.1 171.8 210.7 171.8 210.0 172.3 C209.3 172.8 208.2 174.1 207.5 174.5 C206.8 174.9 206.2 174.5 205.5 174.5 C204.8 174.5 204.1 174.4 203.4 174.3 C202.7 174.2 202.4 173.6 201.3 173.7 C200.2 173.8 201.3 172.6 196.8 174.7 C192.3 176.8 175.7 186.2 174.2 186.0 C172.7 185.8 186.0 176.1 187.9 173.6 C189.8 171.1 185.4 172.1 185.7 170.9 C186.0 169.7 188.5 167.8 189.6 166.6 C190.7 165.4 191.2 164.4 192.1 163.5 C193.0 162.6 193.8 161.7 195.0 161.0 C196.2 160.3 198.0 159.8 199.1 159.3 C200.2 158.8 200.4 158.4 201.3 158.1 C202.2 157.8 203.8 157.9 204.6 157.7 C205.4 157.5 205.5 157.3 205.9 157.1 C206.3 156.9 206.9 156.9 207.2 156.7 C207.5 156.5 207.5 156.2 207.7 156.0 C207.9 155.8 208.0 155.4 208.3 155.3 C208.6 155.2 209.3 155.5 209.6 155.5 C209.9 155.5 210.1 155.2 210.3 155.1 C210.5 155.0 210.8 154.8 211.0 154.7 C211.2 154.6 211.5 154.7 211.7 154.4 C211.9 154.2 212.0 153.4 212.2 153.2 C212.4 153.0 212.8 153.3 213.1 153.1 C213.4 152.9 213.7 152.3 214.0 152.0 C214.3 151.7 214.7 151.2 215.1 151.1 C215.5 151.0 215.8 151.4 216.2 151.3 C216.6 151.2 216.9 151.2 217.6 150.6 C218.3 150.0 219.5 148.3 220.5 147.5 C221.5 146.7 222.5 146.3 223.6 145.8 C224.7 145.3 226.2 144.5 227.1 144.6 C228.0 144.7 228.5 145.4 228.8 146.2 C229.1 147.0 229.1 148.1 228.9 149.2 C228.7 150.2 228.2 151.4 227.5 152.5 C226.8 153.6 225.5 154.9 224.8 155.8 C224.1 156.7 223.7 157.2 223.4 157.7 C223.1 158.2 223.1 158.6 222.8 159.0 C222.6 159.4 222.4 159.8 221.9 160.1 C221.4 160.4 220.2 160.7 220.0 161.0 Z' },
   { muscle: 'quads', mirror: true, d: 'M151.0 470.0 C158.3 463.3 179.0 461.0 191.0 461.0 C203.0 461.0 216.0 463.5 223.0 470.0 C230.0 476.5 231.7 485.0 233.0 500.0 C234.3 515.0 233.0 541.5 231.0 560.0 C229.0 578.5 225.0 596.8 221.0 611.0 C217.0 625.2 212.7 638.3 207.0 645.0 C201.3 651.7 193.0 651.7 187.0 651.0 C181.0 650.3 175.7 649.3 171.0 641.0 C166.3 632.7 162.3 617.7 159.0 601.0 C155.7 584.3 153.0 557.7 151.0 541.0 C149.0 524.3 147.0 512.8 147.0 501.0 C147.0 489.2 143.7 476.7 151.0 470.0 Z' },
   { muscle: 'adductors', mirror: true, d: 'M233.0 500.0 C236.3 494.3 243.7 500.2 247.0 507.0 C250.3 513.8 252.3 528.7 253.0 541.0 C253.7 553.3 252.7 569.0 251.0 581.0 C249.3 593.0 246.3 606.3 243.0 613.0 C239.7 619.7 233.7 626.3 231.0 621.0 C228.3 615.7 227.7 594.3 227.0 581.0 C226.3 567.7 226.0 554.5 227.0 541.0 C228.0 527.5 229.7 505.7 233.0 500.0 Z' },
-  { muscle: 'calves', mirror: true, d: 'M151.0 690.0 C156.0 683.3 169.0 681.0 177.0 681.0 C185.0 681.0 194.0 683.3 199.0 690.0 C204.0 696.7 206.0 709.2 207.0 721.0 C208.0 732.8 207.0 748.3 205.0 761.0 C203.0 773.7 199.7 789.3 195.0 797.0 C190.3 804.7 182.7 807.0 177.0 807.0 C171.3 807.0 165.3 804.7 161.0 797.0 C156.7 789.3 153.3 773.7 151.0 761.0 C148.7 748.3 147.0 732.8 147.0 721.0 C147.0 709.2 146.0 696.7 151.0 690.0 Z' },
-  { muscle: 'calves', mirror: true, d: 'M205.0 700.0 C207.7 696.0 214.3 700.2 217.0 707.0 C219.7 713.8 220.7 727.0 221.0 741.0 C221.3 755.0 220.3 774.3 219.0 791.0 C217.7 807.7 215.0 828.0 213.0 841.0 C211.0 854.0 209.7 865.3 207.0 869.0 C204.3 872.7 198.7 871.0 197.0 863.0 C195.3 855.0 196.7 836.3 197.0 821.0 C197.3 805.7 198.3 786.0 199.0 771.0 C199.7 756.0 200.0 742.8 201.0 731.0 C202.0 719.2 202.3 704.0 205.0 700.0 Z' },
   { muscle: 'core', mirror: true, d: 'M240.0 288.0 C248.3 285.3 277.3 285.3 286.0 288.0 C294.7 290.7 291.0 286.0 292.0 304.0 C293.0 322.0 294.7 379.3 292.0 396.0 C289.3 412.7 283.0 402.7 276.0 404.0 C269.0 405.3 256.7 405.3 250.0 404.0 C243.3 402.7 238.3 412.7 236.0 396.0 C233.7 379.3 235.3 322.0 236.0 304.0 C236.7 286.0 231.7 290.7 240.0 288.0 Z' },
   { muscle: 'core', mirror: true, d: 'M236.0 300.0 C233.3 294.0 223.3 301.3 218.0 304.0 C212.7 306.7 207.3 310.7 204.0 316.0 C200.7 321.3 199.0 328.3 198.0 336.0 C197.0 343.7 197.0 353.3 198.0 362.0 C199.0 370.7 201.0 381.7 204.0 388.0 C207.0 394.3 211.3 397.7 216.0 400.0 C220.7 402.3 229.0 406.0 232.0 402.0 C235.0 398.0 233.7 386.3 234.0 376.0 C234.3 365.7 233.7 352.7 234.0 340.0 C234.3 327.3 238.7 306.0 236.0 300.0 Z' },
+  { muscle: 'core', mirror: true, d: 'M224.0 284.0 C222.7 284.4 224.9 284.5 225.0 284.8 C225.1 285.1 224.9 285.4 224.8 285.6 C224.7 285.9 224.8 286.1 224.6 286.3 C224.4 286.5 223.5 286.4 223.4 286.6 C223.3 286.8 223.9 287.4 223.9 287.7 C223.9 288.0 223.5 288.1 223.5 288.4 C223.5 288.7 223.7 289.3 223.7 289.7 C223.7 290.1 223.7 290.5 223.6 291.0 C223.5 291.5 223.4 292.0 223.3 292.5 C223.2 293.0 222.9 292.9 222.8 293.9 C222.8 294.8 223.0 296.3 223.0 298.2 C223.0 300.1 223.2 303.3 222.9 305.4 C222.6 307.5 221.8 310.0 221.0 310.8 C220.2 311.6 218.9 310.6 218.0 310.0 C217.1 309.4 216.2 307.8 215.4 306.9 C214.6 306.0 214.0 305.0 213.3 304.5 C212.6 304.0 211.8 304.1 211.1 303.8 C210.4 303.5 208.5 305.1 208.9 302.9 C209.3 300.7 214.4 291.2 213.7 290.8 C213.0 290.4 205.1 300.6 204.9 300.4 C204.7 300.2 211.2 291.6 212.3 289.7 C213.4 287.8 212.0 289.1 211.7 289.0 C211.4 288.9 210.7 289.0 210.4 288.8 C210.1 288.6 210.4 288.1 209.9 287.9 C209.4 287.7 208.2 287.8 207.6 287.6 C207.0 287.4 206.7 287.1 206.3 286.7 C205.9 286.3 205.7 285.9 205.1 285.5 C204.5 285.1 204.0 284.6 203.0 284.0 C202.0 283.4 200.0 282.7 199.1 281.9 C198.2 281.1 198.8 280.5 197.5 279.3 C196.2 278.1 193.4 276.6 191.6 274.8 C189.8 273.1 183.4 268.1 186.5 268.8 C189.6 269.5 206.2 277.5 210.4 279.2 C214.6 280.9 211.2 279.0 211.7 279.0 C212.1 279.0 212.7 279.1 213.1 279.1 C213.5 279.2 213.9 279.2 214.3 279.3 C214.7 279.4 215.1 279.8 215.3 279.8 C215.6 279.8 215.6 279.6 215.8 279.5 C216.0 279.4 216.1 279.4 216.3 279.3 C216.5 279.2 216.7 279.2 216.9 279.1 C217.1 279.1 217.2 279.2 217.4 279.0 C217.6 278.8 217.8 278.2 218.0 278.0 C218.2 277.8 218.5 278.0 218.7 278.0 C218.9 278.0 219.1 278.1 219.3 278.2 C219.5 278.2 219.8 278.2 220.0 278.3 C220.2 278.4 220.3 278.6 220.6 278.6 C220.9 278.6 221.4 278.1 221.7 278.1 C222.0 278.1 222.1 278.5 222.4 278.5 C222.7 278.5 223.3 278.3 223.7 278.3 C224.1 278.3 224.4 278.4 225.0 278.4 C225.6 278.4 226.5 278.1 227.3 278.1 C228.1 278.1 229.0 278.2 229.7 278.4 C230.3 278.6 230.7 279.0 231.2 279.4 C231.7 279.8 232.3 280.2 232.6 280.7 C232.9 281.2 234.3 281.8 232.9 282.3 C231.5 282.9 225.3 283.6 224.0 284.0 Z' },
+  { muscle: 'calves', mirror: true, d: 'M151.0 690.0 C156.0 683.3 169.0 681.0 177.0 681.0 C185.0 681.0 194.0 683.3 199.0 690.0 C204.0 696.7 206.0 709.2 207.0 721.0 C208.0 732.8 207.0 748.3 205.0 761.0 C203.0 773.7 199.7 789.3 195.0 797.0 C190.3 804.7 182.7 807.0 177.0 807.0 C171.3 807.0 165.3 804.7 161.0 797.0 C156.7 789.3 153.3 773.7 151.0 761.0 C148.7 748.3 147.0 732.8 147.0 721.0 C147.0 709.2 146.0 696.7 151.0 690.0 Z' },
+  { muscle: 'neck', mirror: true, d: 'M246.0 112.0 C248.8 107.8 253.7 107.0 258.0 107.0 C262.3 107.0 267.7 108.8 272.0 112.0 C276.3 115.2 281.3 120.0 284.0 126.0 C286.7 132.0 288.8 141.8 288.0 148.0 C287.2 154.2 283.5 159.7 279.0 163.0 C274.5 166.3 266.5 169.0 261.0 168.0 C255.5 167.0 249.3 163.0 246.0 157.0 C242.7 151.0 241.0 139.5 241.0 132.0 C241.0 124.5 243.2 116.2 246.0 112.0 Z' },
+  { muscle: 'core', mirror: true, d: 'M212.0 262.0 C209.5 260.7 203.3 264.7 200.0 268.0 C196.7 271.3 192.7 277.3 192.0 282.0 C191.3 286.7 193.3 292.7 196.0 296.0 C198.7 299.3 204.5 302.3 208.0 302.0 C211.5 301.7 215.8 298.3 217.0 294.0 C218.2 289.7 215.8 281.3 215.0 276.0 C214.2 270.7 214.5 263.3 212.0 262.0 Z' },
+  { muscle: 'calves', mirror: true, d: 'M204.0 706.0 C206.7 703.0 213.3 705.0 216.0 712.0 C218.7 719.0 219.7 733.3 220.0 748.0 C220.3 762.7 219.3 783.7 218.0 800.0 C216.7 816.3 214.0 834.7 212.0 846.0 C210.0 857.3 208.7 865.3 206.0 868.0 C203.3 870.7 197.7 870.0 196.0 862.0 C194.3 854.0 195.7 836.0 196.0 820.0 C196.3 804.0 197.3 781.0 198.0 766.0 C198.7 751.0 199.0 740.0 200.0 730.0 C201.0 720.0 201.3 709.0 204.0 706.0 Z' },
 ];
 
 const BACK_REGIONS: Region[] = [
@@ -68,6 +74,7 @@ const BACK_REGIONS: Region[] = [
   { muscle: 'adductors', mirror: true, d: 'M253.0 541.0 C255.3 537.3 260.7 542.3 263.0 549.0 C265.3 555.7 267.0 570.3 267.0 581.0 C267.0 591.7 265.0 605.0 263.0 613.0 C261.0 621.0 257.3 631.0 255.0 629.0 C252.7 627.0 250.0 610.7 249.0 601.0 C248.0 591.3 248.3 581.0 249.0 571.0 C249.7 561.0 250.7 544.7 253.0 541.0 Z' },
   { muscle: 'calves', mirror: true, d: 'M197.0 690.0 C202.7 683.3 215.0 680.3 223.0 681.0 C231.0 681.7 240.3 686.7 245.0 694.0 C249.7 701.3 250.7 713.2 251.0 725.0 C251.3 736.8 249.7 753.0 247.0 765.0 C244.3 777.0 240.0 789.7 235.0 797.0 C230.0 804.3 222.7 808.7 217.0 809.0 C211.3 809.3 205.3 806.7 201.0 799.0 C196.7 791.3 193.0 776.0 191.0 763.0 C189.0 750.0 188.0 733.2 189.0 721.0 C190.0 708.8 191.3 696.7 197.0 690.0 Z' },
   { muscle: 'calves', mirror: true, d: 'M249.0 700.0 C251.7 696.0 258.3 700.2 261.0 707.0 C263.7 713.8 264.7 727.0 265.0 741.0 C265.3 755.0 264.3 774.3 263.0 791.0 C261.7 807.7 259.0 828.0 257.0 841.0 C255.0 854.0 253.7 865.3 251.0 869.0 C248.3 872.7 242.7 871.0 241.0 863.0 C239.3 855.0 240.7 836.3 241.0 821.0 C241.3 805.7 242.3 786.0 243.0 771.0 C243.7 756.0 244.0 742.8 245.0 731.0 C246.0 719.2 246.3 704.0 249.0 700.0 Z' },
+  { muscle: 'neck', mirror: true, d: 'M240.0 112.0 C243.3 107.5 252.0 106.7 258.0 107.0 C264.0 107.3 272.3 109.2 276.0 114.0 C279.7 118.8 280.3 128.7 280.0 136.0 C279.7 143.3 277.7 153.0 274.0 158.0 C270.3 163.0 263.3 166.3 258.0 166.0 C252.7 165.7 245.3 161.3 242.0 156.0 C238.7 150.7 238.3 141.3 238.0 134.0 C237.7 126.7 236.7 116.5 240.0 112.0 Z' },
 ];
 
 export interface BodyMapProps {
@@ -108,6 +115,19 @@ function View({
   const panelId = `panel-${view}`;
   const maskId = `body-mask-${view}`;
 
+  // One layer per muscle, so its regions share a single opacity and a single blend.
+  const order: MuscleId[] = [];
+  const grouped = new Map<MuscleId, Region[]>();
+  for (const region of regions) {
+    if (!grouped.has(region.muscle)) {
+      grouped.set(region.muscle, []);
+      order.push(region.muscle);
+    }
+    grouped.get(region.muscle)!.push(region);
+  }
+  const muscles = order.map((muscle) => ({ muscle, regions: grouped.get(muscle)! }));
+  const mirrorOf = (d: string) => `translate(${plate.mid * 2} 0) scale(-1 1)`;
+
   return (
     <svg viewBox={VIEWBOX} role="img" aria-label={label} className="w-full h-auto max-h-[380px]">
       <defs>
@@ -138,60 +158,88 @@ function View({
       />
 
       <g mask={`url(#${maskId})`}>
-      {regions.map((region, i) => {
-        const row = byMuscle.get(region.muscle);
-        const value = row?.estimated ?? 0;
-        const level = depth(value, max);
-        const isSelected = selected === region.muscle;
-        const name = MUSCLE_BY_ID[region.muscle].label;
-        const onClick = onSelect ? () => onSelect(isSelected ? null : region.muscle) : undefined;
-        const parts = (
-          <>
-            {level > 0 && (
-              <path
-                d={region.d}
-                fill={`url(#${blueId})`}
-                opacity={DEPTH_OPACITY[level]}
-                style={{ mixBlendMode: 'multiply' }}
-              />
-            )}
-            {isSelected && (
-              <path
-                d={region.d}
-                fill="none"
-                stroke="#ffffff"
-                strokeWidth="3.2"
-                strokeOpacity="0.35"
-                strokeLinejoin="round"
-              />
-            )}
-            {isSelected && (
-              <path
-                d={region.d}
-                fill="none"
-                stroke="#ffffff"
-                strokeWidth="1.6"
-                strokeLinejoin="round"
-              />
-            )}
-          </>
-        );
-        return (
-          <g
-            key={`${region.muscle}-${i}`}
-            onClick={onClick}
-            style={{ cursor: onSelect ? 'pointer' : 'default' }}
-          >
-            <title>{`${name.en} · ${value} ${summary.windowDays === 7 ? '7d' : '30d'}`}</title>
-            {region.mirror ? (
-              <>
-                {parts}
-                <g transform={`translate(${plate.mid * 2} 0) scale(-1 1)`}>{parts}</g>
-              </>
-            ) : parts}
-          </g>
-        );
-      })}
+        {muscles.map((entry) => {
+          const row = byMuscle.get(entry.muscle);
+          const value = row?.estimated ?? 0;
+          const level = depth(value, max);
+          const isSelected = selected === entry.muscle;
+          const name = MUSCLE_BY_ID[entry.muscle].label;
+          const onClick = onSelect ? () => onSelect(isSelected ? null : entry.muscle) : undefined;
+          return (
+            <g
+              key={entry.muscle}
+              onClick={onClick}
+              style={{ cursor: onSelect ? 'pointer' : 'default' }}
+            >
+              <title>{`${name.en} · ${value} ${summary.windowDays === 7 ? '7d' : '30d'}`}</title>
+              {level > 0 && (
+                <>
+                  <g opacity={DEPTH_OPACITY[level]} style={{ isolation: 'isolate', mixBlendMode: 'multiply' }}>
+                    {entry.regions.map((region, i) => (
+                      <g key={i}>
+                        <path
+                          d={region.d}
+                          fill={`url(#${blueId})`}
+                          stroke={`url(#${blueId})`}
+                          strokeWidth="3"
+                          strokeLinejoin="round"
+                        />
+                        {region.mirror && (
+                          <path
+                            d={region.d}
+                            transform={mirrorOf(region.d)}
+                            fill={`url(#${blueId})`}
+                            stroke={`url(#${blueId})`}
+                            strokeWidth="3"
+                            strokeLinejoin="round"
+                          />
+                        )}
+                      </g>
+                    ))}
+                  </g>
+                  {/* A thin wash in the same hue, so the artwork's white tendon lines and
+                      specular highlights take the colour instead of staying white inside a
+                      tinted muscle. */}
+                  <g opacity={DEPTH_OPACITY[level] * 0.3} style={{ isolation: 'isolate' }}>
+                    {entry.regions.map((region, i) => (
+                      <g key={i}>
+                        <path
+                          d={region.d}
+                          fill={`url(#${blueId})`}
+                          stroke={`url(#${blueId})`}
+                          strokeWidth="3"
+                          strokeLinejoin="round"
+                        />
+                        {region.mirror && (
+                          <path
+                            d={region.d}
+                            transform={mirrorOf(region.d)}
+                            fill={`url(#${blueId})`}
+                            stroke={`url(#${blueId})`}
+                            strokeWidth="3"
+                            strokeLinejoin="round"
+                          />
+                        )}
+                      </g>
+                    ))}
+                  </g>
+                </>
+              )}
+              {isSelected && entry.regions.map((region, i) => (
+                <g key={`sel-${i}`}>
+                  <path d={region.d} fill="none" stroke="#ffffff" strokeWidth="3.4" strokeOpacity="0.3" strokeLinejoin="round" />
+                  <path d={region.d} fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinejoin="round" />
+                  {region.mirror && (
+                    <>
+                      <path d={region.d} transform={mirrorOf(region.d)} fill="none" stroke="#ffffff" strokeWidth="3.4" strokeOpacity="0.3" strokeLinejoin="round" />
+                      <path d={region.d} transform={mirrorOf(region.d)} fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinejoin="round" />
+                    </>
+                  )}
+                </g>
+              ))}
+            </g>
+          );
+        })}
       </g>
     </svg>
   );
