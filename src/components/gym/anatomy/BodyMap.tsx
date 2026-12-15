@@ -2,16 +2,22 @@
  * The member's body, front and back, shaded by the working sets the map attributed to
  * each muscle.
  *
- * The figure is drawn, not traced from anyone's anatomy plate: one silhouette per part
- * (head, torso, arm, leg) with a soft edge, then each muscle as its own shape sitting on
- * it, so the contours between muscles are visible. A muscle carries a shadow, a fill and
- * a sheen, which is what gives the shapes depth instead of leaving them flat stickers.
- * Every shape is clipped to the silhouette, so a muscle can never spill outside the body.
+ * The figure is drawn, not traced from anyone's anatomy plate. The body is one silhouette
+ * path per part (head, neck, torso, arm, leg) at ordinary human proportion, about seven and
+ * a half heads tall, with a hand at the end of each arm and a foot under each leg. Each
+ * muscle is then its own shape sitting on that body, tapering at its tendons, with a shadow,
+ * a fill and a sheen so it reads as rounded rather than flat. Where two muscles meet there is
+ * a dark seam, which is what makes the contours visible. Every shape is clipped to the
+ * silhouette, so a muscle can never spill outside the body.
+ *
+ * A muscle made of more than one shape (the chest, the abs, the quads, the lats, the
+ * hamstrings, the calves, the glutes) draws a single group outline when it is picked, so the
+ * selection reads as one muscle rather than several rings.
  *
  * Shapes are grouped by the same muscle ids the catalogue uses. Shading is proportional to
- * the window's largest muscle, so the picture shows where the work went relative to the
- * rest of the body, not an absolute volume. A muscle with no counted sets is drawn as a
- * faint contour, never as a zero.
+ * the window's largest muscle, so the picture shows where the work went relative to the rest
+ * of the body, not an absolute volume. A muscle with no counted sets is drawn as a faint
+ * contour, never as a zero.
  *
  * Nothing here claims activation. The only input is `MuscleFocusSummary`, which counts
  * completed sets attributed through the reviewed catalogue.
@@ -22,59 +28,78 @@ import type { MuscleFocusSummary } from '../../../lib/exerciseCatalog/aggregate'
 import { useLang } from '../../../lib/lang';
 
 type Shape = { muscle: MuscleId; mirror: boolean; d: string };
+type Outline = { mirror: boolean; d: string };
 
-/** One silhouette per part; the arm and the leg are drawn once and mirrored. */
-const HEAD = 'M100 6 C88 6 79 16 79 30 C79 44 88 55 100 56 C112 55 121 44 121 30 C121 16 112 6 100 6 Z';
-const TORSO = 'M100 62 C93 62 85 65 79 70 C72 75 65 84 63 94 C61 102 63 110 66 116 C69 123 70 131 71 139 C74 152 76 163 78 173 C75 185 73 199 74 211 C79 225 90 237 100 241 C110 237 121 225 126 211 C127 199 125 185 122 173 C124 163 126 152 128 139 C130 131 131 123 133 116 C136 110 138 102 136 94 C135 84 128 75 121 70 C115 65 107 62 100 62 Z';
-const ARM = 'M78 76 C68 79 62 89 60 102 C59 116 58 129 59 141 C56 155 54 171 54 186 C54 196 56 203 58 207 C56 215 57 225 61 229 C67 232 71 228 71 222 C71 214 69 208 69 204 C71 190 73 174 72 158 C74 146 76 134 75 120 C76 108 79 96 81 88 C82 84 81 77 78 76 Z';
-const LEG = 'M75 203 C67 221 65 245 65 267 C65 291 67 309 69 325 C67 343 67 367 69 391 C70 403 71 411 73 416 C69 422 69 429 75 431 C83 433 89 429 90 422 C89 416 87 410 86 406 C85 387 85 363 86 343 C87 327 88 311 89 295 C91 273 93 249 95 231 C97 227 95 219 91 211 C87 205 81 201 75 203 Z';
+/** One silhouette path per part; the arm and the leg are drawn once and mirrored. */
+const HEAD = 'M100 8 C87 8 79 19 79 37 C79 55 87 65 100 65 C113 65 121 55 121 37 C121 19 113 8 100 8 Z';
+const NECK = 'M92 56 C91 66 89 77 86 90 L114 90 C111 77 109 66 108 56 Z';
+const TORSO = 'M100 80 C93 80 85 83 79 88 C71 93 65 100 63 110 C62 120 64 130 67 137 C70 145 71 154 72 163 C74 176 76 188 78 198 C74 210 72 224 73 238 C78 252 90 262 100 266 C110 262 122 252 127 238 C128 224 126 210 122 198 C124 188 126 176 128 163 C129 154 130 145 133 137 C136 130 138 120 136 110 C135 100 129 93 122 88 C115 83 107 80 100 80 Z';
+const ARM = 'M78 86 C68 90 62 100 60 114 C59 130 58 146 59 160 C56 176 54 194 54 210 C54 218 55 224 57 228 C53 236 53 246 58 250 C64 253 69 249 69 242 C69 234 67 230 67 226 C69 210 71 192 71 174 C73 158 75 144 74 128 C75 114 78 100 81 92 C82 88 81 84 78 86 Z';
+const LEG = 'M74 232 C66 250 64 274 65 296 C65 316 67 330 69 342 C67 360 67 386 69 404 C70 412 71 418 73 422 C68 428 70 435 77 436 C86 438 93 433 93 427 C89 422 87 418 86 414 C85 396 85 374 86 356 C87 342 88 330 89 316 C91 296 93 272 95 250 C97 244 95 236 91 230 C87 226 80 228 74 232 Z';
 
 const FRONT_SHAPES: Shape[] = [
-  { muscle: 'neck', mirror: true, d: 'M92.13 56.25 C92.20 61.38 93.48 65.86 96.13 70.25 A0.90 0.90 0 0 1 97.87 69.75 C97.80 64.62 96.52 60.14 93.87 55.75 A0.90 0.90 0 0 1 92.13 56.25 Z' },
-  { muscle: 'traps', mirror: true, d: 'M93.40 64.62 C83.19 62.52 75.83 65.72 70.04 73.80 A2.40 2.40 0 0 1 71.96 78.20 C81.81 79.48 89.17 76.28 94.60 67.38 A1.50 1.50 0 0 1 93.40 64.62 Z' },
-  { muscle: 'shoulders', mirror: true, d: 'M64.29 72.80 C57.76 87.46 55.52 101.86 60.85 118.35 A4.20 4.20 0 0 1 69.15 119.65 C79.24 105.54 81.48 91.14 79.71 75.20 A7.80 7.80 0 0 1 64.29 72.80 Z' },
-  { muscle: 'chest', mirror: true, d: 'M98 76 C88 75 78 81 74 90 C71 99 76 108 85 112 C92 115 97 111 98 105 Z' },
-  { muscle: 'biceps', mirror: true, d: 'M61.51 103.72 C56.00 119.76 55.04 135.12 60.01 151.81 A3.00 3.00 0 0 1 65.99 152.19 C73.00 136.24 73.96 120.88 70.49 104.28 A4.50 4.50 0 0 1 61.51 103.72 Z' },
-  { muscle: 'forearms', mirror: true, d: 'M58.22 141.53 C50.51 161.71 48.59 181.23 54.61 202.77 A2.40 2.40 0 0 1 59.39 203.23 C69.49 183.29 71.41 163.77 67.78 142.47 A4.80 4.80 0 0 1 58.22 141.53 Z' },
-  { muscle: 'core', mirror: true, d: 'M86 102 C84 122 84 152 86 178 C91 181 96 181 99 178 L99 102 C95 99 90 99 86 102 Z' },
-  { muscle: 'core', mirror: true, d: 'M74 110 C70 128 70 154 76 171 C81 176 85 174 85 168 C80 150 80 128 81 112 Z' },
-  { muscle: 'adductors', mirror: true, d: 'M84.02 230.37 C82.93 249.85 85.17 267.77 92.21 286.22 A1.80 1.80 0 0 1 95.79 285.78 C98.07 266.15 95.83 248.23 89.98 229.63 A3.00 3.00 0 0 1 84.02 230.37 Z' },
-  { muscle: 'quads', mirror: true, d: 'M81.80 225.96 C77.66 259.24 77.34 290.60 82.00 323.97 A3.00 3.00 0 0 1 88.00 324.03 C93.34 290.76 93.66 259.40 90.20 226.04 A4.20 4.20 0 0 1 81.80 225.96 Z' },
-  { muscle: 'quads', mirror: true, d: 'M66.91 232.37 C66.56 260.43 68.48 286.67 75.01 314.22 A3.00 3.00 0 0 1 80.99 313.78 C83.44 285.57 81.52 259.33 77.09 231.63 A5.10 5.10 0 0 1 66.91 232.37 Z' },
-  { muscle: 'quads', mirror: true, d: 'M84.71 286.18 C82.19 298.60 82.83 310.12 87.90 322.12 A2.10 2.10 0 0 1 92.10 321.88 C95.81 309.40 95.17 297.88 91.29 285.82 A3.30 3.30 0 0 1 84.71 286.18 Z' },
-  { muscle: 'calves', mirror: true, d: 'M77.40 333.90 C73.82 357.61 73.18 380.01 77.20 403.95 A1.80 1.80 0 0 1 80.80 404.05 C86.18 380.39 86.82 357.99 84.60 334.10 A3.60 3.60 0 0 1 77.40 333.90 Z' },
+  { muscle: 'neck', mirror: true, d: 'M93.11 60.15 C93.14 68.53 94.42 76.21 97.11 84.15 A0.90 0.90 0 0 1 98.89 83.85 C98.86 75.47 97.58 67.79 94.89 59.85 A0.90 0.90 0 0 1 93.11 60.15 Z' },
+  { muscle: 'traps', mirror: true, d: 'M93.05 68.84 C81.77 70.32 74.73 76.08 70.48 86.14 A2.40 2.40 0 0 1 73.52 89.86 C84.23 87.68 91.27 81.92 94.95 71.16 A1.50 1.50 0 0 1 93.05 68.84 Z' },
+  { muscle: 'shoulders', mirror: true, d: 'M64.28 86.90 C58.08 100.58 56.16 114.02 61.84 129.41 A4.20 4.20 0 0 1 70.16 130.59 C79.92 117.42 81.84 103.98 79.72 89.10 A7.80 7.80 0 0 1 64.28 86.90 Z' },
+  { muscle: 'chest', mirror: true, d: 'M98 86 C88 85 78 91 74 100 C71 109 76 118 85 122 C92 125 97 121 98 115 Z' },
+  { muscle: 'biceps', mirror: true, d: 'M62.52 121.61 C56.67 136.86 55.39 151.58 60.01 167.74 A3.00 3.00 0 0 1 65.99 168.26 C73.33 153.14 74.61 138.42 71.48 122.39 A4.50 4.50 0 0 1 62.52 121.61 Z' },
+  { muscle: 'forearms', mirror: true, d: 'M58.22 165.52 C50.51 185.36 48.59 204.56 54.61 225.76 A2.40 2.40 0 0 1 59.39 226.24 C69.49 206.64 71.41 187.44 67.78 166.48 A4.80 4.80 0 0 1 58.22 165.52 Z' },
+  { muscle: 'core', mirror: true, d: 'M86 112 C84 132 84 166 86 192 C91 195 96 195 99 192 L99 112 C95 109 90 109 86 112 Z' },
+  { muscle: 'core', mirror: true, d: 'M74 120 C70 138 70 166 76 184 C81 189 85 187 85 181 C80 162 80 138 81 122 Z' },
+  { muscle: 'adductors', mirror: true, d: 'M84.02 244.39 C82.93 263.20 85.17 280.48 92.21 298.23 A1.80 1.80 0 0 1 95.79 297.77 C98.07 278.80 95.83 261.52 89.98 243.61 A3.00 3.00 0 0 1 84.02 244.39 Z' },
+  { muscle: 'quads', mirror: true, d: 'M81.80 239.95 C77.66 267.78 77.34 294.02 82.00 321.96 A3.00 3.00 0 0 1 88.00 322.04 C93.34 294.22 93.66 267.98 90.20 240.05 A4.20 4.20 0 0 1 81.80 239.95 Z' },
+  { muscle: 'quads', mirror: true, d: 'M66.92 246.44 C66.57 270.44 68.49 292.84 75.01 316.26 A3.00 3.00 0 0 1 80.99 315.74 C83.43 291.56 81.51 269.16 77.08 245.56 A5.10 5.10 0 0 1 66.92 246.44 Z' },
+  { muscle: 'quads', mirror: true, d: 'M84.71 298.24 C82.20 307.98 82.84 316.94 87.91 326.15 A2.10 2.10 0 0 1 92.09 325.85 C95.80 316.02 95.16 307.06 91.29 297.76 A3.30 3.30 0 0 1 84.71 298.24 Z' },
+  { muscle: 'calves', mirror: true, d: 'M77.40 333.90 C73.82 358.30 73.18 381.34 77.20 405.95 A1.80 1.80 0 0 1 80.80 406.05 C86.18 381.70 86.82 358.66 84.60 334.10 A3.60 3.60 0 0 1 77.40 333.90 Z' },
 ];
 
 const BACK_SHAPES: Shape[] = [
-  { muscle: 'traps', mirror: false, d: 'M100 61 C91 63 80 71 69 81 C84 86 93 91 100 95 C107 91 116 86 131 81 C120 71 109 63 100 61 Z' },
-  { muscle: 'traps', mirror: false, d: 'M100 95 C96 110 95 126 100 141 C105 126 104 110 100 95 Z' },
-  { muscle: 'shoulders', mirror: true, d: 'M64.29 72.80 C57.76 87.46 55.52 101.86 60.85 118.35 A4.20 4.20 0 0 1 69.15 119.65 C79.24 105.54 81.48 91.14 79.71 75.20 A7.80 7.80 0 0 1 64.29 72.80 Z' },
-  { muscle: 'back', mirror: true, d: 'M77 91 C68 106 66 134 73 158 C77 172 88 180 96 182 C99 166 98 134 94 114 C92 101 85 91 77 91 Z' },
-  { muscle: 'back', mirror: true, d: 'M92.60 140.09 C91.18 157.85 91.82 174.49 94.90 192.08 A2.10 2.10 0 0 1 99.10 191.92 C100.82 174.15 100.18 157.51 97.40 139.91 A2.40 2.40 0 0 1 92.60 140.09 Z' },
-  { muscle: 'triceps', mirror: true, d: 'M61.51 103.72 C56.00 119.76 55.04 135.12 60.01 151.81 A3.00 3.00 0 0 1 65.99 152.19 C73.00 136.24 73.96 120.88 70.49 104.28 A4.50 4.50 0 0 1 61.51 103.72 Z' },
-  { muscle: 'forearms', mirror: true, d: 'M58.22 141.53 C50.51 161.71 48.59 181.23 54.61 202.77 A2.40 2.40 0 0 1 59.39 203.23 C69.49 183.29 71.41 163.77 67.78 142.47 A4.80 4.80 0 0 1 58.22 141.53 Z' },
-  { muscle: 'glutes', mirror: true, d: 'M73 212 C68 231 68 249 76 259 C83 268 93 269 99 262 C101 246 100 228 96 218 C87 211 79 211 73 217 Z' },
-  { muscle: 'hamstrings', mirror: true, d: 'M72.20 258.11 C68.68 286.77 69.32 313.65 76.00 342.07 A3.00 3.00 0 0 1 82.00 341.93 C87.32 313.23 86.68 286.35 81.80 257.89 A4.80 4.80 0 0 1 72.20 258.11 Z' },
-  { muscle: 'hamstrings', mirror: true, d: 'M85.70 264.05 C83.34 288.56 83.66 311.60 87.90 336.03 A2.10 2.10 0 0 1 92.10 335.97 C95.66 311.44 95.34 288.40 92.30 263.95 A3.30 3.30 0 0 1 85.70 264.05 Z' },
-  { muscle: 'calves', mirror: true, d: 'M76.80 334.00 C73.00 357.80 73.00 380.20 78.60 404.00 A2.40 2.40 0 0 1 83.40 404.00 C89.00 380.20 89.00 357.80 85.20 334.00 A4.20 4.20 0 0 1 76.80 334.00 Z' },
-  { muscle: 'calves', mirror: true, d: 'M85.00 370.00 C82.50 383.60 82.50 396.40 86.20 410.00 A1.80 1.80 0 0 1 89.80 410.00 C93.50 396.40 93.50 383.60 91.00 370.00 A3.00 3.00 0 0 1 85.00 370.00 Z' },
+  { muscle: 'traps', mirror: false, d: 'M100 78 C91 80 80 88 69 98 C84 103 93 108 100 112 C107 108 116 103 131 98 C120 88 109 80 100 78 Z' },
+  { muscle: 'traps', mirror: false, d: 'M100 112 C96 127 95 143 100 158 C105 143 104 127 100 112 Z' },
+  { muscle: 'shoulders', mirror: true, d: 'M64.28 86.90 C58.08 100.58 56.16 114.02 61.84 129.41 A4.20 4.20 0 0 1 70.16 130.59 C79.92 117.42 81.84 103.98 79.72 89.10 A7.80 7.80 0 0 1 64.28 86.90 Z' },
+  { muscle: 'back', mirror: true, d: 'M77 98 C68 113 66 141 73 165 C77 179 88 187 96 189 C99 173 98 141 94 121 C92 108 85 98 77 98 Z' },
+  { muscle: 'back', mirror: true, d: 'M92.60 148.09 C91.18 165.85 91.82 182.49 94.90 200.08 A2.10 2.10 0 0 1 99.10 199.92 C100.82 182.15 100.18 165.51 97.40 147.91 A2.40 2.40 0 0 1 92.60 148.09 Z' },
+  { muscle: 'triceps', mirror: true, d: 'M62.52 121.61 C56.67 136.86 55.39 151.58 60.01 167.74 A3.00 3.00 0 0 1 65.99 168.26 C73.33 153.14 74.61 138.42 71.48 122.39 A4.50 4.50 0 0 1 62.52 121.61 Z' },
+  { muscle: 'forearms', mirror: true, d: 'M58.22 165.52 C50.51 185.36 48.59 204.56 54.61 225.76 A2.40 2.40 0 0 1 59.39 226.24 C69.49 206.64 71.41 187.44 67.78 166.48 A4.80 4.80 0 0 1 58.22 165.52 Z' },
+  { muscle: 'glutes', mirror: true, d: 'M73 230 C68 244 68 262 76 272 C83 281 93 282 99 275 C101 259 100 241 96 231 C87 224 79 224 73 230 Z' },
+  { muscle: 'hamstrings', mirror: true, d: 'M72.20 268.15 C68.68 289.37 69.32 309.21 76.00 330.10 A3.00 3.00 0 0 1 82.00 329.90 C87.32 308.63 86.68 288.79 81.80 267.85 A4.80 4.80 0 0 1 72.20 268.15 Z' },
+  { muscle: 'hamstrings', mirror: true, d: 'M85.70 274.06 C83.34 291.80 83.66 308.44 87.90 326.04 A2.10 2.10 0 0 1 92.10 325.96 C95.66 308.20 95.34 291.56 92.30 273.94 A3.30 3.30 0 0 1 85.70 274.06 Z' },
+  { muscle: 'calves', mirror: true, d: 'M76.80 336.00 C73.00 359.80 73.00 382.20 78.60 406.00 A2.40 2.40 0 0 1 83.40 406.00 C89.00 382.20 89.00 359.80 85.20 336.00 A4.20 4.20 0 0 1 76.80 336.00 Z' },
+  { muscle: 'calves', mirror: true, d: 'M85.00 376.00 C82.50 388.24 82.50 399.76 86.20 412.00 A1.80 1.80 0 0 1 89.80 412.00 C93.50 399.76 93.50 388.24 91.00 376.00 A3.00 3.00 0 0 1 85.00 376.00 Z' },
 ];
 
 /** Seams drawn in the body's own dark tone, where one muscle meets the next. */
 const FRONT_SEAMS: string[] = [
-  'M100 72 V180',
-  'M87 125 H99',
-  'M87 143 H99',
-  'M87 160 H99',
-  'M77 84 C81 91 83 99 83 107',
-  'M79 82 C85 79 91 78 97 78',
-  'M85 232 V316',
+  'M100 84 V194',
+  'M86 132 H99',
+  'M86 152 H99',
+  'M86 172 H99',
+  'M79 92 C85 89 91 88 97 88',
+  'M85 240 V322',
 ];
 
 const BACK_SEAMS: string[] = [
-  'M100 95 V196',
-  'M84 258 C88 265 94 267 99 262',
+  'M100 112 V206',
+  'M84 270 C88 277 94 279 99 275',
 ];
+
+/** One outline per muscle group, drawn instead of per-shape rings when that muscle is picked. */
+const FRONT_OUTLINES: Partial<Record<MuscleId, Outline>> = {
+  chest: { mirror: false, d: 'M73 96 C71 110 78 122 90 125 L110 125 C122 122 129 110 127 96 C124 86 113 82 100 82 C87 82 76 86 73 96 Z' },
+  core: { mirror: false, d: 'M74 122 C71 140 71 168 77 186 C84 192 92 192 99 188 L101 188 C108 192 116 192 123 186 C129 168 129 140 126 122 C124 113 118 109 110 109 L90 109 C82 109 76 113 74 122 Z' },
+  quads: { mirror: true, d: 'M72 240 C68 258 68 288 72 310 C74 320 80 328 86 330 C91 331 94 327 95 320 C96 296 96 264 93 246 C91 236 84 232 78 233 C75 234 73 236 72 240 Z' },
+  shoulders: { mirror: true, d: 'M72 86 C64 92 60 104 60 118 C60 130 64 138 71 141 C75 132 77 116 76 104 C76 94 75 89 72 86 Z' },
+  calves: { mirror: true, d: 'M77 334 C72 350 71 380 76 404 C79 414 87 415 90 406 C92 390 91 358 87 340 C85 333 80 331 77 334 Z' },
+  adductors: { mirror: true, d: 'M86 240 C83 252 83 282 87 296 C90 302 94 301 95 295 C96 276 96 254 93 243 C92 239 88 238 86 240 Z' },
+};
+
+const BACK_OUTLINES: Partial<Record<MuscleId, Outline>> = {
+  back: { mirror: true, d: 'M77 96 C68 112 66 140 73 166 C77 180 88 188 96 190 C99 174 98 140 94 120 C92 106 85 96 77 96 Z' },
+  shoulders: { mirror: true, d: 'M72 86 C64 92 60 104 60 118 C60 130 64 138 71 141 C75 132 77 116 76 104 C76 94 75 89 72 86 Z' },
+  glutes: { mirror: true, d: 'M72 228 C67 243 67 262 76 273 C83 282 93 283 99 276 C102 258 101 239 96 229 C87 221 78 221 72 228 Z' },
+  hamstrings: { mirror: true, d: 'M74 264 C70 282 70 314 75 332 C78 340 86 342 90 336 C93 322 94 290 91 272 C88 262 79 259 74 264 Z' },
+  calves: { mirror: true, d: 'M77 336 C72 352 71 382 76 406 C79 416 87 417 90 408 C92 392 91 360 87 342 C85 335 80 333 77 336 Z' },
+};
 
 export interface BodyMapProps {
   summary: MuscleFocusSummary;
@@ -93,11 +118,12 @@ const shade = (value: number, max: number): number => {
 };
 
 function View({
-  view, shapes, seams, summary, selected, onSelect, label,
+  view, shapes, seams, outlines, summary, selected, onSelect, label,
 }: {
   view: 'front' | 'back';
   shapes: Shape[];
   seams: string[];
+  outlines: Partial<Record<MuscleId, Outline>>;
   summary: MuscleFocusSummary;
   selected?: MuscleId | null;
   onSelect?: (muscle: MuscleId | null) => void;
@@ -111,6 +137,19 @@ function View({
   const bodyId = `body-fill-${view}`;
   const clipId = `body-clip-${view}`;
   const shadowId = `body-shadow-${view}`;
+  // A picked muscle draws its group outline once, below, instead of a ring on every shape.
+  const selectedOutline = selected ? outlines[selected] : undefined;
+  const silhouette = (
+    <>
+      <path d={NECK} />
+      <path d={HEAD} />
+      <path d={TORSO} />
+      <path d={ARM} />
+      <path d={LEG} />
+      <path d={ARM} transform="translate(200 0) scale(-1 1)" />
+      <path d={LEG} transform="translate(200 0) scale(-1 1)" />
+    </>
+  );
 
   return (
     <svg viewBox="0 0 200 440" role="img" aria-label={label} className="w-full h-auto max-h-[380px]">
@@ -138,24 +177,10 @@ function View({
         <filter id={shadowId} x="-20%" y="-20%" width="140%" height="140%">
           <feDropShadow dx="0" dy="0.7" stdDeviation="1.2" floodColor="#000" floodOpacity="0.5" />
         </filter>
-        <clipPath id={clipId}>
-          <path d={HEAD} />
-          <path d={TORSO} />
-          <path d={ARM} />
-          <path d={LEG} />
-          <path d={ARM} transform="translate(200 0) scale(-1 1)" />
-          <path d={LEG} transform="translate(200 0) scale(-1 1)" />
-        </clipPath>
+        <clipPath id={clipId}>{silhouette}</clipPath>
       </defs>
 
-      <g fill={`url(#${bodyId})`} filter={`url(#${shadowId})`}>
-        <path d={HEAD} />
-        <path d={TORSO} />
-        <path d={ARM} />
-        <path d={LEG} />
-        <path d={ARM} transform="translate(200 0) scale(-1 1)" />
-        <path d={LEG} transform="translate(200 0) scale(-1 1)" />
-      </g>
+      <g fill={`url(#${bodyId})`} filter={`url(#${shadowId})`}>{silhouette}</g>
       <g fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="0.9" strokeLinejoin="round">
         <path d={HEAD} />
         <path d={TORSO} />
@@ -177,20 +202,23 @@ function View({
             <>
               {strength > 0 ? (
                 <>
-                  <path d={shape.d} fill="#04150f" opacity="0.55" transform="translate(0 1.1)" />
+                  <path d={shape.d} fill="#04150f" opacity="0.55" transform="translate(0 0.7)" />
                   <path d={shape.d} fill={`url(#${fillId})`} opacity={strength} />
                   <path d={shape.d} fill={`url(#${sheenId})`} opacity={strength * 0.4} />
+                  <path d={shape.d} fill="none" stroke="rgba(10,26,22,0.85)" strokeWidth="1.3" strokeLinejoin="round" />
                 </>
               ) : (
-                <path d={shape.d} fill={`url(#${idleId})`} />
+                <>
+                  <path d={shape.d} fill={`url(#${idleId})`} />
+                  <path
+                    d={shape.d}
+                    fill="none"
+                    stroke={isSelected && !selectedOutline ? '#ffffff' : 'rgba(255,255,255,0.26)'}
+                    strokeWidth={isSelected && !selectedOutline ? 1.6 : 1}
+                    strokeLinejoin="round"
+                  />
+                </>
               )}
-              <path
-                d={shape.d}
-                fill="none"
-                stroke={isSelected ? '#ffffff' : strength > 0 ? 'rgba(4,32,27,0.95)' : 'rgba(255,255,255,0.26)'}
-                strokeWidth={isSelected ? 1.8 : strength > 0 ? 1.3 : 1}
-                strokeLinejoin="round"
-              />
             </>
           );
           return (
@@ -215,6 +243,29 @@ function View({
             <path d={d} fill="none" stroke="rgba(5,8,12,0.6)" strokeWidth="1.2" strokeLinecap="round" transform="translate(200 0) scale(-1 1)" />
           </g>
         ))}
+        {selectedOutline && (
+          <>
+            <path
+              d={selectedOutline.d}
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+            {selectedOutline.mirror && (
+              <path
+                d={selectedOutline.d}
+                fill="none"
+                stroke="#ffffff"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                transform="translate(200 0) scale(-1 1)"
+              />
+            )}
+          </>
+        )}
       </g>
     </svg>
   );
@@ -226,11 +277,11 @@ export default function BodyMap({ summary, lang, selected, onSelect, labels, cla
     <div className={className || ''}>
       <div className="grid grid-cols-2 gap-2 max-w-[440px] mx-auto" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
         <div>
-          <View view="front" shapes={FRONT_SHAPES} seams={FRONT_SEAMS} summary={summary} selected={selected} onSelect={onSelect} label={labels.front} />
+          <View view="front" shapes={FRONT_SHAPES} seams={FRONT_SEAMS} outlines={FRONT_OUTLINES} summary={summary} selected={selected} onSelect={onSelect} label={labels.front} />
           <p className="text-[10px] uppercase tracking-wider text-neutral-500 text-center mt-1">{labels.front}</p>
         </div>
         <div>
-          <View view="back" shapes={BACK_SHAPES} seams={BACK_SEAMS} summary={summary} selected={selected} onSelect={onSelect} label={labels.back} />
+          <View view="back" shapes={BACK_SHAPES} seams={BACK_SEAMS} outlines={BACK_OUTLINES} summary={summary} selected={selected} onSelect={onSelect} label={labels.back} />
           <p className="text-[10px] uppercase tracking-wider text-neutral-500 text-center mt-1">{labels.back}</p>
         </div>
       </div>
