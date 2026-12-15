@@ -1,4 +1,4 @@
-import type { TrainingProfile } from './lib/trainingProfile';
+import type { TrainingProfile } from './lib/trainingProfile.js';
 
 export interface BodyWeightEntry {
   id: string;
