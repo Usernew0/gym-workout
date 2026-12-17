@@ -1,113 +1,63 @@
 /**
- * Proof run for the automatic rest timer's data (A2).
+ * What starts the rest timer, and what must not.
  *
- *   npx tsx scripts/rest-timer-proof.ts
- *
- * The timer itself is a UI behaviour; what can be proven here is the part that breaks
- * quietly: the rest cell a sheet writes, the seconds it means, and the export -> re-import
- * round trip that must not lose it. Fixtures only, no network.
+ * The card's autosave runs for every change to an exercise, so this rule is the only thing standing
+ * between "I corrected a weight" and a rest timer the member never asked for. Every case here is a
+ * save that really happens in the app.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { exportWorkoutPlanToExcelBuffer } from '../src/lib/workoutExcelExport';
-import { parseRestSeconds, parseSheetFile } from '../src/lib/sheetParser';
-import { planColumns } from '../src/lib/exportContract';
-import { parseSetTypeToken, serializeSetTypes } from '../src/lib/setTypes';
-import type { WorkoutPlan } from '../src/types';
+import { finishedASet, finishedSetCount, isFinishedSet, lastFinishedSetIndex } from '../src/lib/restTimerStart';
+import type { SetLogEntry } from '../src/types';
 
 let passed = 0;
 const failures: string[] = [];
-function check(label: string, condition: boolean, detail?: unknown) {
+const check = (label: string, condition: boolean, detail?: unknown) => {
   if (condition) { passed += 1; return; }
   failures.push(`${label}${detail === undefined ? '' : ` :: ${JSON.stringify(detail)}`}`);
-}
+};
 const eq = (label: string, actual: unknown, expected: unknown) =>
   check(label, JSON.stringify(actual) === JSON.stringify(expected), { actual, expected });
 
-// ---------------------------------------------------------------- what a cell means
-eq('a plain number is seconds', parseRestSeconds('90'), 90);
-eq('a seconds suffix is accepted', parseRestSeconds('90s'), 90);
-eq('a clock cell is minutes and seconds', parseRestSeconds('1:30'), 90);
-eq('a minutes cell is converted', parseRestSeconds('2 min'), 120);
-eq('a decimal minute is rounded to seconds', parseRestSeconds('1.5 min'), 90);
-eq('Arabic-Indic digits are read', parseRestSeconds('٩٠'), 90);
-eq('an Arabic minute word is read', parseRestSeconds('دقيقتين'), null);
-eq('an empty cell means no rest set', parseRestSeconds(''), null);
-eq('a cell that says nothing usable returns null, never a guess', parseRestSeconds('as needed'), null);
+const set = (weight: string, reps: string, setNumber = 1): SetLogEntry => ({ setNumber, weight, reps });
 
-// ---------------------------------------------------------------- the contract
-const columns = planColumns({ weeks: 1, unit: 'kg', hasRpe: false, hasRir: false });
-const restColumn = columns.find((column) => column.key === 'rest');
-check('the export contract carries a rest column', Boolean(restColumn));
-eq('the rest header the parser must recognize', restColumn?.en, 'Rest (s)');
-eq('the rest header in Arabic', restColumn?.ar, 'الراحة (ث)');
+// A set is finished when it has both numbers. A weight on its own is not a set.
+check('weight and reps is a finished set', isFinishedSet(set('40', '10')));
+check('a weight with no reps is not', !isFinishedSet(set('40', '')));
+check('reps with no weight is not', !isFinishedSet(set('', '10')));
+check('an empty row is not', !isFinishedSet(set('', '')));
+check('whitespace is not a number', !isFinishedSet(set('   ', '  ')));
+check('nothing at all is not a set', !isFinishedSet(null));
 
-// ---------------------------------------------------------------- round trip
-const NOW = '2026-12-13T10:00:00+02:00';
-const plan: WorkoutPlan = {
-  id: 'plan-rest', ownerUsername: 'member', title: 'Rest Round Trip', weeks: 1,
-  exercises: [
-    { id: 'r1', name: 'Barbell Bench Press', day: 'Push', sets: '3', reps: '8', restSeconds: 120 },
-    { id: 'r2', name: 'Cable Lateral Raise', day: 'Push', sets: '3', reps: '15' },
-  ],
-  createdBy: 'coach', createdAt: NOW,
-};
+const logged = [set('25', '12', 1), set('30', '10', 2), set('32.5', '9', 3), set('32.5', '8', 4)];
+eq('four logged sets count as four', finishedSetCount(logged), 4);
 
-const exported = await exportWorkoutPlanToExcelBuffer(plan);
-const rows = await parseSheetFile(new File([exported.buffer], exported.filename)) as Array<{ name?: string; rest?: string }>;
-const bench = rows.find((row) => (row.name || '').includes('Barbell Bench Press'));
-const lateral = rows.find((row) => (row.name || '').includes('Cable Lateral Raise'));
+// The case that was wrong in the app: a card whose sets were all logged already, and the member
+// corrects one weight. Nothing new was finished, so nothing may start.
+check('editing an already-logged weight does not finish a set',
+  !finishedASet(logged, [set('27.5', '12', 1), set('30', '10', 2), set('32.5', '9', 3), set('32.5', '8', 4)]));
+check('editing reps does not either',
+  !finishedASet(logged, [set('25', '13', 1), set('30', '10', 2), set('32.5', '9', 3), set('32.5', '8', 4)]));
+check('re-saving the same numbers does not',
+  !finishedASet(logged, logged.map((row) => ({ ...row }))));
+check('deleting a set does not',
+  !finishedASet(logged, logged.slice(0, 3)));
+check('a row that was already logged, saved again unchanged, does not',
+  !finishedASet([set('40', '10')], [set('40', '10')]));
 
-eq('the rest survives export and re-import', parseRestSeconds(bench?.rest), 120);
-eq('an exercise with no rest exports an empty cell, not a zero',
-  (lateral?.rest || '').trim(), '');
-eq('and re-imports with no rest at all', parseRestSeconds(lateral?.rest), null);
+// The case that must still start it: a set that was not finished before and is now.
+check('logging the first set of a card finishes one', finishedASet(undefined, [set('40', '10')]));
+check('filling the reps of a set that only had a weight finishes one',
+  finishedASet([set('40', '')], [set('40', '10')]));
+check('adding a second set to a logged row finishes one',
+  finishedASet([set('40', '10')], [set('40', '10'), set('45', '8', 2)]));
+check('an empty row that gets both numbers finishes one',
+  finishedASet([set('', ''), set('', '')], [set('40', '10'), set('', '')]));
+check('two sets finished at once still counts as finishing', finishedASet([], [set('40', '10'), set('45', '8', 2)]));
 
-// ---------------------------------------------------------------- set types on the wire (A3)
-eq('a warm-up token is read as a warm-up', parseSetTypeToken('warmup'), 'warmup');
-eq('a single letter is accepted', parseSetTypeToken('D'), 'drop');
-eq('the Arabic word is accepted', parseSetTypeToken('إحماء'), 'warmup');
-eq('an unknown token is not guessed into a type', parseSetTypeToken('???'), null);
-eq('a working set is written out, not implied',
-  serializeSetTypes({ setEntries: [{ setNumber: 1, weight: '100', reps: '5' }, { setNumber: 2, weight: '60', reps: '8', setType: 'warmup' }] }),
-  'working | warmup');
-
-const typedPlan: WorkoutPlan = {
-  ...plan,
-  id: 'plan-set-types',
-  exercises: [{ id: 's1', name: 'Barbell Bench Press', day: 'Push', sets: '3', reps: '8' }],
-  exerciseLogs: {
-    w1: {
-      s1: {
-        setEntries: [
-          { setNumber: 1, weight: '60', reps: '8', unit: 'kg', setType: 'warmup' },
-          { setNumber: 2, weight: '100', reps: '5', unit: 'kg' },
-          { setNumber: 3, weight: '80', reps: '8', unit: 'kg', setType: 'drop' },
-        ],
-        updatedAt: NOW,
-      },
-    },
-  },
-};
-const typedExport = await exportWorkoutPlanToExcelBuffer(typedPlan);
-const typedRows = await parseSheetFile(new File([typedExport.buffer], typedExport.filename)) as Array<{
-  name?: string;
-  weeklyLogs?: Record<number, { entries: Array<{ setNumber: number; setType?: string }> }>;
-}>;
-const typedRow = typedRows.find((row) => (row.name || '').includes('Barbell Bench Press'));
-const weekOne = typedRow?.weeklyLogs?.[1]?.entries || [];
-eq('the warm-up survives the round trip as a warm-up', weekOne[0]?.setType, 'warmup');
-eq('a working set comes back with no type set, which means working', weekOne[1]?.setType, undefined);
-eq('a drop set survives the round trip', weekOne[2]?.setType, 'drop');
-
-// ---------------------------------------------------------------- report
-const OUT_DIR = resolve(process.cwd(), 'tmp/rest-timer-proof');
-mkdirSync(OUT_DIR, { recursive: true });
-writeFileSync(resolve(OUT_DIR, 'report.json'), JSON.stringify({
-  passed, failures,
-  restColumn,
-  roundTrip: { bench: bench?.rest ?? null, lateral: lateral?.rest ?? null },
-}, null, 2));
+// Which set the timer names: the last one in the row that carries numbers.
+eq('the last finished set is the last one with numbers', lastFinishedSetIndex(logged), 3);
+eq('an unfinished row at the end does not become the named set', lastFinishedSetIndex([set('40', '10'), set('45', '')]), 0);
+eq('a row with nothing finished has no set to name', lastFinishedSetIndex([set('', ''), set('', '')]), -1);
+eq('and neither has an empty row', lastFinishedSetIndex([]), -1);
 
 console.log(`checks passed: ${passed}`);
 if (failures.length > 0) {

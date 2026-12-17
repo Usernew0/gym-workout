@@ -18,6 +18,7 @@ import { deleteFreeSessionDoc, freeSessionWriterFor, loadFreeSessions } from '..
 import { refreshAfterSave, useFreeSessions } from '../../lib/freeSessionLoader';
 import FreeSessionList from './FreeSessionList';
 import { localOffsetMinutes } from '../../lib/streak';
+import { finishedASet } from '../../lib/restTimerStart';
 import { DEFAULT_LB_PLATE_SET, DEFAULT_PLATE_SET, pickPlateWeight, showsPlateCalculator } from '../../lib/plateMath';
 import { restAfterRound, restBetweenPartners, supersetPosition } from '../../lib/supersetFlow';
 import { SEED_CATALOG } from '../../lib/exerciseCatalog/catalog.seed';
@@ -2116,7 +2117,12 @@ export const GymApp: React.FC<GymAppProps> = ({
         ? restBetweenPartners(ex.restSeconds, partnerNow?.restSeconds, defaultRestSeconds).seconds
         : (ex.restSeconds ?? defaultRestSeconds);
       const lastLogged = [...cleanedEntries].reverse().findIndex((row) => (row.weight || '').trim() && (row.reps || '').trim());
-      if (restSec && lastLogged >= 0) {
+      /* The timer follows a set the member just finished, not any save of an exercise that has
+         sets in it: an edit to a set logged days ago, a deleted row or a re-save of the same
+         numbers used to start it too, and named the last set in the row rather than the one that
+         changed. See lib/restTimerStart. */
+      const finishedASetNow = finishedASet(prevLogged?.setEntries, cleanedEntries);
+      if (restSec && finishedASetNow && lastLogged >= 0) {
         const setIdx = cleanedEntries.length - 1 - lastLogged;
         const autoTimerKey = `${plan.id}__w${wk}__${ex.id}__s${setIdx}`;
         const alreadyRunning = !!setRestTimer?.running && setRestTimer.exerciseId === ex.id;
