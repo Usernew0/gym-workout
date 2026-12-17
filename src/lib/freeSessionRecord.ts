@@ -124,10 +124,21 @@ export function sanitizeFreeSession(raw: any, fallbackId = ''): FreeSession | nu
   return session;
 }
 
-/** A member's sessions, newest day first, with anything unreadable left out. */
-export function sessionsFromRecords(records: Array<{ id: string; data: any }>): FreeSession[] {
+/**
+ * A member's sessions, newest day first, with anything unreadable left out.
+ *
+ * `pending` marks a document this device wrote that the server has not accepted yet. Firestore
+ * applies a write to the local cache first, so a read taken while the write is still in flight —
+ * or one that fell back to the cache because the backend could not be reached — hands back a
+ * document that is not on the server at all. Rendering it would put a row under «المتسجل هنا» for
+ * a workout that is not recorded, and the row would vanish without a word if the write were then
+ * refused. So a pending document is not a session yet: it comes back on the next read once the
+ * write lands, which is exactly when the card is allowed to say it was saved.
+ */
+export function sessionsFromRecords(records: Array<{ id: string; data: any; pending?: boolean }>): FreeSession[] {
   const out: FreeSession[] = [];
   for (const record of records) {
+    if (record.pending) continue;
     const session = sanitizeFreeSession({ ...record.data, id: record.data?.id || record.id }, record.id);
     if (session) out.push(session);
   }

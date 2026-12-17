@@ -310,6 +310,42 @@ export function sortSessions(list: FreeSession[]): FreeSession[] {
   });
 }
 
+/**
+ * What the member has on screen, as one comparable string.
+ *
+ * The card says "saved" about a session, and a session keeps changing after it is saved: a set is
+ * added, a number is corrected, the start time is pressed. A card that remembered only that *a*
+ * save happened would keep saying "saved" over numbers that were never written, so the card
+ * compares this string instead and drops back to "not saved yet" the moment the two differ.
+ *
+ * `updatedAt` is left out on purpose: it is stamped by the write, not typed by the member, so
+ * including it would make the on-screen session differ from the saved one for no reason.
+ */
+export function sessionSignature(session: FreeSession): string {
+  return JSON.stringify({
+    id: session.id,
+    date: session.date,
+    title: session.title ?? '',
+    note: session.note ?? '',
+    startedAt: session.startedAt ?? '',
+    endedAt: session.endedAt ?? '',
+    exercises: session.exercises.map((exercise) => ({
+      id: exercise.id,
+      name: exercise.name,
+      catalogueId: exercise.catalogueId ?? '',
+      sets: exercise.sets.map((set) => ({
+        setNumber: set.setNumber,
+        setType: set.setType ?? 'working',
+        weight: set.weight ?? '',
+        reps: set.reps ?? '',
+        unit: set.unit ?? '',
+        rpe: set.rpe ?? '',
+        rir: set.rir ?? '',
+      })),
+    })),
+  });
+}
+
 /** Save a session into a list: one row per id, newest day first. */
 export function mergeSession(list: FreeSession[], session: FreeSession): FreeSession[] {
   return sortSessions(list.filter((existing) => existing.id !== session.id).concat(session));

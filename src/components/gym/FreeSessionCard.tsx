@@ -14,7 +14,7 @@ import React, { useState } from 'react';
 import { Check, Clock, Dumbbell, Plus, Trash2, X } from 'lucide-react';
 import { useLang } from '../../lib/lang';
 import {
-  SET_SIGN, addSet, matchedExercise, newSession, removeSet, sessionHasWork, summariseSession, summaryLineParts,
+  SET_SIGN, addSet, matchedExercise, newSession, removeSet, sessionHasWork, sessionSignature, summariseSession, summaryLineParts,
   unmatchedExercise, updateSet,
   type FreeSession,
 } from '../../lib/freeSession';
@@ -76,11 +76,17 @@ const FreeSessionCard: React.FC<FreeSessionCardProps> = ({
   const { t, lang } = useLang();
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  /** The session as it was when the write landed, not just the fact that one did. */
+  const [savedSignature, setSavedSignature] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
 
   const summary = summariseSession(session, unit);
   const hasWork = sessionHasWork(session);
+  // A save is about one set of numbers. Once the member changes any of them, those numbers are not
+  // what was written, so the card stops claiming they are: it says "saved" only while the session
+  // on screen is the session that landed.
+  const signature = sessionSignature(session);
+  const saved = savedSignature !== null && savedSignature === signature;
 
   const addExercise = () => {
     const typed = name.trim();
@@ -96,8 +102,9 @@ const FreeSessionCard: React.FC<FreeSessionCardProps> = ({
 
   const save = async () => {
     if (!hasWork) return;
+    const savingSignature = signature;
     setSaving(true);
-    setSaved(false);
+    setSavedSignature(null);
     setSaveFailed(false);
     let landed = true;
     try {
@@ -108,7 +115,7 @@ const FreeSessionCard: React.FC<FreeSessionCardProps> = ({
     }
     setSaving(false);
     if (!landed) { setSaveFailed(true); return; }
-    setSaved(true);
+    setSavedSignature(savingSignature);
   };
 
   return (
@@ -289,6 +296,9 @@ const FreeSessionCard: React.FC<FreeSessionCardProps> = ({
 
       {saved && !saveFailed && (
         <p className="text-[10px] text-emerald-300" data-free-saved="true">{t('free.saved')}</p>
+      )}
+      {!saved && !saveFailed && !saving && hasWork && savedSignature !== null && (
+        <p className="text-[10px] text-amber-300" data-free-unsaved-changes="true">{t('free.unsavedChanges')}</p>
       )}
       {saveFailed && (
         <p className="text-[10px] text-rose-300" data-free-save-failed="true">{t('free.saveFailed')}</p>

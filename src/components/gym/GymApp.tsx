@@ -4672,7 +4672,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     if (currentUser) writeDraft(window.localStorage, currentUser, next, Date.now());
   };
   /* The read half: the member's own sessions, read once and refreshed after a landed save. */
-  const { sessions: freeSessions, refresh: refreshFreeSessions } = useFreeSessions(currentUser, loadFreeSessions);
+  const { sessions: freeSessions, error: freeSessionsError, refresh: refreshFreeSessions } = useFreeSessions(currentUser, loadFreeSessions);
   const freeSessionWriter = React.useMemo<FreeSessionWriter>(() => ({
     save: async (session) => {
       /* The real writer: the freeSessions collection exists, so a save lands on the member's
@@ -8729,6 +8729,12 @@ export const GymApp: React.FC<GymAppProps> = ({
                         freeSessions,
                       )}
                     />
+                    {/* A read that failed keeps the last list it had, which can be empty on a first
+                        load. Saying so is the difference between "you have recorded nothing" and
+                        "we could not read what you recorded". */}
+                    {freeSessionsError && (
+                      <p className="text-[10px] text-rose-300" data-free-list-error="true">{t('free.list.loadFailed')}</p>
+                    )}
                     <FreeSessionList
                       sessions={freeSessions}
                       day={freeSession.date || getTodayDateKey()}

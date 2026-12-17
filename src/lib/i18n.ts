@@ -1468,6 +1468,7 @@ export const strings: Record<string, Entry> = {
   'free.list.deleteYes': { en: 'Delete', ar: 'امسح' },
   'free.list.deleteNo': { en: 'Keep it', ar: 'سيبها' },
   'free.list.deleteFailed': { en: 'Not deleted. Try again.', ar: 'مش اتمسحت. جرّب تاني.' },
+  'free.list.loadFailed': { en: 'The workouts saved here could not be loaded, so this list may be missing some.', ar: 'مش قادرين نحمّل الجلسات المتسجلة هنا، فالقائمة دي ممكن تكون ناقصة.' },
   'free.list.excluded.incomplete': { en: 'Not shown above: {value} with no weight or reps.', ar: 'مش ظاهرة فوق: {value} من غير وزن أو تكرار.' },
   'free.list.excluded.incomplete.two': { en: 'Not shown above: {value} with no weight or reps.', ar: 'مش ظاهرة فوق: مجموعتان من غير وزن أو تكرار.' },
   'free.list.excluded.refused': { en: 'Not shown above: {value} the check set aside.', ar: 'مش ظاهرة فوق: {value} استبعدها الفحص.' },
@@ -1494,6 +1495,7 @@ export const strings: Record<string, Entry> = {
   'free.saving': { en: 'Saving...', ar: 'بيتحفظ...' },
   'free.saved': { en: 'Saved.', ar: 'اتحفظ.' },
   'free.saveFailed': { en: 'Not saved. The workout is still here, so try again.', ar: 'مش اتحفظ. التمرين لسه موجود، جرّب تاني.' },
+  'free.unsavedChanges': { en: 'Changed after the last save, so these numbers are not saved yet.', ar: 'اتغير بعد آخر حفظ، فالأرقام دي لسه متحفظتش.' },
   'free.nothingYet': { en: 'Add a set to save a workout.', ar: 'ضيف مجموعة عشان تحفظ تمرين.' },
   // Superset flow (A5)
   'superset.label': { en: 'Superset', ar: 'سوبرسِت' },

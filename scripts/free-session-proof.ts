@@ -8,7 +8,7 @@
  */
 import {
   addSet, deleteSession, matchedExercise, mergeSession, newSession, removeSet,
-  sessionDayContribution, sessionHasWork, sessionsOn, summariseSession, unmatchedExercise,
+  sessionDayContribution, sessionHasWork, sessionSignature, sessionsOn, summariseSession, unmatchedExercise,
   updateSet,
   type FreeSession,
 } from '../src/lib/freeSession';
@@ -235,6 +235,31 @@ const listed = sessionsFromRecords([
 ]);
 eq('the unreadable document is left out and the rest are newest first', listed.map((row) => row.id), ['b', 'a']);
 eq('one order for every list', sortSessions(listed).map((row) => row.id), ['b', 'a']);
+// Firestore applies a write to the local cache before the server accepts it, so a read can hand
+// back a document that is not recorded anywhere. Only what the server holds is a session.
+const withPending = sessionsFromRecords([
+  { id: 'landed', data: { date: DAY, exercises: [] }, pending: false },
+  { id: 'in-flight', data: { date: DAY, exercises: [] }, pending: true },
+  { id: 'no-flag', data: { date: DAY, exercises: [] } },
+]);
+eq('a document the server has not accepted is not a recorded session',
+  withPending.map((row) => row.id).sort(), ['landed', 'no-flag']);
+
+// The card says "saved" about one set of numbers. Change them and it must stop saying so.
+const savedSession: FreeSession = {
+  id: 'fs-99',
+  date: DAY,
+  exercises: [{ id: 'fse-1', name: 'Bench Press', catalogueId: 'ex.barbell-bench-press', sets: [{ setNumber: 1, weight: '80', reps: '8', unit: 'kg' }] }],
+};
+eq('the same session has the same signature twice', sessionSignature(savedSession), sessionSignature({ ...savedSession }));
+check('a changed number is a different session',
+  sessionSignature(savedSession) !== sessionSignature({ ...savedSession, exercises: [{ ...savedSession.exercises[0], sets: [{ setNumber: 1, weight: '85', reps: '8', unit: 'kg' }] }] }));
+check('so is an added set',
+  sessionSignature(savedSession) !== sessionSignature({ ...savedSession, exercises: [{ ...savedSession.exercises[0], sets: [...savedSession.exercises[0].sets, { setNumber: 2, weight: '80', reps: '6', unit: 'kg' }] }] }));
+check('so is a start time pressed after the save',
+  sessionSignature(savedSession) !== sessionSignature({ ...savedSession, startedAt: '2026-12-13T17:00:00+02:00' }));
+eq('a timestamp stamped by the write is not a change the member made',
+  sessionSignature(savedSession), sessionSignature({ ...savedSession, updatedAt: '2026-12-13T18:00:00.000Z' }));
 
 // The rules are the other half of the contract, so they are read here rather than trusted.
 const rulesText = fs.readFileSync(path.join(process.cwd(), 'firestore.rules'), 'utf8');

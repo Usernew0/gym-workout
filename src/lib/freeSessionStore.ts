@@ -43,7 +43,16 @@ export async function loadFreeSessions(ownerUsername: string): Promise<FreeSessi
     const snapshot = await getDocs(
       query(collection(db, FREE_SESSIONS_COLLECTION), where('ownerUsername', '==', owner))
     );
-    return sessionsFromRecords(snapshot.docs.map((entry) => ({ id: entry.id, data: entry.data() })));
+    // `hasPendingWrites` is the difference between a workout the server holds and one this device
+    // is still trying to write; the read-side check drops the second, so the list only ever shows
+    // what is actually recorded. See `sessionsFromRecords`.
+    return sessionsFromRecords(
+      snapshot.docs.map((entry) => ({
+        id: entry.id,
+        data: entry.data(),
+        pending: entry.metadata.hasPendingWrites,
+      }))
+    );
   } catch (err) {
     handleFirestoreError(err, OperationType.GET, FREE_SESSIONS_COLLECTION);
     throw err;
