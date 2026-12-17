@@ -92,6 +92,10 @@
       "destination": "/api/app?action=catalogue.admin-videos"
     },
     {
+      "source": "/api/db/health",
+      "destination": "/api/app?action=db.health"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },

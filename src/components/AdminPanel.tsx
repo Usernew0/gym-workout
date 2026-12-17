@@ -1418,6 +1418,52 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   // Database Connection Health & Table Diagnostics Hooks
   const { status: dbStatus, isChecking: isCheckingDb, refresh: refreshDbStatus } = useDatabaseStatus(30000);
   const { diagnostics: tableDiagnostics, isChecking: isCheckingTables, runDiagnostics: refreshTableDiagnostics } = useSupabaseTableDiagnostics(true);
+
+  /** The Firestore half of the same section: every collection the app uses, counted by the server. */
+  type FirestoreHealthRow = {
+    collection: string;
+    labelKey: string;
+    access: 'member' | 'admin' | 'server';
+    count: number | null;
+    status: string;
+    error?: string;
+  };
+  const [firestoreHealth, setFirestoreHealth] = useState<{
+    checkedAt: string;
+    collections: FirestoreHealthRow[];
+    error?: string;
+  } | null>(null);
+  const [isCheckingFirestore, setIsCheckingFirestore] = useState(false);
+  const refreshFirestoreHealth = useCallback(async () => {
+    setIsCheckingFirestore(true);
+    try {
+      const res = await authFetch('/api/db/health');
+      const json = await res.json().catch(() => null);
+      if (res.ok && json && Array.isArray(json.collections)) {
+        setFirestoreHealth({
+          checkedAt: json.checkedAt || new Date().toISOString(),
+          collections: json.collections as FirestoreHealthRow[],
+        });
+      } else {
+        setFirestoreHealth({
+          checkedAt: new Date().toISOString(),
+          collections: [],
+          error: (json && typeof json.error === 'string' && json.error) || t('admin.db.fsFailed'),
+        });
+      }
+    } catch (err: any) {
+      setFirestoreHealth({
+        checkedAt: new Date().toISOString(),
+        collections: [],
+        error: err?.message || t('admin.db.fsFailed'),
+      });
+    } finally {
+      setIsCheckingFirestore(false);
+    }
+  }, [t]);
+  useEffect(() => {
+    void refreshFirestoreHealth();
+  }, [refreshFirestoreHealth]);
   const canUseSupabase = isSupabaseConfigured || dbStatus.supabase.configured || Boolean(tableDiagnostics?.configured);
   const [showSqlSetupModal, setShowSqlSetupModal] = useState(false);
   const [copiedSql, setCopiedSql] = useState(false);
@@ -5542,6 +5588,75 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <RefreshCw className={`w-3.5 h-3.5 ${isCheckingTables ? 'animate-spin text-sky-400' : ''}`} />
                 <span className="hidden sm:inline">{t('admin.db.checkTables')}</span>
               </button>
+            </div>
+
+            {/* FIRESTORE COLLECTIONS: every collection the app uses, counted on the server */}
+            <div className="mb-4 p-4 bg-neutral-950/50 border border-white/10 rounded-2xl">
+              <div className="flex items-start justify-between gap-2 flex-wrap mb-3">
+                <div>
+                  <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                    <Database className="w-4 h-4 text-emerald-400" />
+                    {t('admin.db.fsTitle')}
+                  </h3>
+                  <p className="text-[11px] text-neutral-400 mt-0.5 max-w-3xl">{t('admin.db.fsDesc')}</p>
+                </div>
+                <button
+                  onClick={() => refreshFirestoreHealth()}
+                  disabled={isCheckingFirestore}
+                  className="p-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs text-neutral-300 transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isCheckingFirestore ? 'animate-spin text-emerald-400' : ''}`} />
+                  <span className="hidden sm:inline">{t('admin.db.fsCheck')}</span>
+                </button>
+              </div>
+
+              {firestoreHealth?.error && (
+                <div className="p-2.5 rounded-xl text-xs font-mono bg-amber-500/10 border border-amber-500/20 text-amber-300 mb-2">
+                  {firestoreHealth.collections.length === 0 ? t('admin.db.fsUnconfigured') : firestoreHealth.error}
+                </div>
+              )}
+
+              {firestoreHealth && firestoreHealth.collections.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
+                  {firestoreHealth.collections.map((row) => {
+                    const empty = row.count === 0;
+                    const broken = row.status !== 'active';
+                    return (
+                      <div
+                        key={`fs-coll-${row.collection}`}
+                        className={`p-2.5 rounded-2xl border flex items-center justify-between gap-2 ${
+                          broken
+                            ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                            : empty
+                            ? 'bg-neutral-900/60 border-white/5 text-neutral-400'
+                            : 'bg-neutral-950/40 border-white/5'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <span className="text-xs font-semibold text-white truncate block">{t(row.labelKey)}</span>
+                          <span className="text-[10px] font-mono text-neutral-500 block truncate">
+                            {row.collection} · {t(`admin.db.access.${row.access}`)}
+                          </span>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <span className="text-sm font-bold text-white block">
+                            {broken ? '—' : row.count}
+                          </span>
+                          <span className="text-[9px] font-mono text-neutral-500 block">
+                            {broken ? t('admin.db.fsError') : empty ? t('admin.db.fsEmpty') : t('admin.db.fsDocs')}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {firestoreHealth && (
+                <p className="text-[10px] font-mono text-neutral-500 mt-2">
+                  {t('admin.db.fsChecked')} {new Date(firestoreHealth.checkedAt).toLocaleTimeString()}
+                </p>
+              )}
             </div>
 
             <p className="text-xs text-neutral-400 leading-relaxed mb-4">

@@ -26,6 +26,7 @@ import {
   handleEntitlementsMe,
 } from '../server/entitlementApi.js';
 import { handleMonthlyNotification } from '../server/monthlyNotificationRoute.js';
+import { handleDbHealth } from '../server/dbHealth.js';
 
 type Handler = (req: any, res: any) => unknown;
 
@@ -42,6 +43,7 @@ const ACTIONS: Record<string, Handler> = {
   'entitlements.admin': handleAdminEntitlements,
   'entitlements.admin-review': handleAdminEntitlementsReview,
   'entitlements.admin-subscription': handleAdminEntitlementsSubscription,
+  'db.health': handleDbHealth,
   monthly: handleMonthlyNotification,
 };
 
@@ -55,6 +57,7 @@ const PATHS: [string, string][] = [
   ['/api/admin/entitlements/subscription', 'entitlements.admin-subscription'],
   ['/api/admin/entitlements', 'entitlements.admin'],
   ['/api/entitlements/me', 'entitlements.me'],
+  ['/api/db/health', 'db.health'],
   ['/api/monthly-notification', 'monthly'],
 ];
 

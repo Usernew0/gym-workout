@@ -27,6 +27,7 @@ import {
   handleAdminEntitlementsSubscription,
   handleEntitlementsMe,
 } from './server/entitlementApi.js';
+import { handleDbHealth } from './server/dbHealth.js';
 import { checkBotNotificationEntitlement, checkMemberSendEntitlement } from './server/entitlements.js';
 import { decideTelegramSend, normalizeSendKind } from './server/telegramSendPolicy.js';
 import { handleCatalogueReference } from './server/catalogueApi.js';
@@ -128,6 +129,7 @@ async function startServer() {
   app.all('/api/admin/entitlements/subscription', handleAdminEntitlementsSubscription);
   app.get('/api/admin/entitlements', handleAdminEntitlements);
   app.post('/api/admin/entitlements', handleAdminEntitlements);
+  app.get('/api/db/health', handleDbHealth);
 
   app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
