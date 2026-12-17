@@ -238,6 +238,10 @@ export interface WorkoutExercise {
   /** Rest after each set, in seconds. Absent means "no rest set for this exercise",
    *  which is not the same as zero: the timer then uses the member's Profile default. */
   restSeconds?: number;
+  /** The catalogue entry this exercise was decided to be, when an admin mapped its name.
+   *  Absent means nobody has decided yet; the name is then matched against the catalogue's
+   *  own names and aliases, and an unmapped name shows as not in the catalogue. */
+  catalogueId?: string;
   isSuperset?: boolean;   // Highlighted as superset exercise
   supersetGroup?: string; // Optional superset group label (e.g. "SS1", "A1")
 }
