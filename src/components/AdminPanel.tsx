@@ -81,6 +81,7 @@ import { validateUsernameAvailability } from '../lib/usernameUtils';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { isFirestoreOnline } from '../lib/firebase';
 import { hashPassword } from '../utils/crypto';
+import ExerciseMappingPanel from './admin/ExerciseMappingPanel';
 
 export const SUPABASE_SCHEMA_FIX_SQL = `-- COMPLETE ALL-IN-ONE SUPABASE SCHEMA SETUP SCRIPT
 -- Paste into Supabase Dashboard -> SQL Editor and click "Run"
@@ -1339,6 +1340,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     { id: 'activity_logs_section', label: t('admin.sec.logs'), icon: Activity, badge: t('admin.badge.logs') },
     { id: 'security_threats_section', label: t('admin.sec.security'), icon: ShieldAlert, badge: t('admin.badge.threats') },
     { id: 'security_favicon_section', label: t('admin.sec.settingsFavicon'), icon: ShieldCheck, badge: t('admin.badge.settings') },
+    { id: 'exercise_mapping_section', label: t('admin.sec.mapping'), icon: Tag, badge: t('admin.badge.settings') },
     { id: 'packages_section', label: t('admin.sec.packages'), icon: Crown, badge: t('admin.badge.packages') },
     { id: 'telegram_alerts_section', label: t('admin.sec.telegram'), icon: Send, badge: t('admin.badge.telegram') },
     { id: 'credentials_section', label: t('admin.sec.credentials'), icon: KeyRound, badge: t('admin.badge.auth') },
@@ -3933,6 +3935,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {/* UNIFIED TELEGRAM & SECURITY HUB                            */}
           {/* ========================================================= */}
           {/* PACKAGES & ENTITLEMENTS */}
+        <div id="exercise_mapping_section">
+          <ExerciseMappingPanel decidedBy={adminUsername || 'admin'} />
+        </div>
+
         <div id="packages_section">
           <AdminPackagesSection
             members={userAccounts.map((u) => ({ username: u.username, displayName: u.displayName }))}

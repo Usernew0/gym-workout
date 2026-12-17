@@ -15,6 +15,7 @@ const MOCKED = new Set([
   'workoutPdfExport', 'workoutExcelExport',
   'firebaseService', 'supabaseService', 'supabase',
   'entitlementsClient',
+  'aliasStore',
 ]);
 const mockDir = path.resolve(__dirname, 'scripts/theme-preview/mocks');
 
@@ -40,6 +41,7 @@ export default defineConfig({
       input: {
         theme: path.resolve(__dirname, 'scripts/theme-preview/index.html'),
         packages: path.resolve(__dirname, 'scripts/entitlements-preview/index.html'),
+        mapping: path.resolve(__dirname, 'scripts/mapping-preview/index.html'),
       },
     },
   },
