@@ -1474,6 +1474,7 @@ export const strings: Record<string, Entry> = {
   'mapping.viaName': { en: 'matched by name', ar: 'متطابق بالاسم' },
   'mapping.viaAlias': { en: 'matched by a catalogue alias', ar: 'متطابق بـ alias في الكتالوج' },
   'mapping.viaDecision': { en: 'decided here', ar: 'متقرر هنا' },
+  'mapping.formTitle': { en: 'The new exercise', ar: 'التمرين الجديد' },
   'mapping.fieldEnglish': { en: 'English name', ar: 'الاسم بالإنجليزي' },
   'mapping.fieldArabic': { en: 'Arabic name', ar: 'الاسم بالعربي' },
   'mapping.fieldMuscle': { en: 'Primary muscle', ar: 'العضلة الأساسية' },

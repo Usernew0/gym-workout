@@ -20,6 +20,7 @@ import { SEED_CATALOG } from '../../lib/exerciseCatalog/catalog.seed';
 import {
   buildMappingIndex,
   buildMappingQueue,
+  displayNameFor,
   entryFromDecision,
   previewDecision,
   type MappingRow,
@@ -196,7 +197,7 @@ const ExerciseMappingPanel: React.FC<ExerciseMappingPanelProps> = ({ decidedBy }
               type="button"
               onClick={() => {
                 setCreating(creating?.nameKey === row.nameKey ? null : row);
-                setDraft({ en: row.name, ar: row.name, muscle: 'chest', secondary: '', equipment: 'machine' });
+                setDraft({ en: displayNameFor(row.name), ar: displayNameFor(row.name), muscle: 'chest', secondary: '', equipment: 'machine' });
               }}
               className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-[10px] font-semibold text-neutral-200 cursor-pointer"
               data-mapping-create={row.nameKey}
@@ -207,55 +208,71 @@ const ExerciseMappingPanel: React.FC<ExerciseMappingPanelProps> = ({ decidedBy }
           </div>
 
           {creating?.nameKey === row.nameKey && (
-            <div className="rounded-lg border border-white/10 bg-black/40 p-2 space-y-1.5" data-mapping-form={row.nameKey}>
-              <div className="grid grid-cols-2 gap-1.5">
-                <input
-                  value={draft.en}
-                  onChange={(event) => setDraft({ ...draft, en: event.target.value })}
-                  placeholder={t('mapping.fieldEnglish')}
-                  aria-label={t('mapping.fieldEnglish')}
-                  className="rounded border border-white/10 bg-black/50 px-2 py-1 text-[11px] text-white"
-                  dir="ltr"
-                />
-                <input
-                  value={draft.ar}
-                  onChange={(event) => setDraft({ ...draft, ar: event.target.value })}
-                  placeholder={t('mapping.fieldArabic')}
-                  aria-label={t('mapping.fieldArabic')}
-                  className="rounded border border-white/10 bg-black/50 px-2 py-1 text-[11px] text-white"
-                  dir="rtl"
-                />
-                <select
-                  value={draft.muscle}
-                  onChange={(event) => setDraft({ ...draft, muscle: event.target.value })}
-                  aria-label={t('mapping.fieldMuscle')}
-                  className="rounded border border-white/10 bg-neutral-950 px-2 py-1 text-[11px] text-white"
-                >
-                  {MUSCLE_IDS.map((muscle) => <option key={muscle} value={muscle}>{muscle}</option>)}
-                </select>
-                <input
-                  value={draft.secondary}
-                  onChange={(event) => setDraft({ ...draft, secondary: event.target.value })}
-                  placeholder={t('mapping.fieldSecondary')}
-                  aria-label={t('mapping.fieldSecondary')}
-                  className="rounded border border-white/10 bg-black/50 px-2 py-1 text-[11px] text-white"
-                  dir="ltr"
-                />
-                <input
-                  value={draft.equipment}
-                  onChange={(event) => setDraft({ ...draft, equipment: event.target.value })}
-                  placeholder={t('mapping.fieldEquipment')}
-                  aria-label={t('mapping.fieldEquipment')}
-                  className="col-span-2 rounded border border-white/10 bg-black/50 px-2 py-1 text-[11px] text-white"
-                  dir="ltr"
-                />
+            <div className="rounded-lg border border-white/10 bg-black/40 p-2 space-y-2" data-mapping-form={row.nameKey}>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">{t('mapping.formTitle')}</p>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block space-y-0.5">
+                  <span className="block text-[10px] text-neutral-400">{t('mapping.fieldEnglish')}</span>
+                  <input
+                    value={draft.en}
+                    onChange={(event) => setDraft({ ...draft, en: event.target.value })}
+                    placeholder="Bench Press"
+                    className="w-full rounded border border-white/10 bg-black/50 px-2 py-1 text-[11px] text-white"
+                    dir="ltr"
+                    data-mapping-field="en"
+                  />
+                </label>
+                <label className="block space-y-0.5">
+                  <span className="block text-[10px] text-neutral-400">{t('mapping.fieldArabic')}</span>
+                  <input
+                    value={draft.ar}
+                    onChange={(event) => setDraft({ ...draft, ar: event.target.value })}
+                    placeholder="بنش برس"
+                    className="w-full rounded border border-white/10 bg-black/50 px-2 py-1 text-[11px] text-white"
+                    dir="rtl"
+                    data-mapping-field="ar"
+                  />
+                </label>
+                <label className="block space-y-0.5">
+                  <span className="block text-[10px] text-neutral-400">{t('mapping.fieldMuscle')}</span>
+                  <select
+                    value={draft.muscle}
+                    onChange={(event) => setDraft({ ...draft, muscle: event.target.value })}
+                    className="w-full rounded border border-white/10 bg-neutral-950 px-2 py-1 text-[11px] text-white"
+                    data-mapping-field="muscle"
+                  >
+                    {MUSCLE_IDS.map((muscle) => <option key={muscle} value={muscle}>{muscle}</option>)}
+                  </select>
+                </label>
+                <label className="block space-y-0.5">
+                  <span className="block text-[10px] text-neutral-400">{t('mapping.fieldSecondary')}</span>
+                  <input
+                    value={draft.secondary}
+                    onChange={(event) => setDraft({ ...draft, secondary: event.target.value })}
+                    placeholder="triceps, shoulders"
+                    className="w-full rounded border border-white/10 bg-black/50 px-2 py-1 text-[11px] text-white"
+                    dir="ltr"
+                    data-mapping-field="secondary"
+                  />
+                </label>
+                <label className="col-span-2 block space-y-0.5">
+                  <span className="block text-[10px] text-neutral-400">{t('mapping.fieldEquipment')}</span>
+                  <input
+                    value={draft.equipment}
+                    onChange={(event) => setDraft({ ...draft, equipment: event.target.value })}
+                    placeholder="cable"
+                    className="w-full rounded border border-white/10 bg-black/50 px-2 py-1 text-[11px] text-white"
+                    dir="ltr"
+                    data-mapping-field="equipment"
+                  />
+                </label>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   disabled={busyKey === row.nameKey}
                   onClick={() => void create(row)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2 py-1 text-[10px] font-bold text-black cursor-pointer disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-lg bg-red-600 hover:bg-red-500 px-2.5 py-1 text-[10px] font-bold text-white cursor-pointer disabled:opacity-40"
                   data-mapping-create-save={row.nameKey}
                 >
                   <Check className="w-3 h-3" /> {t('mapping.save')}

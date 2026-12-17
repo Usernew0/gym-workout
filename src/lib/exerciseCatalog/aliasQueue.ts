@@ -130,6 +130,31 @@ export function buildMappingQueue(
   };
 }
 
+
+/**
+ * The name a catalogue entry should carry, from the name a plan used.
+ *
+ * A plan's name is a label for a slot in a sheet: "5A. T-Bar Row (Superset A)", "1. Cable
+ * Crunches". The numbering and the superset tag belong to the sheet, not to the exercise, so they
+ * are stripped before anything is written into the catalogue. The raw name is still what the alias
+ * is keyed on: that is the string the plan actually contains, and it has to keep matching it.
+ */
+export function displayNameFor(rawName: string): string {
+  let name = String(rawName || '')
+    .replace(/[\u00A0\u200B-\u200D\uFEFF]/g, ' ')
+    .replace(/[‐‑‒–—−]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+  // A leading "1." / "5A." / "A1." / "•" is the sheet's numbering.
+  name = name.replace(/^(?:\d+\s*[A-Da-d]?\s*[.)\-:]|[A-Da-d]\d\s*[.)\-:]|[•·*])\s+/, '');
+  // A leading "[SS1]" / "[Superset]" tag, with or without brackets.
+  name = name.replace(/^\[?\s*(?:ss\s*\d*|superset|super\s*set)\s*\]?\s*[:.\-)]?\s*/i, '');
+  // A trailing "(Superset A)" / "(SS1)" / "[superset]" group.
+  name = name.replace(/\s*[\(\[]\s*(?:ss\s*\d*|superset(?:\s*[a-d])?|super\s*set(?:\s*[a-d])?)\s*[\)\]]\s*$/i, '');
+  name = name.replace(/\s+/g, ' ').trim();
+  return name || String(rawName || '').trim();
+}
+
 /** What a decision will do, before it is committed. */
 export function previewDecision(
   plans: WorkoutPlan[],
