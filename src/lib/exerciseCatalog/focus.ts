@@ -245,6 +245,17 @@ export function countLoggedWeeks(plans: WorkoutPlan[]): number {
           const key = mondayKey(set?.performedAt);
           if (key) weeks.add(key);
         }
+        /* A week whose sets carry no performedAt is still a week he trained: the entry's own
+           updatedAt is the date the plan holds for it, and the aggregate dates those sets the
+           same way. Counting them here keeps "weeks logged" in step with the cards instead of
+           reading zero history for a member whose logs came from a sheet. */
+        const hasWork = (entry?.setEntries ?? []).some(
+          (set) => String(set?.reps ?? '').trim() !== '' && String(set?.weight ?? '').trim() !== ''
+        );
+        if (hasWork) {
+          const key = mondayKey(entry?.updatedAt);
+          if (key) weeks.add(key);
+        }
       }
     }
   }

@@ -138,6 +138,7 @@ export type SetDateSource =
   | 'session'
   | 'session-late'
   | 'contradicted-session'
+  | 'plan-week'
   | 'edit-bounded'
   | 'ambiguous-sessions'
   | 'no-date'
@@ -214,6 +215,8 @@ export interface MuscleFocusSummary {
     ambiguousWeekDay: number;
     /** Sets with no session at all for that week and day. */
     noSessionForWeekDay: number;
+    /** Sets dated from the week's own record because no session exists for that week. */
+    planWeekSets: number;
   };
   inputs: { plans: number; exercisesSeen: number; secondaryWeight: number; editDatePolicy: EditDatePolicy; dateBasis: DateBasis; lateLoggedPolicy: 'exclude' | 'include' };
   /** Fixed statements a screen must keep next to the numbers. */
@@ -376,13 +379,13 @@ function resolveEntryDate(
   const edited = parseIso(entry.updatedAt);
   if (edited === null) return { at: null, source: 'no-date', clamped: false };
   if (policy === 'exclude') return { at: null, source: 'no-anchor', clamped: false };
-  if (policy === 'trust') return { at: edited, source: 'edit-bounded', clamped: false };
+  if (policy === 'trust') return { at: edited, source: 'plan-week', clamped: false };
 
   const bound = policy === 'calendar-clamp' ? weekEnd(plan, weekKey, anchor) : laterWeekBound(plan, weekKey);
   if (policy === 'calendar-clamp' && bound === null) return { at: null, source: 'no-anchor', clamped: false };
-  if (bound === null) return { at: edited, source: 'edit-bounded', clamped: false };
+  if (bound === null) return { at: edited, source: 'plan-week', clamped: false };
   const at = Math.min(edited, bound);
-  return { at, source: 'edit-bounded', clamped: at !== edited };
+  return { at, source: 'plan-week', clamped: at !== edited };
 }
 
 /** A set's own recorded performance time, when it has one that is a real, past date. */
@@ -421,7 +424,7 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
   const unmapped = new Map<string, UnmappedExerciseRow>();
   const dateLink = {
     linkedBySession: 0, lateLogged: 0, performedAtSets: 0,
-    contradictedByEdit: 0, ambiguousWeekDay: 0, noSessionForWeekDay: 0,
+    contradictedByEdit: 0, ambiguousWeekDay: 0, noSessionForWeekDay: 0, planWeekSets: 0,
   };
   const totals = {
     workingSets: 0, mappedSets: 0, undatedSets: 0, outsideWindowSets: 0,
@@ -509,7 +512,7 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
             if (source === 'session-late') dateLink.lateLogged += 1;
           }
           if (source === 'performed') dateLink.performedAtSets += 1;
-          if (source === 'edit-bounded') dateLink.noSessionForWeekDay += 1;
+          if (source === 'plan-week') { dateLink.noSessionForWeekDay += 1; dateLink.planWeekSets += 1; }
 
           if (at === null) { totals.undatedSets += 1; continue; }
           if (at < fromMs || at > nowMs) {
@@ -519,7 +522,7 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
                window" for the diagnostics either: they are the baseline. */
             if (at >= prevFromMs && at < fromMs) {
               const lateExcludedBefore = source === 'session-late' && lateLoggedPolicy === 'exclude';
-              const editExcludedBefore = sessionOnly && source === 'edit-bounded';
+              const editExcludedBefore = false;
               if (!lateExcludedBefore && !editExcludedBefore) {
                 previousSets.count += 1;
                 previousSets.volumeKg += setVolumeKg(set);
@@ -540,7 +543,9 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
 
           if (source === 'session-late') totals.lateLoggedSets += 1;
           const lateExcluded = source === 'session-late' && lateLoggedPolicy === 'exclude';
-          const editExcluded = sessionOnly && source === 'edit-bounded';
+          /* A week dated from the plan's own record is a real date, so `session-only` no
+             longer drops it; only an entry with no date at all is dropped. */
+          const editExcluded = false;
           if (lateExcluded) continue;
           if (editExcluded) {
             totals.editDatedSets += 1;

@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import type { WorkoutPlan } from '../src/types.js';
 import { SEED_CATALOG, buildCatalog } from '../src/lib/exerciseCatalog/index.js';
 import { aggregateMuscleFocus, changePercent } from '../src/lib/exerciseCatalog/aggregate.js';
-import { buildProgressHeadlines, countLoggedWeeks } from '../src/lib/exerciseCatalog/focus.js';
+import { buildFocus, buildProgressHeadlines, countLoggedWeeks } from '../src/lib/exerciseCatalog/focus.js';
 import { strings } from '../src/lib/i18n.js';
 
 const index = buildCatalog(SEED_CATALOG);
@@ -75,8 +75,46 @@ assert.equal(summary.muscles.reduce((total, row) => total + row.direct, 0), 4,
 // the card and the map both go quiet together, which is the point of the single summary.
 const noSessions = aggregateMuscleFocus([{ ...thisWeek, sessions: [] }], { now: NOW, windowDays: 7, index });
 assert.equal(noSessions.period.current.workouts, 0, 'a workout is a session record, not an inference');
-assert.equal(noSessions.period.current.sets, 0);
-assert.equal(noSessions.totals.editDatedSets, 4, 'the sets are reported, not silently dropped');
+assert.equal(noSessions.period.current.sets, 4, 'the sets are dated from the week they were logged in');
+assert.equal(noSessions.totals.editDatedSets, 0, 'they are no longer reported as edit-dated');
+assert.equal(noSessions.dateLink.planWeekSets, 4, 'and the link says where their date came from');
+assert.equal(noSessions.muscles.reduce((total, row) => total + row.direct, 0), 4,
+  'the map colours them too, from the same summary');
+
+// His exact shape: rows written before performedAt existed, so every set carries an empty
+// string, and five weeks were all logged on the same evening. The cards must count them.
+const hisShape = (): WorkoutPlan => {
+  const rows = Array.from({ length: 20 }, (_, i) => ({ setNumber: i + 1, weight: '40', reps: '10', unit: 'kg', performedAt: '' }));
+  const weeks = ['w0', 'w1', 'w2', 'w3', 'w4'];
+  return {
+    id: 'plan_sheet',
+    ownerUsername: 'member',
+    title: 'Workout Sheet',
+    weeks: 8,
+    createdBy: 'coach',
+    createdAt: ago(26),
+    updatedAt: ago(8),
+    exercises: [{ id: 'ex1', name: 'Barbell Bench Press', day: 'DAY 1' }],
+    exerciseLogs: Object.fromEntries(weeks.map((week) => [week, { ex1: { setEntries: rows, updatedAt: ago(8) } }])),
+    sessions: [],
+  } as unknown as WorkoutPlan;
+};
+const hisPlan = hisShape();
+const hisMonth = aggregateMuscleFocus([hisPlan], { now: NOW, windowDays: 30, index });
+assert.equal(hisMonth.period.current.sets, 100, 'a hundred logged sets dated eight days ago are in the 30-day window');
+assert.ok(hisMonth.period.current.volumeKg > 0, 'and they carry volume');
+assert.ok((hisMonth.muscles.find((row) => row.muscle === 'chest')?.direct || 0) > 0, 'and they colour the map');
+assert.equal(hisMonth.dateLink.planWeekSets, 100, 'every one of them is dated from the week, not dropped');
+
+const hisWeek = aggregateMuscleFocus([hisPlan], { now: NOW, windowDays: 7, index });
+assert.equal(hisWeek.period.current.sets, 0, 'the last seven days hold nothing');
+assert.equal(hisWeek.period.previous.sets, 100, 'but the seven days before do, so the card shows a change');
+assert.equal(hisWeek.period.hasPrevious, true);
+
+// The panel and the cards must agree on the same 28 days: the panel reads the same summary.
+const hisFocus = buildFocus({ plans: [hisPlan], index, now: NOW, profile: { programme: 'following' } as never });
+assert.equal(hisFocus.basis.datedSets, 100, 'the panel counts the same dated sets the cards count');
+assert.ok(hisFocus.loggedWeeks > 0, 'and it no longer reads a plan logged from a sheet as zero weeks of history');
 
 // ---- 2. The comparison is the equal period before, and only that -----------
 const previous = planWith('previous', 'w2', 10, { a: { sets: 2, weight: '80', reps: '8' } });
