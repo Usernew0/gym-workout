@@ -26,14 +26,14 @@ import { resolveCatalogAccess } from '../../../lib/exerciseCatalog/access';
 import { SAMPLE_VIDEOS } from '../../../lib/exerciseCatalog/sampleVideos';
 import { localReferencePayload, referenceView } from '../../../lib/exerciseCatalog/referenceSource';
 import type { ReferencePayload } from '../../../lib/exerciseCatalog/referenceSource';
-import MuscleFocusCard from './MuscleFocusCard';
 import FocusPanel from './FocusPanel';
 import ExerciseReference from './ExerciseReference';
 import LockedSurface from './LockedSurface';
 import { useCatalogueReference } from './useCatalogueReference';
 import type { MuscleId } from '../../../lib/exerciseCatalog/taxonomy';
-import { buildFocus } from '../../../lib/exerciseCatalog/focus';
+import { buildFocus, countLoggedWeeks } from '../../../lib/exerciseCatalog/focus';
 import type { TrainingProfile } from '../../../lib/trainingProfile';
+import ProgressOverview from '../progress/ProgressOverview';
 
 /** The slice of the entitlements contract these two surfaces read. */
 export interface AnatomyEntitlements {
@@ -68,12 +68,14 @@ export interface AnatomyScreenProps {
   profile?: TrainingProfile | null;
   /** Latest recorded body weight in kilograms, used only for relative strength. */
   bodyWeightKg?: number | null;
+  /** Re-open the three-answer card, so the answers stay editable after the first save. */
+  onEditAnswers?: () => void;
   className?: string;
 }
 
 export default function AnatomyScreen({
   plans, entitlements = FULL_ANATOMY_ENTITLEMENTS, referenceResponse = null, videoSource = 'sample',
-  profile = null, bodyWeightKg = null, className,
+  profile = null, bodyWeightKg = null, onEditAnswers, className,
 }: AnatomyScreenProps) {
   const { t } = useLang();
   const now = useMemo(() => new Date().toISOString(), []);
@@ -134,32 +136,33 @@ export default function AnatomyScreen({
   );
 
   // The focus panel reads the same plans as the map, so the two can never disagree about
-  // what a set counted for. It sits beside the map on a wide screen and under it on a phone.
+  // what a set counted for. It sits under the map on every width, because the map now runs
+  // the full width of the tab.
   const focus = useMemo(
     () => buildFocus({ plans, index, now, profile, bodyWeightKg }),
     [plans, index, now, profile, bodyWeightKg],
   );
+  // The map, the three cards and the three lines all read this ONE summary: the one for the
+  // period the switch is on. Nothing on the screen recounts the sets for itself.
+  const summary = mapPeriod === 7 ? week : month;
+  const estimate = mapPeriod === 7 ? weekEstimate : monthEstimate;
+  const loggedWeeks = useMemo(() => countLoggedWeeks(plans), [plans]);
 
   return (
     <div className={`space-y-3 ${className || ''}`}>
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] items-start">
-        {entitlements.anatomy.enabled ? (
-          <MuscleFocusCard
-            week={week}
-            month={month}
-            weekEstimate={weekEstimate}
-            monthEstimate={monthEstimate}
-            policy={anatomyPolicy}
-            period={mapPeriod}
-            onPeriodChange={setMapPeriod}
-          />
-        ) : (
-          <LockedSurface testId="charts-locked" titleKey="anatomy.locked" hintKey="anatomy.lockedHint" />
-        )}
-        {/* The panel is text derived from his own logs, so it stays open even when the
-            package closes the map. */}
-        <FocusPanel focus={focus} mapPeriodDays={mapPeriod} />
-      </div>
+      <ProgressOverview
+        summary={summary}
+        estimate={estimate}
+        period={mapPeriod}
+        onPeriodChange={setMapPeriod}
+        loggedWeeks={loggedWeeks}
+        policy={anatomyPolicy}
+        mapLocked={!entitlements.anatomy.enabled}
+        onEditAnswers={onEditAnswers}
+      />
+      {/* The panel is text derived from his own logs, so it stays open even when the
+          package closes the map. */}
+      <FocusPanel focus={focus} mapPeriodDays={mapPeriod} />
 
       {reference.status === 'open' ? (
         // Sample videos from the approved roadmap examples; the reference workstream

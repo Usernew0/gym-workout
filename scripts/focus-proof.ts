@@ -7,6 +7,13 @@
  *      the most neglected large group.
  *   3. Relative strength appears only when both a lift and a bodyweight exist.
  *   4. Every line the panel can print has copy and a reason, in both languages.
+ *   5. A member with his own programme is never given the generic coverage rules. The
+ *      whole-body, hinge and pull lines belong to the no-programme case only, and that is
+ *      the regression this file exists to catch: they were shown to a member who had
+ *      already uploaded his own programme, and he called it out.
+ *   6. With a programme, the panel reads that programme: adherence across its weeks, the
+ *      muscles it covers and the large groups it never lists, and volume per muscle against
+ *      the 10-20 landmark once four weeks are logged.
  */
 import assert from 'node:assert/strict';
 import type { WorkoutPlan } from '../src/types.js';
@@ -56,26 +63,101 @@ assert.ok(empty.items.some((item) => item.id === 'coverage-pull'));
 assert.ok(empty.items.some((item) => item.id === 'no-programme-start'));
 assert.equal(empty.weeklySets.length, 0);
 
-// Two weeks of logs is still coverage, and it says how many weeks it has.
-const twoWeeks = buildFocus({ plans: [plan(2)], index, now: NOW, profile: { experience: 'under-6-months' } });
-assert.equal(twoWeeks.mode, 'coverage');
-assert.equal(twoWeeks.loggedWeeks, 2);
-assert.ok(twoWeeks.items.some((item) => item.id === 'short-history'));
-assert.ok(!twoWeeks.items.some((item) => item.muscle), 'two weeks is not enough to name a muscle');
+// A member with no plan and no answer: the generic rules are the only thing to say.
+const noPlan = buildFocus({ plans: [], index, now: NOW, profile: { experience: 'new' } });
+assert.equal(noPlan.mode, 'coverage');
+assert.ok(noPlan.items.some((item) => item.id === 'coverage-full-body'));
 
-// A member following a programme is told to keep it, not to replace it.
-const following = buildFocus({ plans: [plan(2)], index, now: NOW, profile: { experience: 'under-6-months', programme: 'following' } });
-assert.ok(following.items.some((item) => item.id === 'programme-keep'));
-assert.ok(!following.items.some((item) => item.id === 'no-programme-start'));
+// He answered "no programme", so the generic rules are his.
+const saidNone = buildFocus({
+  plans: [plan(2)], index, now: NOW, profile: { experience: 'under-6-months', programme: 'none' },
+});
+assert.equal(saidNone.mode, 'coverage');
+assert.equal(saidNone.loggedWeeks, 2);
+assert.ok(saidNone.items.some((item) => item.id === 'short-history'));
+assert.ok(!saidNone.items.some((item) => item.muscle), 'two weeks is not enough to name a muscle');
+assert.ok(saidNone.items.some((item) => item.id === 'coverage-hinge'));
 
-// 2. Four weeks of logs: volume mode with the three readings.
+// THE BUG HE REPORTED: a plan is on his account and he never said "no programme", so he
+// follows one. Not one generic coverage line may appear.
+const ownsPlan = buildFocus({ plans: [plan(2)], index, now: NOW, profile: { experience: 'under-6-months' } });
+assert.equal(ownsPlan.mode, 'programme');
+assert.ok(ownsPlan.programme, 'the programme is read from the plan');
+assert.equal(ownsPlan.programme?.planId, 'plan-2');
+for (const banned of ['coverage-full-body', 'coverage-hinge', 'coverage-pull', 'no-programme-start']) {
+  assert.ok(
+    !ownsPlan.items.some((item) => item.id === banned),
+    `a member with his own programme must not be told ${banned}`,
+  );
+}
+assert.ok(ownsPlan.items.some((item) => item.id === 'programme-adherence'), 'his adherence is reported');
+assert.ok(ownsPlan.items.some((item) => item.id === 'programme-covered'), 'what it covers is reported');
+// Two weeks of logs is not enough for the 10-20 landmark, and the panel says so instead.
+assert.ok(ownsPlan.items.some((item) => item.id === 'programme-volume-later'));
+assert.ok(!ownsPlan.items.some((item) => item.id === 'volume-low'));
+
+// The same member, four weeks in: the landmark lines arrive, the coverage lines do not.
+const programmeFour = buildFocus({ plans: [plan(4)], index, now: NOW, profile: { experience: 'six-to-24-months' } });
+assert.equal(programmeFour.mode, 'programme');
+assert.ok(programmeFour.items.some((item) => item.id === 'weekly-total'));
+assert.ok(programmeFour.items.some((item) => item.id === 'volume-low'));
+assert.ok(programmeFour.items.some((item) => item.id === 'push-pull'));
+assert.ok(!programmeFour.items.some((item) => item.id === 'coverage-hinge'));
+assert.equal(programmeFour.programme?.weeksTrained, 4);
+
+// Adherence is counted from his own ticks and logs, week by week.
+const halfDone = plan(2);
+halfDone.progress = { w1: ['a'] };
+halfDone.exerciseLogs = { w1: { a: { setEntries: sets(5), updatedAt: ago(10) } } };
+halfDone.sessions = (halfDone.sessions || []).filter((session) => session.weekKey === 'w1');
+const partial = buildFocus({ plans: [halfDone], index, now: NOW, profile: { experience: 'new' } });
+assert.equal(partial.programme?.perWeek[0].done, 1);
+assert.equal(partial.programme?.perWeek[0].total, 2);
+assert.equal(partial.programme?.perWeek[0].pct, 50);
+assert.equal(partial.programme?.weeksTrained, 1, 'week 2 was never reached');
+assert.equal(partial.programme?.adherencePct, 50);
+
+// A muscle the programme never lists is named as missing, but only when every exercise is
+// placed in the catalogue: an unknown name must not become a claim about his body.
+const pushOnly: WorkoutPlan = {
+  id: 'push-only', ownerUsername: 'member', title: 'Push only', weeks: 1,
+  createdBy: 'coach', createdAt: ago(7),
+  exercises: [{ id: 'a', name: 'Barbell Bench Press', day: 'Push' }],
+  exerciseLogs: { w1: { a: { setEntries: sets(3), updatedAt: ago(2) } } },
+  sessions: [{ id: 's1', weekKey: 'w1', day: 'Push', startedAt: ago(2) }],
+};
+const coverage = buildFocus({ plans: [pushOnly], index, now: NOW, profile: { experience: 'new' } });
+assert.ok(coverage.programme?.coveredMuscles.includes('chest'));
+assert.ok(coverage.programme?.missingMuscles.includes('back'));
+assert.ok(coverage.items.some((item) => item.id === 'programme-missing'));
+
+const withUnknown = {
+  ...pushOnly,
+  exercises: [...pushOnly.exercises, { id: 'b', name: 'Kelso Shrugs', day: 'Push' }],
+} as WorkoutPlan;
+const partialCoverage = buildFocus({ plans: [withUnknown], index, now: NOW, profile: { experience: 'new' } });
+assert.equal(partialCoverage.programme?.unmappedExercises, 1);
+assert.ok(partialCoverage.items.some((item) => item.id === 'programme-unmapped'));
+assert.ok(
+  !partialCoverage.items.some((item) => item.id === 'programme-missing'),
+  'an unplaced exercise stops the app from claiming a muscle is left out',
+);
+
+// He says he follows a programme but has uploaded none: say that, do not fall back to rules.
+const claimsOnly = buildFocus({ plans: [], index, now: NOW, profile: { experience: 'new', programme: 'following' } });
+assert.equal(claimsOnly.mode, 'programme');
+assert.ok(claimsOnly.items.some((item) => item.id === 'programme-not-uploaded'));
+assert.ok(!claimsOnly.items.some((item) => item.id === 'coverage-full-body'));
+
+// 2. Four weeks of logs with no programme: the numbers speak, and no generic rule does.
 const four = plan(4);
 assert.equal(countLoggedWeeks([four]), 4);
-const volume = buildFocus({ plans: [four], index, now: NOW, profile: { experience: 'six-to-24-months' } });
+const volume = buildFocus({ plans: [four], index, now: NOW, profile: { experience: 'six-to-24-months', programme: 'none' } });
 assert.equal(volume.mode, 'volume');
 assert.ok(volume.items.some((item) => item.id === 'weekly-total'));
 assert.ok(volume.items.some((item) => item.id === 'push-pull'));
 assert.ok(volume.pushPull && volume.pushPull.push > 0);
+assert.ok(!volume.items.some((item) => item.id === 'coverage-hinge'));
 const neglect = volume.items.find((item) => item.id === 'neglected' || item.id === 'no-neglected');
 assert.ok(neglect, 'volume mode always answers the neglect question');
 if (neglect.id === 'neglected') {
@@ -105,7 +187,11 @@ const halfLift = buildFocus({
 assert.ok(!halfLift.items.some((item) => item.id === 'strength'), 'a weight with no reps is not a lift');
 
 // 4. Every item has copy and a reason, in both languages.
-for (const item of [...empty.items, ...volume.items, ...withBodyWeight.items]) {
+for (const item of [
+  ...empty.items, ...noPlan.items, ...saidNone.items, ...ownsPlan.items, ...programmeFour.items,
+  ...partial.items, ...coverage.items, ...partialCoverage.items, ...claimsOnly.items,
+  ...volume.items, ...withBodyWeight.items,
+]) {
   const entry = COPY[item.id];
   assert.ok(entry, `no copy for ${item.id}`);
   for (const key of [entry.text, entry.reason]) {

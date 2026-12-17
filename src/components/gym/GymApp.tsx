@@ -1206,6 +1206,9 @@ export const GymApp: React.FC<GymAppProps> = ({
   // The setup card's three answers, read from the member's own account document. The card
   // is dismissed for this visit only; an unanswered profile brings it back next time.
   const [trainingSetupDismissed, setTrainingSetupDismissed] = useState(false);
+  // Re-opened on purpose from the progress tab: the answers are editable, so the card is
+  // not a one-shot dialog that vanishes for good after the first save.
+  const [trainingSetupEditing, setTrainingSetupEditing] = useState(false);
   const trainingProfile = matchedAccount?.trainingProfile ?? null;
   const [quickWaterWeightInput, setQuickWaterWeightInput] = useState<string>('');
   const [quickWaterWeightUnit, setQuickWaterWeightUnit] = useState<WeightUnit>(() => matchedAccount?.weightUnitPreference || 'kg');
@@ -3167,13 +3170,20 @@ export const GymApp: React.FC<GymAppProps> = ({
   /**
    * Save the three answers on the member's own account document, the same way the body
    * weight history is saved. An admin account is skipped: it has no member record to write.
+   *
+   * The local copy is set only after the write has landed, and a refused write is rethrown
+   * so the card can say so. Before this, the answers were stored optimistically, the write
+   * was refused for a field the allowlists did not carry, and the card came back on the next
+   * reload with nothing said.
    */
-  const handleSaveTrainingProfile = (profile: TrainingProfile) => {
+  const handleSaveTrainingProfile = async (profile: TrainingProfile) => {
     const base = matchedAccountRef.current;
     if (!base || base.username?.toLowerCase().trim() === 'admin') return;
     const nextAccount: UserAccount = { ...base, trainingProfile: profile };
+    await saveUserAccountDoc(nextAccount);
     setLocalAccountOverride(nextAccount);
-    saveUserAccountDoc(nextAccount).catch(() => {});
+    setTrainingSetupDismissed(true);
+    setTrainingSetupEditing(false);
   };
 
   const handleQuickWaterWeightSave = (e: React.FormEvent) => {
@@ -7779,20 +7789,19 @@ export const GymApp: React.FC<GymAppProps> = ({
 
   const renderProgress = () => (
     <div className="space-y-4">
-      <h2 className="rd-bar-label">{t('progress.title')}</h2>
       {/* A member only: an admin account has no member record to write the answers to. */}
-      {!trainingSetupDismissed
+      {(!trainingSetupDismissed || trainingSetupEditing)
         && Boolean(matchedAccount)
         && matchedAccount?.username?.toLowerCase().trim() !== 'admin'
-        && !isTrainingProfileAnswered(trainingProfile) && (
+        && (trainingSetupEditing || !isTrainingProfileAnswered(trainingProfile)) && (
         <TrainingSetupCard
           profile={trainingProfile}
           defaultUnit={matchedAccount?.weightUnitPreference || 'kg'}
-          onSave={(profile) => {
-            handleSaveTrainingProfile(profile);
+          onSave={handleSaveTrainingProfile}
+          onSkip={() => {
             setTrainingSetupDismissed(true);
+            setTrainingSetupEditing(false);
           }}
-          onSkip={() => setTrainingSetupDismissed(true)}
         />
       )}
       <AnatomyScreen
@@ -7800,6 +7809,9 @@ export const GymApp: React.FC<GymAppProps> = ({
         entitlements={entitlements}
         profile={trainingProfile}
         bodyWeightKg={waterGoalSummary.weightKg}
+        onEditAnswers={matchedAccount?.username?.toLowerCase().trim() === 'admin'
+          ? undefined
+          : () => setTrainingSetupEditing(true)}
       />
       {myPlans.length === 0 ? (
         <EmptyPlans onUpload={() => setActiveTab('upload')} />

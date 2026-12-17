@@ -30,6 +30,7 @@
  * Nothing here claims activation. The only input is `MuscleFocusSummary`, which counts
  * completed sets attributed through the reviewed catalogue.
  */
+import { useEffect, useState } from 'react';
 import frontPlate from '../../../assets/anatomy/front.png';
 import backPlate from '../../../assets/anatomy/back.png';
 import frontMask from '../../../assets/anatomy/front-mask.png';
@@ -95,6 +96,18 @@ export interface BodyMapProps {
   onSelect?: (muscle: MuscleId | null) => void;
   /** Labels for the two views, already translated. */
   labels: { front: string; back: string };
+  /**
+   * The map's own three-chip legend (worked / not worked / selected). The progress tab turns
+   * it off because it prints one legend of its own: the colour scale, which is what the
+   * member needs to read a graded tint. Defaults on for every other caller.
+   */
+  legend?: boolean;
+  /**
+   * Let the two figures fill the card they are in instead of sitting in a 440px column. The
+   * art and its paths are untouched: only the box it is drawn in grows, so the drawing is
+   * bigger and the empty margin on both sides is gone.
+   */
+  wide?: boolean;
   className?: string;
 }
 
@@ -110,7 +123,7 @@ const depth = (value: number, max: number): 0 | 1 | 2 | 3 => {
 const DEPTH_OPACITY = [0, 0.55, 0.78, 1];
 
 function View({
-  view, plate, regions, summary, selected, onSelect, label,
+  view, plate, regions, summary, selected, onSelect, label, wide,
 }: {
   view: 'front' | 'back';
   plate: { src: string; mask: string; x: number; y: number; w: number; h: number; mid: number };
@@ -119,6 +132,7 @@ function View({
   selected?: MuscleId | null;
   onSelect?: (muscle: MuscleId | null) => void;
   label: string;
+  wide?: boolean;
 }) {
   const byMuscle = new Map(summary.muscles.map((row) => [row.muscle, row]));
   const max = Math.max(...summary.muscles.map((row) => row.estimated), 0);
@@ -148,7 +162,12 @@ function View({
   const selectedEntry = selected ? muscles.find((entry) => entry.muscle === selected) : undefined;
 
   return (
-    <svg viewBox={VIEWBOX} role="img" aria-label={label} className="w-full h-auto max-h-[380px]">
+    <svg
+      viewBox={VIEWBOX}
+      role="img"
+      aria-label={label}
+      className={wide ? 'w-full h-auto max-h-[600px]' : 'w-full h-auto max-h-[380px]'}
+    >
       <defs>
         <linearGradient id={panelId} x1="0" y1="0" x2="0.35" y2="1">
           <stop offset="0" stopColor="#ffffff" />
@@ -264,20 +283,47 @@ function View({
   );
 }
 
-export default function BodyMap({ summary, lang, selected, onSelect, labels, className }: BodyMapProps) {
+export default function BodyMap({ summary, lang, selected, onSelect, labels, legend = true, wide, className }: BodyMapProps) {
   const { t } = useLang();
+  /**
+   * The tint is painted through masks that reference the plate PNGs. If the first render
+   * happens before those images decode, the mask is empty and the body comes out grey, and
+   * it stays grey until something re-renders the map: the member would see an uncoloured
+   * body on a cold load and only get the colour after touching the period switch.
+   *
+   * So the images are decoded once, up front, and the tint waits for them. The state change
+   * is what makes the first painted frame the tinted one.
+   */
+  const [platesReady, setPlatesReady] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    const sources = [FRONT_PLATE.src, FRONT_PLATE.mask, BACK_PLATE.src, BACK_PLATE.mask];
+    Promise.all(sources.map((source) => new Promise<void>((resolve) => {
+      const image = new Image();
+      image.onload = () => resolve();
+      image.onerror = () => resolve();
+      image.src = source;
+    }))).then(() => {
+      if (!cancelled) setPlatesReady(true);
+    });
+    return () => { cancelled = true; };
+  }, []);
   return (
     <div className={className || ''}>
-      <div className="grid grid-cols-2 gap-2 max-w-[440px] mx-auto" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+      <div
+        className={`grid grid-cols-2 gap-2 ${wide ? 'max-w-none' : 'max-w-[440px]'} mx-auto`}
+        dir={lang === 'ar' ? 'rtl' : 'ltr'}
+      >
         <div>
-          <View view="front" plate={FRONT_PLATE} regions={FRONT_REGIONS} summary={summary} selected={selected} onSelect={onSelect} label={labels.front} />
+          <View view="front" plate={FRONT_PLATE} regions={FRONT_REGIONS} summary={summary} selected={selected} onSelect={onSelect} label={labels.front} wide={wide} key={`front-${platesReady ? 'ready' : 'loading'}`} />
           <p className="text-[10px] uppercase tracking-wider text-neutral-500 text-center mt-1">{labels.front}</p>
         </div>
         <div>
-          <View view="back" plate={BACK_PLATE} regions={BACK_REGIONS} summary={summary} selected={selected} onSelect={onSelect} label={labels.back} />
+          <View view="back" plate={BACK_PLATE} regions={BACK_REGIONS} summary={summary} selected={selected} onSelect={onSelect} label={labels.back} wide={wide} key={`back-${platesReady ? 'ready' : 'loading'}`} />
           <p className="text-[10px] uppercase tracking-wider text-neutral-500 text-center mt-1">{labels.back}</p>
         </div>
       </div>
+      {legend && (
       <ul className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 mt-2 text-[10px] text-neutral-400">
         <li className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-[3px]" style={{ background: 'linear-gradient(160deg,#8fbde4,#2f6aa8)' }} />
@@ -292,6 +338,7 @@ export default function BodyMap({ summary, lang, selected, onSelect, labels, cla
           {t('anatomy.legend.selected')}
         </li>
       </ul>
+      )}
     </div>
   );
 }

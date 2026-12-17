@@ -282,6 +282,9 @@ const ALLOWED_FIRESTORE_USER_ACCOUNT_KEYS = new Set([
   'bodyWeightHistory',
   'restTimerPrefs',
   'websiteBackground',
+  // The three answers the focus panel reads. Without this key the write was accepted and
+  // then silently dropped here, so the card came back on the next reload.
+  'trainingProfile',
   'twoFactorEnabled',
   'twoFactorSecret',
   'twoFactorBackupCodes',

@@ -7,6 +7,7 @@ import {
   findChatOwner,
   isThemeAllowedForMember,
   sanitizeMemberMeasurements,
+  sanitizeMemberTrainingProfile,
 } from '../server/memberWritePolicy.js';
 import { requireLiveAuth } from '../server/sessionGuard.js';
 import { enforceRateLimit } from '../server/apiRateLimit.js';
@@ -58,6 +59,9 @@ const MEMBER_WRITABLE_ACCOUNT_KEYS = [
   'websiteBackground',
   'visibleTabs',
   'theme',
+  // The three answers the focus panel reads. Missing here meant a member's save was
+  // accepted by the client and then stripped by the server, so the card returned.
+  'trainingProfile',
   'updatedAt',
 ];
 
@@ -634,6 +638,19 @@ export default async function handler(req: any, res: any) {
             });
           }
           memberPayload.bodyMeasurements = measurements;
+        }
+        if (memberPayload.trainingProfile !== undefined) {
+          // Same rule as the measurements: sanitized here, never trusted from the client.
+          // A profile without an answer to the first question is not a profile.
+          const trainingProfile = sanitizeMemberTrainingProfile(memberPayload.trainingProfile);
+          if (!trainingProfile) {
+            return res.status(400).json({
+              success: false,
+              error: 'The training answers need the first question answered.',
+              code: 'invalid_training_profile',
+            });
+          }
+          memberPayload.trainingProfile = trainingProfile;
         }
         if (memberPayload.theme !== undefined) {
           const theme = String(memberPayload.theme || '').trim();

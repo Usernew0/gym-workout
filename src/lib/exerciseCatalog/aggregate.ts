@@ -53,6 +53,16 @@ const num = (value?: string): number => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
+const KG_PER_LB = 0.45359237;
+
+/** One counted set's tonnage in kilograms: weight x reps, whatever unit it was typed in. */
+const setVolumeKg = (set: { weight?: string; reps?: string; unit?: string }): number => {
+  const weight = num(set.weight);
+  const reps = num(set.reps);
+  if (weight <= 0 || reps <= 0) return 0;
+  return set.unit === 'lbs' ? weight * reps * KG_PER_LB : weight * reps;
+};
+
 export interface FocusCounts {
   /** Sets whose primary muscle is this one. */
   direct: number;
@@ -62,6 +72,34 @@ export interface FocusCounts {
   estimated: number;
 }
 
+/**
+ * The three headline numbers on the progress screen, all read from this one pass so the
+ * cards and the map can never tell two different stories about the same window.
+ */
+export interface PeriodTotals {
+  /** Sessions started inside the window. A workout is a session record, not an inference. */
+  workouts: number;
+  /** Weight x reps over the counted working sets, in kilograms. */
+  volumeKg: number;
+  /** The counted working sets: the same ones the map colours by. */
+  sets: number;
+}
+
+/** A window and the equal window before it, which is the only honest comparison. */
+export interface PeriodComparison {
+  days: number;
+  current: PeriodTotals;
+  previous: PeriodTotals;
+  /** False when the previous window holds nothing, so a change has no baseline. */
+  hasPrevious: boolean;
+}
+
+/** Percent change from the previous window, or null when there is nothing to compare. */
+export function changePercent(current: number, previous: number): number | null {
+  if (!Number.isFinite(current) || !Number.isFinite(previous) || previous <= 0) return null;
+  return Math.round(((current - previous) / previous) * 1000) / 10;
+}
+
 export interface MuscleFocusRow extends FocusCounts {
   muscle: MuscleId;
   labelKey: string;
@@ -69,6 +107,10 @@ export interface MuscleFocusRow extends FocusCounts {
   bodyView: BodyView;
   /** Share of the window's attributed sets, 0..1. */
   share: number;
+  /** The same estimate over the equal window before this one, for the change. */
+  previousEstimated: number;
+  /** estimated - previousEstimated. Positive means more work than the window before. */
+  changeSets: number;
   lastLoggedAt?: string;
 }
 
@@ -121,7 +163,8 @@ export interface MuscleFocusSummary {
     mappedSets: number;
     /** Completed sets with no usable date, excluded from the window. */
     undatedSets: number;
-    /** Completed sets dated outside the window. */
+    /** Completed sets dated outside the window. A set counted in the previous window's
+     *  comparison is not one of these: it has its own home in `period.previous`. */
     outsideWindowSets: number;
     /** Sets dated from their own recorded performance time. */
     datedByPerformedSets: number;
@@ -142,6 +185,8 @@ export interface MuscleFocusSummary {
     /** Per-set rows that carry reps but no weight, normal for bodyweight work. */
     unloadedSets: number;
   };
+  /** The window's three headline numbers and the equal window before it. */
+  period: PeriodComparison;
   muscles: MuscleFocusRow[];
   regions: RegionFocusRow[];
   unmapped: UnmappedExerciseRow[];
@@ -355,6 +400,9 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
   const nowMs = Date.parse(isoOf(options.now));
   const windowDays = Math.max(1, Math.round(options.windowDays ?? 30));
   const fromMs = nowMs - windowDays * DAY_MS;
+  // The equal window immediately before this one. A change against anything else would
+  // compare a 7-day window with a 30-day one, which reads as progress when it is not.
+  const prevFromMs = fromMs - windowDays * DAY_MS;
   const secondaryWeight = options.secondaryWeight ?? DEFAULT_SECONDARY_WEIGHT;
   const editDatePolicy: EditDatePolicy = options.editDatePolicy ?? 'sequence-bound';
   const dateBasis: DateBasis = options.dateBasis ?? 'session-only';
@@ -363,6 +411,13 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
 
   const muscleTotals = new Map<MuscleId, { direct: number; assisted: number; last?: number }>();
   const regionTotals = new Map<RegionId, { direct: number; assisted: number }>();
+  // The previous window's per-muscle estimate, accumulated in the same pass and with the
+  // same rules as this one, so the two numbers behind a change are never counted twice.
+  const previousMuscles = new Map<MuscleId, number>();
+  let volumeKg = 0;
+  const previousSets = { count: 0, volumeKg: 0 };
+  let currentWorkouts = 0;
+  let previousWorkouts = 0;
   const unmapped = new Map<string, UnmappedExerciseRow>();
   const dateLink = {
     linkedBySession: 0, lateLogged: 0, performedAtSets: 0,
@@ -395,6 +450,20 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
     const exercises = plan.exercises || [];
     const byId = new Map(exercises.map((e) => [e.id, e]));
     const anchor = planAnchor(plan);
+
+    /* A workout is a session the member started, and it is counted from the session record
+       alone: no session, no workout. Sessions are deduped by id inside the plan, so a plan
+       synced twice cannot double the headline. */
+    const sessionIds = new Set<string>();
+    for (const session of plan.sessions || []) {
+      const startedAt = parseIso(session?.startedAt);
+      if (startedAt === null) continue;
+      const key = session.id || `${plan.id}-${session.startedAt}`;
+      if (sessionIds.has(key)) continue;
+      sessionIds.add(key);
+      if (startedAt >= fromMs && startedAt <= nowMs) currentWorkouts += 1;
+      else if (startedAt >= prevFromMs && startedAt < fromMs) previousWorkouts += 1;
+    }
 
     for (const [weekKey, weekLogs] of Object.entries(plan.exerciseLogs || {})) {
       for (const [exerciseId, entry] of Object.entries(weekLogs || {})) {
@@ -443,7 +512,31 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
           if (source === 'edit-bounded') dateLink.noSessionForWeekDay += 1;
 
           if (at === null) { totals.undatedSets += 1; continue; }
-          if (at < fromMs || at > nowMs) { totals.outsideWindowSets += 1; continue; }
+          if (at < fromMs || at > nowMs) {
+            /* The equal window before this one is the only thing a change can honestly be
+               measured against, so those sets are counted here with the same rules that
+               count this window instead of being thrown away. They are not "outside the
+               window" for the diagnostics either: they are the baseline. */
+            if (at >= prevFromMs && at < fromMs) {
+              const lateExcludedBefore = source === 'session-late' && lateLoggedPolicy === 'exclude';
+              const editExcludedBefore = sessionOnly && source === 'edit-bounded';
+              if (!lateExcludedBefore && !editExcludedBefore) {
+                previousSets.count += 1;
+                previousSets.volumeKg += setVolumeKg(set);
+                if (match.status !== 'unmapped' && match.entry.review.status === 'reviewed') {
+                  const primary = match.entry.primary.muscle;
+                  previousMuscles.set(primary, (previousMuscles.get(primary) || 0) + 1);
+                  for (const secondary of match.entry.secondary) {
+                    if (secondary.muscle === primary) continue;
+                    previousMuscles.set(secondary.muscle, (previousMuscles.get(secondary.muscle) || 0) + secondaryWeight);
+                  }
+                }
+              }
+            } else {
+              totals.outsideWindowSets += 1;
+            }
+            continue;
+          }
 
           if (source === 'session-late') totals.lateLoggedSets += 1;
           const lateExcluded = source === 'session-late' && lateLoggedPolicy === 'exclude';
@@ -456,6 +549,7 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
           }
 
           totals.workingSets += 1;
+          volumeKg += setVolumeKg(set);
           if (num(set.weight) <= 0) totals.unloadedSets += 1;
           if (source === 'performed') totals.datedByPerformedSets += 1;
           else if (source === 'session' || source === 'session-late') totals.datedBySessionSets += 1;
@@ -511,6 +605,7 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
   const muscles: MuscleFocusRow[] = MUSCLES.map((muscle) => {
     const row = muscleTotals.get(muscle.id) || { direct: 0, assisted: 0 };
     const estimated = row.direct + row.assisted * secondaryWeight;
+    const previousEstimated = previousMuscles.get(muscle.id) || 0;
     return {
       muscle: muscle.id,
       labelKey: muscle.labelKey,
@@ -519,6 +614,8 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
       direct: row.direct,
       assisted: row.assisted,
       estimated: Math.round(estimated * 100) / 100,
+      previousEstimated: Math.round(previousEstimated * 100) / 100,
+      changeSets: Math.round((estimated - previousEstimated) * 100) / 100,
       share: Math.round(share(estimated) * 1000) / 1000,
       lastLoggedAt: row.last ? new Date(row.last).toISOString() : undefined,
     };
@@ -567,6 +664,12 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
     fromISO: new Date(fromMs).toISOString(),
     toISO: new Date(nowMs).toISOString(),
     generatedAtISO: new Date(nowMs).toISOString(),
+    period: {
+      days: windowDays,
+      current: { workouts: currentWorkouts, volumeKg: Math.round(volumeKg * 10) / 10, sets: totals.workingSets },
+      previous: { workouts: previousWorkouts, volumeKg: Math.round(previousSets.volumeKg * 10) / 10, sets: previousSets.count },
+      hasPrevious: previousSets.count > 0 || previousWorkouts > 0,
+    },
     totals,
     muscles,
     regions,

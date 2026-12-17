@@ -4,8 +4,16 @@ import { previewPlans } from './data';
 
 const clone = (v: any) => JSON.parse(JSON.stringify(v));
 
+/**
+ * A proof run may hand this stub its own plans through `window.__PREVIEW_SCENARIO.plans`
+ * (set before the bundle loads), the same way the entitlements stub takes its config. That
+ * is how the progress screen is shot with four weeks of real logs instead of the sample day.
+ */
+const scenario = (globalThis as any).__PREVIEW_SCENARIO || {};
+
 export function subscribeToWorkoutPlans(cb: any) {
-  const id = setTimeout(() => cb(clone(previewPlans)), 0);
+  const plans = Array.isArray(scenario.plans) ? scenario.plans : previewPlans;
+  const id = setTimeout(() => cb(clone(plans)), 0);
   return () => clearTimeout(id);
 }
 export function onWorkoutPlansSyncState() { return () => {}; }

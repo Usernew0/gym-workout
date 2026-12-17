@@ -196,3 +196,68 @@ export function sanitizeMemberMeasurements(
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
     .slice(0, MAX_MEASUREMENT_ENTRIES);
 }
+
+/**
+ * The three answers the focus panel reads, as the server will store them.
+ *
+ * A member may write these on his own document, so they are sanitized here rather than
+ * trusted: the two enums must be one of the values the app knows, and a lift keeps only a
+ * short weight, a short rep count and a known unit. Anything else is dropped, not guessed.
+ *
+ * Why this exists at all: `trainingProfile` was missing from both allowlists, so a member's
+ * answers were accepted, stripped, and reported as saved. The card then came back on the
+ * next reload. A field that a screen depends on has to be writable on purpose.
+ */
+export interface MemberTrainingProfile {
+  experience?: 'new' | 'under-6-months' | 'six-to-24-months' | 'over-2-years';
+  programme?: 'following' | 'none' | 'unsure';
+  coreLifts?: Record<string, { weight: string; unit: 'kg' | 'lbs'; reps: string }>;
+  answeredAt?: string;
+}
+
+const TRAINING_EXPERIENCE = ['new', 'under-6-months', 'six-to-24-months', 'over-2-years'] as const;
+const PROGRAMME_STATUS = ['following', 'none', 'unsure'] as const;
+const CORE_LIFT_IDS = ['squat', 'bench', 'deadlift'] as const;
+/** "82.5" and "82,5" are both a weight; a negative or a long string is not. */
+const LIFT_NUMBER = /^\d{1,4}([.,]\d{1,2})?$/;
+
+export function sanitizeMemberTrainingProfile(value: unknown): MemberTrainingProfile | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+
+  const profile: MemberTrainingProfile = {};
+
+  const experience = String(raw.experience ?? '').trim();
+  if ((TRAINING_EXPERIENCE as readonly string[]).includes(experience)) {
+    profile.experience = experience as MemberTrainingProfile['experience'];
+  }
+  const programme = String(raw.programme ?? '').trim();
+  if ((PROGRAMME_STATUS as readonly string[]).includes(programme)) {
+    profile.programme = programme as MemberTrainingProfile['programme'];
+  }
+
+  const rawLifts = raw.coreLifts;
+  if (rawLifts && typeof rawLifts === 'object' && !Array.isArray(rawLifts)) {
+    const lifts: MemberTrainingProfile['coreLifts'] = {};
+    for (const id of CORE_LIFT_IDS) {
+      const entry = (rawLifts as Record<string, unknown>)[id];
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+      const lift = entry as Record<string, unknown>;
+      const weight = String(lift.weight ?? '').trim().replace(',', '.');
+      const reps = String(lift.reps ?? '').trim();
+      const unit = lift.unit === 'lbs' ? 'lbs' : lift.unit === 'kg' ? 'kg' : null;
+      // Half an answer is no answer: a weight with no reps is not a lift.
+      if (!LIFT_NUMBER.test(weight) || !/^\d{1,3}$/.test(reps) || !unit) continue;
+      lifts[id] = { weight, unit, reps };
+    }
+    if (Object.keys(lifts).length > 0) profile.coreLifts = lifts;
+  }
+
+  // The first question is the one the report cannot work without, so a profile without it
+  // is not a profile: the card is still the thing that fills this in.
+  if (!profile.experience) return null;
+
+  const answeredAt = String(raw.answeredAt ?? '').trim();
+  profile.answeredAt = answeredAt && answeredAt.length <= 40 ? answeredAt : new Date().toISOString();
+  return profile;
+}

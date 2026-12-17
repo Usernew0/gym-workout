@@ -7,6 +7,13 @@
  * body two or three times a week, with the two patterns beginners skip (the hinge, and
  * pulling) called out by name. That is guidance, not a verdict on his body.
  *
+ * Coverage is for the member with no programme. A member who uploaded or follows his own
+ * programme is never told to cover the whole body, to add a hinge, or to pull more: those
+ * are rules for someone choosing a plan, and he has already chosen one. For him the panel
+ * reads his own programme instead: how many of its weeks he actually trained, which muscles
+ * the programme covers and which large groups it never lists, and (once four weeks are
+ * logged) the weekly sets per muscle against the 10-20 landmark.
+ *
  * Past four weeks it reads the last four weeks of dated sets and reports:
  *   - weekly working sets per muscle against the 10-20 set landmark for a large group;
  *   - the push-to-pull balance, with the counting rule stated so the number is auditable;
@@ -24,9 +31,10 @@
 import type { WorkoutPlan } from '../../types.js';
 import type { CatalogIndex } from './types.js';
 import type { BilingualLabel, MuscleId } from './taxonomy.js';
-import { MUSCLE_BY_ID } from './taxonomy.js';
+import { MUSCLES, MUSCLE_BY_ID } from './taxonomy.js';
 import { aggregateMuscleFocus } from './aggregate.js';
 import type { MuscleFocusSummary } from './aggregate.js';
+import { matchExercise } from './catalog.js';
 import { CORE_LIFT_IDS, bodyWeightInUnit, parseCoreLift, relativeStrength } from '../trainingProfile.js';
 import type { CoreLiftId, TrainingProfile } from '../trainingProfile.js';
 
@@ -63,6 +71,13 @@ export type FocusItemId =
   | 'coverage-pull'
   | 'programme-keep'
   | 'no-programme-start'
+  | 'programme-adherence'
+  | 'programme-not-uploaded'
+  | 'programme-covered'
+  | 'programme-missing'
+  | 'programme-covers-all'
+  | 'programme-unmapped'
+  | 'programme-volume-later'
   | 'weekly-total'
   | 'volume-low'
   | 'volume-high'
@@ -76,6 +91,8 @@ export interface FocusItem {
   /** The numbers and names the line needs. The copy lives in i18n and fills these in. */
   values: Record<string, string | number>;
   muscle?: MuscleId;
+  /** Several muscles named in one line. The panel prints their names in his own language. */
+  muscles?: MuscleId[];
   /** `watch` is a gap worth acting on, `good` is a line that says nothing is wrong. */
   tone: 'neutral' | 'watch' | 'good';
 }
@@ -88,7 +105,14 @@ export interface FocusWeeklyRow {
 }
 
 export interface FocusResult {
-  mode: 'coverage' | 'volume';
+  /**
+   * Which rules the panel is allowed to use:
+   *   - `programme`: he follows a written programme, so his programme is the subject and
+   *     the generic coverage rules are never shown;
+   *   - `volume`: no programme, four weeks or more logged, so the numbers speak;
+   *   - `coverage`: no programme and too little history, so it is guidance only.
+   */
+  mode: 'programme' | 'volume' | 'coverage';
   /** Distinct weeks that hold at least one real session or one performed set. History span. */
   loggedWeeks: number;
   /** Sessions started inside the window. The header states this, never a week count that
@@ -98,6 +122,8 @@ export interface FocusResult {
   items: FocusItem[];
   weeklySets: FocusWeeklyRow[];
   pushPull: { push: number; pull: number; ratio: number | null } | null;
+  /** His own programme, read from the plan itself. Null when he follows none. */
+  programme: ProgrammeInfo | null;
   basis: {
     windowDays: number;
     loggedWeeks: number;
@@ -107,6 +133,62 @@ export interface FocusResult {
     usingEstimate: boolean;
   };
 }
+
+/** One week of his programme, as the app can actually see it. */
+export interface ProgrammeWeek {
+  weekKey: string;
+  /** Exercises with a tick or with logged sets that week. */
+  done: number;
+  /** Exercises the plan lists. */
+  total: number;
+  pct: number;
+  /** True when the week holds a session or a logged set: a week he reached. */
+  trained: boolean;
+}
+
+/** What his own programme says, independent of how much of it he has done. */
+export interface ProgrammeInfo {
+  planId: string;
+  title: string;
+  weeksPlanned: number;
+  /** Weeks he actually reached: a session started or a set logged. */
+  weeksTrained: number;
+  perWeek: ProgrammeWeek[];
+  /** Mean share of the week's exercises done, over the weeks he reached. */
+  adherencePct: number;
+  /** Muscles the programme trains as the main muscle of at least one exercise. */
+  coveredMuscles: MuscleId[];
+  /** Large groups no exercise in the programme trains as its main muscle. */
+  missingMuscles: MuscleId[];
+  /** Exercises in the plan that the catalogue cannot place, so their muscle is unknown. */
+  unmappedExercises: number;
+  mappedExercises: number;
+}
+
+/**
+ * One of the three lines under the map on the progress tab. Three, always: a line that
+ * cannot be answered says so rather than disappearing and leaving the member counting rows.
+ */
+export interface ProgressHeadline {
+  /** Which of the three rows this is. The label never changes; the sentence may. */
+  label: 'improved' | 'neglected' | 'focusNext';
+  /** The copy to print. Several ids share a label, so a row can say it has nothing to report. */
+  id: ProgressItemId;
+  values: Record<string, string | number>;
+  muscle?: MuscleId;
+  tone: 'neutral' | 'watch' | 'good';
+}
+
+export type ProgressItemId =
+  | 'improved'
+  | 'improved-none'
+  | 'improved-nobaseline'
+  | 'neglected'
+  | 'neglected-none'
+  | 'neglected-nodata'
+  | 'focus-next'
+  | 'focus-next-early'
+  | 'focus-next-none';
 
 export interface BuildFocusOptions {
   plans: WorkoutPlan[];
@@ -181,6 +263,85 @@ const setsPerWeek = (summary: MuscleFocusSummary): FocusWeeklyRow[] => {
 const labelOf = (muscle: MuscleId, lang: 'en' | 'ar') => MUSCLE_BY_ID[muscle].label[lang];
 
 /**
+ * The plan the panel reads as "his programme": the first plan that actually lists exercises.
+ * A plan with no exercises is an empty sheet, not a programme, and must not switch the panel
+ * into programme mode on its own.
+ */
+export function pickProgrammePlan(plans: WorkoutPlan[]): WorkoutPlan | null {
+  for (const plan of plans) {
+    if (plan && (plan.exercises?.length ?? 0) > 0) return plan;
+  }
+  return null;
+}
+
+/**
+ * His programme as data: the weeks it lists, what he actually ticked or logged in each, and
+ * the muscles its exercises are built on. Nothing here is inferred from the catalogue beyond
+ * the exercise's own main muscle; an exercise the catalogue cannot place is counted as
+ * unknown rather than guessed, so a coverage claim can never rest on a guess.
+ */
+export function programmeInfo(plan: WorkoutPlan, index: CatalogIndex): ProgrammeInfo {
+  const exercises = plan.exercises ?? [];
+  const total = exercises.length;
+  const planned = Math.max(1, plan.weeks || 1);
+  // A plan may hold logs past its stated week count; those weeks are his programme too.
+  const loggedKeys = Object.keys(plan.exerciseLogs ?? {});
+  const highest = loggedKeys.reduce((max, key) => {
+    const match = /^w(\d+)$/i.exec(key.trim());
+    return match ? Math.max(max, parseInt(match[1], 10)) : max;
+  }, planned);
+  const weekKeys = Array.from({ length: highest }, (_, i) => `w${i + 1}`);
+
+  const perWeek: ProgrammeWeek[] = weekKeys.map((weekKey) => {
+    const ticks = new Set(plan.progress?.[weekKey] ?? []);
+    const logs = plan.exerciseLogs?.[weekKey] ?? {};
+    const logged = new Set(Object.keys(logs).filter((id) => (logs[id]?.setEntries?.length ?? 0) > 0));
+    const done = exercises.filter((exercise) => ticks.has(exercise.id) || logged.has(exercise.id)).length;
+    const session = (plan.sessions ?? []).some((entry) => (entry.weekKey || '').trim() === weekKey);
+    return {
+      weekKey,
+      done,
+      total,
+      pct: total > 0 ? Math.round((done / total) * 100) : 0,
+      trained: done > 0 || session,
+    };
+  });
+
+  const reached = perWeek.filter((week) => week.trained);
+  const doneTotal = reached.reduce((sum, week) => sum + week.done, 0);
+  const plannedTotal = reached.reduce((sum, week) => sum + week.total, 0);
+  const adherencePct = plannedTotal > 0 ? Math.round((doneTotal / plannedTotal) * 100) : 0;
+
+  const covered = new Set<MuscleId>();
+  let mappedExercises = 0;
+  let unmappedExercises = 0;
+  for (const exercise of exercises) {
+    const match = matchExercise(index, exercise?.name);
+    if (match.status === 'unmapped' || match.entry.review.status !== 'reviewed') {
+      unmappedExercises += 1;
+      continue;
+    }
+    mappedExercises += 1;
+    covered.add(match.entry.primary.muscle);
+  }
+  const coveredMuscles = MUSCLES.filter((muscle) => covered.has(muscle.id)).map((muscle) => muscle.id);
+  const missingMuscles = MAJOR_MUSCLES.filter((muscle) => !covered.has(muscle));
+
+  return {
+    planId: plan.id,
+    title: plan.title,
+    weeksPlanned: planned,
+    weeksTrained: reached.length,
+    perWeek,
+    adherencePct,
+    coveredMuscles,
+    missingMuscles,
+    unmappedExercises,
+    mappedExercises,
+  };
+}
+
+/**
  * The panel's answer. Pure: same plans, same clock, same profile, same lines.
  */
 export function buildFocus({ plans, index, now, profile, bodyWeightKg }: BuildFocusOptions): FocusResult {
@@ -197,11 +358,85 @@ export function buildFocus({ plans, index, now, profile, bodyWeightKg }: BuildFo
   const usingEstimate = dated.totals.workingSets === 0 && estimate.totals.workingSets > 0;
   const summary = usingEstimate ? estimate : dated;
   const workingSets = summary.totals.workingSets;
-  const mode: FocusResult['mode'] = loggedWeeks >= FOCUS_MIN_LOGGED_WEEKS && workingSets > 0 ? 'volume' : 'coverage';
-  const items: FocusItem[] = [];
-  const weekly = mode === 'volume' ? setsPerWeek(summary) : [];
+  const volumeReady = loggedWeeks >= FOCUS_MIN_LOGGED_WEEKS && workingSets > 0;
 
-  if (mode === 'coverage') {
+  /* His programme decides which rules may speak. A member who follows one is never told to
+     cover the whole body or to add a hinge: his programme is the subject, and the app reads
+     it instead of replacing it.
+
+     His own answer comes first. "No programme" means the generic rules, even when a sheet he
+     does not follow is sitting on his account. With no answer at all, a plan that lists
+     exercises is a programme: that is the case he complained about, and assuming otherwise
+     is what put beginner rules in front of a member who had already uploaded his own work. */
+  const programmePlan = pickProgrammePlan(plans);
+  const followsProgramme = profile?.programme === 'following'
+    || (profile?.programme !== 'none' && Boolean(programmePlan));
+  const programme = programmePlan ? programmeInfo(programmePlan, index) : null;
+  const mode: FocusResult['mode'] = followsProgramme ? 'programme' : volumeReady ? 'volume' : 'coverage';
+  const items: FocusItem[] = [];
+  const weekly = volumeReady ? setsPerWeek(summary) : [];
+
+  if (mode === 'programme') {
+    if (usingEstimate) items.push({ id: 'estimate-note', values: {}, tone: 'neutral' });
+
+    if (!programme) {
+      // He says he follows one, but no plan with exercises is on his account yet.
+      items.push({ id: 'programme-not-uploaded', values: {}, tone: 'neutral' });
+    } else {
+      items.push({
+        id: 'programme-adherence',
+        values: {
+          title: programme.title,
+          trained: programme.weeksTrained,
+          planned: programme.weeksPlanned,
+          pct: programme.adherencePct,
+        },
+        tone: programme.weeksTrained === 0 ? 'neutral' : programme.adherencePct >= 80 ? 'good' : 'watch',
+      });
+
+      if (programme.mappedExercises > 0) {
+        items.push({
+          id: 'programme-covered',
+          values: {
+            count: programme.coveredMuscles.length,
+          },
+          muscles: programme.coveredMuscles,
+          tone: 'neutral',
+        });
+      }
+
+      if (programme.unmappedExercises > 0) {
+        // Coverage cannot be claimed for an exercise the catalogue cannot place, so the gap
+        // line below is replaced by this one instead of naming muscles on a guess.
+        items.push({
+          id: 'programme-unmapped',
+          values: { unmapped: programme.unmappedExercises, total: programme.mappedExercises + programme.unmappedExercises },
+          tone: 'neutral',
+        });
+      } else if (programme.missingMuscles.length > 0) {
+        items.push({
+          id: 'programme-missing',
+          values: {
+            count: programme.missingMuscles.length,
+          },
+          muscles: programme.missingMuscles,
+          tone: 'watch',
+        });
+      } else if (programme.mappedExercises > 0) {
+        items.push({ id: 'programme-covers-all', values: {}, tone: 'good' });
+      }
+    }
+
+    if (volumeReady) {
+      pushVolumeItems(items, summary, weekly, usingEstimate);
+    } else {
+      items.push({
+        id: 'programme-volume-later',
+        values: { weeks: loggedWeeks, min: FOCUS_MIN_LOGGED_WEEKS, days: FOCUS_WINDOW_DAYS },
+        tone: 'neutral',
+      });
+    }
+  } else if (mode === 'coverage') {
     if (loggedWeeks === 0 && workingSets === 0) {
       items.push({ id: 'no-logs', values: {}, tone: 'neutral' });
     } else if (loggedWeeks > 0 && loggedWeeks < FOCUS_MIN_LOGGED_WEEKS) {
@@ -213,65 +448,9 @@ export function buildFocus({ plans, index, now, profile, bodyWeightKg }: BuildFo
     items.push({ id: 'coverage-full-body', values: {}, tone: 'neutral' });
     items.push({ id: 'coverage-hinge', values: {}, tone: 'watch' });
     items.push({ id: 'coverage-pull', values: {}, tone: 'watch' });
-    if (profile?.programme === 'following') {
-      items.push({ id: 'programme-keep', values: {}, tone: 'good' });
-    } else if (profile?.programme === 'none') {
-      items.push({ id: 'no-programme-start', values: {}, tone: 'neutral' });
-    }
+    items.push({ id: 'no-programme-start', values: {}, tone: 'neutral' });
   } else {
-    if (usingEstimate) items.push({ id: 'estimate-note', values: {}, tone: 'neutral' });
-
-    const totalWeekly = round1(workingSets / (FOCUS_WINDOW_DAYS / 7));
-    items.push({ id: 'weekly-total', values: { sets: totalWeekly, weeks: FOCUS_WINDOW_DAYS / 7 }, tone: 'neutral' });
-
-    const major = MAJOR_MUSCLES
-      .map((muscle) => weekly.find((row) => row.muscle === muscle))
-      .filter((row): row is FocusWeeklyRow => Boolean(row));
-    const low = major.filter((row) => row.sets < WEEKLY_SETS_MIN).sort((a, b) => a.sets - b.sets).slice(0, 2);
-    for (const row of low) {
-      items.push({
-        id: 'volume-low',
-        muscle: row.muscle,
-        values: { muscle: labelOf(row.muscle, 'en'), sets: row.sets, min: WEEKLY_SETS_MIN },
-        tone: 'watch',
-      });
-    }
-    const high = major.filter((row) => row.sets > WEEKLY_SETS_MAX).sort((a, b) => b.sets - a.sets).slice(0, 1);
-    for (const row of high) {
-      items.push({
-        id: 'volume-high',
-        muscle: row.muscle,
-        values: { muscle: labelOf(row.muscle, 'en'), sets: row.sets, max: WEEKLY_SETS_MAX },
-        tone: 'watch',
-      });
-    }
-
-    const sum = (ids: readonly MuscleId[]) => round1(
-      weekly.filter((row) => ids.includes(row.muscle)).reduce((total, row) => total + row.sets, 0),
-    );
-    const push = sum(PUSH_MUSCLES);
-    const pull = sum(PULL_MUSCLES);
-    if (push > 0 || pull > 0) {
-      items.push({
-        id: 'push-pull',
-        values: { push, pull, ratio: push > 0 ? round1(pull / push) : 0 },
-        tone: pull < push ? 'watch' : 'good',
-      });
-    }
-
-    const lowest = major.length > 0
-      ? major.reduce((min, row) => (row.sets < min.sets ? row : min), major[0])
-      : null;
-    if (lowest && lowest.sets < WEEKLY_SETS_MIN) {
-      items.push({
-        id: 'neglected',
-        muscle: lowest.muscle,
-        values: { muscle: labelOf(lowest.muscle, 'en'), sets: lowest.sets },
-        tone: 'watch',
-      });
-    } else if (lowest) {
-      items.push({ id: 'no-neglected', values: {}, tone: 'good' });
-    }
+    pushVolumeItems(items, summary, weekly, usingEstimate);
   }
 
   // Relative strength: context only, and only for a lift he actually entered.
@@ -303,9 +482,10 @@ export function buildFocus({ plans, index, now, profile, bodyWeightKg }: BuildFo
     windowDays: FOCUS_WINDOW_DAYS,
     items,
     weeklySets: weekly,
-    pushPull: mode === 'volume' && (pushTotal > 0 || pullTotal > 0)
+    pushPull: volumeReady && (pushTotal > 0 || pullTotal > 0)
       ? { push: pushTotal, pull: pullTotal, ratio: pushTotal > 0 ? round1(pullTotal / pushTotal) : null }
       : null,
+    programme,
     basis: {
       windowDays: FOCUS_WINDOW_DAYS,
       loggedWeeks,
@@ -315,4 +495,179 @@ export function buildFocus({ plans, index, now, profile, bodyWeightKg }: BuildFo
       usingEstimate,
     },
   };
+}
+
+/**
+ * The readings that only exist once there is enough of his own work to read: weekly sets
+ * per muscle against the landmark, the push:pull balance and the most neglected group.
+ * Shared by the programme panel and the no-programme volume panel so both say it once.
+ */
+function pushVolumeItems(
+  items: FocusItem[],
+  summary: MuscleFocusSummary,
+  weekly: FocusWeeklyRow[],
+  usingEstimate: boolean,
+): void {
+  if (usingEstimate) items.push({ id: 'estimate-note', values: {}, tone: 'neutral' });
+
+  const totalWeekly = round1(summary.totals.workingSets / (FOCUS_WINDOW_DAYS / 7));
+  items.push({ id: 'weekly-total', values: { sets: totalWeekly, weeks: FOCUS_WINDOW_DAYS / 7 }, tone: 'neutral' });
+
+  const major = MAJOR_MUSCLES
+    .map((muscle) => weekly.find((row) => row.muscle === muscle))
+    .filter((row): row is FocusWeeklyRow => Boolean(row));
+  const low = major.filter((row) => row.sets < WEEKLY_SETS_MIN).sort((a, b) => a.sets - b.sets).slice(0, 2);
+  for (const row of low) {
+    items.push({
+      id: 'volume-low',
+      muscle: row.muscle,
+      values: { muscle: labelOf(row.muscle, 'en'), sets: row.sets, min: WEEKLY_SETS_MIN },
+      tone: 'watch',
+    });
+  }
+  const high = major.filter((row) => row.sets > WEEKLY_SETS_MAX).sort((a, b) => b.sets - a.sets).slice(0, 1);
+  for (const row of high) {
+    items.push({
+      id: 'volume-high',
+      muscle: row.muscle,
+      values: { muscle: labelOf(row.muscle, 'en'), sets: row.sets, max: WEEKLY_SETS_MAX },
+      tone: 'watch',
+    });
+  }
+
+  const sum = (ids: readonly MuscleId[]) => round1(
+    weekly.filter((row) => ids.includes(row.muscle)).reduce((total, row) => total + row.sets, 0),
+  );
+  const push = sum(PUSH_MUSCLES);
+  const pull = sum(PULL_MUSCLES);
+  if (push > 0 || pull > 0) {
+    items.push({
+      id: 'push-pull',
+      values: { push, pull, ratio: push > 0 ? round1(pull / push) : 0 },
+      tone: pull < push ? 'watch' : 'good',
+    });
+  }
+
+  const lowest = major.length > 0
+    ? major.reduce((min, row) => (row.sets < min.sets ? row : min), major[0])
+    : null;
+  if (lowest && lowest.sets < WEEKLY_SETS_MIN) {
+    items.push({
+      id: 'neglected',
+      muscle: lowest.muscle,
+      values: { muscle: labelOf(lowest.muscle, 'en'), sets: lowest.sets },
+      tone: 'watch',
+    });
+  } else if (lowest) {
+    items.push({ id: 'no-neglected', values: {}, tone: 'good' });
+  }
+}
+
+/**
+ * The three lines under the map on the progress tab: what improved, what was neglected, and
+ * what to focus on next week. Read from the same summary the map is drawn from, so a line can
+ * never contradict the picture above it.
+ *
+ * Three lines, always. When a line has nothing to report it says that instead of vanishing,
+ * because a list that changes length is how a member loses the row he was reading.
+ */
+export function buildProgressHeadlines(
+  summary: MuscleFocusSummary,
+  loggedWeeks: number,
+): ProgressHeadline[] {
+  const weeks = Math.max(1, summary.windowDays / 7);
+  const weeklyOf = (muscle: MuscleId) => {
+    const row = summary.muscles.find((entry) => entry.muscle === muscle);
+    return row ? round1(row.estimated / weeks) : 0;
+  };
+  const major = MAJOR_MUSCLES.map((muscle) => ({
+    muscle,
+    estimated: summary.muscles.find((row) => row.muscle === muscle)?.estimated ?? 0,
+    change: summary.muscles.find((row) => row.muscle === muscle)?.changeSets ?? 0,
+    weekly: weeklyOf(muscle),
+  }));
+
+  const headlines: ProgressHeadline[] = [];
+
+  // Improved: the muscle that gained the most on the window before this one. A gain needs a
+  // baseline: a muscle that had nothing last week and has work this week has not improved,
+  // it has started, and calling that an improvement would flatter the first week of anyone.
+  const gained = summary.period.hasPrevious
+    ? [...summary.muscles]
+      .filter((row) => row.previousEstimated > 0 && row.changeSets > 0 && row.estimated > 0)
+      .sort((a, b) => b.changeSets - a.changeSets)[0]
+    : undefined;
+  if (gained) {
+    headlines.push({
+      label: 'improved',
+      id: 'improved',
+      muscle: gained.muscle,
+      values: { sets: gained.estimated, change: gained.changeSets, unit: 'sets' },
+      tone: 'good',
+    });
+  } else if (summary.period.hasPrevious) {
+    headlines.push({
+      label: 'improved',
+      id: 'improved-none',
+      values: { days: summary.windowDays },
+      tone: 'neutral',
+    });
+  } else {
+    headlines.push({
+      label: 'improved',
+      id: 'improved-nobaseline',
+      values: { days: summary.windowDays },
+      tone: 'neutral',
+    });
+  }
+
+  // Neglected: the large group with the least work in the window. Three sets is the floor
+  // below which calling it neglected is fair; above it, nothing is being neglected.
+  const lowest = [...major].sort((a, b) => a.estimated - b.estimated)[0];
+  if (summary.totals.workingSets === 0) {
+    // No work in the window at all: nothing can be called neglected on the strength of it.
+    headlines.push({ label: 'neglected', id: 'neglected-nodata', values: { days: summary.windowDays }, tone: 'neutral' });
+  } else if (lowest && lowest.estimated < 3) {
+    headlines.push({
+      label: 'neglected',
+      id: 'neglected',
+      muscle: lowest.muscle,
+      values: { sets: lowest.estimated, unit: 'sets' },
+      tone: 'watch',
+    });
+  } else {
+    headlines.push({ label: 'neglected', id: 'neglected-none', values: {}, tone: 'good' });
+  }
+
+  // Focus next week: with four weeks of history the landmark decides; without it, the app
+  // names the least-trained large group and says that is all it can tell him yet.
+  if (loggedWeeks >= FOCUS_MIN_LOGGED_WEEKS && summary.totals.workingSets > 0) {
+    const gap = [...major].sort((a, b) => (WEEKLY_SETS_MIN - b.weekly) - (WEEKLY_SETS_MIN - a.weekly))[0];
+    if (gap && gap.weekly < WEEKLY_SETS_MIN) {
+      headlines.push({
+        label: 'focusNext',
+        id: 'focus-next',
+        muscle: gap.muscle,
+        values: { sets: gap.weekly, min: WEEKLY_SETS_MIN, unit: 'sets' },
+        tone: 'watch',
+      });
+    } else {
+      headlines.push({ label: 'focusNext', id: 'focus-next-none', values: { min: WEEKLY_SETS_MIN }, tone: 'good' });
+    }
+  } else {
+    const lowestMajor = [...major].sort((a, b) => a.estimated - b.estimated)[0];
+    if (lowestMajor && lowestMajor.estimated < 3 && summary.totals.workingSets > 0) {
+      headlines.push({
+        label: 'focusNext',
+        id: 'focus-next-early',
+        muscle: lowestMajor.muscle,
+        values: { sets: lowestMajor.estimated, min: WEEKLY_SETS_MIN, unit: 'sets' },
+        tone: 'watch',
+      });
+    } else {
+      headlines.push({ label: 'focusNext', id: 'focus-next-none', values: { min: WEEKLY_SETS_MIN }, tone: 'neutral' });
+    }
+  }
+
+  return headlines;
 }

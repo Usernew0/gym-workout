@@ -31,7 +31,12 @@ export interface TrainingSetupCardProps {
   profile?: TrainingProfile | null;
   /** The account's weight unit, used as the default for the lift inputs. */
   defaultUnit?: WeightUnit;
-  onSave: (profile: TrainingProfile) => void;
+  /**
+   * Save the answers. Returning a promise lets the card tell the member the truth: it closes
+   * only when the write has landed, and says so when it has not. A void return is still
+   * accepted for a caller with nothing to wait on.
+   */
+  onSave: (profile: TrainingProfile) => void | Promise<void>;
   /** Shown only when the member is allowed to answer later. */
   onSkip?: () => void;
   className?: string;
@@ -63,9 +68,13 @@ export default function TrainingSetupCard({
 
   // Only the first question is required: it is the one the report cannot work without.
   const canSave = experience !== null;
+  // A save is not done when the button is pressed. The card waits for the write and says
+  // what happened, because a card that closes on a refused write is how a member loses his
+  // answers without ever being told.
+  const [status, setStatus] = useState<'idle' | 'saving' | 'failed'>('idle');
 
-  const save = () => {
-    if (!experience) return;
+  const save = async () => {
+    if (!experience || status === 'saving') return;
     const coreLifts: Partial<Record<CoreLiftId, CoreLiftAnswer>> = {};
     for (const id of CORE_LIFT_IDS) {
       const weight = lifts[id].weight.trim();
@@ -73,12 +82,18 @@ export default function TrainingSetupCard({
       // Half an answer is no answer: a weight without reps is not a lift.
       if (weight && reps) coreLifts[id] = { weight, unit, reps };
     }
-    onSave({
-      experience,
-      ...(programme ? { programme } : {}),
-      ...(Object.keys(coreLifts).length > 0 ? { coreLifts } : {}),
-      answeredAt: new Date().toISOString(),
-    });
+    setStatus('saving');
+    try {
+      await onSave({
+        experience,
+        ...(programme ? { programme } : {}),
+        ...(Object.keys(coreLifts).length > 0 ? { coreLifts } : {}),
+        answeredAt: new Date().toISOString(),
+      });
+      setStatus('idle');
+    } catch {
+      setStatus('failed');
+    }
   };
 
   const chip = (active: boolean) => `px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border transition-colors ${
@@ -176,12 +191,13 @@ export default function TrainingSetupCard({
         <button
           type="button"
           onClick={save}
-          disabled={!canSave}
+          disabled={!canSave || status === 'saving'}
+          data-testid="setup-save"
           className={`px-3 py-1.5 rounded-lg text-[11px] font-bold ${
-            canSave ? 'bg-emerald-500 text-neutral-950' : 'bg-white/10 text-neutral-500'
+            canSave && status !== 'saving' ? 'bg-emerald-500 text-neutral-950' : 'bg-white/10 text-neutral-500'
           }`}
         >
-          {t('setup.save')}
+          {status === 'saving' ? t('setup.saving') : t('setup.save')}
         </button>
         {onSkip && (
           <button type="button" onClick={onSkip} className="text-[11px] text-neutral-400 px-2 py-1.5">
@@ -190,6 +206,11 @@ export default function TrainingSetupCard({
         )}
         {!canSave && <span className="text-[10px] text-neutral-500">{t('setup.needExperience')}</span>}
       </div>
+      {status === 'failed' && (
+        <p className="text-[11px] text-rose-300" role="alert" data-testid="setup-save-failed">
+          {t('setup.saveFailed')}
+        </p>
+      )}
     </section>
   );
 }

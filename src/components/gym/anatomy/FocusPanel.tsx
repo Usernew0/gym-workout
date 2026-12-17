@@ -27,6 +27,13 @@ export const COPY: Record<FocusItemId, { text: string; reason: string }> = {
   'coverage-pull': { text: 'focus.coverage.pull', reason: 'focus.coverage.pullWhy' },
   'programme-keep': { text: 'focus.programmeKeep', reason: 'focus.programmeKeepWhy' },
   'no-programme-start': { text: 'focus.noProgramme', reason: 'focus.noProgrammeWhy' },
+  'programme-adherence': { text: 'focus.programme.adherence', reason: 'focus.programme.adherenceWhy' },
+  'programme-not-uploaded': { text: 'focus.programme.notUploaded', reason: 'focus.programme.notUploadedWhy' },
+  'programme-covered': { text: 'focus.programme.covered', reason: 'focus.programme.coveredWhy' },
+  'programme-missing': { text: 'focus.programme.missing', reason: 'focus.programme.missingWhy' },
+  'programme-covers-all': { text: 'focus.programme.coversAll', reason: 'focus.programme.coversAllWhy' },
+  'programme-unmapped': { text: 'focus.programme.unmapped', reason: 'focus.programme.unmappedWhy' },
+  'programme-volume-later': { text: 'focus.programme.volumeLater', reason: 'focus.programme.volumeLaterWhy' },
   'weekly-total': { text: 'focus.weeklyTotal', reason: 'focus.weeklyTotalWhy' },
   'volume-low': { text: 'focus.volumeLow', reason: 'focus.volumeLowWhy' },
   'volume-high': { text: 'focus.volumeHigh', reason: 'focus.volumeHighWhy' },
@@ -96,6 +103,10 @@ export default function FocusPanel({ focus, mapPeriodDays, className }: FocusPan
     const values: Record<string, string | number> = { ...item.values };
     // Muscle names come from the shared vocabulary, never from a translated half.
     if (item.muscle) values.muscle = MUSCLE_BY_ID[item.muscle].label[lang];
+    // A line that names several muscles prints them in his language, never half-translated.
+    if (item.muscles && item.muscles.length > 0) {
+      values.muscles = item.muscles.map((muscle) => MUSCLE_BY_ID[muscle].label[lang]).join(', ');
+    }
     if (item.id === 'strength') values.lift = t(`focus.lift.${String(item.values.lift)}`);
     if (typeof values.sets === 'number') values.unit = setsUnit(lang, values.sets);
     return {
@@ -135,11 +146,17 @@ export default function FocusPanel({ focus, mapPeriodDays, className }: FocusPan
           <p className="text-[11px] text-neutral-400 mt-0.5">{t('focus.sub')}</p>
         </div>
         <span className={`shrink-0 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${
-          focus.mode === 'volume'
-            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-            : 'border-white/15 bg-white/5 text-neutral-300'
+          focus.mode === 'programme'
+            ? 'border-sky-500/30 bg-sky-500/10 text-sky-300'
+            : focus.mode === 'volume'
+              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+              : 'border-white/15 bg-white/5 text-neutral-300'
         }`}>
-          {focus.mode === 'volume' ? t('focus.mode.volume') : t('focus.mode.coverage')}
+          {focus.mode === 'programme'
+            ? t('focus.mode.programme')
+            : focus.mode === 'volume'
+              ? t('focus.mode.volume')
+              : t('focus.mode.coverage')}
         </span>
       </header>
 
@@ -147,11 +164,11 @@ export default function FocusPanel({ focus, mapPeriodDays, className }: FocusPan
         {/* The window and the history span are different measures, so the header never
             puts a week count beside a day count: it states the window and how many
             sessions are inside it. */}
-        {(focus.mode === 'volume' && focus.sessionsInWindow > 0
+        {(focus.mode !== 'coverage' && focus.sessionsInWindow > 0
           ? t('focus.weeksLine')
             .replace('{sessions}', String(focus.sessionsInWindow))
             .replace('{sessionUnit}', sessionUnit(lang, focus.sessionsInWindow))
-          : focus.mode === 'volume'
+          : focus.mode !== 'coverage'
             ? t('focus.weeksLineOnly')
             : t('focus.weeksLineShort')
               .replace('{weeks}', String(focus.loggedWeeks))
@@ -160,12 +177,15 @@ export default function FocusPanel({ focus, mapPeriodDays, className }: FocusPan
           .replace('{daysUnit}', daysUnit(lang, focus.windowDays))}
       </p>
 
-      {focus.mode === 'volume' && mapPeriodDays && mapPeriodDays !== focus.windowDays && (
+      {focus.mode !== 'coverage' && mapPeriodDays && mapPeriodDays !== focus.windowDays && (
         <p className="text-[10px] text-amber-200/70 flex items-start gap-1.5" data-testid="focus-window-note">
           <Info className="w-3 h-3 mt-0.5 shrink-0" />
           <span>
             {t('focus.windowNote')
-              .replace('{mapDays}', String(mapPeriodDays))
+              .replace('{mapDays}', lang === 'ar'
+                // The switch above prints ٧ and ٣٠, so this sentence uses the same numerals.
+                ? String(mapPeriodDays).replace(/\d/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)])
+                : String(mapPeriodDays))
               .replace('{mapDaysUnit}', daysUnit(lang, mapPeriodDays))
               .replace('{days}', String(focus.windowDays))
               .replace('{daysUnit}', daysUnit(lang, focus.windowDays))}
@@ -173,8 +193,7 @@ export default function FocusPanel({ focus, mapPeriodDays, className }: FocusPan
         </p>
       )}
 
-      <ul className="space-y-2">
-        {groups.map((group, position) => (
+      <ul className="space-y-2">        {groups.map((group, position) => (
           <li
             key={`${group.id}-${position}`}
             className={`flex items-start gap-2 rounded-xl border p-2.5 ${
