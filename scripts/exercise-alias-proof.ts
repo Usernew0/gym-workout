@@ -123,8 +123,23 @@ eq('nothing is suggested for a name with no words in common', closestEntries(ind
 
 // ---------------------------------------------------------------- the screen's data source
 const rulesText = fs.readFileSync(path.join(process.cwd(), 'firestore.rules'), 'utf8');
-check('the alias collection is not open to members', !rulesText.includes('match /exerciseAliases/'),
-  'members may read the catalogue; deciding what a name means is an admin act, so this collection is admin-only');
+// Members read it because their own screens resolve names through it; deciding what a name
+// means is an admin act, so only an admin writes it.
+const blockFor = (marker: string) => {
+  const start = rulesText.indexOf(`match /${marker}/`);
+  if (start < 0) return '';
+  const rest = rulesText.slice(start + 1);
+  const nextMatch = rest.indexOf('match /');
+  return nextMatch < 0 ? rest : rest.slice(0, nextMatch);
+};
+const aliasBlockBody = blockFor('exerciseAliases');
+check('the rules carry a block for the alias collection', aliasBlockBody.length > 0);
+check('members may read it', aliasBlockBody.includes('allow read: if signedIn()'), aliasBlockBody);
+check('only an admin may write it', aliasBlockBody.includes('allow write: if isAdmin()'), aliasBlockBody);
+const catalogueBlockBody = blockFor('exerciseCatalogue');
+check('the rules carry a block for the catalogue collection', catalogueBlockBody.length > 0);
+check('members may read the catalogue too', catalogueBlockBody.includes('allow read: if signedIn()'), catalogueBlockBody);
+check('and only an admin may write it', catalogueBlockBody.includes('allow write: if isAdmin()'), catalogueBlockBody);
 
 console.log(`checks passed: ${passed}`);
 if (failures.length > 0) {
