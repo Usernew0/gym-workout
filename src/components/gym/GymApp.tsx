@@ -7806,6 +7806,8 @@ export const GymApp: React.FC<GymAppProps> = ({
       )}
       <AnatomyScreen
         plans={plans}
+        freeSessions={freeSessions}
+        offsetMinutes={localOffsetMinutes()}
         entitlements={entitlements}
         profile={trainingProfile}
         bodyWeightKg={waterGoalSummary.weightKg}

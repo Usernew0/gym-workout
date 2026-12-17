@@ -1654,7 +1654,7 @@ export const strings: Record<string, Entry> = {
   // The progress tab: three cards, the map, three lines
   'progress.heading': { en: 'Progress', ar: 'التقدم' },
   'progress.sub': { en: 'Your logged work, for the period you pick.', ar: 'شغلك المسجل، للفترة اللي تختارها.' },
-  'progress.stat.workouts': { en: 'Workouts', ar: 'التمارين' },
+  'progress.stat.workouts': { en: 'Training days', ar: 'أيام التمرين' },
   'progress.stat.volume': { en: 'Total volume', ar: 'الحجم الكلي' },
   'progress.stat.sets': { en: 'Sets', ar: 'السِتس' },
   'progress.unit.workout': { en: 'workout', ar: 'تمرين' },

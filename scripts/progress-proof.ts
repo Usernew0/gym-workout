@@ -74,7 +74,7 @@ assert.equal(summary.muscles.reduce((total, row) => total + row.direct, 0), 4,
 // no training date left, so they leave the headline and are reported as edit-dated instead:
 // the card and the map both go quiet together, which is the point of the single summary.
 const noSessions = aggregateMuscleFocus([{ ...thisWeek, sessions: [] }], { now: NOW, windowDays: 7, index });
-assert.equal(noSessions.period.current.workouts, 0, 'a workout is a session record, not an inference');
+assert.equal(noSessions.period.current.workouts, 1, 'a day with logged sets is a training day, session or not');
 assert.equal(noSessions.period.current.sets, 4, 'the sets are dated from the week they were logged in');
 assert.equal(noSessions.totals.editDatedSets, 0, 'they are no longer reported as edit-dated');
 assert.equal(noSessions.dateLink.planWeekSets, 4, 'and the link says where their date came from');
@@ -110,6 +110,40 @@ const hisWeek = aggregateMuscleFocus([hisPlan], { now: NOW, windowDays: 7, index
 assert.equal(hisWeek.period.current.sets, 0, 'the last seven days hold nothing');
 assert.equal(hisWeek.period.previous.sets, 100, 'but the seven days before do, so the card shows a change');
 assert.equal(hisWeek.period.hasPrevious, true);
+
+// A workout is a day with work on it, not a session record and not a set. Two evenings of
+// logged sets are two training days; a free session on one of those days is that same day.
+const twoEvenings = (): WorkoutPlan => {
+  const rows = () => Array.from({ length: 4 }, (_, i) => ({ setNumber: i + 1, weight: '40', reps: '10', unit: 'kg', performedAt: '' }));
+  return {
+    ...hisPlan,
+    exerciseLogs: {
+      w0: { ex1: { setEntries: rows(), updatedAt: '2026-12-09T21:30:00.000Z' } },
+      w1: { ex1: { setEntries: rows(), updatedAt: '2026-12-10T20:15:00.000Z' } },
+    },
+  } as unknown as WorkoutPlan;
+};
+const days = aggregateMuscleFocus([twoEvenings()], { now: NOW, windowDays: 30, index, offsetMinutes: 120 });
+assert.equal(days.period.current.workouts, 2, 'two evenings of logged sets are two training days');
+assert.equal(days.period.current.sets, 8);
+
+const withEmptySession = aggregateMuscleFocus(
+  [{ ...twoEvenings(), sessions: [{ id: 's1', weekKey: 'w1', startedAt: ago(3), endedAt: ago(3) }] } as unknown as WorkoutPlan],
+  { now: NOW, windowDays: 30, index, offsetMinutes: 120 },
+);
+assert.equal(withEmptySession.period.current.workouts, 2, 'an empty session adds no day');
+
+const freeOnPlanDay = aggregateMuscleFocus([twoEvenings()], {
+  now: NOW, windowDays: 30, index, offsetMinutes: 120,
+  freeSessions: [{ id: 'fs-1', date: '2026-12-09', exercises: [{ id: 'e1', name: 'Row', sets: [{ setNumber: 1, weight: '50', reps: '10', unit: 'kg' }] }] } as never],
+});
+assert.equal(freeOnPlanDay.period.current.workouts, 2, 'a free session on a plan day is that same day');
+
+const freeOnOwnDay = aggregateMuscleFocus([twoEvenings()], {
+  now: NOW, windowDays: 30, index, offsetMinutes: 120,
+  freeSessions: [{ id: 'fs-2', date: '2026-12-14', exercises: [{ id: 'e1', name: 'Row', sets: [{ setNumber: 1, weight: '50', reps: '10', unit: 'kg' }] }] } as never],
+});
+assert.equal(freeOnOwnDay.period.current.workouts, 3, 'a free session on its own day is one more training day');
 
 // The panel and the cards must agree on the same 28 days: the panel reads the same summary.
 const hisFocus = buildFocus({ plans: [hisPlan], index, now: NOW, profile: { programme: 'following' } as never });
@@ -163,14 +197,13 @@ assert.equal(warmupSummary.period.current.volumeKg, 640);
 assert.equal(warmupSummary.totals.warmupSets, 1);
 
 // ---- 4. A duplicated session is one workout ------------------------------
-const doubled = {
-  ...thisWeek,
-  sessions: [
-    { id: 's-dup', weekKey: 'w1', day: 'Push', startedAt: ago(2) },
-    { id: 's-dup', weekKey: 'w1', day: 'Push', startedAt: ago(2) },
-  ],
-};
-assert.equal(aggregateMuscleFocus([doubled], { now: NOW, windowDays: 7, index }).period.current.workouts, 1);
+/* The workout card no longer counts session records at all, so a duplicated session cannot
+   double it: a day is a day. */
+const sameDayTwice = aggregateMuscleFocus(
+  [{ ...thisWeek, sessions: [{ id: 's-1', weekKey: 'w1', day: 'Push', startedAt: ago(2), endedAt: ago(2) }] } as unknown as WorkoutPlan],
+  { now: NOW, windowDays: 7, index },
+);
+assert.equal(sameDayTwice.period.current.workouts, 1, 'one day of work is one workout, however many records point at it');
 
 // ---- 5. Exactly three lines, in order, saying what the numbers support ----
 const lines = buildProgressHeadlines(both, countLoggedWeeks([thisWeek, previous]));

@@ -34,6 +34,7 @@ import type { MuscleId } from '../../../lib/exerciseCatalog/taxonomy';
 import { buildFocus, countLoggedWeeks } from '../../../lib/exerciseCatalog/focus';
 import type { TrainingProfile } from '../../../lib/trainingProfile';
 import ProgressOverview from '../progress/ProgressOverview';
+import type { FreeSession } from '../../../lib/freeSession';
 
 /** The slice of the entitlements contract these two surfaces read. */
 export interface AnatomyEntitlements {
@@ -54,6 +55,10 @@ export const FULL_ANATOMY_ENTITLEMENTS: AnatomyEntitlements = {
 
 export interface AnatomyScreenProps {
   plans: WorkoutPlan[];
+  /** Workouts logged outside any plan. They count as days of work on the same cards. */
+  freeSessions?: FreeSession[];
+  /** The member's local offset in minutes, so a day on the card is their day. */
+  offsetMinutes?: number;
   /** The member's resolved entitlements. Defaults to the legacy full package. */
   entitlements?: AnatomyEntitlements;
   /**
@@ -74,7 +79,8 @@ export interface AnatomyScreenProps {
 }
 
 export default function AnatomyScreen({
-  plans, entitlements = FULL_ANATOMY_ENTITLEMENTS, referenceResponse = null, videoSource = 'sample',
+  plans, freeSessions = [], offsetMinutes = 0,
+  entitlements = FULL_ANATOMY_ENTITLEMENTS, referenceResponse = null, videoSource = 'sample',
   profile = null, bodyWeightKg = null, onEditAnswers, className,
 }: AnatomyScreenProps) {
   const { t } = useLang();
@@ -115,11 +121,11 @@ export default function AnatomyScreen({
     [entitlements.reference.enabled, referenceResponse, catalogue, referenceMuscle, index, referencePolicy],
   );
   const week = useMemo(
-    () => aggregateMuscleFocus(plans, { now, windowDays: 7, index }),
+    () => aggregateMuscleFocus(plans, { now, windowDays: 7, index, freeSessions, offsetMinutes }),
     [plans, now, index],
   );
   const month = useMemo(
-    () => aggregateMuscleFocus(plans, { now, windowDays: 30, index }),
+    () => aggregateMuscleFocus(plans, { now, windowDays: 30, index, freeSessions, offsetMinutes }),
     [plans, now, index],
   );
   // The same two windows with late-written sets kept in. A member whose history came
@@ -127,11 +133,11 @@ export default function AnatomyScreen({
   // map is empty on data he does have. The card only uses it when the dated map has
   // nothing, and labels it as an estimate.
   const weekEstimate = useMemo(
-    () => aggregateMuscleFocus(plans, { now, windowDays: 7, index, lateLoggedPolicy: 'include' }),
+    () => aggregateMuscleFocus(plans, { now, windowDays: 7, index, lateLoggedPolicy: 'include', freeSessions, offsetMinutes }),
     [plans, now, index],
   );
   const monthEstimate = useMemo(
-    () => aggregateMuscleFocus(plans, { now, windowDays: 30, index, lateLoggedPolicy: 'include' }),
+    () => aggregateMuscleFocus(plans, { now, windowDays: 30, index, lateLoggedPolicy: 'include', freeSessions, offsetMinutes }),
     [plans, now, index],
   );
 

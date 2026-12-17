@@ -38,6 +38,7 @@ import { parseSetsCount } from '../sheetParser.js';
 import { matchExercise } from './catalog.js';
 import { MUSCLE_BY_ID, MUSCLES, REGIONS } from './taxonomy.js';
 import type { BodyView, MuscleId, RegionId } from './taxonomy.js';
+import type { FreeSession } from '../freeSession.js';
 import type { CatalogIndex } from './types.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -268,6 +269,13 @@ export interface AggregateOptions {
    * separately and never colour the body on their own.
    */
   includeUnstructured?: boolean;
+  /**
+   * Workouts logged outside any plan. A free session is a day of work like a plan day is, so
+   * it counts on the same cards and colours the same map.
+   */
+  freeSessions?: FreeSession[];
+  /** The member's local offset, so a "day" is their day and not UTC's. Default 0. */
+  offsetMinutes?: number;
 }
 
 const isoOf = (value: string | Date): string => (value instanceof Date ? value.toISOString() : new Date(value).toISOString());
@@ -419,7 +427,24 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
   const previousMuscles = new Map<MuscleId, number>();
   let volumeKg = 0;
   const previousSets = { count: 0, volumeKg: 0 };
-  let currentWorkouts = 0;
+  /* A workout is a day with at least one logged set, on a plan day or in a free session.
+     Counting session records instead meant a member who logs sets inside his plan — which is
+     how the app is used — saw zero workouts next to hundreds of sets. */
+  const workoutDays = new Set<string>();
+  const previousWorkoutDays = new Set<string>();
+  const offsetMinutes = Number.isFinite(options.offsetMinutes) ? Number(options.offsetMinutes) : 0;
+  const dayKeyOf = (ms: number): string => new Date(ms + offsetMinutes * 60_000).toISOString().slice(0, 10);
+  for (const session of options.freeSessions || []) {
+    const hasWork = (session?.exercises || []).some((exercise) =>
+      (exercise?.sets || []).some((set) => String(set?.reps ?? '').trim() !== '' && String(set?.weight ?? '').trim() !== '')
+    );
+    if (!hasWork) continue;
+    const ms = Date.parse(`${String(session.date || '')}T12:00:00Z`);
+    if (!Number.isFinite(ms)) continue;
+    if (ms >= fromMs && ms <= nowMs) workoutDays.add(String(session.date));
+    else if (ms >= prevFromMs && ms < fromMs) previousWorkoutDays.add(String(session.date));
+  }
+
   let previousWorkouts = 0;
   const unmapped = new Map<string, UnmappedExerciseRow>();
   const dateLink = {
@@ -457,16 +482,6 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
     /* A workout is a session the member started, and it is counted from the session record
        alone: no session, no workout. Sessions are deduped by id inside the plan, so a plan
        synced twice cannot double the headline. */
-    const sessionIds = new Set<string>();
-    for (const session of plan.sessions || []) {
-      const startedAt = parseIso(session?.startedAt);
-      if (startedAt === null) continue;
-      const key = session.id || `${plan.id}-${session.startedAt}`;
-      if (sessionIds.has(key)) continue;
-      sessionIds.add(key);
-      if (startedAt >= fromMs && startedAt <= nowMs) currentWorkouts += 1;
-      else if (startedAt >= prevFromMs && startedAt < fromMs) previousWorkouts += 1;
-    }
 
     for (const [weekKey, weekLogs] of Object.entries(plan.exerciseLogs || {})) {
       for (const [exerciseId, entry] of Object.entries(weekLogs || {})) {
@@ -515,6 +530,8 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
           if (source === 'plan-week') { dateLink.noSessionForWeekDay += 1; dateLink.planWeekSets += 1; }
 
           if (at === null) { totals.undatedSets += 1; continue; }
+          if (at >= fromMs && at <= nowMs) workoutDays.add(dayKeyOf(at));
+          else if (at >= prevFromMs && at < fromMs) previousWorkoutDays.add(dayKeyOf(at));
           if (at < fromMs || at > nowMs) {
             /* The equal window before this one is the only thing a change can honestly be
                measured against, so those sets are counted here with the same rules that
@@ -671,8 +688,8 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
     generatedAtISO: new Date(nowMs).toISOString(),
     period: {
       days: windowDays,
-      current: { workouts: currentWorkouts, volumeKg: Math.round(volumeKg * 10) / 10, sets: totals.workingSets },
-      previous: { workouts: previousWorkouts, volumeKg: Math.round(previousSets.volumeKg * 10) / 10, sets: previousSets.count },
+      current: { workouts: workoutDays.size, volumeKg: Math.round(volumeKg * 10) / 10, sets: totals.workingSets },
+      previous: { workouts: previousWorkoutDays.size, volumeKg: Math.round(previousSets.volumeKg * 10) / 10, sets: previousSets.count },
       hasPrevious: previousSets.count > 0 || previousWorkouts > 0,
     },
     totals,
