@@ -87,6 +87,7 @@ import {
 import { exportWorkoutPlanToPdf, exportWorkoutPlanToPdfBuffer, exportAllWorkoutPlansToPdf } from '../../lib/workoutPdfExport';
 import { exportWorkoutPlanToExcel, exportWorkoutPlanToExcelBuffer, exportAllWorkoutPlansToExcel } from '../../lib/workoutExcelExport';
 import { SetSaveQueue, SaveState } from '../../lib/setSaveQueue';
+import { heldSetCount, isExerciseComplete } from '../../lib/exerciseCompletion';
 import { TwoFactorSetupModal } from '../TwoFactorSetupModal';
 import { SheetUploader } from './SheetUploader';
 
@@ -1891,8 +1892,8 @@ export const GymApp: React.FC<GymAppProps> = ({
     };
   }, []);
 
-  const areExerciseInputsComplete = (entries: SetLogEntry[]) =>
-    entries.length > 0 && entries.every(s => (s.weight || '').trim() !== '' && (s.reps || '').trim() !== '');
+  /** The rule lives in lib/exerciseCompletion so the proof can exercise it directly. */
+  const areExerciseInputsComplete = (entries: SetLogEntry[]) => isExerciseComplete(entries);
 
   /** Latest draft for an exercise, read from the ref so a rapid keystroke never sees a stale copy. */
   const readDraftEntries = (plan: WorkoutPlan, wk: number, ex: WorkoutExercise): SetLogEntry[] => {
@@ -2179,9 +2180,9 @@ export const GymApp: React.FC<GymAppProps> = ({
     const wKey = weekKey(wk - 1);
     for (const exercise of plan.exercises || []) {
       const entry = plan.exerciseLogs?.[wKey]?.[exercise.id];
-      counts[exercise.id] = (entry?.setEntries || []).filter(
-        (row) => (row.weight || '').trim() !== '' && (row.reps || '').trim() !== '',
-      ).length;
+      /* The same rule the tick uses: a row counts when either column is filled. Counting only
+         rows with both would leave the strip a set behind the card it sits in. */
+      counts[exercise.id] = heldSetCount(entry?.setEntries || []);
     }
     return counts;
   };
@@ -2196,6 +2197,25 @@ export const GymApp: React.FC<GymAppProps> = ({
     rememberExerciseContext(dKey, plan, wk, ex);
     if (overrideEntries) writeDraftEntries(dKey, overrideEntries);
     return setQueueRef.current?.flush(dKey) ?? Promise.resolve();
+  };
+
+  /**
+   * The Save button in a sets table.
+   *
+   * Sets already save themselves, so pressing Save used to do nothing visible: it flushed a queue
+   * that was usually empty, and the only sign was a small chip in the card head. Now it writes and
+   * then says so, in the same toast the rest of the app uses, whether there was anything waiting
+   * or the rows were already saved.
+   */
+  const saveSetsFromButton = async (plan: WorkoutPlan, wk: number, ex: WorkoutExercise) => {
+    const dKey = draftKey(plan.id, wk, ex.id);
+    await saveExerciseSets(plan, wk, ex);
+    const state = setQueueRef.current?.state(dKey);
+    if (state === 'error') {
+      showProfileToast('error', t('ex.save.failedToast').replace('{name}', ex.name || ''));
+      return;
+    }
+    showProfileToast('success', t('ex.save.savedToast').replace('{name}', ex.name || ''));
   };
 
   /** Leaving the exercise, the tab or the week writes whatever is still pending. */
@@ -6557,14 +6577,23 @@ export const GymApp: React.FC<GymAppProps> = ({
                             )}
                             <button
                               type="button"
-                              onClick={() => saveExerciseSets(plan, selectedWeek, ex)}
+                              onClick={() => void saveSetsFromButton(plan, selectedWeek, ex)}
+                              aria-live="polite"
                               className={`h-8 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 cursor-pointer ${
-                                isSuperset
+                                setSaveState === 'saved'
+                                  ? 'bg-emerald-600/25 hover:bg-emerald-600/40 border-emerald-400/40 text-emerald-200'
+                                  : isSuperset
                                   ? 'bg-fuchsia-600/25 hover:bg-fuchsia-600/40 border-fuchsia-400/40 text-fuchsia-200'
                                   : 'bg-red-600/25 hover:bg-red-600/40 border-red-500/30 text-red-200'
                               }`}
                             >
-                              <Check className="w-3 h-3" /> Save
+                              {setSaveState === 'saving' ? (
+                                <><Loader2 className="w-3 h-3 animate-spin" /> {t('ex.save.saving')}</>
+                              ) : setSaveState === 'saved' ? (
+                                <><Check className="w-3 h-3" /> {t('ex.save.saved')}</>
+                              ) : (
+                                <><Check className="w-3 h-3" /> {t('ex.save.button')}</>
+                              )}
                             </button>
                           </div>
                         </div>

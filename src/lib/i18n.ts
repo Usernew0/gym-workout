@@ -1384,6 +1384,9 @@ export const strings: Record<string, Entry> = {
   'ex.save.dirty': { en: 'Not saved yet', ar: 'لسه متسجلش' },
   'ex.save.saving': { en: 'Saving…', ar: 'بيتسجل…' },
   'ex.save.saved': { en: 'Saved', ar: 'اتسجل' },
+  'ex.save.button': { en: 'Save', ar: 'حفظ' },
+  'ex.save.savedToast': { en: 'Saved: {name}', ar: 'اتحفظ: {name}' },
+  'ex.save.failedToast': { en: 'Not saved: {name}. Try again.', ar: 'ماتحفظش: {name}. جرب تاني.' },
   // Body map and exercise reference (src/components/gym/anatomy)
   // Per-exercise records (A1)
   // Sets per muscle chart (B1)

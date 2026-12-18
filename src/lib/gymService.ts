@@ -6,6 +6,7 @@
 
 import { collection, doc, onSnapshot, query, setDoc, deleteDoc, runTransaction, updateDoc, where, FieldPath } from 'firebase/firestore';
 import { db } from './firebase.js';
+import { isExerciseComplete } from './exerciseCompletion';
 import { sanitizeForFirestore, handleFirestoreError, OperationType } from './firebaseService.js';
 import {
   mapToDb,
@@ -553,9 +554,7 @@ function applyParsedSheetDataForExercise(
           if (list.includes(exId)) progress[wKey] = list.filter(id => id !== exId);
         } else if (populated.length > 0) {
           const mergedSets = exerciseLogs[wKey][exId]?.setEntries || [];
-          const allSetsComplete =
-            mergedSets.length > 0 &&
-            mergedSets.every(s => (s.weight || '').trim() !== '' && (s.reps || '').trim() !== '');
+          const allSetsComplete = isExerciseComplete(mergedSets);
           if (allSetsComplete) {
             if (!list.includes(exId)) progress[wKey] = [...list, exId];
           } else if (overwriteExisting && list.includes(exId)) {
@@ -584,11 +583,7 @@ function applyParsedSheetDataForExercise(
     );
     const mergedSets = exerciseLogs[wKey][exId]?.setEntries || [];
     const list = progress[wKey] || [];
-    if (
-      mergedSets.length > 0 &&
-      mergedSets.every(s => (s.weight || '').trim() !== '' && (s.reps || '').trim() !== '') &&
-      row.completed !== false
-    ) {
+    if (isExerciseComplete(mergedSets) && row.completed !== false) {
       if (!list.includes(exId)) progress[wKey] = [...list, exId];
     }
   }
@@ -831,7 +826,7 @@ export function mergeUpdatedWorksheetIntoPlan(
             };
             // Re-evaluate completion checkmark since a new unfilled set was added
             if (shouldOverwriteWeeks && Array.isArray(nextProgress[wKey])) {
-              const allFilled = expanded.every(s => (s.weight || '').trim() !== '' && (s.reps || '').trim() !== '');
+              const allFilled = isExerciseComplete(expanded);
               if (!allFilled && nextProgress[wKey].includes(resolvedId)) {
                 nextProgress[wKey] = nextProgress[wKey].filter(id => id !== resolvedId);
               }
