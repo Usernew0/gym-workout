@@ -221,8 +221,8 @@ export const strings: Record<string, Entry> = {
   // Workout sheet chrome
   'sheet.workouts': { en: 'Workouts', ar: 'الجداول' },
   'sheet.searchPlaceholder': {
-    en: 'Search exercises across all workouts (e.g. Bench Press, Squat, Lat Pulldown)...',
-    ar: 'ابحث عن التمارين في كل الجداول (مثل تمرين الضغط، السكوات، سحب الظهر)...',
+    en: 'Search all workouts (e.g. Squat)...',
+    ar: 'ابحث في كل الجداول (ضغط، سكوات)...',
   },
   'sheet.export': { en: 'Export', ar: 'تصدير' },
   'sheet.exercises': { en: 'exercises', ar: 'تمرين' },
