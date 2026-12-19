@@ -26,6 +26,7 @@ import {
   emptyEntitlementConfig,
   overrideFieldKeys,
 } from '../../lib/entitlements';
+import type { ThemeId } from '../../lib/theme';
 
 export type EntitlementsLang = 'en' | 'ar';
 
@@ -45,12 +46,16 @@ export interface EntitlementPackagesPanelProps {
   compact?: boolean;
 }
 
-const THEME_LABELS: Record<string, { en: string; ar: string }> = {
+/* Keyed by ThemeId, not by string: a new theme that is not named here used to
+   crash this screen on open (the label lookup returned undefined), so the type
+   now refuses to compile until every theme has a name. */
+const THEME_LABELS: Record<ThemeId, { en: string; ar: string }> = {
   volt: { en: 'Volt', ar: 'فولت' },
   calm: { en: 'Calm', ar: 'هدوء' },
   scoreboard: { en: 'Scoreboard', ar: 'سكوربورد' },
   poster: { en: 'Poster', ar: 'بوستر' },
   current: { en: 'Classic', ar: 'الحالي' },
+  cards: { en: 'Cards', ar: 'الكروت' },
 };
 
 const COMMAND_LABELS: Record<string, { en: string; ar: string }> = {
