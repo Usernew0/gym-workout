@@ -1,0 +1,1481 @@
+{
+ "note": "Draft merge of his sheet exercise names into the exercise catalogue. Prepared, NOT applied: no database write, no change to his exercise records. The merge itself is his decision.",
+ "preparedAt": "2026-12-19",
+ "source": "approved draft (catalogue-draft.json) + his sheet names (catalogue-mapping.json), resolved by scripts/catalogue-seed-build.ts",
+ "counts": {
+  "existing": 42,
+  "created": 34,
+  "aliases": 33,
+  "unresolved": 0
+ },
+ "rule": "Muscle and region come from the approved draft. Angle, pattern and equipment are read off the exercise name. A field listed in inferred was not stated by the name and is unreviewed: those entries must not colour the body map until he confirms.",
+ "existing": [
+  {
+   "draft": "Cable Crunch",
+   "id": "ex.cable-crunch",
+   "catalogue": "Cable Crunch"
+  },
+  {
+   "draft": "Incline Barbell Press",
+   "id": "ex.incline-barbell-bench-press",
+   "catalogue": "Incline Barbell Bench Press"
+  },
+  {
+   "draft": "Straight-Arm Lat Pulldown",
+   "id": "ex.cable-pullover",
+   "catalogue": "Cable Pullover"
+  },
+  {
+   "draft": "Dumbbell Lateral Raise",
+   "id": "ex.lateral-raise",
+   "catalogue": "Lateral Raise"
+  },
+  {
+   "draft": "Leg Extension",
+   "id": "ex.leg-extension",
+   "catalogue": "Leg Extension"
+  },
+  {
+   "draft": "Triceps Pushdown",
+   "id": "ex.cable-triceps-pushdown",
+   "catalogue": "Cable Triceps Pushdown"
+  },
+  {
+   "draft": "Standing Calf Raise",
+   "id": "ex.standing-calf-raise",
+   "catalogue": "Standing Calf Raise"
+  },
+  {
+   "draft": "Lying Leg Curl",
+   "id": "ex.leg-curl",
+   "catalogue": "Leg Curl"
+  },
+  {
+   "draft": "Chest Fly",
+   "id": "ex.cable-fly",
+   "catalogue": "Cable Fly"
+  },
+  {
+   "draft": "Lat Pulldown",
+   "id": "ex.lat-pulldown",
+   "catalogue": "Lat Pulldown"
+  },
+  {
+   "draft": "Cable Lateral Raise",
+   "id": "ex.cable-lateral-raise",
+   "catalogue": "Cable Lateral Raise"
+  },
+  {
+   "draft": "Reverse Fly",
+   "id": "ex.rear-delt-fly",
+   "catalogue": "Rear Delt Fly"
+  },
+  {
+   "draft": "Back Squat",
+   "id": "ex.back-squat",
+   "catalogue": "Back Squat"
+  },
+  {
+   "draft": "Hip Thrust",
+   "id": "ex.hip-thrust",
+   "catalogue": "Hip Thrust"
+  },
+  {
+   "draft": "Overhead Triceps Extension",
+   "id": "ex.overhead-triceps-extension",
+   "catalogue": "Overhead Triceps Extension"
+  },
+  {
+   "draft": "Barbell Bench Press",
+   "id": "ex.barbell-bench-press",
+   "catalogue": "Barbell Bench Press"
+  },
+  {
+   "draft": "Overhead Press",
+   "id": "ex.overhead-press",
+   "catalogue": "Overhead Press"
+  },
+  {
+   "draft": "Seated Dumbbell Shoulder Press",
+   "id": "ex.dumbbell-shoulder-press",
+   "catalogue": "Dumbbell Shoulder Press"
+  },
+  {
+   "draft": "Pull-Up",
+   "id": "ex.pull-up",
+   "catalogue": "Pull-Up"
+  },
+  {
+   "draft": "Chin-Up",
+   "id": "ex.pull-up",
+   "catalogue": "Pull-Up"
+  },
+  {
+   "draft": "Barbell Row",
+   "id": "ex.barbell-row",
+   "catalogue": "Barbell Row"
+  },
+  {
+   "draft": "Seated Cable Row",
+   "id": "ex.seated-cable-row",
+   "catalogue": "Seated Cable Row"
+  },
+  {
+   "draft": "One-Arm Dumbbell Row",
+   "id": "ex.single-arm-dumbbell-row",
+   "catalogue": "Single-Arm Dumbbell Row"
+  },
+  {
+   "draft": "Face Pull",
+   "id": "ex.face-pull",
+   "catalogue": "Face Pull"
+  },
+  {
+   "draft": "Barbell Curl",
+   "id": "ex.barbell-curl",
+   "catalogue": "Barbell Curl"
+  },
+  {
+   "draft": "Hammer Curl",
+   "id": "ex.hammer-curl",
+   "catalogue": "Hammer Curl"
+  },
+  {
+   "draft": "Incline Dumbbell Curl",
+   "id": "ex.incline-dumbbell-curl",
+   "catalogue": "Incline Dumbbell Curl"
+  },
+  {
+   "draft": "Skull Crusher",
+   "id": "ex.skull-crusher",
+   "catalogue": "Skull Crusher"
+  },
+  {
+   "draft": "Cable Crossover",
+   "id": "ex.cable-fly",
+   "catalogue": "Cable Fly"
+  },
+  {
+   "draft": "Pec Deck",
+   "id": "ex.pec-deck",
+   "catalogue": "Pec Deck"
+  },
+  {
+   "draft": "Decline Bench Press",
+   "id": "ex.decline-bench-press",
+   "catalogue": "Decline Bench Press"
+  },
+  {
+   "draft": "Push-Up",
+   "id": "ex.push-up",
+   "catalogue": "Push-Up"
+  },
+  {
+   "draft": "Leg Press",
+   "id": "ex.leg-press",
+   "catalogue": "Leg Press"
+  },
+  {
+   "draft": "Bulgarian Split Squat",
+   "id": "ex.bulgarian-split-squat",
+   "catalogue": "Bulgarian Split Squat"
+  },
+  {
+   "draft": "Seated Leg Curl",
+   "id": "ex.leg-curl",
+   "catalogue": "Leg Curl"
+  },
+  {
+   "draft": "Glute Bridge",
+   "id": "ex.hip-thrust",
+   "catalogue": "Hip Thrust"
+  },
+  {
+   "draft": "Seated Calf Raise",
+   "id": "ex.seated-calf-raise",
+   "catalogue": "Seated Calf Raise"
+  },
+  {
+   "draft": "Plank",
+   "id": "ex.plank",
+   "catalogue": "Plank"
+  },
+  {
+   "draft": "Hanging Leg Raise",
+   "id": "ex.hanging-leg-raise",
+   "catalogue": "Hanging Leg Raise"
+  },
+  {
+   "draft": "Back Extension",
+   "id": "ex.back-extension",
+   "catalogue": "Back Extension"
+  },
+  {
+   "draft": "Shrug",
+   "id": "ex.barbell-shrug",
+   "catalogue": "Barbell Shrug"
+  },
+  {
+   "draft": "Farmer Carry",
+   "id": "ex.farmer-carry",
+   "catalogue": "Farmer's Carry"
+  }
+ ],
+ "created": [
+  {
+   "id": "ex.front-raise",
+   "name": {
+    "en": "Front Raise",
+    "ar": "رفرفة أمامية"
+   },
+   "aliases": [
+    "60° Front Raises",
+    "Front Raises",
+    "Dumbbell Front Raise",
+    "رفرفة امامي"
+   ],
+   "primary": {
+    "muscle": "shoulders",
+    "region": "delt-front"
+   },
+   "secondary": [],
+   "sortOrder": 1000,
+   "angle": "low-to-high",
+   "pattern": "raise",
+   "equipment": "dumbbell",
+   "statedBy": [
+    "pattern"
+   ],
+   "inferred": [
+    "equipment",
+    "angle"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.t-bar-row",
+   "name": {
+    "en": "T-Bar Row",
+    "ar": "تجذيف تي بار"
+   },
+   "aliases": [
+    "T Bar Row",
+    "T-Bar Row (Superset A)",
+    "Tbar Row"
+   ],
+   "primary": {
+    "muscle": "back",
+    "region": "back-lats"
+   },
+   "secondary": [
+    {
+     "muscle": "biceps",
+     "region": "biceps-long"
+    },
+    {
+     "muscle": "traps",
+     "region": "trap-upper"
+    }
+   ],
+   "sortOrder": 1001,
+   "angle": "horizontal",
+   "pattern": "row",
+   "equipment": "barbell",
+   "statedBy": [
+    "angle",
+    "pattern"
+   ],
+   "inferred": [
+    "equipment"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.kelso-shrug",
+   "name": {
+    "en": "Kelso Shrug",
+    "ar": "شراغ كيلسو"
+   },
+   "aliases": [
+    "Kelso Shrugs",
+    "Kelso Shrugs (Superset A)"
+   ],
+   "primary": {
+    "muscle": "traps",
+    "region": "trap-upper"
+   },
+   "secondary": [
+    {
+     "muscle": "back",
+     "region": "back-lats"
+    }
+   ],
+   "sortOrder": 1002,
+   "angle": "neutral",
+   "pattern": "shrug",
+   "equipment": "barbell",
+   "statedBy": [
+    "pattern"
+   ],
+   "inferred": [
+    "equipment",
+    "angle"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.dumbbell-romanian-deadlift",
+   "name": {
+    "en": "Dumbbell Romanian Deadlift",
+    "ar": "رفعة رومانية بالدمبل"
+   },
+   "aliases": [
+    "Dumbbell RDL",
+    "DB RDL",
+    "رومانيان دمبل"
+   ],
+   "primary": {
+    "muscle": "hamstrings",
+    "region": "ham-biceps-femoris"
+   },
+   "secondary": [
+    {
+     "muscle": "glutes",
+     "region": "glute-max"
+    },
+    {
+     "muscle": "back",
+     "region": "back-lats"
+    }
+   ],
+   "sortOrder": 1003,
+   "angle": "neutral",
+   "pattern": "hinge",
+   "equipment": "dumbbell",
+   "statedBy": [
+    "angle",
+    "pattern",
+    "equipment"
+   ],
+   "inferred": [],
+   "reviewStatus": "stated-by-name"
+  },
+  {
+   "id": "ex.reverse-biceps-curl",
+   "name": {
+    "en": "Reverse Biceps Curl",
+    "ar": "بايسبس عكسي"
+   },
+   "aliases": [
+    "Reverse Curl",
+    "Reverse EZ Bar Curl",
+    "بايسبس عكسى"
+   ],
+   "primary": {
+    "muscle": "forearms",
+    "region": "forearm-flexors"
+   },
+   "secondary": [
+    {
+     "muscle": "biceps",
+     "region": "biceps-long"
+    }
+   ],
+   "sortOrder": 1004,
+   "angle": "neutral",
+   "pattern": "curl",
+   "equipment": "barbell",
+   "statedBy": [
+    "angle",
+    "pattern"
+   ],
+   "inferred": [
+    "equipment"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.hip-adduction",
+   "name": {
+    "en": "Hip Adduction",
+    "ar": "ضم الفخذ"
+   },
+   "aliases": [
+    "Adductor Machine",
+    "Hip Adductor"
+   ],
+   "primary": {
+    "muscle": "adductors",
+    "region": "adductors"
+   },
+   "secondary": [],
+   "sortOrder": 1005,
+   "angle": "neutral",
+   "pattern": "pull",
+   "equipment": "machine",
+   "statedBy": [
+    "angle"
+   ],
+   "inferred": [
+    "equipment",
+    "pattern"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.preacher-curl",
+   "name": {
+    "en": "Preacher Curl",
+    "ar": "بايسبس بريتشر"
+   },
+   "aliases": [
+    "Preacher Curl (Superset A)",
+    "Preacher Curls",
+    "Scott Curl",
+    "بريتشر"
+   ],
+   "primary": {
+    "muscle": "biceps",
+    "region": "biceps-long"
+   },
+   "secondary": [],
+   "sortOrder": 1006,
+   "angle": "neutral",
+   "pattern": "curl",
+   "equipment": "barbell",
+   "statedBy": [
+    "angle",
+    "pattern"
+   ],
+   "inferred": [
+    "equipment"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.wrist-flexion",
+   "name": {
+    "en": "Wrist Flexion",
+    "ar": "ثني الرسغ"
+   },
+   "aliases": [
+    "Wrist Flexors",
+    "Wrist Curl",
+    "Wrist Curls",
+    "رسغ"
+   ],
+   "primary": {
+    "muscle": "forearms",
+    "region": "forearm-flexors"
+   },
+   "secondary": [],
+   "sortOrder": 1007,
+   "angle": "neutral",
+   "pattern": "curl",
+   "equipment": "dumbbell",
+   "statedBy": [
+    "angle"
+   ],
+   "inferred": [
+    "pattern",
+    "equipment"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.tibialis-raise",
+   "name": {
+    "en": "Tibialis Raise",
+    "ar": "رفع قصبة الساق"
+   },
+   "aliases": [
+    "Tibialis Curl",
+    "Tibialis Raises"
+   ],
+   "primary": {
+    "muscle": "calves",
+    "region": "calf-gastrocnemius"
+   },
+   "secondary": [],
+   "sortOrder": 1008,
+   "angle": "low-to-high",
+   "pattern": "raise",
+   "equipment": "bodyweight",
+   "statedBy": [
+    "pattern"
+   ],
+   "inferred": [
+    "angle",
+    "equipment"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.dumbbell-bench-press",
+   "name": {
+    "en": "Dumbbell Bench Press",
+    "ar": "بنش بالدمبل"
+   },
+   "aliases": [
+    "Dumbbell Flat Press",
+    "Flat Dumbbell Press",
+    "DB Bench Press",
+    "بنش دمبل"
+   ],
+   "primary": {
+    "muscle": "chest",
+    "region": "chest-upper"
+   },
+   "secondary": [
+    {
+     "muscle": "triceps",
+     "region": "triceps-long"
+    },
+    {
+     "muscle": "shoulders",
+     "region": "delt-front"
+    }
+   ],
+   "sortOrder": 1009,
+   "angle": "flat",
+   "pattern": "press",
+   "equipment": "dumbbell",
+   "statedBy": [
+    "angle",
+    "pattern",
+    "equipment"
+   ],
+   "inferred": [],
+   "reviewStatus": "stated-by-name"
+  },
+  {
+   "id": "ex.smith-machine-incline-press",
+   "name": {
+    "en": "Smith Machine Incline Press",
+    "ar": "بنش سميث مائل"
+   },
+   "aliases": [
+    "60° Smith Machine Chest Press",
+    "Smith Machine Chest Press",
+    "Smith Incline Press",
+    "سميث بنش"
+   ],
+   "primary": {
+    "muscle": "chest",
+    "region": "chest-upper"
+   },
+   "secondary": [
+    {
+     "muscle": "triceps",
+     "region": "triceps-long"
+    },
+    {
+     "muscle": "shoulders",
+     "region": "delt-front"
+    }
+   ],
+   "sortOrder": 1010,
+   "angle": "incline",
+   "pattern": "press",
+   "equipment": "smith",
+   "statedBy": [
+    "angle",
+    "pattern",
+    "equipment"
+   ],
+   "inferred": [],
+   "reviewStatus": "stated-by-name"
+  },
+  {
+   "id": "ex.cable-woodchopper",
+   "name": {
+    "en": "Cable Woodchopper",
+    "ar": "دوران الجذع بالكابل"
+   },
+   "aliases": [
+    "Cable Core Rotation",
+    "Woodchopper",
+    "Cable Rotation",
+    "دوران كابل"
+   ],
+   "primary": {
+    "muscle": "core",
+    "region": "core-rectus"
+   },
+   "secondary": [],
+   "sortOrder": 1011,
+   "angle": "high-to-low",
+   "pattern": "pull",
+   "equipment": "cable",
+   "statedBy": [
+    "angle",
+    "equipment"
+   ],
+   "inferred": [
+    "pattern"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.seated-dumbbell-curl",
+   "name": {
+    "en": "Seated Dumbbell Curl",
+    "ar": "بايسبس دمبل جالس"
+   },
+   "aliases": [
+    "Seated Curl",
+    "Dumbbell Curl",
+    "بايسبس جالس"
+   ],
+   "primary": {
+    "muscle": "biceps",
+    "region": "biceps-long"
+   },
+   "secondary": [],
+   "sortOrder": 1012,
+   "angle": "neutral",
+   "pattern": "curl",
+   "equipment": "dumbbell",
+   "statedBy": [
+    "angle",
+    "pattern",
+    "equipment"
+   ],
+   "inferred": [],
+   "reviewStatus": "stated-by-name"
+  },
+  {
+   "id": "ex.dead-hang",
+   "name": {
+    "en": "Dead Hang",
+    "ar": "التعلق الميت"
+   },
+   "aliases": [
+    "Dead Hang (Superset A)",
+    "Bar Hang",
+    "تعلق"
+   ],
+   "primary": {
+    "muscle": "forearms",
+    "region": "forearm-flexors"
+   },
+   "secondary": [
+    {
+     "muscle": "back",
+     "region": "back-lats"
+    }
+   ],
+   "sortOrder": 1013,
+   "angle": "vertical",
+   "pattern": "hold",
+   "equipment": "bodyweight",
+   "statedBy": [
+    "angle",
+    "pattern",
+    "equipment"
+   ],
+   "inferred": [],
+   "reviewStatus": "stated-by-name"
+  },
+  {
+   "id": "ex.reverse-curl",
+   "name": {
+    "en": "Reverse Curl",
+    "ar": "بايسبس عكسي بالبار"
+   },
+   "aliases": [
+    "Reverse Curl (Superset A)",
+    "Reverse Barbell Curl"
+   ],
+   "primary": {
+    "muscle": "forearms",
+    "region": "forearm-flexors"
+   },
+   "secondary": [
+    {
+     "muscle": "biceps",
+     "region": "biceps-long"
+    }
+   ],
+   "sortOrder": 1014,
+   "angle": "neutral",
+   "pattern": "curl",
+   "equipment": "barbell",
+   "statedBy": [
+    "angle",
+    "pattern"
+   ],
+   "inferred": [
+    "equipment"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.deadlift",
+   "name": {
+    "en": "Deadlift",
+    "ar": "رفعة أرضية"
+   },
+   "aliases": [
+    "Conventional Deadlift",
+    "ديدليفت"
+   ],
+   "primary": {
+    "muscle": "back",
+    "region": "back-lats"
+   },
+   "secondary": [
+    {
+     "muscle": "hamstrings",
+     "region": "ham-biceps-femoris"
+    },
+    {
+     "muscle": "glutes",
+     "region": "glute-max"
+    },
+    {
+     "muscle": "traps",
+     "region": "trap-upper"
+    }
+   ],
+   "sortOrder": 1015,
+   "angle": "neutral",
+   "pattern": "hinge",
+   "equipment": "barbell",
+   "statedBy": [
+    "angle",
+    "pattern",
+    "equipment"
+   ],
+   "inferred": [],
+   "reviewStatus": "stated-by-name"
+  },
+  {
+   "id": "ex.sumo-deadlift",
+   "name": {
+    "en": "Sumo Deadlift",
+    "ar": "رفعة أرضية سومو"
+   },
+   "aliases": [
+    "Sumo Deadlift"
+   ],
+   "primary": {
+    "muscle": "glutes",
+    "region": "glute-max"
+   },
+   "secondary": [
+    {
+     "muscle": "hamstrings",
+     "region": "ham-biceps-femoris"
+    },
+    {
+     "muscle": "quads",
+     "region": "quad-rectus"
+    },
+    {
+     "muscle": "back",
+     "region": "back-lats"
+    }
+   ],
+   "sortOrder": 1016,
+   "angle": "neutral",
+   "pattern": "hinge",
+   "equipment": "barbell",
+   "statedBy": [
+    "angle",
+    "pattern",
+    "equipment"
+   ],
+   "inferred": [],
+   "reviewStatus": "stated-by-name"
+  },
+  {
+   "id": "ex.arnold-press",
+   "name": {
+    "en": "Arnold Press",
+    "ar": "أرنولد برس"
+   },
+   "aliases": [
+    "Arnold Press"
+   ],
+   "primary": {
+    "muscle": "shoulders",
+    "region": "delt-front"
+   },
+   "secondary": [
+    {
+     "muscle": "triceps",
+     "region": "triceps-long"
+    }
+   ],
+   "sortOrder": 1017,
+   "angle": "overhead",
+   "pattern": "press",
+   "equipment": "dumbbell",
+   "statedBy": [
+    "angle",
+    "pattern",
+    "equipment"
+   ],
+   "inferred": [],
+   "reviewStatus": "stated-by-name"
+  },
+  {
+   "id": "ex.concentration-curl",
+   "name": {
+    "en": "Concentration Curl",
+    "ar": "بايسبس تركيز"
+   },
+   "aliases": [
+    "Concentration Curls"
+   ],
+   "primary": {
+    "muscle": "biceps",
+    "region": "biceps-long"
+   },
+   "secondary": [],
+   "sortOrder": 1018,
+   "angle": "neutral",
+   "pattern": "curl",
+   "equipment": "dumbbell",
+   "statedBy": [
+    "angle",
+    "pattern",
+    "equipment"
+   ],
+   "inferred": [],
+   "reviewStatus": "stated-by-name"
+  },
+  {
+   "id": "ex.close-grip-bench-press",
+   "name": {
+    "en": "Close-Grip Bench Press",
+    "ar": "بنش قبضة ضيقة"
+   },
+   "aliases": [
+    "CGBP",
+    "Close Grip Bench"
+   ],
+   "primary": {
+    "muscle": "triceps",
+    "region": "triceps-long"
+   },
+   "secondary": [
+    {
+     "muscle": "chest",
+     "region": "chest-upper"
+    }
+   ],
+   "sortOrder": 1019,
+   "angle": "flat",
+   "pattern": "press",
+   "equipment": "barbell",
+   "statedBy": [
+    "angle",
+    "pattern",
+    "equipment"
+   ],
+   "inferred": [],
+   "reviewStatus": "stated-by-name"
+  },
+  {
+   "id": "ex.dip",
+   "name": {
+    "en": "Dip",
+    "ar": "غطس"
+   },
+   "aliases": [
+    "Dips",
+    "Chest Dip",
+    "Triceps Dip",
+    "غطس"
+   ],
+   "primary": {
+    "muscle": "chest",
+    "region": "chest-upper"
+   },
+   "secondary": [
+    {
+     "muscle": "triceps",
+     "region": "triceps-long"
+    },
+    {
+     "muscle": "shoulders",
+     "region": "delt-front"
+    }
+   ],
+   "sortOrder": 1020,
+   "angle": "vertical",
+   "pattern": "press",
+   "equipment": "bodyweight",
+   "statedBy": [
+    "pattern",
+    "equipment"
+   ],
+   "inferred": [
+    "angle"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.bench-dip",
+   "name": {
+    "en": "Bench Dip",
+    "ar": "غطس على الكرسي"
+   },
+   "aliases": [
+    "Chair Dip"
+   ],
+   "primary": {
+    "muscle": "triceps",
+    "region": "triceps-long"
+   },
+   "secondary": [],
+   "sortOrder": 1021,
+   "angle": "vertical",
+   "pattern": "press",
+   "equipment": "bodyweight",
+   "statedBy": [
+    "pattern",
+    "equipment"
+   ],
+   "inferred": [
+    "angle"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.front-squat",
+   "name": {
+    "en": "Front Squat",
+    "ar": "سكوات أمامي"
+   },
+   "aliases": [
+    "Front Squats"
+   ],
+   "primary": {
+    "muscle": "quads",
+    "region": "quad-rectus"
+   },
+   "secondary": [
+    {
+     "muscle": "glutes",
+     "region": "glute-max"
+    },
+    {
+     "muscle": "core",
+     "region": "core-rectus"
+    }
+   ],
+   "sortOrder": 1022,
+   "angle": "vertical",
+   "pattern": "squat",
+   "equipment": "barbell",
+   "statedBy": [
+    "angle",
+    "pattern",
+    "equipment"
+   ],
+   "inferred": [],
+   "reviewStatus": "stated-by-name"
+  },
+  {
+   "id": "ex.walking-lunge",
+   "name": {
+    "en": "Walking Lunge",
+    "ar": "طعنات مشي"
+   },
+   "aliases": [
+    "Lunges",
+    "Walking Lunges",
+    "طعنات"
+   ],
+   "primary": {
+    "muscle": "quads",
+    "region": "quad-rectus"
+   },
+   "secondary": [
+    {
+     "muscle": "glutes",
+     "region": "glute-max"
+    },
+    {
+     "muscle": "hamstrings",
+     "region": "ham-biceps-femoris"
+    }
+   ],
+   "sortOrder": 1023,
+   "angle": "vertical",
+   "pattern": "lunge",
+   "equipment": "dumbbell",
+   "statedBy": [
+    "angle",
+    "pattern"
+   ],
+   "inferred": [
+    "equipment"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.cable-kickback",
+   "name": {
+    "en": "Cable Kickback",
+    "ar": "رفس المؤخرة بالكابل"
+   },
+   "aliases": [
+    "Glute Kickback",
+    "Kickback"
+   ],
+   "primary": {
+    "muscle": "glutes",
+    "region": "glute-max"
+   },
+   "secondary": [],
+   "sortOrder": 1024,
+   "angle": "low-to-high",
+   "pattern": "extension",
+   "equipment": "cable",
+   "statedBy": [
+    "pattern",
+    "equipment"
+   ],
+   "inferred": [
+    "angle"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.hip-abduction",
+   "name": {
+    "en": "Hip Abduction",
+    "ar": "فتح الفخذ"
+   },
+   "aliases": [
+    "Abductor Machine",
+    "Hip Abductor"
+   ],
+   "primary": {
+    "muscle": "glutes",
+    "region": "glute-max"
+   },
+   "secondary": [],
+   "sortOrder": 1025,
+   "angle": "neutral",
+   "pattern": "raise",
+   "equipment": "machine",
+   "statedBy": [
+    "angle"
+   ],
+   "inferred": [
+    "pattern",
+    "equipment"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.ab-wheel-rollout",
+   "name": {
+    "en": "Ab Wheel Rollout",
+    "ar": "عجلة البطن"
+   },
+   "aliases": [
+    "Ab Rollout",
+    "Ab Wheel"
+   ],
+   "primary": {
+    "muscle": "core",
+    "region": "core-rectus"
+   },
+   "secondary": [],
+   "sortOrder": 1026,
+   "angle": "neutral",
+   "pattern": "extension",
+   "equipment": "other",
+   "statedBy": [
+    "angle",
+    "pattern"
+   ],
+   "inferred": [
+    "equipment"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.russian-twist",
+   "name": {
+    "en": "Russian Twist",
+    "ar": "تويست روسي"
+   },
+   "aliases": [
+    "Russian Twists"
+   ],
+   "primary": {
+    "muscle": "core",
+    "region": "core-rectus"
+   },
+   "secondary": [],
+   "sortOrder": 1027,
+   "angle": "neutral",
+   "pattern": "crunch",
+   "equipment": "bodyweight",
+   "statedBy": [
+    "angle",
+    "equipment"
+   ],
+   "inferred": [
+    "pattern"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.side-plank",
+   "name": {
+    "en": "Side Plank",
+    "ar": "بلانك جانبي"
+   },
+   "aliases": [
+    "Side Planks"
+   ],
+   "primary": {
+    "muscle": "core",
+    "region": "core-rectus"
+   },
+   "secondary": [],
+   "sortOrder": 1028,
+   "angle": "neutral",
+   "pattern": "hold",
+   "equipment": "bodyweight",
+   "statedBy": [
+    "angle",
+    "pattern",
+    "equipment"
+   ],
+   "inferred": [],
+   "reviewStatus": "stated-by-name"
+  },
+  {
+   "id": "ex.wrist-extension",
+   "name": {
+    "en": "Wrist Extension",
+    "ar": "تمديد الرسغ"
+   },
+   "aliases": [
+    "Reverse Wrist Curl",
+    "Wrist Extensors"
+   ],
+   "primary": {
+    "muscle": "forearms",
+    "region": "forearm-flexors"
+   },
+   "secondary": [],
+   "sortOrder": 1029,
+   "angle": "neutral",
+   "pattern": "extension",
+   "equipment": "dumbbell",
+   "statedBy": [
+    "angle",
+    "pattern"
+   ],
+   "inferred": [
+    "equipment"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.neck-curl",
+   "name": {
+    "en": "Neck Curl",
+    "ar": "ثني الرقبة"
+   },
+   "aliases": [
+    "Neck Flexion"
+   ],
+   "primary": {
+    "muscle": "neck",
+    "region": "neck"
+   },
+   "secondary": [],
+   "sortOrder": 1030,
+   "angle": "neutral",
+   "pattern": "curl",
+   "equipment": "bodyweight",
+   "statedBy": [
+    "angle",
+    "pattern"
+   ],
+   "inferred": [
+    "equipment"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.neck-extension",
+   "name": {
+    "en": "Neck Extension",
+    "ar": "تمديد الرقبة"
+   },
+   "aliases": [
+    "Neck Extensors"
+   ],
+   "primary": {
+    "muscle": "neck",
+    "region": "neck"
+   },
+   "secondary": [],
+   "sortOrder": 1031,
+   "angle": "neutral",
+   "pattern": "extension",
+   "equipment": "bodyweight",
+   "statedBy": [
+    "angle",
+    "pattern"
+   ],
+   "inferred": [
+    "equipment"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.rowing-machine",
+   "name": {
+    "en": "Rowing Machine",
+    "ar": "جهاز التجديف"
+   },
+   "aliases": [
+    "Rower",
+    "Erg"
+   ],
+   "primary": {
+    "muscle": "back",
+    "region": "back-lats"
+   },
+   "secondary": [
+    {
+     "muscle": "core",
+     "region": "core-rectus"
+    },
+    {
+     "muscle": "quads",
+     "region": "quad-rectus"
+    }
+   ],
+   "sortOrder": 1032,
+   "angle": "horizontal",
+   "pattern": "cardio",
+   "equipment": "machine",
+   "statedBy": [
+    "angle",
+    "equipment"
+   ],
+   "inferred": [
+    "pattern"
+   ],
+   "reviewStatus": "unreviewed"
+  },
+  {
+   "id": "ex.incline-treadmill-walk",
+   "name": {
+    "en": "Incline Treadmill Walk",
+    "ar": "مشي مائل على السير"
+   },
+   "aliases": [
+    "Incline Walk",
+    "Treadmill Walk"
+   ],
+   "primary": {
+    "muscle": "calves",
+    "region": "calf-gastrocnemius"
+   },
+   "secondary": [
+    {
+     "muscle": "quads",
+     "region": "quad-rectus"
+    },
+    {
+     "muscle": "hamstrings",
+     "region": "ham-biceps-femoris"
+    }
+   ],
+   "sortOrder": 1033,
+   "angle": "incline",
+   "pattern": "cardio",
+   "equipment": "machine",
+   "statedBy": [
+    "angle",
+    "pattern",
+    "equipment"
+   ],
+   "inferred": [],
+   "reviewStatus": "stated-by-name"
+  }
+ ],
+ "aliases": [
+  {
+   "nameKey": "cable crunches",
+   "name": "1. Cable Crunches",
+   "catalogueId": "ex.cable-crunch"
+  },
+  {
+   "nameKey": "45 incline press",
+   "name": "2. 45° Incline Press",
+   "catalogueId": "ex.incline-barbell-bench-press"
+  },
+  {
+   "nameKey": "straight arm lat pulldown cable pullover",
+   "name": "3. Straight-Arm Lat Pulldown (Cable Pullover)",
+   "catalogueId": "ex.cable-pullover"
+  },
+  {
+   "nameKey": "60 front raises",
+   "name": "4. 60° Front Raises",
+   "catalogueId": "ex.front-raise"
+  },
+  {
+   "nameKey": "5a t bar row superset a",
+   "name": "5A. T-Bar Row (Superset A)",
+   "catalogueId": "ex.t-bar-row"
+  },
+  {
+   "nameKey": "5b kelso shrugs superset a",
+   "name": "5B. Kelso Shrugs (Superset A)",
+   "catalogueId": "ex.kelso-shrug"
+  },
+  {
+   "nameKey": "dumbbell lateral raises",
+   "name": "6. Dumbbell Lateral Raises",
+   "catalogueId": "ex.lateral-raise"
+  },
+  {
+   "nameKey": "unilateral leg extension",
+   "name": "1. Unilateral Leg Extension",
+   "catalogueId": "ex.leg-extension"
+  },
+  {
+   "nameKey": "dumbbell romanian deadlift",
+   "name": "2. Dumbbell Romanian Deadlift",
+   "catalogueId": "ex.dumbbell-romanian-deadlift"
+  },
+  {
+   "nameKey": "reverse biceps curl",
+   "name": "3. Reverse Biceps Curl",
+   "catalogueId": "ex.reverse-biceps-curl"
+  },
+  {
+   "nameKey": "triceps pushdown",
+   "name": "4. Triceps Pushdown",
+   "catalogueId": "ex.cable-triceps-pushdown"
+  },
+  {
+   "nameKey": "hip adduction",
+   "name": "5. Hip Adduction",
+   "catalogueId": "ex.hip-adduction"
+  },
+  {
+   "nameKey": "calf raises",
+   "name": "6. Calf Raises",
+   "catalogueId": "ex.standing-calf-raise"
+  },
+  {
+   "nameKey": "7a preacher curl superset a",
+   "name": "7A. Preacher Curl (Superset A)",
+   "catalogueId": "ex.preacher-curl"
+  },
+  {
+   "nameKey": "7b wrist flexors superset a",
+   "name": "7B. Wrist Flexors (Superset A)",
+   "catalogueId": "ex.wrist-flexion"
+  },
+  {
+   "nameKey": "leg curl",
+   "name": "8. Leg Curl",
+   "catalogueId": "ex.leg-curl"
+  },
+  {
+   "nameKey": "tibialis curl",
+   "name": "9. Tibialis Curl",
+   "catalogueId": "ex.tibialis-raise"
+  },
+  {
+   "nameKey": "dumbbell flat press",
+   "name": "1. Dumbbell Flat Press",
+   "catalogueId": "ex.dumbbell-bench-press"
+  },
+  {
+   "nameKey": "t bar row",
+   "name": "2. T-Bar Row",
+   "catalogueId": "ex.t-bar-row"
+  },
+  {
+   "nameKey": "chest fly",
+   "name": "3. Chest Fly",
+   "catalogueId": "ex.cable-fly"
+  },
+  {
+   "nameKey": "lat pulldown",
+   "name": "4. Lat Pulldown",
+   "catalogueId": "ex.lat-pulldown"
+  },
+  {
+   "nameKey": "60 smith machine chest press",
+   "name": "5. 60° Smith Machine Chest Press",
+   "catalogueId": "ex.smith-machine-incline-press"
+  },
+  {
+   "nameKey": "cable lateral raises",
+   "name": "6. Cable Lateral Raises",
+   "catalogueId": "ex.cable-lateral-raise"
+  },
+  {
+   "nameKey": "reverse fly",
+   "name": "7. Reverse Fly",
+   "catalogueId": "ex.rear-delt-fly"
+  },
+  {
+   "nameKey": "cable core rotation",
+   "name": "8. Cable Core Rotation",
+   "catalogueId": "ex.cable-woodchopper"
+  },
+  {
+   "nameKey": "full depth back squat",
+   "name": "1. Full-Depth Back Squat",
+   "catalogueId": "ex.back-squat"
+  },
+  {
+   "nameKey": "standing calf raises",
+   "name": "2. Standing Calf Raises",
+   "catalogueId": "ex.standing-calf-raise"
+  },
+  {
+   "nameKey": "hip thrust",
+   "name": "3. Hip Thrust",
+   "catalogueId": "ex.hip-thrust"
+  },
+  {
+   "nameKey": "seated dumbbell curl",
+   "name": "4. Seated Dumbbell Curl",
+   "catalogueId": "ex.seated-dumbbell-curl"
+  },
+  {
+   "nameKey": "triceps overhead extension",
+   "name": "5. Triceps Overhead Extension",
+   "catalogueId": "ex.overhead-triceps-extension"
+  },
+  {
+   "nameKey": "6a dead hang superset a",
+   "name": "6A. Dead Hang (Superset A)",
+   "catalogueId": "ex.dead-hang"
+  },
+  {
+   "nameKey": "6b reverse curl superset a",
+   "name": "6B. Reverse Curl (Superset A)",
+   "catalogueId": "ex.reverse-biceps-curl"
+  },
+  {
+   "nameKey": "leg extension",
+   "name": "7. Leg Extension",
+   "catalogueId": "ex.leg-extension"
+  }
+ ],
+ "unresolved": []
+}
