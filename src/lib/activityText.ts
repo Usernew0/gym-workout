@@ -85,13 +85,25 @@ export function isSessionExpiry(details: string): boolean {
 }
 
 /** A row whose address field holds something that is not an address (the site hostname). */
+/** Whether a stored value is an address at all. One place decides, so no template re-derives it. */
+export function isAddressValue(value: string): boolean {
+  const v = String(value || '').trim();
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test(v) || /^[0-9a-f]{0,4}(:[0-9a-f]{0,4}){2,7}$/i.test(v);
+}
+
+/** «IP: 1.2.3.4» when it is an address, «المصدر: e-gymworkout.vercel.app» when it is not. */
+function addressLabel(value: string, lang: Lang): string {
+  const v = String(value || '').trim();
+  if (!v) return '';
+  if (isAddressValue(v)) return `IP: ${v}`;
+  return `${lang === 'ar' ? 'المصدر' : 'source'}: ${v}`;
+}
+
 export function addressFrom(details: string): { value: string; isAddress: boolean } {
   const match = String(details || '').match(/IP:\s*([a-zA-Z0-9._:\-]+)/i);
   if (!match) return { value: '', isAddress: false };
   const value = match[1].trim();
-  const v4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(value);
-  const v6 = /^[0-9a-f]{0,4}(:[0-9a-f]{0,4}){2,7}$/i.test(value);
-  return { value, isAddress: v4 || v6 };
+  return { value, isAddress: isAddressValue(value) };
 }
 
 /** What a change row carries, read out of the JSON the server stores. */
@@ -168,14 +180,14 @@ export function detailsText(action: string, details: string, lang: Lang): string
   const where = address.value ? `${address.isAddress ? 'IP' : 'المصدر'}: ${address.value}` : '';
 
   const patterns: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
-    [/^Signed in successfully \(2FA\)\. IP: (.+)$/i, (m) => `دخول ناجح بالمصادقة الثنائية · IP: ${m[1]}`],
-    [/^Signed in successfully\. IP: (.+)$/i, (m) => `دخول ناجح · IP: ${m[1]}`],
+    [/^Signed in successfully \(2FA\)\. IP: (.+)$/i, (m) => `دخول ناجح بالمصادقة الثنائية · ${addressLabel(m[1], lang)}`],
+    [/^Signed in successfully\. IP: (.+)$/i, (m) => `دخول ناجح · ${addressLabel(m[1], lang)}`],
     [/^Signed in successfully\.?$/i, () => 'دخول ناجح'],
     [/^Signed out\.?$/i, () => 'تسجيل خروج'],
-    [/^Member sign-in\. IP: (.+)$/i, (m) => `تسجيل دخول عضو · IP: ${m[1]}`],
-    [/^Admin sign-in\. IP: (.+)$/i, (m) => `تسجيل دخول الأدمن · IP: ${m[1]}`],
-    [/^Failed login password attempt \((\d+\/\d+)\)\. IP: (.+?)( \| .*)?$/i, (m) => `محاولة دخول بكلمة مرور غلط (${m[1]}) · IP: ${m[2]}`],
-    [/^Failed login password attempt\. IP: (.+)$/i, (m) => `محاولة دخول بكلمة مرور غلط · IP: ${m[1]}`],
+    [/^Member sign-in\. IP: (.+)$/i, (m) => `تسجيل دخول عضو · ${addressLabel(m[1], lang)}`],
+    [/^Admin sign-in\. IP: (.+)$/i, (m) => `تسجيل دخول الأدمن · ${addressLabel(m[1], lang)}`],
+    [/^Failed login password attempt \((\d+\/\d+)\)\. IP: (.+?)( \| .*)?$/i, (m) => `محاولة دخول بكلمة مرور غلط (${m[1]}) · ${addressLabel(m[2], lang)}`],
+    [/^Failed login password attempt\. IP: (.+)$/i, (m) => `محاولة دخول بكلمة مرور غلط · ${addressLabel(m[1], lang)}`],
     [/^Failed login password attempt\.?$/i, () => 'محاولة دخول بكلمة مرور غلط'],
     [/^Failed 2FA TOTP code attempt\.?$/i, () => 'كود مصادقة ثنائية غلط'],
     [/^2FA verification succeeded\.?$/i, () => 'تحقق المصادقة الثنائية نجح'],
@@ -186,14 +198,14 @@ export function detailsText(action: string, details: string, lang: Lang): string
     [/^Synchronized all (\d+) user accounts? to (.+?)\.?$/i, (m) => `مزامنة ${accountCount(Number(m[1]))} على ${joinTargets(m[2])}`],
     [/^Synchronized account "(.+)" to Firestore and Supabase\.?$/i, (m) => `مزامنة حساب «${m[1]}» بين Firestore وSupabase`],
     [/^Attempted unauthorized session bypass via modified browser storage\. IP: (.+?) \| Reason: Session expir/i,
-      (m) => `الجلسة كانت منتهية، فاتقفلت (مش محاولة تلاعب بالجلسة) · IP: ${m[1]}`],
+      (m) => `الجلسة كانت منتهية، فاتقفلت (مش محاولة تلاعب بالجلسة) · ${addressLabel(m[1], lang)}`],
     [/^Attempted unauthorized session bypass via modified browser storage\. IP: (.+?)( \| Reason: (.+))?$/i,
-      (m) => `محاولة تخطي جلسة اتقفلت · IP: ${m[1]}${m[3] ? ` · السبب: ${m[3]}` : ''}`],
+      (m) => `محاولة تخطي جلسة اتقفلت · ${addressLabel(m[1], lang)}${m[3] ? ` · السبب: ${m[3]}` : ''}`],
     [/^Login detected during unusual off-hours \(Late-night \/ Unusual Hour \((\d{2}:\d{2})\)\) from IP: (.+)$/i,
-      (m) => `دخول في وقت غير معتاد (${m[1]}) · IP: ${m[2]}`],
+      (m) => `دخول في وقت غير معتاد (${m[1]}) · ${addressLabel(m[2], lang)}`],
     // The same event, written with a different parenthetical: the hour is what the sentence needs.
     [/^Login detected during unusual off-hours \([^)]*?(\d{2}:\d{2})[^)]*\) from IP: (.+)$/i,
-      (m) => `دخول في وقت غير معتاد (${m[1]}) · IP: ${m[2]}`],
+      (m) => `دخول في وقت غير معتاد (${m[1]}) · ${addressLabel(m[2], lang)}`],
     [/^Signed out automatically after the idle timeout\.?$/i, () => 'تسجيل خروج تلقائي بعد مدة الخمول'],
     [/^Logged out of the gym website\.?$/i, () => 'تسجيل خروج'],
     [/^Updated admin credentials in (.+?)\.?$/i, (m) => `بيانات دخول الأدمن اتحدثت على ${m[1].replace(/\s*&\s*/g, ' و')}`],
