@@ -20,6 +20,11 @@ import {
   isTestRow,
   rowTime,
 } from '../src/lib/activityText.js';
+import {
+  findUnresolvedIdentifiers,
+  findUnresolvedIdentifiersInText,
+  sourceFiles,
+} from './check-unresolved-identifiers.js';
 
 let passed = 0;
 const failures: string[] = [];
@@ -120,7 +125,10 @@ console.log('\n4. The panel no longer deletes on open, and the bulk actions ask 
   const admin = fs.readFileSync(path.join(process.cwd(), 'src/components/AdminPanel.tsx'), 'utf8');
   const mount = admin.slice(admin.indexOf('// Subscribe to activity logs on mount'), admin.indexOf('// Favicon Helpers'));
   check('no purge on mount', !mount.includes('purgeSeededActivityLogs'), mount.slice(0, 120));
-  check('the cleanup is a control with a second click', admin.includes('data-testid="cleanup-arm"') && admin.includes('data-testid="cleanup-confirm"'));
+  check(
+    'the cleanup is a control with a second click (in the markup; behaviour is section 6)',
+    admin.includes('data-testid="cleanup-arm"') && admin.includes('data-testid="cleanup-confirm"')
+  );
   check('and it says what it will remove', admin.includes('cleanup-candidates'));
   check('the migration asks twice', admin.includes("armOrRun('migration'"));
   check('both bulk syncs ask twice', admin.includes("armOrRun('to_supabase'") && admin.includes("armOrRun('to_firestore'"));
@@ -152,6 +160,23 @@ console.log('\n5. The security screen says what it counts');
   check('only a real address can be trusted', screen.includes('if (!e.extractedIp || !e.hasAddress) return;'));
   check('no English line under the title', !screen.includes('failed attempt{s} from a recognised admin IP'));
   check('one classifier is used for the rows', screen.includes('classifySecurityRow({'));
+}
+
+console.log('\n6. The names the panel uses');
+{
+  // A control can be in the markup and still throw the moment it runs: the cleanup's log line
+  // called `currentAdmin`, which is a prop of a different component in the same file, so the
+  // build passed, the markup check above passed, and the handler died on a ReferenceError.
+  const files = sourceFiles(path.join(process.cwd(), 'src'));
+  const unresolved = findUnresolvedIdentifiers(files);
+  check('every name used in src is declared in its own file', unresolved.length === 0, unresolved.slice(0, 6));
+  check(
+    'the sweep read the panel itself',
+    files.some((file) => file.endsWith(path.join('components', 'AdminPanel.tsx'))) && files.length > 100,
+    files.length
+  );
+  const planted = findUnresolvedIdentifiersInText("const f = () => ghostName || 'Admin';", 'planted.tsx');
+  check('and it catches a name that was never declared', planted.length === 1 && planted[0].name === 'ghostName', planted);
 }
 
 console.log(`\n${passed} checks passed, ${failures.length} failed`);

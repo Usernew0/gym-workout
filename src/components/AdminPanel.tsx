@@ -1866,7 +1866,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         : `Removed ${deleted} of ${before} rows; the removal itself is written to the log.`
     );
     await logActivity(
-      currentAdmin || 'Admin',
+      localStorage.getItem('love_app_username') || adminUsername || 'Admin',
       'activity_logs_cleaned',
       `Removed ${deleted} test or malformed activity rows out of ${before}.`
     ).catch(() => {});
