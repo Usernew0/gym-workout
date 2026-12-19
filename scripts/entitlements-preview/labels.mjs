@@ -7,6 +7,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 const mode = process.argv[2] || 'pkg';
+const width = Number(process.argv[3] || 390);
 const root = 'dist-preview';
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
 const server = http.createServer((req, res) => {
@@ -20,7 +21,7 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(5207, '127.0.0.1', r));
 const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage', '--font-render-hinting=none', '--hide-scrollbars'] });
 const page = await browser.newPage();
-await page.setViewport({ width: 390, height: 2400, deviceScaleFactor: 2 });
+await page.setViewport({ width, height: 1400, deviceScaleFactor: 2 });
 await page.evaluateOnNewDocument(() => { localStorage.setItem('love_app_lang', 'ar'); });
 await page.goto('http://127.0.0.1:5207/scripts/entitlements-preview/index.html', { waitUntil: 'networkidle0' });
 await new Promise((r) => setTimeout(r, 1100));
@@ -36,7 +37,7 @@ const click = async (n, i = 0) => {
 await click(mode === 'pkg' ? 'تعديل' : 'استثناءات');
 await new Promise((r) => setTimeout(r, 500));
 const rows = await page.evaluate(() => {
-  const wanted = ['الافتراضي / يوم', 'سقف كلي / يوم', 'PDF / يوم', 'Excel / يوم', 'التقدم / يوم', 'التمرين / يوم', 'تسجيل الشات / يوم', 'تفاصيل البوت'];
+  const wanted = ['الافتراضي / يوم', 'سقف كلي / يوم', 'PDF / يوم', 'Excel / يوم', 'التقدم / يوم', 'التمرين / يوم', 'تسجيل الشات / يوم', 'تفاصيل البوت', 'المناطق', 'لكل عضلة', 'فيديوهات'];
   const out = [];
   for (const s of document.querySelectorAll('span')) {
     const t = (s.textContent || '').replace(/\s+/g, ' ').trim();
