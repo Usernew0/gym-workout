@@ -57,6 +57,14 @@ const AR_DETAILS: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
     (m) => `محاولة دخول بكلمة مرور غلط (${m[1]}) · IP: ${m[2]} · وقت غير معتاد (${m[3]})`],
 ];
 
+/** A row whose origin field holds a hostname has no address: the body says where it came
+ *  from and never calls that value an IP. */
+const relabelOrigin = (text: string, lang: 'ar' | 'en'): string => {
+  const at = text.lastIndexOf('IP: ');
+  if (at < 0) return text;
+  return `${text.slice(0, at)}${lang === 'ar' ? 'المصدر' : 'Source'}: ${text.slice(at + 4).trim()}`;
+};
+
 const localizeDetails = (details: string, lang: 'ar' | 'en'): string => {
   if (lang !== 'ar') return details;
   for (const [pattern, build] of AR_DETAILS) {
@@ -846,7 +854,9 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                         </div>
 
                         <p className="text-xs text-neutral-300 font-mono leading-relaxed">
-                          {localizeDetails(event.log.details, lang)}
+                          {event.hasAddress
+                            ? localizeDetails(event.log.details, lang)
+                            : relabelOrigin(localizeDetails(event.log.details, lang), lang)}
                         </p>
                       </div>
                     </div>

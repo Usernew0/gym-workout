@@ -988,7 +988,7 @@ export const strings: Record<string, Entry> = {
   'sec.threatElevated': { en: 'Repeated failed sign-ins', ar: 'محاولات دخول فاشلة متكررة' },
   'sec.threatHigh': { en: 'Lockout or tamper recorded', ar: 'قفل حساب أو محاولة تلاعب متسجلة' },
   'sec.failedSignIns': { en: 'failed sign-ins', ar: 'محاولة دخول فاشلة' },
-  'sec.sessionGuard': { en: 'session-guard entries', ar: 'حالة جلسة قديمة' },
+  'sec.sessionGuard': { en: 'session-guard entries', ar: 'سجل حارس الجلسة' },
   'sec.logEntries': { en: 'log entries', ar: 'سطر في السجل' },
   'sec.threatLevel': { en: 'Threat Level:', ar: 'مستوى التهديد:' },
   'sec.eventsAnalyzed': { en: 'Events Analyzed', ar: 'أحداث تم تحليلها' },
