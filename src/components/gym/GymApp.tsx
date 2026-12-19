@@ -5275,6 +5275,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                       <td className="px-1.5 py-1">
                         <input
                           value={row.notes}
+                          dir="auto"
                           onChange={(e) => {
                             const next = [...worksheetDraft.exercises];
                             next[rIdx] = { ...next[rIdx], notes: e.target.value };
@@ -5694,7 +5695,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                     )}
                                   </div>
                                   {wu.notes && !isEditingWu && (
-                                    <p className="text-xs text-neutral-400 mt-0.5">{wu.notes}</p>
+                                    <p className="text-xs text-neutral-400 mt-0.5" dir="auto">{wu.notes}</p>
                                   )}
                                 </div>
                               </div>
@@ -6420,7 +6421,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                       )}
 
                       {ex.notes && !(allowModify && isEditingThis) && (
-                        <p className="text-[12px] text-neutral-400 leading-relaxed">{ex.notes}</p>
+                        <p className="text-[12px] text-neutral-400 leading-relaxed" dir="auto">{ex.notes}</p>
                       )}
 
                       {/* FREE INLINE EXERCISE MODIFIER (MY WORKOUTS ONLY) */}
@@ -6750,6 +6751,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                 onBlur={() => saveExerciseWeekNote(plan, selectedWeek, ex)}
                                 placeholder={fill(t('gym.notePlaceholder'), { w: selectedWeek, ex: ex.name })}
                                 aria-label={fill(t('gym.noteAria'), { ex: ex.name, w: selectedWeek })}
+                                dir="auto"
                                 className="w-full bg-neutral-900 border border-white/15 focus:border-red-500/60 rounded-lg px-3 py-2 text-xs text-white placeholder:text-neutral-500 outline-none resize-y leading-relaxed"
                               />
                             )}
@@ -7043,11 +7045,11 @@ export const GymApp: React.FC<GymAppProps> = ({
                         <h3 className="text-[13px] font-bold text-white">{t('ex.sessionNotes')}</h3>
                       </div>
                       <p className="text-xs text-neutral-400 mt-0.5">
-                        Week {selectedWeek} <span aria-hidden="true">·</span> {scopeLabel}
+                        {t('gym.week')} {selectedWeek} <span aria-hidden="true">·</span> {scopeLabel}
                         {savedEntry?.updatedAt && (
                           <>
                             {' '}
-                            <span aria-hidden="true">·</span> Updated{' '}
+                            <span aria-hidden="true">·</span> {t('gym.updated')}{' '}
                             {new Date(savedEntry.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </>
                         )}
@@ -7059,7 +7061,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     <div className="flex items-center gap-2 shrink-0">
                       {isNoteSavedRecently && (
                         <span className="text-xs font-mono text-emerald-300 inline-flex items-center gap-1">
-                          <Check className="w-3.5 h-3.5" /> Saved
+                          <Check className="w-3.5 h-3.5" /> {t('gym.saved')}
                         </span>
                       )}
                       <button
@@ -7084,8 +7086,9 @@ export const GymApp: React.FC<GymAppProps> = ({
                     value={sessionNoteValue}
                     onChange={(e) => updateSessionNoteDraft(plan, selectedWeek, selectedDayFilter, e.target.value)}
                     onBlur={() => saveSessionNotes(plan, selectedWeek, selectedDayFilter)}
-                    placeholder={`How did your Week ${selectedWeek} (${scopeLabel}) workout feel? Note energy levels, PRs, fatigue, or adjustments for next week...`}
-                    aria-label={`Session Notes for Week ${selectedWeek} ${scopeLabel}`}
+                    placeholder={fill(t('gym.sessionNotesPlaceholder'), { w: selectedWeek, scope: scopeLabel })}
+                    aria-label={fill(t('gym.sessionNotesFor'), { w: selectedWeek, scope: scopeLabel })}
+                    dir="auto"
                     className="w-full bg-neutral-950 border border-white/15 focus:border-red-500/60 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-500 outline-none resize-y leading-relaxed"
                   />
                 )}
@@ -7704,6 +7707,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 value={bodyWeightNoteInput}
                 onChange={(e) => setBodyWeightNoteInput(e.target.value)}
                 placeholder={t('ph.refeed')}
+                dir="auto"
                 className="h-10 bg-neutral-950 border border-white/15 focus:border-red-500/60 rounded-xl px-3 text-xs text-white outline-none"
               />
             </label>
@@ -7802,7 +7806,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                           ({toDisplayWeight(entry.weight, entry.unit)} {bodyWeightChartUnit})
                         </span>
                       )}
-                      {entry.note && <span className="text-xs text-neutral-400 truncate">{entry.note}</span>}
+                      {entry.note && <span className="text-xs text-neutral-400 truncate" dir="auto">{entry.note}</span>}
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <button

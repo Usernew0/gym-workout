@@ -1904,7 +1904,7 @@ Object.assign(strings, {
   'gym.sets': { en: 'Sets', ar: 'مجموعات' },
   'gym.saveNote': { en: 'Save Note', ar: 'احفظ الملاحظة' },
   'gym.saveNotes': { en: 'Save Notes', ar: 'احفظ الملاحظات' },
-  'gym.intensityLight': { en: 'Light (<6.5)', ar: 'خفيف (<6.5)' },
+  'gym.intensityLight': { en: 'Light (under 6.5)', ar: 'خفيف (أقل من 6.5)' },
   'gym.intensityMod': { en: 'Mod (6.5–7.9)', ar: 'متوسط (6.5–7.9)' },
   'gym.intensityHard': { en: 'Hard (8–8.9)', ar: 'تقيل (8–8.9)' },
   'gym.intensityMax': { en: 'Max (9–10)', ar: 'أقصى (9–10)' },
@@ -1919,6 +1919,13 @@ Object.assign(strings, {
   'gym.reps': { en: 'Reps', ar: 'التكرارات' },
   'gym.warmup': { en: 'Warm-up', ar: 'إحماء' },
   'gym.close': { en: 'Close', ar: 'اقفل' },
+  'gym.updated': { en: 'Updated', ar: 'آخر تحديث' },
+  'gym.saved': { en: 'Saved', ar: 'اتحفظ' },
+  'gym.sessionNotesFor': { en: 'Session Notes for Week {w} {scope}', ar: 'ملاحظات الجلسة للأسبوع {w} {scope}' },
+  'gym.sessionNotesPlaceholder': {
+    en: 'How did your Week {w} ({scope}) workout feel? Note energy levels, PRs, fatigue, or adjustments for next week...',
+    ar: 'تمرين الأسبوع {w} ({scope}) حسّسك بإيه؟ اكتب الطاقة، الأرقام القياسية، التعب، أو أي تعديل للأسبوع الجاي...',
+  },
   'measure.emptyHint': {
     en: 'Log your first measurement in the fields above and it shows up here.',
     ar: 'سجّل أول قياس من الحقول اللي فوق وهتلاقيه هنا.',
