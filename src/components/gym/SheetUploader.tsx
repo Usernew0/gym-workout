@@ -309,6 +309,9 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
     [candidateExistingPlans, targetPlanIdToUpdate]
   );
 
+  // True whenever the two choices resolve to "update what I already have".
+  const updatingExisting = uploadTargetMode !== 'create_new';
+
   const isCombinedMultiDayPlan = (plan?: WorkoutPlan | null): boolean => {
     if (!plan) return false;
     const distinctDays = new Set((plan.exercises || []).map(e => (e.day || '').trim()).filter(Boolean));
@@ -360,32 +363,27 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
     }
   };
 
-  const applyUploadTargetMode = (nextMode: UploadTargetMode) => {
-    setUploadTargetMode(nextMode);
-    if (nextMode === 'create_new') {
-      selectTargetPlanToUpdate('', null);
-      return;
-    }
-    if (nextMode === 'update_current') {
-      const target = currentWorkoutPlan;
-      if (target) {
-        selectTargetPlanToUpdate(target.id, t('sheet.targetedCurrent'));
-      }
-      return;
-    }
-    // 'smart': re-evaluate auto-match if sheets are already loaded, or default to currentWorkoutPlan
+  // The upload form offers exactly two outcomes. Which saved plan gets updated is never a
+  // question for the user: the loaded sheet is matched automatically, and the only fallback
+  // is the plan they already have open.
+  const chooseNewSheet = () => {
+    setUploadTargetMode('create_new');
+    selectTargetPlanToUpdate('', null);
+  };
+
+  const chooseUpdateExisting = () => {
+    if (candidateExistingPlans.length === 0) return;
+    setUploadTargetMode('update_current');
+    let target: { plan: WorkoutPlan; reason: string } | null = null;
     if (sheets.length > 0) {
-      const matched = findAutoMatchedPlan(sheets, fileName, candidateExistingPlans, currentWorkoutPlan?.id);
-      if (matched) {
-        selectTargetPlanToUpdate(matched.plan.id, `Auto-matched (${matched.reason})`);
-      } else if (currentWorkoutPlan) {
-        selectTargetPlanToUpdate(currentWorkoutPlan.id, 'Defaulted to current active workout');
-      } else {
-        selectTargetPlanToUpdate('', null);
-      }
-    } else if (currentWorkoutPlan) {
-      selectTargetPlanToUpdate(currentWorkoutPlan.id, 'Ready to update current workout');
+      const auto = findAutoMatchedPlan(sheets, fileName, candidateExistingPlans, currentWorkoutPlan?.id);
+      if (auto) target = { plan: auto.plan, reason: `Auto-matched (${auto.reason})` };
     }
+    if (!target) {
+      const fallback = currentWorkoutPlan || candidateExistingPlans[0];
+      target = { plan: fallback, reason: t('sheet.targetedCurrent') };
+    }
+    selectTargetPlanToUpdate(target.plan.id, target.reason);
   };
 
   const rebuildInstructionsFromSheets = (entries: SheetEntry[]) => {
@@ -1648,107 +1646,79 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
         </label>
       )}
 
-      {/* Save Destination: Auto-Match / Update Current Workout / Create New (preserving saved logs & history) */}
-      {candidateExistingPlans.length > 0 && (
-        <div className="rounded-2xl border border-white/10 bg-neutral-900/70 p-3.5 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-bold">
-              {t('sheet.uploadModeHeading')}
+      {/* Save destination: exactly two choices. Matching happens on its own. */}
+      <div className="rounded-2xl border border-white/10 bg-neutral-900/70 p-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-bold">
+            {t('sheet.uploadModeHeading')}
+          </span>
+          {updatingExisting && selectedExistingPlan && autoMatchReason && (
+            <span className="text-[10px] px-2 py-0.5 rounded bg-white/5 text-neutral-300 border border-white/10">
+              {autoMatchReason}
             </span>
-            {autoMatchReason && selectedExistingPlan && (
-              <span className="text-[10px] px-2 py-0.5 rounded bg-white/5 text-neutral-300 border border-white/10">
-                {autoMatchReason}
-              </span>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => applyUploadTargetMode('smart')}
-              data-selected={uploadTargetMode === 'smart' ? 'true' : undefined}
-              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors ${
-                uploadTargetMode === 'smart'
-                  ? 'bg-[var(--ac)] text-[var(--on)] border-transparent'
-                  : 'bg-neutral-950 text-neutral-300 border-white/12 hover:border-white/25'
-              }`}
-            >
-              {t('sheet.modeAuto')}
-            </button>
-            {currentWorkoutPlan && (
-              <button
-                type="button"
-                onClick={() => applyUploadTargetMode('update_current')}
-                data-selected={
-                  uploadTargetMode === 'update_current' ||
-                  (selectedExistingPlan?.id === currentWorkoutPlan.id && uploadTargetMode !== 'create_new')
-                    ? 'true'
-                    : undefined
-                }
-                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors truncate max-w-full ${
-                  uploadTargetMode === 'update_current' || (selectedExistingPlan?.id === currentWorkoutPlan.id && uploadTargetMode !== 'create_new')
-                    ? 'bg-[var(--ac)] text-[var(--on)] border-transparent'
-                    : 'bg-neutral-950 text-neutral-300 border-white/12 hover:border-white/25'
-                }`}
-              >
-                {t('sheet.modeUpdateCurrent')}: {currentWorkoutPlan.title}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => applyUploadTargetMode('create_new')}
-              data-selected={uploadTargetMode === 'create_new' ? 'true' : undefined}
-              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors ${
-                uploadTargetMode === 'create_new'
-                  ? 'bg-red-600/85 text-white border-red-400'
-                  : 'bg-neutral-950 text-neutral-300 border-white/10 hover:border-red-500/40'
-              }`}
-            >
-              {t('sheet.modeCreateNew')}
-            </button>
-          </div>
-
-          <select
-            value={targetPlanIdToUpdate}
-            onChange={(e) => {
-              const val = e.target.value;
-              if (!val) {
-                applyUploadTargetMode('create_new');
-              } else {
-                setUploadTargetMode('update_current');
-                selectTargetPlanToUpdate(val, t('sheet.selectedPlan'));
-              }
-            }}
-            className="w-full bg-neutral-950 border border-white/12 focus:border-white/30 rounded-xl px-3 py-2 text-xs font-semibold text-white outline-none"
-          >
-            <option value="">{t('sheet.createNew')}</option>
-            {candidateExistingPlans.map((p) => (
-              <option key={p.id} value={p.id}>
-                {currentWorkoutPlan?.id === p.id ? '[Current] ' : ''}Update existing: {p.title} ({p.exercises.length} exercises, {p.weeks}w — keeps saved data)
-              </option>
-            ))}
-          </select>
-
-          {selectedExistingPlan && mergePreviewSummary && (
-            <div className="rounded-xl bg-black/40 border border-emerald-500/20 px-3 py-2 text-[11px] text-emerald-100 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums">
-              <span className="font-sans font-semibold text-emerald-300">{t('sheet.mergePreview')}</span>
-              <span>{mergePreviewSummary.updatedCount} matched</span>
-              {mergePreviewSummary.preservedLoggedCount > 0 && (
-                <span className="text-sky-300">{mergePreviewSummary.preservedLoggedCount} with saved logs preserved</span>
-              )}
-              {mergePreviewSummary.addedCount > 0 && (
-                <span className="text-emerald-300">+{mergePreviewSummary.addedCount} new</span>
-              )}
-              {mergePreviewSummary.removedCount > 0 && (
-                <span className="text-amber-300">-{mergePreviewSummary.removedCount} removed</span>
-              )}
-              {mergePreviewSummary.warmupCount > 0 && (
-                <span className="text-amber-200">{mergePreviewSummary.warmupCount} warm-ups kept</span>
-              )}
-            </div>
           )}
         </div>
-      )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={chooseNewSheet}
+            data-selected={!updatingExisting ? 'true' : undefined}
+            className={`text-start rounded-xl border px-3 py-2.5 cursor-pointer transition-colors ${
+              !updatingExisting
+                ? 'bg-red-600/85 text-white border-red-400'
+                : 'bg-neutral-950 text-neutral-300 border-white/10 hover:border-red-500/40'
+            }`}
+          >
+            <span className="block text-[12px] font-bold">{t('sheet.choiceNew')}</span>
+            <span className={`block text-[10px] mt-0.5 ${!updatingExisting ? 'text-white/80' : 'text-neutral-500'}`}>
+              {t('sheet.choiceNewHint')}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={chooseUpdateExisting}
+            disabled={candidateExistingPlans.length === 0}
+            data-selected={updatingExisting ? 'true' : undefined}
+            className={`text-start rounded-xl border px-3 py-2.5 transition-colors ${
+              candidateExistingPlans.length === 0
+                ? 'bg-neutral-950 text-neutral-500 border-white/8 cursor-not-allowed'
+                : updatingExisting
+                  ? 'bg-[var(--ac)] text-[var(--on)] border-transparent cursor-pointer'
+                  : 'bg-neutral-950 text-neutral-300 border-white/12 hover:border-white/25 cursor-pointer'
+            }`}
+          >
+            <span className="block text-[12px] font-bold">{t('sheet.choiceUpdate')}</span>
+            <span className={`block text-[10px] mt-0.5 truncate ${updatingExisting ? 'text-[var(--on)]' : 'text-neutral-500'}`}>
+              {candidateExistingPlans.length === 0
+                ? t('sheet.choiceUpdateNone')
+                : updatingExisting && selectedExistingPlan
+                  ? `${t('sheet.willUpdate')}: ${selectedExistingPlan.title}`
+                  : t('sheet.choiceUpdateHint')}
+            </span>
+          </button>
+        </div>
+
+        {updatingExisting && selectedExistingPlan && mergePreviewSummary && (
+          <div dir="ltr" className="rounded-xl bg-black/40 border border-emerald-500/20 px-3 py-2 text-[11px] text-emerald-100 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums">
+            <span className="font-sans font-semibold text-emerald-300">{t('sheet.mergePreview')}</span>
+            <span>{mergePreviewSummary.updatedCount} matched</span>
+            {mergePreviewSummary.preservedLoggedCount > 0 && (
+              <span className="text-sky-300">{mergePreviewSummary.preservedLoggedCount} with saved logs preserved</span>
+            )}
+            {mergePreviewSummary.addedCount > 0 && (
+              <span className="text-emerald-300">+{mergePreviewSummary.addedCount} new</span>
+            )}
+            {mergePreviewSummary.removedCount > 0 && (
+              <span className="text-amber-300">-{mergePreviewSummary.removedCount} removed</span>
+            )}
+            {mergePreviewSummary.warmupCount > 0 && (
+              <span className="text-amber-200">{mergePreviewSummary.warmupCount} warm-ups kept</span>
+            )}
+          </div>
+        )}
+      </div>
+
 
       {/* Instructions / Info extracted from Info sheet (or editable) */}
       {(instructions.trim() !== '' || sheets.some(s => s.role === 'instructions')) && (
