@@ -179,6 +179,19 @@ async function issue(f: Found, tokenVersion?: number): Promise<Record<string, an
   return out;
 }
 
+/**
+ * The audit entry for a completed sign-in. One place, so a password sign-in and a
+ * two-factor sign-in record the same fields and the same address, and so the address a
+ * successful sign-in came from can be traced afterwards the way a failure already can.
+ */
+export async function logSignIn(username: string, ip: string, twoFactor = false): Promise<void> {
+  await writeActivityLog({
+    username,
+    action: 'login',
+    details: `Signed in successfully${twoFactor ? ' (2FA)' : ''}. IP: ${ip || 'unknown'}`,
+  });
+}
+
 /** Security alerts used to be sent from the browser before login. They are sent here now. */
 async function securityAlert(data: AuthData | null, username: string, action: string, details: string) {
   try {
@@ -326,6 +339,7 @@ export async function handleLogin(body: any, context: { ip?: string } = {}): Pro
 
     await clearLoginFailures(accountKey, ipKey, now);
     await securityAlert(data, found.username, 'security_login_success', 'Login succeeded.');
+    await logSignIn(found.username, ip);
     const out = await issue(found, await currentTokenVersion(found));
     if (found.role === 'admin' && password === KNOWN_DEFAULT_ADMIN_PASSWORD) out.defaultPassword = true;
     return { status: 200, json: out };
@@ -335,8 +349,9 @@ export async function handleLogin(body: any, context: { ip?: string } = {}): Pro
   }
 }
 
-export async function handleVerify2FA(body: any): Promise<Result> {
+export async function handleVerify2FA(body: any, context: { ip?: string } = {}): Promise<Result> {
   if (!isAuthConfigured()) return NOT_CONFIGURED;
+  const ip = String(context.ip || 'unknown').slice(0, 64);
   const claims = verifyToken(body?.challenge, '2fa');
   const code = String(body?.code || '').trim();
   const kind = body?.kind === 'backup' ? 'backup' : 'totp';
@@ -390,6 +405,8 @@ export async function handleVerify2FA(body: any): Promise<Result> {
     }
 
     await securityAlert(data, found.username, 'security_2fa_success', '2FA verification succeeded.');
+    // A two-factor sign-in is a completed sign-in, so it gets the same audit entry.
+    await logSignIn(found.username, ip, true);
     return { status: 200, json: await issue(found, await currentTokenVersion(found)) };
   } catch (err) {
     publicError(err);

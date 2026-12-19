@@ -13,9 +13,72 @@
 import crypto from 'crypto';
 import { getAdminDb } from './firestoreAdmin.js';
 
-export const LOGIN_WINDOW_MS = 15 * 60 * 1000;
-export const LOGIN_MAX_FAILURES_PER_ACCOUNT = 10;
-export const LOGIN_MAX_FAILURES_PER_IP = 30;
+// The policy is not fixed here: the admin panel writes it to
+// adminSettings/securityConfig (loginMaxAttempts, loginLockoutSeconds) and this module
+// reads it, so the panel controls the real lockout. These values are only the fallback
+// when that document cannot be read, and they match the shipped defaults (5 attempts,
+// 15 minutes) so a database blip cannot quietly weaken the lockout.
+export const DEFAULT_MAX_FAILURES_PER_ACCOUNT = 5;
+export const DEFAULT_LOCKOUT_SECONDS = 15 * 60;
+/** The panel's own floor for the cooldown, and a ceiling so a typo cannot lock for weeks. */
+export const MIN_LOCKOUT_SECONDS = 5;
+export const MAX_LOCKOUT_SECONDS = 24 * 60 * 60;
+/** Per-address failures are capped separately so one shared connection cannot lock a member out. */
+export const MIN_FAILURES_PER_IP = 30;
+
+export interface ThrottlePolicy {
+  maxFailuresPerAccount: number;
+  maxFailuresPerIp: number;
+  windowMs: number;
+}
+
+/** Read the stored policy and turn it into the numbers the throttle uses. */
+export function normalizeThrottlePolicy(raw: any): ThrottlePolicy {
+  const attempts = Number(raw?.loginMaxAttempts);
+  const seconds = Number(raw?.loginLockoutSeconds);
+  const maxFailuresPerAccount =
+    Number.isFinite(attempts) && attempts >= 1
+      ? Math.min(Math.round(attempts), 20)
+      : DEFAULT_MAX_FAILURES_PER_ACCOUNT;
+  const lockoutSeconds =
+    Number.isFinite(seconds) && seconds >= MIN_LOCKOUT_SECONDS
+      ? Math.min(Math.round(seconds), MAX_LOCKOUT_SECONDS)
+      : DEFAULT_LOCKOUT_SECONDS;
+  return {
+    maxFailuresPerAccount,
+    maxFailuresPerIp: Math.max(MIN_FAILURES_PER_IP, maxFailuresPerAccount * 3),
+    windowMs: lockoutSeconds * 1000,
+  };
+}
+
+/** Cached so a sign-in does not pay for a settings read every time, short enough that a
+ *  panel change takes effect within a minute. */
+const POLICY_CACHE_MS = 30 * 1000;
+let policyCache: { at: number; policy: ThrottlePolicy } | null = null;
+let policyOverride: ThrottlePolicy | null = null;
+
+/** The fixtures pin a policy; production never calls this. */
+export function setThrottlePolicyForTest(policy: ThrottlePolicy | null): void {
+  policyOverride = policy;
+  policyCache = null;
+}
+
+export async function readThrottlePolicy(now: number = Date.now()): Promise<ThrottlePolicy> {
+  if (policyOverride) return policyOverride;
+  if (policyCache && now - policyCache.at < POLICY_CACHE_MS) return policyCache.policy;
+  let policy = normalizeThrottlePolicy(null);
+  try {
+    const db = await getAdminDb();
+    if (db) {
+      const snap = await db.collection('adminSettings').doc('securityConfig').get();
+      if (snap && snap.exists) policy = normalizeThrottlePolicy(snap.data());
+    }
+  } catch {
+    // Keep the documented defaults; a settings read must never block a sign-in.
+  }
+  policyCache = { at: now, policy };
+  return policy;
+}
 
 /** At most one "someone tried your password" alert per account in this window. */
 const ALERT_COOLDOWN_MS = 15 * 60 * 1000;
@@ -46,17 +109,17 @@ function docIdFor(key: string): string {
   return key.startsWith('ip:') ? `ip_${hash}` : `acct_${hash}`;
 }
 
-function pruneFailures(failures: number[], now: number): number[] {
+function pruneFailures(failures: number[], now: number, windowMs: number): number[] {
   const kept = (Array.isArray(failures) ? failures : []).filter(
-    (at) => typeof at === 'number' && Number.isFinite(at) && now - at < LOGIN_WINDOW_MS
+    (at) => typeof at === 'number' && Number.isFinite(at) && now - at < windowMs
   );
   return kept.length > MAX_FAILURES_KEPT ? kept.slice(-MAX_FAILURES_KEPT) : kept;
 }
 
-function readMemory(key: string, now: number): ThrottleEntry {
+function readMemory(key: string, now: number, windowMs: number): ThrottleEntry {
   const entry = memoryStore.get(key) || EMPTY;
   const pruned: ThrottleEntry = {
-    failures: pruneFailures(entry.failures, now),
+    failures: pruneFailures(entry.failures, now, windowMs),
     lastAlertAt: entry.lastAlertAt || 0,
     lastLogAt: entry.lastLogAt || 0,
   };
@@ -72,12 +135,16 @@ function readMemory(key: string, now: number): ThrottleEntry {
 async function updateEntry(
   key: string,
   now: number,
-  mutate: (entry: ThrottleEntry) => ThrottleEntry
+  mutate: (entry: ThrottleEntry) => ThrottleEntry,
+  windowMs: number
 ): Promise<ThrottleEntry> {
   const db = await getAdminDb();
   if (!db) {
-    const next = mutate(readMemory(key, now));
+    const next = mutate(readMemory(key, now, windowMs));
+    // Store the result either way: a cleared entry has to actually disappear, otherwise a
+    // successful sign-in would leave the old failures in place in this fallback mode.
     if (next.failures.length || next.lastAlertAt || next.lastLogAt) memoryStore.set(key, next);
+    else memoryStore.delete(key);
     return next;
   }
 
@@ -87,7 +154,7 @@ async function updateEntry(
       const snap = await tx.get(ref);
       const raw = (snap.exists && snap.data()) || {};
       const current: ThrottleEntry = {
-        failures: pruneFailures(raw.failures, now),
+        failures: pruneFailures(raw.failures, now, windowMs),
         lastAlertAt: Number(raw.lastAlertAt) || 0,
         lastLogAt: Number(raw.lastLogAt) || 0,
       };
@@ -108,7 +175,7 @@ async function updateEntry(
     // Never let a throttle bookkeeping failure block a sign-in.
     // eslint-disable-next-line no-console
     console.error('[login-throttle] database write failed, using the in-memory counter', err);
-    const next = mutate(readMemory(key, now));
+    const next = mutate(readMemory(key, now, windowMs));
     memoryStore.set(key, next);
     return next;
   }
@@ -120,20 +187,21 @@ export async function getThrottleState(
   ipKey: string,
   now: number = Date.now()
 ): Promise<ThrottleState | null> {
+  const policy = await readThrottlePolicy(now);
   const [account, ip] = await Promise.all([
-    updateEntry(accountKey, now, (entry) => entry),
-    updateEntry(ipKey, now, (entry) => entry),
+    updateEntry(accountKey, now, (entry) => entry, policy.windowMs),
+    updateEntry(ipKey, now, (entry) => entry, policy.windowMs),
   ]);
 
-  const accountBlocked = account.failures.length >= LOGIN_MAX_FAILURES_PER_ACCOUNT;
-  const ipBlocked = ip.failures.length >= LOGIN_MAX_FAILURES_PER_IP;
+  const accountBlocked = account.failures.length >= policy.maxFailuresPerAccount;
+  const ipBlocked = ip.failures.length >= policy.maxFailuresPerIp;
   if (!accountBlocked && !ipBlocked) return null;
 
   const relevant = accountBlocked ? account.failures : ip.failures;
   const oldest = relevant[0] || now;
   return {
     scope: accountBlocked ? 'account' : 'ip',
-    retryAfterSeconds: Math.max(1, Math.ceil((LOGIN_WINDOW_MS - (now - oldest)) / 1000)),
+    retryAfterSeconds: Math.max(1, Math.ceil((policy.windowMs - (now - oldest)) / 1000)),
   };
 }
 
@@ -142,9 +210,10 @@ export async function recordLoginFailure(
   ipKey: string,
   now: number = Date.now()
 ): Promise<void> {
+  const policy = await readThrottlePolicy(now);
   await Promise.all([
-    updateEntry(accountKey, now, (entry) => ({ ...entry, failures: [...entry.failures, now] })),
-    updateEntry(ipKey, now, (entry) => ({ ...entry, failures: [...entry.failures, now] })),
+    updateEntry(accountKey, now, (entry) => ({ ...entry, failures: [...entry.failures, now] }), policy.windowMs),
+    updateEntry(ipKey, now, (entry) => ({ ...entry, failures: [...entry.failures, now] }), policy.windowMs),
   ]);
 }
 
@@ -153,9 +222,10 @@ export async function clearLoginFailures(
   ipKey: string,
   now: number = Date.now()
 ): Promise<void> {
+  const policy = await readThrottlePolicy(now);
   await Promise.all([
-    updateEntry(accountKey, now, () => ({ ...EMPTY })),
-    updateEntry(ipKey, now, () => ({ ...EMPTY })),
+    updateEntry(accountKey, now, () => ({ ...EMPTY }), policy.windowMs),
+    updateEntry(ipKey, now, () => ({ ...EMPTY }), policy.windowMs),
   ]);
 }
 
@@ -167,12 +237,18 @@ export async function claimFailureAlert(
   accountKey: string,
   now: number = Date.now()
 ): Promise<boolean> {
+  const policy = await readThrottlePolicy(now);
   let claimed = false;
-  await updateEntry(accountKey, now, (entry) => {
-    if (entry.lastAlertAt && now - entry.lastAlertAt < ALERT_COOLDOWN_MS) return entry;
-    claimed = true;
-    return { ...entry, lastAlertAt: now };
-  });
+  await updateEntry(
+    accountKey,
+    now,
+    (entry) => {
+      if (entry.lastAlertAt && now - entry.lastAlertAt < ALERT_COOLDOWN_MS) return entry;
+      claimed = true;
+      return { ...entry, lastAlertAt: now };
+    },
+    policy.windowMs
+  );
   return claimed;
 }
 
@@ -181,11 +257,17 @@ export async function claimFailureLog(
   accountKey: string,
   now: number = Date.now()
 ): Promise<boolean> {
+  const policy = await readThrottlePolicy(now);
   let claimed = false;
-  await updateEntry(accountKey, now, (entry) => {
-    if (entry.lastLogAt && now - entry.lastLogAt < LOG_COOLDOWN_MS) return entry;
-    claimed = true;
-    return { ...entry, lastLogAt: now };
-  });
+  await updateEntry(
+    accountKey,
+    now,
+    (entry) => {
+      if (entry.lastLogAt && now - entry.lastLogAt < LOG_COOLDOWN_MS) return entry;
+      claimed = true;
+      return { ...entry, lastLogAt: now };
+    },
+    policy.windowMs
+  );
   return claimed;
 }

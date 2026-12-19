@@ -89,7 +89,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, userAccounts, admi
 
   const secDoc = adminSettings.find(s => s.id === 'securityConfig');
   const configuredMaxAttempts = Math.max(1, secDoc?.loginMaxAttempts ?? 5);
-  const configuredLockoutSeconds = Math.max(5, secDoc?.loginLockoutSeconds ?? 60);
+  const configuredLockoutSeconds = Math.max(5, secDoc?.loginLockoutSeconds ?? 900);
 
   const clearFailures = () => {
     setFailedAttempts(0);

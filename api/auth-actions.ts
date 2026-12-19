@@ -38,7 +38,7 @@ export default async function handler(req: any, res: any) {
     }
     case 'verify-2fa': {
       if (req.method !== 'POST') return methodNotAllowed();
-      return reply(await handleVerify2FA(req.body || {}));
+      return reply(await handleVerify2FA(req.body || {}, { ip: getClientIp(req) }));
     }
     case 'check-password': {
       if (req.method !== 'POST') return methodNotAllowed();

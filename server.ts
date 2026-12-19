@@ -83,7 +83,7 @@ async function startServer() {
     return res.status(r.status).json(r.json);
   });
   app.post('/api/auth/verify-2fa', async (req, res) => {
-    const r = await handleVerify2FA(req.body || {});
+    const r = await handleVerify2FA(req.body || {}, { ip: getClientIp(req) });
     return res.status(r.status).json(r.json);
   });
   app.post('/api/auth/check-password', async (req, res) => {

@@ -1397,7 +1397,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   // Security auto-logout and login lockout settings states
   const [secLogoutEnabled, setSecLogoutEnabled] = useState(false);
   const [secLogoutMinutes, setSecLogoutMinutes] = useState(15);
-  const [secLockoutSeconds, setSecLockoutSeconds] = useState(60);
+  const [secLockoutSeconds, setSecLockoutSeconds] = useState(900);
   const [secMaxAttempts, setSecMaxAttempts] = useState(5);
   const [hasLoadedSecuritySettings, setHasLoadedSecuritySettings] = useState(false);
   const [secSuccessMsg, setSecSuccessMsg] = useState<string | null>(null);
@@ -1781,7 +1781,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       if (secDoc) {
         setSecLogoutEnabled(secDoc.autoLogoutEnabled ?? false);
         setSecLogoutMinutes(secDoc.autoLogoutMinutes ?? 15);
-        setSecLockoutSeconds(secDoc.loginLockoutSeconds ?? 60);
+        setSecLockoutSeconds(secDoc.loginLockoutSeconds ?? 900);
         setSecMaxAttempts(secDoc.loginMaxAttempts ?? 5);
         setHasLoadedSecuritySettings(true);
       }
@@ -3772,10 +3772,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           max="3600"
                           value={secLockoutSeconds}
                           onChange={(e) => setSecLockoutSeconds(Math.max(5, parseInt(e.target.value) || 5))}
-                          placeholder="60"
+                          placeholder="900"
                           className="w-full bg-neutral-950/80 border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-indigo-500/60 transition-all font-mono"
                         />
-                        <p className="text-[10px] text-neutral-500 font-mono">{t('admin.security.cooldownLabel')} {secLockoutSeconds}s</p>
+                        <p className="text-[10px] text-neutral-500 font-mono">
+                          {t('admin.security.cooldownLabel')} {secLockoutSeconds}s
+                          {secLockoutSeconds >= 60 ? ` (${Math.round(secLockoutSeconds / 60)} min)` : ''}
+                        </p>
                       </div>
                     </div>
                   </div>

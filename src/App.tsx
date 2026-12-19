@@ -274,7 +274,8 @@ export default function App() {
     setIsLoggedIn(true);
     setCurrentUser(username);
     setAuthEpoch((n) => n + 1);
-    logActivity(username, 'login', 'Logged into the gym website successfully.');
+    // The sign-in entry is written by the server (server/authService.ts) so it carries the
+    // address the sign-in came from. Writing one here too would double every login row.
   };
 
   const handleLogout = () => {
