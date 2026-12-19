@@ -1405,7 +1405,7 @@ export const strings: Record<string, Entry> = {
   'muscleSection.title': { en: 'Where your sets went', ar: 'شغلك رايح فين' },
   'muscleChart.sets': { en: 'sets', ar: 'مجموعة' },
   'muscleChart.setOne': { en: 'set', ar: 'مجموعة' },
-  'muscleChart.unmappedTotal': { en: '{value} for exercises the catalogue does not have yet', ar: '{value} لتمارين لسه مش في الكتالوج' },
+  'muscleChart.unmappedTotal': { en: '{value} for exercises not placed on the map yet', ar: '{value} لتمارين لسه ما اتحطتش على الخريطة' },
   'muscleChart.empty': { en: 'No attributed sets in this window', ar: 'مفيش مجموعات منسوبة في الفترة دي' },
   'muscleChart.emptyHint': { en: 'Log a session, or pick a longer window.', ar: 'سجّل جلسة، أو اختار فترة أطول.' },
   'muscleChart.notActivation': { en: 'Counts completed sets the catalogue attributes to each muscle, not muscle activation.', ar: 'ده عدّ للمجموعات اللي خلصتها والكتالوج بينسبها لكل عضلة، مش قياس تنشيط العضلة.' },

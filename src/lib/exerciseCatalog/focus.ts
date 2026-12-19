@@ -328,10 +328,14 @@ export function programmeInfo(plan: WorkoutPlan, index: CatalogIndex): Programme
   let unmappedExercises = 0;
   for (const exercise of exercises) {
     const match = matchExercise(index, exercise?.name);
-    if (match.status === 'unmapped' || match.entry.review.status !== 'reviewed') {
+    // "Not in the catalogue" is only true when there is no entry at all. An entry that exists
+    // but has not been reviewed yet is in the catalogue; its muscles are simply not counted
+    // until someone reviews it, so it must not be reported as a name the app does not know.
+    if (match.status === 'unmapped') {
       unmappedExercises += 1;
       continue;
     }
+    if (match.entry.review.status !== 'reviewed') continue;
     mappedExercises += 1;
     covered.add(match.entry.primary.muscle);
   }
