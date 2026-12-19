@@ -55,6 +55,18 @@ for (const file of ['src/components/gym/GymApp.tsx', 'src/components/gym/anatomy
   check(`${file} no longer builds the index from the seed alone`, !source.includes('buildCatalog(SEED_CATALOG)'));
 }
 
+// ---------- a reviewed copy of a shipped entry replaces the shipped one ----------
+const shipped = mergeMemberCatalogue([], written.aliases).byId.get('ex.cable-pullover') as any;
+check('the shipped pullover entry is still a draft', shipped?.review?.status === 'draft', shipped?.review?.status);
+const reviewedCopy = { ...shipped, review: { status: 'reviewed', reviewedBy: 'proof', reviewedAt: '2026-12-19', source: 'proof' } };
+const withCopy = mergeMemberCatalogue([reviewedCopy], written.aliases);
+const nowReviewed = withCopy.byId.get('ex.cable-pullover') as any;
+check('a reviewed copy with the same id replaces the shipped entry', nowReviewed?.review?.status === 'reviewed', nowReviewed?.review?.status);
+check(
+  'so his straight-arm pulldown resolves to a reviewed entry',
+  (matchExercise(withCopy, '3. Straight-Arm Lat Pulldown (Cable Pullover)') as any).entry?.review?.status === 'reviewed'
+);
+
 if (failures.length) {
   console.error(`member-catalogue-proof: ${passed} passed, ${failures.length} failed`);
   for (const f of failures) console.error(`  - ${f}`);
