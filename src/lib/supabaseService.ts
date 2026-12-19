@@ -444,6 +444,12 @@ export function subscribeToUserAccounts(callback: (data: UserAccount[]) => void)
 
 export async function saveUserAccountDoc(user: UserAccount): Promise<UserAccount> {
   const savedUser: UserAccount = sanitizeForFirestore({ ...user });
+  // sanitizeForFirestore drops nulls, and this is the first pass the account takes, so an
+  // explicit "clear the reset request" died here before saveFirestoreUserAccountDoc could
+  // put it back. Keep the clear on the object we pass on.
+  if ((user as any)?.passwordResetRequestedAt === null) {
+    (savedUser as any).passwordResetRequestedAt = null;
+  }
   const originalId = (savedUser.id || '').trim();
 
   // Persist to Firestore first so failed writes never poison in-memory cache

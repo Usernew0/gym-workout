@@ -195,7 +195,12 @@ export async function getFirestoreAdminSettings(): Promise<AdminSetting[]> {
     const snapshot = await getDocs(collection(db, 'adminSettings'));
     const list: AdminSetting[] = [];
     snapshot.forEach((d) => {
-      list.push(d.data() as AdminSetting);
+      const data = d.data() as AdminSetting;
+      // The document id is the id. Some settings documents are written by server paths that
+      // only set fields (credentials, catalogueSeq, entitlements), so they carry no id of
+      // their own and the Supabase mirror rejected the row with
+      // 'null value in column "id" of relation "admin_settings"'.
+      list.push({ ...data, id: (data as any)?.id || d.id });
     });
     return list;
   } catch (err) {

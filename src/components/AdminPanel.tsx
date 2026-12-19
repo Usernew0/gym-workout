@@ -1523,6 +1523,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   const [syncDataSummary, setSyncDataSummary] = useState<SupabaseSyncSummary | null>(null);
+  // A green success card must never sit above red failure lines: the card's colour, icon,
+  // heading and labels all key on this, so the two can no longer disagree.
+  const syncHasErrors = Boolean(syncDataSummary && (syncDataSummary.errors?.length ?? 0) > 0);
   const [isSyncingAllData, setIsSyncingAllData] = useState(false);
 
   const [syncingTableState, setSyncingTableState] = useState<Record<string, 'to_supabase' | 'to_firestore' | null>>({});
@@ -2909,15 +2912,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="w-full p-3.5 bg-gradient-to-r from-teal-950/90 via-emerald-950/90 to-neutral-950/90 border border-teal-500/40 backdrop-blur-md rounded-2xl text-xs text-teal-200 shadow-2xl flex flex-col gap-2.5"
+              className={`w-full p-3.5 bg-gradient-to-r backdrop-blur-md rounded-2xl text-xs shadow-2xl flex flex-col gap-2.5 ${
+                syncHasErrors
+                  ? 'from-amber-950/90 via-rose-950/90 to-neutral-950/90 border border-amber-500/50 text-amber-100'
+                  : 'from-teal-950/90 via-emerald-950/90 to-neutral-950/90 border border-teal-500/40 text-teal-200'
+              }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-teal-300 font-bold">
-                  <CheckCircle className="w-4 h-4 text-teal-400 shrink-0" />
+                <div className={`flex items-center gap-2 font-bold ${syncHasErrors ? 'text-amber-300' : 'text-teal-300'}`}>
+                  {syncHasErrors
+                    ? <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                    : <CheckCircle className="w-4 h-4 text-teal-400 shrink-0" />}
                   <span>
-                    {syncDataSummary.mode === 'firestore_and_supabase'
-                      ? 'All Collections Synchronized (Firestore + Supabase)'
-                      : 'All Collections Synchronized (Firestore Cloud Active)'}
+                    {syncHasErrors
+                      ? `Synchronized with ${syncDataSummary.errors.length} notice${syncDataSummary.errors.length === 1 ? '' : 's'} (Firestore + Supabase)`
+                      : syncDataSummary.mode === 'firestore_and_supabase'
+                        ? 'All Collections Synchronized (Firestore + Supabase)'
+                        : 'All Collections Synchronized (Firestore Cloud Active)'}
                   </span>
                 </div>
                 <button
@@ -2931,19 +2942,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px]">
                 <div className="bg-black/40 p-2 rounded-xl border border-teal-500/20 flex flex-col items-center">
-                  <span className="text-neutral-400">{t('admin.sync.users')}</span>
+                  <span className="text-neutral-400">{syncHasErrors ? 'Attempted · ' : ''}{t('admin.sync.users')}</span>
                   <strong className="text-teal-300 text-xs mt-0.5">{syncDataSummary?.userAccountsSynced ?? 0}</strong>
                 </div>
                 <div className="bg-black/40 p-2 rounded-xl border border-teal-500/20 flex flex-col items-center">
-                  <span className="text-neutral-400">{t('admin.sync.settings')}</span>
+                  <span className="text-neutral-400">{syncHasErrors ? 'Attempted · ' : ''}{t('admin.sync.settings')}</span>
                   <strong className="text-teal-300 text-xs mt-0.5">{syncDataSummary?.adminSettingsSynced ?? 0}</strong>
                 </div>
                 <div className="bg-black/40 p-2 rounded-xl border border-teal-500/20 flex flex-col items-center">
-                  <span className="text-neutral-400">{t('admin.sync.workouts')}</span>
+                  <span className="text-neutral-400">{syncHasErrors ? 'Attempted · ' : ''}{t('admin.sync.workouts')}</span>
                   <strong className="text-teal-300 text-xs mt-0.5">{syncDataSummary?.workoutPlansSynced ?? 0}</strong>
                 </div>
                 <div className="bg-black/40 p-2 rounded-xl border border-teal-500/20 flex flex-col items-center">
-                  <span className="text-neutral-400">{t('admin.sync.logs')}</span>
+                  <span className="text-neutral-400">{syncHasErrors ? 'Attempted · ' : ''}{t('admin.sync.logs')}</span>
                   <strong className="text-teal-300 text-xs mt-0.5">{syncDataSummary?.activityLogsSynced ?? 0}</strong>
                 </div>
               </div>
@@ -6151,15 +6162,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: 'auto' }}
                     exit={{ opacity: 0, height: 0 }}
-                    className="mt-3 p-3 bg-teal-500/10 border border-teal-500/20 rounded-2xl text-xs space-y-2 text-teal-200 overflow-hidden"
+                    className={`mt-3 p-3 rounded-2xl text-xs space-y-2 overflow-hidden border ${
+                      syncHasErrors
+                        ? 'bg-amber-500/10 border-amber-500/30 text-amber-100'
+                        : 'bg-teal-500/10 border-teal-500/20 text-teal-200'
+                    }`}
                   >
-                    <div className="flex items-center justify-between pb-2 border-b border-teal-500/20 gap-2">
-                      <div className="flex items-center gap-1.5 text-teal-300 font-bold truncate">
-                        <CheckCircle className="w-4 h-4 text-teal-400 shrink-0" />
+                    <div className={`flex items-center justify-between pb-2 border-b gap-2 ${syncHasErrors ? 'border-amber-500/30' : 'border-teal-500/20'}`}>
+                      <div className={`flex items-center gap-1.5 font-bold truncate ${syncHasErrors ? 'text-amber-300' : 'text-teal-300'}`}>
+                        {syncHasErrors
+                          ? <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                          : <CheckCircle className="w-4 h-4 text-teal-400 shrink-0" />}
                         <span className="truncate">
-                          {syncDataSummary.mode === 'firestore_and_supabase'
-                            ? 'Firestore + Supabase Data Sync Completed'
-                            : 'Firestore Cloud Sync Verified'}
+                          {syncHasErrors
+                            ? `Sync finished with ${syncDataSummary.errors.length} notice${syncDataSummary.errors.length === 1 ? '' : 's'}`
+                            : syncDataSummary.mode === 'firestore_and_supabase'
+                              ? 'Firestore + Supabase Data Sync Completed'
+                              : 'Firestore Cloud Sync Verified'}
                         </span>
                       </div>
                       <button 
@@ -6173,19 +6192,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px]">
                       <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-teal-500/10 flex justify-between">
-                        <span className="text-neutral-400">{t('diag.userAccounts')}</span>
+                        <span className="text-neutral-400">{syncHasErrors ? 'Attempted · ' : ''}{t('diag.userAccounts')}</span>
                         <strong className="text-teal-300">{syncDataSummary?.userAccountsSynced ?? 0}</strong>
                       </div>
                       <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-teal-500/10 flex justify-between">
-                        <span className="text-neutral-400">{t('diag.adminSettings')}</span>
+                        <span className="text-neutral-400">{syncHasErrors ? 'Attempted · ' : ''}{t('diag.adminSettings')}</span>
                         <strong className="text-teal-300">{syncDataSummary?.adminSettingsSynced ?? 0}</strong>
                       </div>
                       <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-teal-500/10 flex justify-between">
-                        <span className="text-neutral-400">{t('diag.workoutPlans')}</span>
+                        <span className="text-neutral-400">{syncHasErrors ? 'Attempted · ' : ''}{t('diag.workoutPlans')}</span>
                         <strong className="text-teal-300">{syncDataSummary?.workoutPlansSynced ?? 0}</strong>
                       </div>
                       <div className="bg-neutral-950/40 p-1.5 rounded-lg border border-teal-500/10 flex justify-between">
-                        <span className="text-neutral-400">{t('diag.activityLogs')}</span>
+                        <span className="text-neutral-400">{syncHasErrors ? 'Attempted · ' : ''}{t('diag.activityLogs')}</span>
                         <strong className="text-teal-300">{syncDataSummary?.activityLogsSynced ?? 0}</strong>
                       </div>
                     </div>
