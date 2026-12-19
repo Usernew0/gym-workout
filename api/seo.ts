@@ -735,6 +735,9 @@ export default async function handler(req: any, res: any) {
         });
       }
       if (incomingPassword && incomingPassword !== existingPassword) {
+        // A password just set answers any open reset request, whether or not the client
+        // managed to send the cleared flag.
+        payload.passwordResetRequestedAt = null;
         const stored = await saveUserSecret(accountId, username, { passwordHash: incomingPassword });
         if (!stored) payload.password = incomingPassword;
         else await deleteUserAccountFields(accountId, ['password', 'twoFactorSecret', 'twoFactorBackupCodes']);

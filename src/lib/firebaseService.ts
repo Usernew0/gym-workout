@@ -433,6 +433,12 @@ export async function saveFirestoreUserAccountDoc(user: UserAccount): Promise<Us
     ) {
       delete finalPayload.weightUnitPreference;
     }
+    // sanitizeForFirestore drops nulls, so an explicit "clear this" never reached the
+    // server and the panel kept showing "Password reset requested" after the admin
+    // dismissed it or set a new password. Put the clear back after the allowlist pass.
+    if ((user as any)?.passwordResetRequestedAt === null) {
+      finalPayload.passwordResetRequestedAt = null;
+    }
 
     try {
       // The panel and the profile screen both write through the server now: the
