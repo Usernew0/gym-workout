@@ -18,7 +18,48 @@ interface SecurityLogsDashboardProps {
   defaultCollapsed?: boolean;
 }
 
-type ThreatSeverity = 'all' | 'critical' | 'warning' | 'unusual_time' | 'tamper' | 'two_factor';
+type ThreatSeverity = 'all' | 'critical' | 'warning' | 'unusual_time' | 'tamper' | 'two_factor' | 'test';
+
+/** The time as the rest of the page prints it: Latin digits, 12-hour clock, and an Arabic
+ *  marker in Arabic instead of a trailing "PM" that reverses inside an RTL line. */
+const logTime = (date: Date, lang: 'ar' | 'en' = currentLang()): string => {
+  const h24 = date.getHours();
+  const suffix = lang === 'ar' ? (h24 < 12 ? 'ص' : 'م') : (h24 < 12 ? 'AM' : 'PM');
+  const hour12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${hour12}:${pad(date.getMinutes())}:${pad(date.getSeconds())} ${suffix}`;
+};
+
+const currentLang = (): 'ar' | 'en' => {
+  try {
+    return localStorage.getItem('love_app_lang') === 'en' ? 'en' : 'ar';
+  } catch {
+    return 'ar';
+  }
+};
+
+
+/** The row bodies the app writes, in Arabic. An entry that is not one of these keeps its own
+ *  words: the screen translates what it wrote itself and never invents a translation of a
+ *  free-text note. */
+const AR_DETAILS: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
+  [/^Member sign-in\. IP: (.+)$/i, (m) => `تسجيل دخول عضو. IP: ${m[1]}`],
+  [/^Admin sign-in\. IP: (.+)$/i, (m) => `تسجيل دخول الأدمن. IP: ${m[1]}`],
+  [/^Signed out$/i, () => 'تسجيل خروج'],
+  [/^Failed login password attempt \((\d+\/\d+)\)\. IP: (.+)$/i, (m) => `محاولة دخول بكلمة مرور غلط (${m[1]}). IP: ${m[2]}`],
+  [/^SIMULATED test event \(not a real sign-in\)\. (.+)$/i, (m) => `حدث تجريبي محاكاة (مش دخول حقيقي). ${m[1]}`],
+  [/^Failed login password attempt \((\d+\/\d+)\)\. IP: (.+) \| Late-night \/ Unusual Hour \((.+)\)$/i,
+    (m) => `محاولة دخول بكلمة مرور غلط (${m[1]}). IP: ${m[2]} | وقت غير معتاد (${m[3]})`],
+];
+
+const localizeDetails = (details: string, lang: 'ar' | 'en'): string => {
+  if (lang !== 'ar') return details;
+  for (const [pattern, build] of AR_DETAILS) {
+    const match = details.match(pattern);
+    if (match) return build(match);
+  }
+  return details;
+};
 
 interface ParsedSecurityEvent {
   log: UserActivityLog;
@@ -43,7 +84,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
   onSimulateTestAlert,
   defaultCollapsed = true
 }) => {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('admin_security_dashboard_collapsed');
@@ -134,12 +175,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
           category = 'auto_logout';
         }
 
-        const timeStr = dateObj.toLocaleTimeString('en-US', {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: true
-        });
+        const timeStr = logTime(dateObj, lang);
 
         return {
           log,
@@ -153,7 +189,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
           category
         };
       });
-  }, [activityLogs]);
+  }, [activityLogs, lang]);
 
   // Pattern Detection Engine: Group suspicious activity by IP and by Username
   const patternAnalysis = useMemo(() => {
@@ -273,6 +309,9 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
   const filteredEvents = useMemo(() => {
     return parsedEvents.filter(item => {
       // Filter tab
+      // A simulated row is not an event: it is never inside an event count, and it is
+      // listed only under its own chip.
+      if (selectedFilter === 'test' ? !item.simulated : item.simulated) return false;
       if (selectedFilter === 'critical' && item.severity !== 'critical') return false;
       if (selectedFilter === 'warning' && item.category !== 'failed_login') return false;
       if (selectedFilter === 'unusual_time' && !item.isUnusualTime) return false;
@@ -334,7 +373,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
               <h2 className="text-xl font-serif font-bold text-white tracking-wide">{t('sec.title')}</h2>
               {/* Counts read from the log, not a verdict about them. */}
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold tracking-wider border bg-neutral-800 text-neutral-300 border-white/10">
-                {stats.failedLogins} {t('sec.failedSignIns')} · {stats.tampers} {t('sec.sessionGuard')}
+                {stats.failedLogins} {stats.failedLogins === 1 ? t('sec.failedSignInOne') : t('sec.failedSignIns')} · {stats.tampers} {t('sec.sessionGuard')}
               </span>
 
               {isCollapsed && (
@@ -508,14 +547,6 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                   }`
                 : `${stats.incidents} ${t('sec.incidentsCount')}`}
             </p>
-            {stats.simulatedCount > 0 && (
-              <p className="text-[11px] text-neutral-500 font-mono">
-                {stats.simulatedCount} {stats.simulatedCount === 1 ? t('sec.simulatedCountOne') : t('sec.simulatedCount')}
-              </p>
-            )}
-            {stats.malformedOrigin > 0 && (
-              <p className="text-[11px] text-neutral-500 font-mono">{t('sec.unknownOriginNote')}</p>
-            )}
           </div>
         </div>
       </div>
@@ -528,7 +559,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
             <ShieldCheck className="w-4 h-4 text-indigo-400" />
           </div>
           <div className="text-2xl font-bold font-mono text-white">{stats.total}</div>
-          <p className="text-[10px] text-neutral-500 font-mono mt-1">{t('sec.loggedEvents')}</p>
+          <p className="text-[10px] text-neutral-500 font-mono mt-1">{t('sec.eventsSubLabel')}</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-neutral-950/70 border border-white/10 shadow-sm relative overflow-hidden">
@@ -622,7 +653,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
       {/* FILTER BUTTONS & SEARCH BAR */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         {/* Category Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+        <div className="flex items-center gap-1.5 flex-wrap pb-1 sm:pb-0">
           <button
             onClick={() => setSelectedFilter('all')}
             className={`inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
@@ -631,7 +662,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                 : 'bg-white/5 text-neutral-400 hover:text-white hover:bg-white/10'
             }`}
           >
-            {t('sec.allEvents')} ({parsedEvents.length})
+            {t('sec.allEvents')} ({stats.total})
           </button>
 
           <button
@@ -677,6 +708,19 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
           >
             <span className="inline-flex items-center gap-1"><Terminal className="w-3 h-3" /><bdi>{t('sec.tamperAttempts')} ({stats.tampers})</bdi></span>
           </button>
+
+          {stats.simulatedCount > 0 && (
+            <button
+              onClick={() => setSelectedFilter('test')}
+              className={`inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                selectedFilter === 'test'
+                  ? 'bg-neutral-600 text-white'
+                  : 'bg-white/5 text-neutral-400 hover:text-white hover:bg-white/10'
+              }`}
+            >
+              <bdi>{t('sec.testRows')} ({stats.simulatedCount})</bdi>
+            </button>
+          )}
 
           <button
             onClick={() => setSelectedFilter('two_factor')}
@@ -761,7 +805,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                               ? 'bg-purple-500/20 text-purple-300'
                               : 'bg-indigo-500/20 text-indigo-300'
                           }`}>
-                            {event.severity}
+                            {t(`sec.severity.${event.severity}`)}
                           </span>
 
                           {event.simulated && (
@@ -794,7 +838,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                         </div>
 
                         <p className="text-xs text-neutral-300 font-mono leading-relaxed">
-                          {event.log.details}
+                          {localizeDetails(event.log.details, lang)}
                         </p>
                       </div>
                     </div>

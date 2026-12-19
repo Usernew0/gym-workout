@@ -40,6 +40,10 @@ import type { CoreLiftId, TrainingProfile } from '../trainingProfile.js';
 
 /** Weekly working sets a large muscle group is usually given. Reported, not enforced. */
 export const WEEKLY_SETS_MIN = 10;
+/** Below this many logged sets in a window, the app will not name a weak or neglected group:
+ *  a session or two is not a period, and a verdict drawn from it is a guess in a chart's
+ *  clothing. */
+export const MIN_SETS_TO_JUDGE = 10;
 export const WEEKLY_SETS_MAX = 20;
 /** The window the panel reads. Four weeks, so one bad week does not become a verdict. */
 export const FOCUS_WINDOW_DAYS = 28;
@@ -171,7 +175,7 @@ export interface ProgrammeInfo {
  */
 export interface ProgressHeadline {
   /** Which of the three rows this is. The label never changes; the sentence may. */
-  label: 'improved' | 'neglected' | 'focusNext';
+  label: 'improved' | 'neglected' | 'focusNext' | 'notYet';
   /** The copy to print. Several ids share a label, so a row can say it has nothing to report. */
   id: ProgressItemId;
   values: Record<string, string | number>;
@@ -188,6 +192,7 @@ export type ProgressItemId =
   | 'neglected-nodata'
   | 'focus-next'
   | 'focus-next-early'
+  | 'focus-next-thin'
   | 'focus-next-none';
 
 export interface BuildFocusOptions {
@@ -622,14 +627,14 @@ export function buildProgressHeadlines(
     });
   } else if (summary.period.hasPrevious) {
     headlines.push({
-      label: 'improved',
+      label: 'notYet',
       id: 'improved-none',
       values: { days: summary.windowDays },
       tone: 'neutral',
     });
   } else {
     headlines.push({
-      label: 'improved',
+      label: 'notYet',
       id: 'improved-nobaseline',
       values: { days: summary.windowDays },
       tone: 'neutral',
@@ -641,7 +646,15 @@ export function buildProgressHeadlines(
   const lowest = [...major].sort((a, b) => a.estimated - b.estimated)[0];
   if (summary.totals.workingSets === 0) {
     // No work in the window at all: nothing can be called neglected on the strength of it.
-    headlines.push({ label: 'neglected', id: 'neglected-nodata', values: { days: summary.windowDays }, tone: 'neutral' });
+    headlines.push({ label: 'notYet', id: 'neglected-nodata', values: { days: summary.windowDays }, tone: 'neutral' });
+  } else if (summary.totals.workingSets < MIN_SETS_TO_JUDGE) {
+    // A handful of sets in the window is not a period you can name a weak group from.
+    headlines.push({
+      label: 'notYet',
+      id: 'neglected-thin',
+      values: { sets: summary.totals.workingSets, min: MIN_SETS_TO_JUDGE, days: summary.windowDays },
+      tone: 'neutral',
+    });
   } else if (lowest && lowest.estimated < 3) {
     headlines.push({
       label: 'neglected',
@@ -671,7 +684,9 @@ export function buildProgressHeadlines(
     }
   } else {
     const lowestMajor = [...major].sort((a, b) => a.estimated - b.estimated)[0];
-    if (lowestMajor && lowestMajor.estimated < 3 && summary.totals.workingSets > 0) {
+    // The same floor as the neglected row: below it, naming a group to build next week is a
+    // guess dressed as advice.
+    if (lowestMajor && lowestMajor.estimated < 3 && summary.totals.workingSets >= MIN_SETS_TO_JUDGE) {
       headlines.push({
         label: 'focusNext',
         id: 'focus-next-early',
@@ -680,7 +695,12 @@ export function buildProgressHeadlines(
         tone: 'watch',
       });
     } else {
-      headlines.push({ label: 'focusNext', id: 'focus-next-none', values: { min: WEEKLY_SETS_MIN }, tone: 'neutral' });
+      headlines.push({
+        label: 'notYet',
+        id: summary.totals.workingSets > 0 ? 'focus-next-thin' : 'focus-next-none',
+        values: { min: WEEKLY_SETS_MIN },
+        tone: 'neutral',
+      });
     }
   }
 

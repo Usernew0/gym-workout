@@ -2498,10 +2498,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const randomUser = ['Intruder_Probe', 'Unknown_Visitor', 'admin'][Math.floor(Math.random() * 3)];
       // Marked at the row: the security dashboard reads this and never counts it as an
       // incident, whatever the button was called.
+      /* The stamp is the real one: a test row that claims 03:42 while it was written at
+         four in the afternoon is the same dishonesty as counting it as an incident. */
+      const now = new Date();
+      const stamp = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
       await logActivity(
         randomUser,
         'security_simulated_event',
-        `SIMULATED test event (not a real sign-in). Failed login password attempt (4/5). IP: ${randomIp} | Late-night / Unusual Hour (03:42)`
+        `SIMULATED test event (not a real sign-in). Failed login password attempt (4/5). IP: ${randomIp} | Written ${stamp} local time`
       );
       setAdminSuccessMsg(t('admin.toast.testEvent').replace('{u}', randomUser).replace('{ip}', randomIp));
       setTimeout(() => setAdminSuccessMsg(null), 3500);

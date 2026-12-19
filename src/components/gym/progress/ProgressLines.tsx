@@ -25,9 +25,11 @@ const LINE_COPY: Record<ProgressItemId, string> = {
   neglected: 'progress.line.neglected',
   'neglected-none': 'progress.line.neglectedNone',
   'neglected-nodata': 'progress.line.neglectedNoData',
+  'neglected-thin': 'progress.line.neglectedThin',
   'focus-next': 'progress.line.focusNext',
   'focus-next-early': 'progress.line.focusNextEarly',
   'focus-next-none': 'progress.line.focusNextNone',
+  'focus-next-thin': 'progress.line.focusNextThin',
 };
 
 /** The row's headline: the muscle and the one number that carries the row. */
@@ -42,6 +44,7 @@ const LABEL_COPY: Record<ProgressHeadline['label'], string> = {
   improved: 'progress.label.improved',
   neglected: 'progress.label.neglected',
   focusNext: 'progress.label.focusNext',
+  notYet: 'progress.label.notYet',
 };
 
 /** One short supporting line. A fact about the row, never a second opinion. */
@@ -49,6 +52,7 @@ const SUPPORT_COPY: Record<ProgressHeadline['label'], string> = {
   improved: 'progress.support.improved',
   neglected: 'progress.support.neglected',
   focusNext: 'progress.support.focusNext',
+  notYet: '',
 };
 
 /** The icon says which row this is; the colour says what state it is in. */
@@ -56,6 +60,7 @@ const ICON: Record<ProgressHeadline['label'], typeof Target> = {
   improved: ArrowUpRight,
   neglected: AlertTriangle,
   focusNext: Target,
+  notYet: CheckCircle2,
 };
 
 const TONE: Record<ProgressHeadline['tone'], {

@@ -274,8 +274,8 @@ const securityLogs = (kind: 'simulated' | 'empty'): UserActivityLog[] => {
         id: 'log-3',
         username: 'Intruder_Probe',
         action: 'security_simulated_event',
-        details: 'SIMULATED test event (not a real sign-in). Failed login password attempt (4/5). IP: 203.0.113.44 | Late-night / Unusual Hour (03:42)',
-        timestamp: at(90),
+        details: 'SIMULATED test event (not a real sign-in). Failed login password attempt (4/5). IP: 203.0.113.44 | Written 03:42 local time',
+        timestamp: '2026-12-19T03:42:00.000Z',
       },
       {
         id: 'log-4',
