@@ -6245,8 +6245,15 @@ export const GymApp: React.FC<GymAppProps> = ({
             const exerciseRecords = recordMatch.status === 'matched'
               ? recordBook.byExercise.get(recordMatch.entry.id)
               : undefined;
+            /* The line says no records are shown, so it only appears when the card is actually
+               empty: an exercise with weight and reps on screen was telling the member the
+               opposite of what he could see. */
+            const hasNumbersOnScreen = setEntries.some(
+              (row) => (row.weight || '').trim() !== '' || (row.reps || '').trim() !== '',
+            );
             const showUnmatchedRecord = recordMatch.status === 'unmapped'
-              && unmatchedRecordKeys.has((ex.name || '').trim().toLowerCase());
+              && unmatchedRecordKeys.has((ex.name || '').trim().toLowerCase())
+              && !hasNumbersOnScreen;
             const recordsUnit: WeightUnit = plan.defaultWeightUnit || 'kg';
             const supersetHere = ex.isSuperset
               ? supersetPosition(plan, ex.id, supersetSetCounts(plan, selectedWeek))

@@ -1714,6 +1714,7 @@ export const strings: Record<string, Entry> = {
   'progress.sub': { en: 'Your logged work, for the period you pick.', ar: 'شغلك المسجل، للفترة اللي تختارها.' },
   'progress.stat.workouts': { en: 'Training days', ar: 'أيام التمرين' },
   'progress.singleDate': { en: 'Older work carries a single date, so it counts as one day.', ar: 'الشغل الأقدم متسجل بتاريخ واحد، فبيتحسب يوم واحد.' },
+  'progress.noDataYet': { en: 'No data yet to compare.', ar: 'مفيش بيانات للمقارنة لسه.' },
   'progress.stat.volume': { en: 'Total volume', ar: 'الحجم الكلي' },
   'progress.stat.sets': { en: 'Sets', ar: 'السِتس' },
   'progress.unit.workout': { en: 'workout', ar: 'تمرين' },

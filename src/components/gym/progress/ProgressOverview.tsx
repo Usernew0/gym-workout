@@ -21,7 +21,7 @@ import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
 import { useLang } from '../../../lib/lang';
 import type { Lang } from '../../../lib/i18n';
 import type { MuscleFocusSummary } from '../../../lib/exerciseCatalog/aggregate';
-import { changePercent } from '../../../lib/exerciseCatalog/aggregate';
+import { cardChange, periodHasData } from '../../../lib/progressCards';
 import { buildProgressHeadlines } from '../../../lib/exerciseCatalog/focus';
 import type { ProgressHeadline } from '../../../lib/exerciseCatalog/focus';
 import { MUSCLE_BY_ID } from '../../../lib/exerciseCatalog/taxonomy';
@@ -90,7 +90,10 @@ export default function ProgressOverview({
 
   const { current, previous, hasPrevious } = summary.period;
   const headlines = useMemo(() => buildProgressHeadlines(summary, loggedWeeks), [summary, loggedWeeks]);
-  const hasData = current.sets > 0 || current.workouts > 0;
+  const hasData = periodHasData(current);
+  /** A change is shown only when this window holds something AND a window before it exists. */
+  const changeFor = (nowValue: number, beforeValue: number) =>
+    cardChange(hasData, hasPrevious, nowValue, beforeValue);
 
   const fill = (key: string, values: Record<string, string | number>) =>
     t(key).replace(/\{(\w+)\}/g, (whole, name: string) => (
@@ -201,26 +204,28 @@ export default function ProgressOverview({
           testId="stat-workouts"
           labelKey="progress.stat.workouts"
           value={grouped(current.workouts)}
-          change={changePercent(current.workouts, previous.workouts)}
+          change={changeFor(current.workouts, previous.workouts)}
         />
         <Card
           testId="stat-volume"
           labelKey="progress.stat.volume"
           value={grouped(current.volumeKg)}
           unit={t('progress.kg')}
-          change={changePercent(current.volumeKg, previous.volumeKg)}
+          change={changeFor(current.volumeKg, previous.volumeKg)}
         />
         <Card
           testId="stat-sets"
           labelKey="progress.stat.sets"
           value={grouped(current.sets)}
-          change={changePercent(current.sets, previous.sets)}
+          change={changeFor(current.sets, previous.sets)}
         />
       </div>
       <p className="text-[10px] text-neutral-500 -mt-1" data-testid="progress-vs">
-        {hasPrevious
-          ? fill('progress.vsPrev', { days: dayCount(lang, period), daysUnit: daysUnit(lang, period) })
-          : t('progress.noPrev')}
+        {!hasData
+          ? t('progress.noDataYet')
+          : hasPrevious
+            ? fill('progress.vsPrev', { days: dayCount(lang, period), daysUnit: daysUnit(lang, period) })
+            : t('progress.noPrev')}
       </p>
       {dated.singleDateWindow && (
         /* One short line, only while it is true: the day count above is one because the app

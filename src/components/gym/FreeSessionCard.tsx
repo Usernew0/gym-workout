@@ -289,7 +289,11 @@ const FreeSessionCard: React.FC<FreeSessionCardProps> = ({
         type="button"
         onClick={save}
         disabled={saving || !hasWork}
-        className="w-full rounded-lg bg-emerald-500 px-3 py-1.5 text-[12px] font-bold text-black inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+        className={`w-full rounded-lg px-3 py-1.5 text-[12px] font-bold inline-flex items-center justify-center gap-1.5 border transition-colors ${
+          saving || !hasWork
+            ? 'bg-neutral-800 text-neutral-500 border-white/10 cursor-not-allowed'
+            : 'bg-emerald-500 text-black border-emerald-400 cursor-pointer hover:bg-emerald-400'
+        }`}
       >
         <Check className="w-3.5 h-3.5" /> {saving ? t('free.saving') : t('free.save')}
       </button>
