@@ -6749,7 +6749,10 @@ export const GymApp: React.FC<GymAppProps> = ({
                                 value={exNoteVal}
                                 onChange={(e) => updateExerciseWeekNoteDraft(plan, selectedWeek, ex.id, e.target.value)}
                                 onBlur={() => saveExerciseWeekNote(plan, selectedWeek, ex)}
-                                placeholder={fill(t('gym.notePlaceholder'), { w: selectedWeek, ex: ex.name })}
+                                placeholder={fill(t('gym.notePlaceholder'), {
+                                  w: selectedWeek,
+                                  ex: `\u2068${ex.name}\u2069`,
+                                })}
                                 aria-label={fill(t('gym.noteAria'), { ex: ex.name, w: selectedWeek })}
                                 dir="auto"
                                 className="w-full bg-neutral-900 border border-white/15 focus:border-red-500/60 rounded-lg px-3 py-2 text-xs text-white placeholder:text-neutral-500 outline-none resize-y leading-relaxed"
@@ -7086,7 +7089,13 @@ export const GymApp: React.FC<GymAppProps> = ({
                     value={sessionNoteValue}
                     onChange={(e) => updateSessionNoteDraft(plan, selectedWeek, selectedDayFilter, e.target.value)}
                     onBlur={() => saveSessionNotes(plan, selectedWeek, selectedDayFilter)}
-                    placeholder={fill(t('gym.sessionNotesPlaceholder'), { w: selectedWeek, scope: scopeLabel })}
+                    placeholder={fill(t('gym.sessionNotesPlaceholder'), {
+                      w: selectedWeek,
+                      // The day label is the sheet's own text and may be Latin; isolated, it
+                      // stays whole instead of re-ordering the Arabic around it. It leads the
+                      // sentence so a truncated line keeps the part that names the workout.
+                      scope: `\u2068${scopeLabel}\u2069`,
+                    })}
                     aria-label={fill(t('gym.sessionNotesFor'), { w: selectedWeek, scope: scopeLabel })}
                     dir="auto"
                     className="w-full bg-neutral-950 border border-white/15 focus:border-red-500/60 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-500 outline-none resize-y leading-relaxed"

@@ -1935,8 +1935,8 @@ Object.assign(strings, {
   'gym.saved': { en: 'Saved', ar: 'اتحفظ' },
   'gym.sessionNotesFor': { en: 'Session Notes for Week {w} {scope}', ar: 'ملاحظات الجلسة للأسبوع {w} {scope}' },
   'gym.sessionNotesPlaceholder': {
-    en: 'How did your Week {w} ({scope}) workout feel? Note energy levels, PRs, fatigue, or adjustments for next week...',
-    ar: 'تمرين الأسبوع {w} ({scope}) حسّسك بإيه؟ اكتب الطاقة، الأرقام القياسية، التعب، أو أي تعديل للأسبوع الجاي...',
+    en: '{scope} · How did your Week {w} workout feel? Note energy levels, PRs, fatigue, or adjustments for next week...',
+    ar: '{scope} · تمرين الأسبوع {w} حسّسك بإيه؟ اكتب الطاقة، الأرقام القياسية، التعب، أو أي تعديل للأسبوع الجاي...',
   },
   'measure.emptyHint': {
     en: 'Log your first measurement in the fields above and it shows up here.',
