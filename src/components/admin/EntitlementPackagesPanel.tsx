@@ -717,6 +717,31 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                     className="w-full rounded-lg border border-white/10 bg-neutral-950/70 px-2 py-1.5 text-[12px] text-white outline-none focus:border-amber-500/50"
                   />
                 </label>
+                {/* Logging from the chat has its own budget: a session of ten sets must
+                    not spend the handful of answers the package allows. */}
+                <label className="space-y-1 block">
+                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
+                    {t(lang, 'Logged sets / day', 'تسجيل / يوم')}
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    data-testid={`bot-log-writes-${pkg.id}`}
+                    placeholder="60"
+                    value={pkg.bot.logWritesPerDay === null ? '' : pkg.bot.logWritesPerDay}
+                    onChange={(e) =>
+                      updatePackage(pkg.id, (p) => ({
+                        ...p,
+                        bot: {
+                          ...p.bot,
+                          logWritesPerDay:
+                            e.target.value === '' ? null : Math.max(0, Number(e.target.value)),
+                        },
+                      }))
+                    }
+                    className="w-full rounded-lg border border-white/10 bg-neutral-950/70 px-2 py-1.5 text-[12px] text-white outline-none focus:border-amber-500/50"
+                  />
+                </label>
                 <label className="space-y-1 block">
                   <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
                     {t(lang, 'Bot detail', 'تفاصيل البوت')}

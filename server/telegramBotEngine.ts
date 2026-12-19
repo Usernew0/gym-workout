@@ -11,6 +11,8 @@ import {
   ResolvedEntitlements,
 } from '../src/lib/entitlements.js';
 import type { WorkoutPlan } from '../src/types.js';
+import { routeChatMessage } from './telegramChatRouter.js';
+import { buildReplyKeyboard } from './telegramIntents.js';
 
 export interface BotCommandSpec {
   command: string;
@@ -1384,6 +1386,33 @@ export async function replyToTelegramMessage(
   const text = (message.text || '').trim();
   const { command, args } = normalizeCommandText(text);
 
+  // The chat surface runs first and steps aside for a real command: buttons answer,
+  // free text logs, anything else gets the menu instead of a guess.
+  try {
+    const routed = await routeChatMessage({ chatId, tgUsername, firstName, text });
+    if (routed.handled && routed.reply) {
+      const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: routed.reply,
+          parse_mode: 'HTML',
+          disable_web_page_preview: true,
+          reply_markup: buildReplyKeyboard('ar'),
+        }),
+      });
+      const data: any = await res.json();
+      if (!res.ok || !data?.ok) {
+        return { replied: false, replyText: routed.reply, error: data?.description || `HTTP ${res.status}` };
+      }
+      return { replied: true, replyText: routed.reply };
+    }
+  } catch (err: any) {
+    // A failure in the chat layer must not take the commands down with it.
+    console.warn('[telegram] chat routing failed, falling back to the command engine', err?.message || err);
+  }
+
   // Intercept /pdf and /excel (/sheet, /xlsx) document export commands with identical whitelist + 1-to-1 isolation
   if (command === 'pdf' || command === 'excel' || command === 'xlsx' || command === 'sheet') {
     const [tgConfig, accounts, allPlans] = await Promise.all([
@@ -1533,6 +1562,7 @@ export async function replyToTelegramMessage(
         text: replyText,
         parse_mode: 'HTML',
         disable_web_page_preview: true,
+        reply_markup: buildReplyKeyboard('ar'),
       }),
     });
     const data: any = await res.json();

@@ -89,6 +89,12 @@ export interface PackageEntitlements {
     commands: GatedBotCommand[];
     /** Replies per member per day. `null` means no cap. */
     dailyMessages: number | null;
+    /**
+     * Writes the member may log from the chat per day (a set, water, weight).
+     * Separate from `dailyMessages` on purpose: logging a session must not spend the
+     * few answers the package allows. 60 when a stored package does not say.
+     */
+    logWritesPerDay: number | null;
     /** `summary` hides per-exercise detail in /workout and /progress. */
     dataScope: BotDataScope;
     /** A message the member sends from the app to their own Telegram chat. */
@@ -241,6 +247,7 @@ export interface ResolvedEntitlements {
     enabled: boolean;
     commands: GatedBotCommand[];
     dailyMessages: number | null;
+    logWritesPerDay: number | null;
     dataScope: BotDataScope;
     memberSend: { enabled: boolean; perDay: number | null };
     notifications: { water: boolean; workout: boolean };
@@ -303,6 +310,7 @@ export const LEGACY_FULL_PACKAGE: PackageDefinition = {
     enabled: true,
     commands: [...GATED_BOT_COMMANDS],
     dailyMessages: null,
+    logWritesPerDay: 60,
     dataScope: 'full',
     memberSend: { enabled: true, perDay: null },
     notifications: { water: true, workout: true },
@@ -395,6 +403,12 @@ export function normalizePackage(raw: any): PackageDefinition | null {
       enabled: raw.bot?.enabled === true,
       commands,
       dailyMessages: normalizeDailyLimit(raw.bot?.dailyMessages),
+      // A package saved before this field existed logs 60 a day, not zero and not
+      // unlimited: the number only moves when an admin moves it.
+      logWritesPerDay:
+        raw.bot?.logWritesPerDay === undefined
+          ? 60
+          : normalizeDailyLimit(raw.bot?.logWritesPerDay),
       dataScope: normalizeScope(raw.bot?.dataScope),
       memberSend: {
         enabled: raw.bot?.memberSend?.enabled === true,
@@ -784,6 +798,7 @@ export function resolveEntitlements(
       enabled: bot,
       commands: bot ? botCommands : [],
       dailyMessages: botDailyMessages,
+      logWritesPerDay: bot ? pkg.bot.logWritesPerDay : 0,
       dataScope: botDataScope,
       // Sending from the app is a bot surface too, so a closed bot closes it.
       memberSend: {
