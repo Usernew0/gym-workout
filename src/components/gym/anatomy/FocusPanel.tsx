@@ -75,6 +75,17 @@ export function sessionUnit(lang: Lang, count: number): string {
   return Number.isInteger(count) && whole >= 3 && whole <= 10 ? 'جلسات' : 'جلسة';
 }
 
+/** The whole phrase, so a sentence can end on a word rather than on a bare numeral:
+ *  "أسبوع واحد", "أسبوعين", "5 أسابيع", "12 أسبوعًا". */
+export function weeksPhrase(lang: Lang, count: number): string {
+  if (lang === 'en') return `${count} ${count === 1 ? 'week' : 'weeks'}`;
+  if (count === 1) return 'أسبوع واحد';
+  if (count === 2) return 'أسبوعين';
+  const whole = Math.abs(count) % 100;
+  if (Number.isInteger(count) && whole >= 3 && whole <= 10) return `${count} أسابيع`;
+  return `${count} أسبوعًا`;
+}
+
 /** The same agreement rule for weeks: "0 أسبوع", "أسبوعين", "5 أسابيع". */
 export function weeksUnit(lang: Lang, count: number): string {
   if (lang === 'en') return count === 1 ? 'week' : 'weeks';
@@ -113,6 +124,10 @@ export default function FocusPanel({ focus, mapPeriodDays, className }: FocusPan
     // Counts stay ASCII, as the member's own sheet writes them.
     for (const key of ['sets', 'trained', 'planned', 'pct', 'weeks', 'push', 'pull', 'count', 'unmapped', 'total', 'days']) {
       if (typeof values[key] === 'number') values[key] = String(values[key]);
+    }
+    // The volume gate ends its sentence on the count, so it takes the phrase, not the numeral.
+    if (item.id === 'programme-volume-later' && typeof item.values.weeks === 'number') {
+      values.weeks = weeksPhrase(lang, item.values.weeks);
     }
     return {
       text: isolateNumbers(fill(COPY[item.id].text, values)),
