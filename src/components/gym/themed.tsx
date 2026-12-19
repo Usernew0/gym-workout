@@ -190,6 +190,30 @@ export function ThemedNav({
     );
   }
 
+  if (theme === 'cards') {
+    return (
+      <nav className={className}>
+        <div className="th-nav-cards">
+          {items.map((tab) => {
+            const on = active === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => onSelect(tab.id)}
+                aria-current={on ? 'page' : undefined}
+                className={`th-nav-cards-item ${on ? 'is-on' : ''}`}
+              >
+                <tab.icon className="th-nav-icon" />
+                <span className="th-nav-label">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    );
+  }
+
   if (theme === 'volt') {
     return (
       <nav className={className}>

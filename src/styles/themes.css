@@ -2495,3 +2495,329 @@
 [data-theme='poster'] :is([class*='text-amber-'], [class*='text-orange-']) {
   color: #111111 !important;
 }
+
+/* ================================================================= 6. CARDS ===
+   The «الكروت» appearance: one flat blue-grey canvas, white cards at a 20px
+   radius with a soft shadow instead of a rule, one indigo accent, and the same
+   floating pill dock the calm skin uses. No canvas gradient, no glow on
+   numbers: size and width rank things, not colour.
+   ========================================================================== */
+
+[data-theme='cards'] {
+  color-scheme: light;
+
+  --app-bg: #e9ecf2;
+  --app-bg-image: none;
+
+  --color-white: #15150f;
+  --color-black: #e9ecf2;
+
+  --color-neutral-950: #f7f8fb;
+  --color-neutral-900: #ffffff;
+  --color-neutral-800: #eef0f5;
+  --color-neutral-700: #e2e6ee;
+  --color-neutral-600: #5f6673;
+  --color-neutral-500: #565f72;
+  --color-neutral-400: #4b5563;
+  --color-neutral-300: #374151;
+  --color-neutral-200: #232b39;
+  --color-neutral-100: #15150f;
+
+  /* One accent: indigo. Everything that was red becomes indigo. */
+  --color-red-950: #eceafe;
+  --color-red-900: #e2dffd;
+  --color-red-600: #4f46e5;
+  --color-red-500: #5b52ea;
+  --color-red-400: #4f46e5;
+  --color-red-300: #4338ca;
+  --color-red-200: #4338ca;
+  --color-red-100: #3730a3;
+
+  /* Water and success ride the same accent: cards carries one colour. */
+  --color-sky-950: #eceafe;
+  --color-sky-600: #4f46e5;
+  --color-sky-500: #5b52ea;
+  --color-sky-400: #4f46e5;
+  --color-sky-300: #4338ca;
+  --color-sky-200: #4338ca;
+  --color-sky-100: #eeecfe;
+
+  --color-emerald-950: #eceafe;
+  --color-emerald-900: #e2dffd;
+  --color-emerald-600: #4f46e5;
+  --color-emerald-500: #4f46e5;
+  --color-emerald-400: #4f46e5;
+  --color-emerald-300: #4338ca;
+  --color-emerald-200: #4338ca;
+  --color-emerald-100: #eeecfe;
+
+  /* Warnings stay warm and errors stay red: on white paper an indigo warning
+     cannot be told from the accent. */
+  --color-amber-600: #b45309;
+  --color-amber-500: #b45309;
+  --color-amber-400: #c2610f;
+  --color-amber-300: #92400e;
+  --color-amber-200: #92400e;
+  --color-amber-100: #7c2d12;
+  --color-amber-950: #fffbeb;
+  --color-amber-900: #fef3c7;
+
+  --color-rose-600: #dc2626;
+  --color-rose-500: #ef4444;
+  --color-rose-400: #f87171;
+  --color-rose-300: #b91c1c;
+  --color-rose-200: #fecaca;
+  --color-rose-100: #fee2e2;
+  --color-rose-950: #fef2f2;
+
+  --color-fuchsia-950: #eceafe;
+  --color-fuchsia-600: #4f46e5;
+  --color-fuchsia-500: #5b52ea;
+  --color-fuchsia-400: #6d64ee;
+  --color-fuchsia-300: #4f46e5;
+  --color-fuchsia-200: #c7c2f8;
+  --color-fuchsia-100: #eeecfe;
+
+  --color-indigo-950: #eceafe;
+  --color-indigo-600: #4f46e5;
+  --color-indigo-500: #5b52ea;
+  --color-indigo-400: #6d64ee;
+  --color-indigo-300: #4f46e5;
+  --color-indigo-200: #c7c2f8;
+  --color-indigo-100: #eeecfe;
+
+  /* Shape: 20px cards, 26px dock. */
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 20px;
+  --radius-3xl: 26px;
+
+  --font-display: 'Plus Jakarta Sans', 'Cairo', ui-sans-serif, system-ui, sans-serif;
+  --font-num: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-body-stack: 'Plus Jakarta Sans', 'Cairo', ui-sans-serif, system-ui, sans-serif;
+
+  --accent: #4f46e5;
+  --on-accent: #ffffff;
+
+  /* Redesign v2 semantic layer: every rd-* surface reads these. */
+  --bg: #e9ecf2;
+  --card: #ffffff;
+  --line: #e3e7ee;
+  --tx: #15150f;
+  --mu: #5f6673;
+  --ac: #4f46e5;
+  --on: #ffffff;
+  --ok: #4f46e5;
+  --water: #4f46e5;
+  --on-water: #ffffff;
+  --axt: color-mix(in srgb, var(--ac) 65%, var(--tx));
+  --r-card: 20px;
+  --r-hero: 22px;
+  --r-input: 14px;
+  --r-pill: 999px;
+  --sp-card: 20px;
+  --sp-hero: 24px;
+  --gap: 14px;
+}
+
+/* Cards: a plain white sheet, no wash of the accent behind the hero. */
+[data-theme='cards'] .rd-hero {
+  background-image: none;
+}
+
+[data-theme='cards'] .gym-shell {
+  font-family: var(--font-body-stack);
+}
+
+/* A card is a white sheet on the grey canvas: hairline, 20px, soft shadow. */
+[data-theme='cards'] .gym-card {
+  background-color: #ffffff;
+  border: 1px solid rgba(21, 21, 15, 0.06);
+  border-radius: 20px;
+  box-shadow: 0 10px 26px -20px rgba(21, 26, 44, 0.45);
+}
+
+[data-theme='cards'] .gym-header {
+  background-color: rgba(233, 236, 242, 0.9);
+  border-bottom-color: rgba(21, 21, 15, 0.06);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+/* Floating pill dock: inset 12px, 26px radius, white, one soft shadow. */
+[data-theme='cards'] .gym-nav {
+  left: 12px;
+  right: 12px;
+  bottom: calc(10px + var(--kb-inset, 0px));
+  border: 1px solid rgba(21, 21, 15, 0.06);
+  border-radius: 26px;
+  background-color: #ffffff;
+  box-shadow: 0 14px 30px -18px rgba(21, 26, 44, 0.5);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+[data-theme='cards'] .gym-nav button {
+  min-height: 52px;
+  border-radius: 18px;
+}
+
+/* Pill buttons, as in the mockup. */
+[data-theme='cards'] :is(button, a)[class*='rounded-xl'],
+[data-theme='cards'] :is(button, a)[class*='rounded-lg'] {
+  border-radius: 999px;
+}
+
+/* Indigo surfaces keep white text; the ink palette would make them vanish. */
+[data-theme='cards'] :is(.bg-red-600, .bg-red-500, .bg-sky-600, .bg-sky-500, .bg-emerald-500, .bg-fuchsia-600, .bg-indigo-600) {
+  color: #ffffff;
+}
+
+/* Chips that used a black veil on dark backgrounds become a light veil. */
+[data-theme='cards'] :is(.bg-black\/30, .bg-black\/35, .bg-black\/40, .bg-black\/45, .bg-black\/50) {
+  background-color: rgba(21, 21, 15, 0.04);
+}
+
+[data-theme='cards'] :is(.text-black, .fill-black) {
+  color: #15150f;
+}
+
+[data-theme='cards'] .gym-num {
+  color: #15150f;
+}
+
+[data-theme='cards'] .gym-num-accent {
+  color: var(--accent);
+}
+
+/* The header's round controls sit on the light header in this theme: white
+   surface, hairline, ink icon. On the dark themes they are near-black discs. */
+[data-theme='cards'] .gym-header :is(button, a)[class*='rounded-full'],
+[data-theme='cards'] .gym-header :is(button, a)[class*='rounded-xl'] {
+  background-color: #ffffff;
+  border-color: #e3e7ee;
+  color: #15150f;
+}
+
+[data-theme='cards'] .gym-header :is(button, a)[class*='rounded-full'] :is(svg, span),
+[data-theme='cards'] .gym-header :is(button, a)[class*='rounded-xl'] :is(svg, span) {
+  color: #15150f;
+}
+
+/* A destructive-tinted control is an accent control in this skin: the tint and
+   the label both have to stay readable on white. */
+[data-theme='cards'] :is(button, a)[class*='bg-red-500/1'],
+[data-theme='cards'] :is(button, a)[class*='bg-red-600/1'] {
+  background-color: rgba(79, 70, 229, 0.10) !important;
+  border-color: rgba(79, 70, 229, 0.28) !important;
+  color: #4338ca !important;
+}
+
+/* --------------------------------------------------- cards · refinements ---
+   The dock's active item is a filled accent pill, as in the D3 mockup, instead
+   of the thin underline the base skin draws above the label.
+   -------------------------------------------------------------------------- */
+[data-theme='cards'] {
+  /* The ٧/٣٠ period switch paints from inline styles on the component; these are
+     the three values it reads. Selected segment: ink, as in the mockup. */
+  --period-on: #15150f;
+  --period-on-tx: #ffffff;
+  --period-off-tx: #6b7280;
+}
+
+[data-theme='cards'] .th-nav-cards {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+  padding: 6px 6px 5px;
+}
+
+[data-theme='cards'] .gym-nav .th-nav-cards-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 7px 1px 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #6b7280;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+[data-theme='cards'] .th-nav-cards-item .th-nav-icon {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.9;
+}
+
+[data-theme='cards'] .th-nav-cards-item .th-nav-label {
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+/* The active item: accent fill, white content, the icon a touch heavier. */
+[data-theme='cards'] .gym-nav .th-nav-cards-item.is-on {
+  background: var(--ac);
+  color: #ffffff;
+}
+
+[data-theme='cards'] .th-nav-cards-item.is-on .th-nav-icon {
+  stroke-width: 2.4;
+}
+
+/* The period switch container: a white segment rail with a hairline, not the
+   near-black veil the dark skins use. */
+[data-theme='cards'] [data-testid='progress-period-switch'] {
+  background-color: #ffffff;
+  border-color: rgba(21, 21, 15, 0.08);
+  border-radius: 999px;
+  padding: 3px;
+  box-shadow: 0 6px 16px -14px rgba(21, 26, 44, 0.5);
+}
+
+/* Pale accent text was legible on near-black and washes out on white: the
+   lightest two steps darken to the accent's deep end. */
+[data-theme='cards'] :is(.text-red-100, .text-red-200) {
+  color: #4338ca;
+}
+
+/* Every destructive tint, at any opacity, becomes the accent tint with a deep
+   accent label, so a sign-out button does not read as disabled on white. */
+[data-theme='cards'] :is(button, a)[class*='bg-red-500/'],
+[data-theme='cards'] :is(button, a)[class*='bg-red-600/'] {
+  background-color: rgba(79, 70, 229, 0.12) !important;
+  border-color: rgba(79, 70, 229, 0.3) !important;
+  color: #4338ca !important;
+}
+
+/* Text fields carried a near-black fill: on white paper they read as a hole in
+   the card. They become a light well with ink text. */
+[data-theme='cards'] .rd-field {
+  background: #f6f7fb;
+  border-color: rgba(21, 21, 15, 0.10);
+  color: #15150f;
+}
+
+[data-theme='cards'] .rd-field::placeholder {
+  color: #8a8f9c;
+}
+
+[data-theme='cards'] .rd-field:focus {
+  border-color: rgba(79, 70, 229, 0.45);
+}
+
+/* Amber stays the warning colour, but as deep amber text: the pale steps were
+   chosen for near-black and disappear on white paper. */
+[data-theme='cards'] [class*='text-amber-'] {
+  color: #92400e;
+}
+
+/* One meta separator is set at 70% opacity, which was legible on near-black and
+   fades on white: it keeps its muted grey but at full strength. */
+[data-theme='cards'] .shrink-0.opacity-70 {
+  opacity: 1;
+}

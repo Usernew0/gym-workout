@@ -283,7 +283,7 @@ export interface ResolvedEntitlements {
   globalDisabled: EntitlementFeature[];
 }
 
-export const ALL_THEMES: ThemeId[] = ['volt', 'calm', 'scoreboard', 'poster', 'current'];
+export const ALL_THEMES: ThemeId[] = ['volt', 'calm', 'scoreboard', 'poster', 'current', 'cards'];
 
 /** The package every member is on until an admin assigns one. */
 export const LEGACY_FULL_PACKAGE: PackageDefinition = {

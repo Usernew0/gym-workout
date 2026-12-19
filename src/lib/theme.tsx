@@ -25,9 +25,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminSetting, UserAccount } from '../types.js';
 import { saveUserAccountDoc } from './syncService.js';
 
-export type ThemeId = 'current' | 'volt' | 'calm' | 'scoreboard' | 'poster';
+export type ThemeId = 'current' | 'volt' | 'calm' | 'scoreboard' | 'poster' | 'cards';
 
-export const THEME_IDS: ThemeId[] = ['volt', 'calm', 'scoreboard', 'poster', 'current'];
+export const THEME_IDS: ThemeId[] = ['volt', 'calm', 'scoreboard', 'poster', 'current', 'cards'];
 
 /** Volt is the default for everyone until the gym picks something else. */
 export const DEFAULT_THEME: ThemeId = 'volt';
@@ -47,6 +47,7 @@ export const THEME_META: Record<ThemeId, {
   scoreboard: { en: 'Scoreboard', ar: 'سكوربورد', swatch: ['#ffffff', '#ffffff', '#ff3d00', '#111111'], radius: 0, dark: false },
   poster: { en: 'Poster', ar: 'بوستر', swatch: ['#ffce00', '#ff2e7e', '#1b2be0', '#111111'], radius: 0, dark: false },
   current: { en: 'Classic', ar: 'الحالي', swatch: ['#0a0a0a', '#171717', '#dc2626', '#ffffff'], radius: 16, dark: true },
+  cards: { en: 'Cards', ar: 'الكروت', swatch: ['#e9ecf2', '#ffffff', '#4f46e5', '#15150f'], radius: 20, dark: false },
 };
 
 export function isThemeId(value: unknown): value is ThemeId {

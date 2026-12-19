@@ -170,14 +170,15 @@ export default function ProgressOverview({
               data-testid={`progress-period-${days}`}
               onClick={() => onPeriodChange(days)}
               // Inline, because the app's own button styling wins over a utility class on this
-              // surface: the selected segment has to be the red primary with white text, and
-              // the other one transparent with muted text.
+              // surface: the selected segment has to be the primary colour with its on-colour
+              // text, and the other one transparent with muted text. The three colours come from
+              // CSS variables so a theme can set them; the fallbacks are the shipped red, so
+              // every other theme paints exactly as before.
               style={period === days
-                ? { backgroundColor: '#E11D2E', color: '#FFFFFF' }
-                : { backgroundColor: 'transparent', color: '#9CA3AF' }}
+                ? { backgroundColor: 'var(--period-on, #E11D2E)', color: 'var(--period-on-tx, #FFFFFF)' }
+                : { backgroundColor: 'transparent', color: 'var(--period-off-tx, #9CA3AF)' }}
               // No bg-* utility on purpose: the theme sheets key their own pill rules off
-              // `bg-red-600` and would repaint this segment. The colour comes from the style
-              // above, which nothing in the theme can override.
+              // `bg-red-600` and would repaint this segment.
               className={`px-2.5 py-1.5 text-[11px] font-bold rounded-lg transition-colors ${
                 period === days ? 'text-white' : 'text-neutral-400'
               }`}
