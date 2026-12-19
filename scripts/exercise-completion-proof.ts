@@ -96,8 +96,9 @@ check('and it captures that list from the write', app.includes('const nextDone =
 check('the handler only says saved when a write landed', app.includes("if (state !== 'saved')"));
 check('and otherwise says there was nothing to save', app.includes("t('ex.save.alreadySaved')"));
 const overview = fs.readFileSync(path.join(process.cwd(), 'src/components/gym/progress/ProgressOverview.tsx'), 'utf8');
-check('the day count carries its caveat when the window holds one date', overview.includes('dated.singleDateWindow'));
-check('and the caveat is a real sentence, not a colour', overview.includes("t('progress.singleDate')"));
+check('imported history is labelled where the numbers are', overview.includes("t('progress.importedNote')"));
+check('and the label carries the imported volume and sets', overview.includes('dated.imported.volumeKg'));
+check('the old single-date claim is gone from the screen', !overview.includes('singleDate'));
 
 console.log(`checks passed: ${passed}`);
 if (failures.length > 0) {

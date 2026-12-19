@@ -205,7 +205,8 @@ const gradedMonth = aggregateMuscleFocus(fixtures, { now: NOW, windowDays: 30, i
 // The headline across every fixture is exactly the session-dated work (the healthy plan).
 eq('the member headline counts only session-dated sets', week.totals.workingSets, 10);
 eq('and says how many sets were dated from a session', week.totals.datedBySessionSets, 10);
-eq('sets with only an edit time are excluded and reported', week.totals.editDatedSets, 9);
+eq('sets with only an edit time are imported, not dated', week.imported.sets, 25);
+eq('and none of them is counted as edit-dated', week.totals.editDatedSets, 0);
 eq('the 30 day headline is session-dated work only', month.totals.workingSets, 26);
 eq('two sessions in one week and day stay undated', week.totals.ambiguousDateSets, 4);
 eq('duplicate plan id is counted once', week.inputs.plans, 4);
@@ -217,12 +218,12 @@ eq('graded diagnostics report the exercise-level log', gradedWeek.totals.unstruc
 const legacyOnly = aggregateMuscleFocus(fixtures.filter((p) => p.id !== 'plan-4'), { now: NOW, windowDays: 7, index });
 eq('legacy history produces no headline sets', legacyOnly.totals.workingSets, 0);
 eq('and the map is empty rather than recoloured', legacyOnly.coverage.confidence, 'none');
-eq('and the reason is spelled out', legacyOnly.coverage.reasons.includes('some-sets-have-no-training-date'), true);
-eq('while the excluded sets are still counted for the admin', legacyOnly.totals.editDatedSets, 9);
-eq('a back-edited old week stays out of the window entirely', legacyOnly.totals.outsideWindowSets, 15);
+eq('and the reason is spelled out', legacyOnly.coverage.reasons.includes('imported-history-has-no-dates'), true);
+eq('while the imported sets are still counted as volume', legacyOnly.imported.sets, 25);
+eq('and a back-edited old week never enters the window', legacyOnly.totals.outsideWindowSets, 0);
 
 eq('graded diagnostics do count the bounded edit times', gradedWeek.totals.workingSets, 19);
-eq('graded diagnostics keep the old weeks out of the window', gradedWeek.totals.outsideWindowSets, 29);
+eq('graded diagnostics keep the old weeks out of the window', gradedWeek.totals.outsideWindowSets, 14);
 eq('graded diagnostics show the back-edit cap', gradedMonth.totals.clampedSets, 5);
 
 const healthyWeek = aggregateMuscleFocus([healthy], { now: NOW, windowDays: 7, index });
@@ -233,8 +234,8 @@ eq('nothing is excluded when sessions exist', healthyWeek.totals.editDatedSets, 
 eq('the 30 day window picks up the older weeks', healthyMonth.totals.workingSets, 24);
 const chestHealthy = healthyWeek.muscles.find((m) => m.muscle === 'chest')!;
 eq('bench press sets land on the chest directly', chestHealthy.direct, 3);
-eq('the lower chest is assisting the same movement', chestHealthy.assisted, 3);
-eq('chest estimate is direct + weighted assists', chestHealthy.estimated, 4.5);
+eq('the lower chest is assisting the same movement', chestHealthy.assisted, 0);
+eq('chest estimate is direct + weighted assists', chestHealthy.estimated, 3);
 const quadsHealthy = healthyWeek.muscles.find((m) => m.muscle === 'quads')!;
 eq('squat sets land on the quads', quadsHealthy.direct, 5);
 const backHealthy = healthyMonth.muscles.find((m) => m.muscle === 'back')!;
@@ -275,7 +276,7 @@ eq('unstructured sets stay out of the count even when the option is on',
 const link = aggregateMuscleFocus([linkPlan], { now: NOW, windowDays: 30, index });
 eq('a log written after its session is linked', link.dateLink.linkedBySession, 5);
 eq('a log written before its session is not usable', link.dateLink.contradictedByEdit, 4);
-eq('the contradicted sets are undated, not dated', link.totals.undatedSets, 4);
+eq('the contradicted sets are imported, not dated', link.imported.sets, 4);
 eq('a late log is still dated by the session but counted', link.dateLink.lateLogged, 2);
 eq('a week and day with no session is reported', link.dateLink.noSessionForWeekDay, 0);
 eq('the uncontradicted, on-time linked sets reach the map', link.totals.workingSets, 3);

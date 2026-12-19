@@ -54,18 +54,20 @@ const withSession = summarise(plan({
   sessions: [SESSION as any],
   exerciseLogs: { w5: { 'ex-1': entry([set('35', '9'), set('35', '7'), set('35', '6')], EDIT_STAMP) } },
 }));
-eq('the week a session contradicts is still counted', withSession.period.current.sets, 3);
+eq('a week a session contradicts is not dated by its edit', withSession.period.current.sets, 0);
 eq('and it is recorded as contradicted', withSession.dateLink.contradictedByEdit, 3);
-check('its sets are not undated', withSession.totals.undatedSets === 0, withSession.totals.undatedSets);
-eq('they carry the entry\'s own date, one day', withSession.period.current.workouts, 1);
-check('so the card can say it only knows one date', withSession.singleDateWindow === true);
+eq('its work is kept as imported volume, not thrown away', withSession.imported.sets, 3);
+eq('the imported volume is the volume of those sets', withSession.imported.volumeKg, 770);
+eq('and it is never a training day', withSession.period.current.workouts, 0);
 
 // ---------------------------------------------------------------- without a session, the same week
 const noSession = summarise(plan({
   exerciseLogs: { w5: { 'ex-1': entry([set('35', '9'), set('35', '7')], EDIT_STAMP) } },
 }));
-eq('a week with no session counts too', noSession.period.current.sets, 2);
-eq('and is dated from its plan week', noSession.dateLink.planWeekSets, 2);
+eq('a week with no session is not in the window', noSession.period.current.sets, 0);
+eq('it is recorded as a plan-week entry', noSession.dateLink.planWeekSets, 2);
+eq('and its work shows as imported volume', noSession.imported.sets, 2);
+eq('with no day counted for it', noSession.period.current.workouts, 0);
 
 // ---------------------------------------------------------------- when real dates exist, the note goes
 const stamped = summarise(plan({
@@ -74,15 +76,16 @@ const stamped = summarise(plan({
   },
 }));
 eq('sets carrying their own times are counted', stamped.period.current.sets, 2);
-check('two different days is not one day', stamped.singleDateWindow === false);
 eq('and the days are two', stamped.period.current.workouts, 2);
+eq('nothing in that week reads as imported', stamped.imported.sets, 0);
 
 const sessionDated = summarise(plan({
   sessions: [{ ...SESSION, startedAt: '2026-12-09T20:00:00.000Z' } as any],
   exerciseLogs: { w5: { 'ex-1': entry([set('35', '9'), set('35', '7')], '2026-12-09T21:00:00.000Z') } },
 }));
 eq('a real session dates its week', sessionDated.dateLink.linkedBySession, 2);
-check('a session-dated window is not the single-date case', sessionDated.singleDateWindow === false);
+eq('and that week counts as one training day', sessionDated.period.current.workouts, 1);
+eq('with nothing imported behind it', sessionDated.imported.sets, 0);
 
 // ---------------------------------------------------------------- stamping during a session
 const before: ExerciseLogEntry = entry([set('35', '9')], EDIT_STAMP);

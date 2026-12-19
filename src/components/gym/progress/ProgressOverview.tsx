@@ -228,12 +228,14 @@ export default function ProgressOverview({
             ? fill('progress.vsPrev', { days: dayCount(lang, period), daysUnit: daysUnit(lang, period) })
             : t('progress.noPrev')}
       </p>
-      {dated.singleDateWindow && (
-        /* One short line, only while it is true: the day count above is one because the app
-           holds one date for this work, not because he trained once. It disappears by itself
-           once the sets carry their own times. */
-        <p className="text-[10px] text-amber-300/90 leading-snug" data-testid="progress-single-date">
-          {t('progress.singleDate')}
+      {dated.imported.sets > 0 && (
+        /* The imported sheet weeks carry no dates, so they are volume and history, never a
+           training day. Said once, in plain words, next to the number it explains. */
+        <p className="text-[10px] text-neutral-400 leading-snug" data-testid="progress-imported">
+          {t('progress.importedNote')}{' '}
+          <span className="font-mono text-neutral-300" data-testid="progress-imported-figure">
+            {grouped(dated.imported.volumeKg)} {t('progress.kg')} · {grouped(dated.imported.sets)} {t('progress.importedSetsUnit')}
+          </span>
         </p>
       )}
 

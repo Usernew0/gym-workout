@@ -154,11 +154,18 @@ export type Confidence = 'none' | 'low' | 'medium' | 'high';
 export interface MuscleFocusSummary {
   windowDays: number;
   /**
-   * Every counted set in this window carries the same day and none carries a date of its own:
-   * the window is one day because the app only knows one date, not because the member trained
-   * once. A screen that shows a day count has to say so when this is true.
+   * Work that came in with an imported sheet: it has no date of its own and no session behind
+   * it, so it is volume and history, never a training day. It is counted here, outside the
+   * windows, so a screen can show the volume without inventing days for it.
    */
-  singleDateWindow: boolean;
+  imported: {
+    sets: number;
+    volumeKg: number;
+    /** Distinct exercise names the imported sets belong to. */
+    exercises: number;
+    /** Plan weeks the imported sets came from. */
+    weeks: number;
+  };
   fromISO: string;
   toISO: string;
   generatedAtISO: string;
@@ -444,8 +451,7 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
   /* Whether every counted set in this window carries the same day, and none of them carries a
      date of its own. That is the shape of an imported sheet: one edit time, no per-set time, so
      the whole history collapses into one day. The card says so instead of presenting it as fact. */
-  let countedDayKey: string | null = null;
-  let allCountedSameDay = true;
+  const imported = { sets: 0, volumeKg: 0, exercises: new Set<string>(), weeks: new Set<string>() };
   const workoutDays = new Set<string>();
   const previousWorkoutDays = new Set<string>();
   const offsetMinutes = Number.isFinite(options.offsetMinutes) ? Number(options.offsetMinutes) : 0;
@@ -521,7 +527,15 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
         if (sets.length === 0) {
           const legacyCount = parseSetsCount(entry.sets);
           const legacyDated = resolved.source === 'performed' || resolved.source === 'session';
-          if (legacyCount > 0 && resolved.at !== null && resolved.at >= fromMs && resolved.at <= nowMs && (!sessionOnly || legacyDated)) {
+          if (legacyCount <= 0) continue;
+          if (sessionOnly && !legacyDated) {
+            // No date of its own and no session: imported history, never a training day.
+            imported.sets += legacyCount;
+            imported.exercises.add(name || exerciseId);
+            imported.weeks.add(weekKey);
+            continue;
+          }
+          if (resolved.at !== null && resolved.at >= fromMs && resolved.at <= nowMs) {
             totals.unstructuredSets += legacyCount;
           }
           continue;
@@ -535,6 +549,27 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
           const performed = performedAtOf(set);
           const at = performed ?? resolved.at;
           const source: SetDateSource = performed ? 'performed' : resolved.source;
+
+          /* The member's own rule: a training day is a day he logged work in the app, and the
+             imported sheet weeks carry no dates. A set whose only "date" is the week entry's
+             last edit is imported history: it counts as volume, never as a day, and it never
+             lands in a 7- or 30-day window. */
+          const importedOnly = sessionOnly && !performed && (
+            source === 'plan-week' ||
+            source === 'contradicted-session' ||
+            source === 'no-anchor' ||
+            source === 'no-date' ||
+            source === 'edit-bounded'
+          );
+          if (importedOnly) {
+            if (source === 'contradicted-session') dateLink.contradictedByEdit += 1;
+            if (source === 'plan-week') { dateLink.noSessionForWeekDay += 1; dateLink.planWeekSets += 1; }
+            imported.sets += 1;
+            imported.volumeKg += setVolumeKg(set);
+            imported.exercises.add(name || exerciseId);
+            imported.weeks.add(weekKey);
+            continue;
+          }
 
           if (source === 'ambiguous-sessions') { totals.ambiguousDateSets += 1; dateLink.ambiguousWeekDay += 1; }
           if (source === 'contradicted-session') dateLink.contradictedByEdit += 1;
@@ -587,9 +622,6 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
           }
 
           totals.workingSets += 1;
-          const countedDay = dayKeyOf(at);
-          if (countedDayKey === null) countedDayKey = countedDay;
-          else if (countedDayKey !== countedDay) allCountedSameDay = false;
           volumeKg += setVolumeKg(set);
           if (num(set.weight) <= 0) totals.unloadedSets += 1;
           if (source === 'performed') totals.datedByPerformedSets += 1;
@@ -683,6 +715,7 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
   if (totals.workingSets === 0) {
     confidence = 'none';
     reasons.push(totals.undatedSets > 0 ? 'no-dated-sets' : 'no-logged-sets');
+    if (imported.sets > 0) reasons.push('imported-history-has-no-dates');
     if (totals.editDatedSets > 0) reasons.push('some-sets-have-no-training-date');
   } else {
     if (mappedShare < LOW_CONFIDENCE_MAPPED_SHARE) reasons.push('many-unmapped-exercises');
@@ -700,14 +733,14 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
     }
   }
 
-  const singleDateWindow = totals.workingSets > 0
-    && allCountedSameDay
-    && totals.datedByPerformedSets === 0
-    && totals.datedBySessionSets === 0;
-
   return {
     windowDays,
-    singleDateWindow,
+    imported: {
+      sets: imported.sets,
+      volumeKg: Math.round(imported.volumeKg * 10) / 10,
+      exercises: imported.exercises.size,
+      weeks: imported.weeks.size,
+    },
     fromISO: new Date(fromMs).toISOString(),
     toISO: new Date(nowMs).toISOString(),
     generatedAtISO: new Date(nowMs).toISOString(),
@@ -733,6 +766,7 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
       'late-logs-are-estimates-excluded-from-the-headline',
       'edit-times-bounded-by-the-next-plan-week',
       'unmapped-exercises-stay-off-the-map',
+      'imported-weeks-carry-no-dates-so-they-are-volume-not-days',
     ],
   };
 }

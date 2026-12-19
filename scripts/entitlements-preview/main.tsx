@@ -10,6 +10,11 @@ import { LangProvider } from '../../src/lib/lang';
 import { EntitlementPackagesPanel } from '../../src/components/admin/EntitlementPackagesPanel';
 import { EntitlementReviewPanel } from '../../src/components/admin/EntitlementReviewPanel';
 import { SecurityLogsDashboard } from '../../src/components/SecurityLogsDashboard';
+import ProgressOverview from '../../src/components/gym/progress/ProgressOverview';
+import { aggregateMuscleFocus } from '../../src/lib/exerciseCatalog/aggregate';
+import { buildCatalog } from '../../src/lib/exerciseCatalog/catalog';
+import { SEED_CATALOG } from '../../src/lib/exerciseCatalog/catalog.seed';
+import type { ExerciseLogEntry, SetLogEntry, WorkoutPlan } from '../../src/types';
 import type { UserActivityLog } from '../../src/types';
 import { normalizeEntitlementConfig } from '../../src/lib/entitlements';
 import { SubscriptionLedgerPanel } from '../../src/components/admin/SubscriptionLedgerPanel';
@@ -284,6 +289,93 @@ const securityLogs = (kind: 'simulated' | 'empty'): UserActivityLog[] => {
   return rows;
 };
 
+
+/**
+ * The Progress tab in the three states the member's model distinguishes:
+ *   imported only  - a sheet was uploaded, nothing was logged in the app;
+ *   logged only    - everything was logged in the app, at its real time;
+ *   both           - imported history beside work logged in the app.
+ * The same aggregate the app calls produces every number here.
+ */
+const PROGRESS_NOW = '2026-12-19T12:00:00.000Z';
+const progressIndex = buildCatalog(SEED_CATALOG);
+const daysAgo = (days: number, hour = 18) =>
+  new Date(Date.parse(PROGRESS_NOW) - days * 86_400_000 + (hour - 12) * 3_600_000).toISOString();
+
+const pSet = (weight: string, reps: string, performedAt?: string): SetLogEntry => ({
+  setNumber: 1, weight, unit: 'kg', reps, rpe: '', rir: '', ...(performedAt ? { performedAt } : {}),
+});
+const pEntry = (sets: SetLogEntry[], updatedAt: string): ExerciseLogEntry => ({
+  sets: String(sets.length), weight: sets[0]?.weight || '', unit: 'kg', reps: sets[0]?.reps || '',
+  setEntries: sets, updatedAt,
+});
+const progressPlan = (over: Partial<WorkoutPlan>): WorkoutPlan => ({
+  id: 'plan-preview', ownerUsername: 'instinct', title: 'Workout Sheet', weeks: 8,
+  exercises: [
+    { id: 'ex-bench', name: 'Barbell Bench Press', day: 'DAY 1 — TORSO A', sets: '3', reps: '8' },
+    { id: 'ex-squat', name: 'Full-Depth Back Squat', day: 'DAY 4 — LIMBS B', sets: '4', reps: '8' },
+  ],
+  createdBy: 'coach', createdAt: '2026-11-21T18:34:01.417Z',
+  ...over,
+} as WorkoutPlan);
+
+const importedOnly = progressPlan({
+  exerciseLogs: {
+    w1: { 'ex-bench': pEntry([pSet('80', '8'), pSet('80', '7'), pSet('80', '6')], '2026-11-25T20:00:00.000Z') },
+    w2: { 'ex-squat': pEntry([pSet('120', '8'), pSet('120', '8'), pSet('120', '7'), pSet('120', '6')], '2026-12-02T20:00:00.000Z') },
+  },
+});
+const loggedOnly = progressPlan({
+  sessions: [
+    { id: 's1', weekKey: 'w7', day: 'DAY 1 — TORSO A', startedAt: daysAgo(2), endedAt: daysAgo(2, 19) } as any,
+    { id: 's2', weekKey: 'w8', day: 'DAY 4 — LIMBS B', startedAt: daysAgo(9), endedAt: daysAgo(9, 19) } as any,
+  ],
+  exerciseLogs: {
+    w7: { 'ex-bench': pEntry([pSet('85', '8', daysAgo(2)), pSet('85', '8', daysAgo(2)), pSet('85', '6', daysAgo(2))], daysAgo(2)) },
+    w8: { 'ex-squat': pEntry([pSet('125', '8', daysAgo(9)), pSet('125', '7', daysAgo(9))], daysAgo(9)) },
+  },
+});
+const both = progressPlan({
+  sessions: [
+    { id: 's3', weekKey: 'w8', day: 'DAY 1 — TORSO A', startedAt: daysAgo(3), endedAt: daysAgo(3, 19) } as any,
+  ],
+  exerciseLogs: {
+    w1: { 'ex-bench': pEntry([pSet('80', '8'), pSet('80', '7')], '2026-11-25T20:00:00.000Z') },
+    w2: { 'ex-squat': pEntry([pSet('120', '8'), pSet('120', '8')], '2026-12-02T20:00:00.000Z') },
+    w8: { 'ex-bench': pEntry([pSet('90', '6', daysAgo(3)), pSet('90', '5', daysAgo(3))], daysAgo(3)) },
+  },
+});
+
+const ProgressScenario: React.FC = () => {
+  const states: Array<[string, WorkoutPlan]> = [
+    ['Imported only (nothing logged in the app)', importedOnly],
+    ['Logged only (sessions logged in the app)', loggedOnly],
+    ['Both (imported history plus logged sessions)', both],
+  ];
+  return (
+    <div style={{ background: '#0a0a0a', minHeight: '100vh', padding: 12, display: 'grid', gap: 16 }}>
+      {states.map(([label, plan]) => (
+        <div key={label} style={{ display: 'grid', gap: 8 }}>
+          <div style={{ color: '#e5e5e5', fontFamily: 'monospace', fontSize: 12 }}>{label}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            {[7, 30].map((period) => (
+              <ProgressOverview
+                key={period}
+                summary={aggregateMuscleFocus([plan], {
+                  now: PROGRESS_NOW, windowDays: period, index: progressIndex,
+                })}
+                period={period as 7 | 30}
+                onPeriodChange={() => {}}
+                loggedWeeks={0}
+              />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
 const SecurityScenario: React.FC<{ kind: 'simulated' | 'empty' }> = ({ kind }) => (
   <div style={{ background: '#0a0a0a', minHeight: '100vh', padding: 12 }}>
     <SecurityLogsDashboard activityLogs={securityLogs(kind)} defaultCollapsed={false} />
@@ -356,9 +448,10 @@ const Scenario = () => {
 };
 
 const securityKind = (window as any).__PREVIEW_SCENARIO?.security as 'simulated' | 'empty' | undefined;
+const progressPreview = (window as any).__PREVIEW_SCENARIO?.progress === true;
 
 createRoot(document.getElementById('root')!).render(
   <LangProvider>
-    {securityKind ? <SecurityScenario kind={securityKind} /> : <Scenario />}
+    {progressPreview ? <ProgressScenario /> : securityKind ? <SecurityScenario kind={securityKind} /> : <Scenario />}
   </LangProvider>,
 );
