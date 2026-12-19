@@ -48,6 +48,25 @@ export function cleanActivityLog(input: ActivityLogInput): Omit<ActivityLogEntry
 export interface ActivityLogStore {
   write(entry: ActivityLogEntry): Promise<ActivityLogEntry>;
   list(limit: number): Promise<ActivityLogEntry[]>;
+  /** Removes the rows that were never a real event. Returns how many went. */
+  purge(): Promise<number>;
+}
+
+/**
+ * A row that must not survive as history: what the simulate control wrote, and any row
+ * whose "IP" field holds something that is not an address (the site hostname was being
+ * written there). A row with no address at all is a different thing and stays.
+ */
+export function isSeededOrMalformed(entry: { action?: string; details?: string }): boolean {
+  const action = String(entry.action || '').toLowerCase();
+  const details = String(entry.details || '');
+  if (action.includes('simulated') || /simulated test event/i.test(details)) return true;
+  const match = details.match(/IP:\s*([^\s|,;]+)/i);
+  if (!match) return false;
+  const value = match[1].trim();
+  const isV4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(value);
+  const isV6 = /^[0-9a-f]{0,4}(:[0-9a-f]{0,4}){2,7}$/i.test(value);
+  return !isV4 && !isV6;
 }
 
 export function firestoreActivityLogStore(): ActivityLogStore {
@@ -57,6 +76,19 @@ export function firestoreActivityLogStore(): ActivityLogStore {
       if (!db) throw new Error('Database unavailable');
       await db.collection('activityLogs').doc(entry.id).set(entry);
       return entry;
+    },
+    async purge() {
+      const db = await getAdminDb();
+      if (!db) return 0;
+      const snap = await db.collection('activityLogs').limit(1000).get();
+      let deleted = 0;
+      for (const doc of snap.docs) {
+        const data = doc.data() || {};
+        if (!isSeededOrMalformed({ action: data.action, details: data.details })) continue;
+        await doc.ref.delete();
+        deleted += 1;
+      }
+      return deleted;
     },
     async list(limit) {
       const db = await getAdminDb();
@@ -80,8 +112,13 @@ export function firestoreActivityLogStore(): ActivityLogStore {
 
 /** In-memory store for the fixtures. Nothing in production calls this. */
 export function memoryActivityLogStore(seed: ActivityLogEntry[] = []): ActivityLogStore {
-  const rows: ActivityLogEntry[] = [...seed];
+  let rows: ActivityLogEntry[] = [...seed];
   return {
+    async purge() {
+      const before = rows.length;
+      rows = rows.filter((row) => !isSeededOrMalformed({ action: row.action, details: row.details }));
+      return before - rows.length;
+    },
     async write(entry) {
       rows.push(entry);
       return entry;
@@ -128,5 +165,16 @@ export async function listActivityLogs(limit = 200): Promise<ActivityLogEntry[]>
     // eslint-disable-next-line no-console
     console.error('[activity-log] list failed', err);
     return [];
+  }
+}
+
+/** Deletes the seeded and malformed rows. Returns how many were removed. */
+export async function purgeSeededActivityLogs(): Promise<number> {
+  try {
+    return await activityStore().purge();
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error('[activity-log] purge failed', err);
+    return 0;
   }
 }

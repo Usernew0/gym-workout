@@ -164,6 +164,22 @@ export async function getFirestoreActivityLogs(): Promise<UserActivityLog[]> {
   }
 }
 
+/**
+ * Removes the rows that were never a real event: what the simulate control wrote, and
+ * rows whose "IP" field holds something that is not an address. Admin only; the server
+ * decides what matches.
+ */
+export async function purgeSeededActivityLogs(): Promise<number> {
+  try {
+    const res = await authFetch('/api/seo?action=activity-log-purge', { method: 'POST' });
+    if (!res.ok) return 0;
+    const body = await res.json().catch(() => null);
+    return Number(body?.deleted) || 0;
+  } catch {
+    return 0;
+  }
+}
+
 export async function deleteFirestoreActivityLogDoc(id: string): Promise<boolean> {
   try {
     await deleteDoc(doc(db, 'activityLogs', id));

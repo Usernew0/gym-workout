@@ -24,6 +24,13 @@ interface ParsedSecurityEvent {
   log: UserActivityLog;
   severity: 'critical' | 'warning' | 'suspicious' | 'info';
   extractedIp: string;
+  /**
+   * The row a "simulate test alert" writes. It is a real activity row, so it is marked
+   * at the row itself and never counts towards a verdict or an incident total.
+   */
+  simulated: boolean;
+  /** A value that is not an address is an unknown origin, never a foreign attacker. */
+  hasAddress: boolean;
   isUnusualTime: boolean;
   timeHour: number;
   timeStr: string;
@@ -88,6 +95,10 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
         // No address in the entry means no address: the panel says so rather than
         // printing a placeholder in a field that reads as an address.
         const extractedIp = ipMatch ? ipMatch[1].trim() : '';
+        const looksLikeAddress = /^\d{1,3}(\.\d{1,3}){3}$/.test(extractedIp) || /^[0-9a-f:]+$/i.test(extractedIp) && extractedIp.includes(':');
+        const simulated =
+          actionLower.includes('simulated') ||
+          (log.details || '').toLowerCase().includes('simulated');
 
         // Parse date in Egypt timezone
         let dateObj = new Date(log.timestamp);
@@ -134,6 +145,8 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
           log,
           severity,
           extractedIp,
+          simulated,
+          hasAddress: looksLikeAddress,
           isUnusualTime,
           timeHour: hour,
           timeStr,
@@ -147,7 +160,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
     const ipCounts: { [ip: string]: { count: number; users: Set<string>; lockouts: number } } = {};
     const userFailedCounts: { [username: string]: number } = {};
 
-    parsedEvents.forEach(e => {
+    parsedEvents.filter(e => !e.simulated).forEach(e => {
       const ip = e.extractedIp;
       if (!ipCounts[ip]) {
         ipCounts[ip] = { count: 0, users: new Set(), lockouts: 0 };
@@ -222,17 +235,27 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
 
     const fromTrustedIp = (e: { extractedIp: string }) => trustedIps.has(e.extractedIp);
 
-    const total = parsedEvents.length;
-    const lockouts = parsedEvents.filter(e => e.category === 'lockout').length;
-    const failedLogins = parsedEvents.filter(e => e.category === 'failed_login').length;
-    const unusualTimes = parsedEvents.filter(e => e.isUnusualTime).length;
-    const tampers = parsedEvents.filter(e => e.category === 'tamper').length;
-    const twoFactorEvents = parsedEvents.filter(e => e.category === 'two_factor').length;
+    // A simulated row is not an event that happened, so it counts for nothing here.
+    const real = parsedEvents.filter(e => !e.simulated);
+    const simulatedCount = parsedEvents.length - real.length;
+    // Rows that hold a value in the address field that is not an address (the site
+    // hostname used to be written there). A row with no address field at all is not this.
+    const malformedOrigin = real.filter(e => !!e.extractedIp && !e.hasAddress).length;
 
-    const foreignLockouts = parsedEvents.filter(e => e.category === 'lockout' && !fromTrustedIp(e)).length;
-    const foreignFailed = parsedEvents.filter(e => e.category === 'failed_login' && !fromTrustedIp(e)).length;
-    const foreignUnusual = parsedEvents.filter(e => e.isUnusualTime && !fromTrustedIp(e)).length;
-    const trustedFailedLogins = failedLogins - foreignFailed;
+    const total = real.length;
+    const lockouts = real.filter(e => e.category === 'lockout').length;
+    const failedLogins = real.filter(e => e.category === 'failed_login').length;
+    const unusualTimes = real.filter(e => e.isUnusualTime).length;
+    const tampers = real.filter(e => e.category === 'tamper').length;
+    const twoFactorEvents = real.filter(e => e.category === 'two_factor').length;
+
+    // "Foreign" needs an address to be foreign from. A hostname in that field is a row we
+    // cannot place, and it is counted as unknown origin instead of as an attacker.
+    const foreignLockouts = real.filter(e => e.category === 'lockout' && e.hasAddress && !fromTrustedIp(e)).length;
+    const foreignFailed = real.filter(e => e.category === 'failed_login' && e.hasAddress && !fromTrustedIp(e)).length;
+    const foreignUnusual = real.filter(e => e.isUnusualTime && e.hasAddress && !fromTrustedIp(e)).length;
+    const trustedFailedLogins = real.filter(e => e.category === 'failed_login' && e.hasAddress && fromTrustedIp(e)).length;
+    const unknownOriginFailed = real.filter(e => e.category === 'failed_login' && !e.hasAddress).length;
 
     let threatLevel: 'LOW' | 'ELEVATED' | 'HIGH' = 'LOW';
     if (foreignLockouts > 0 || tampers > 0 || foreignFailed >= 5) {
@@ -241,7 +264,9 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
       threatLevel = 'ELEVATED';
     }
 
-    return { total, lockouts, failedLogins, unusualTimes, tampers, twoFactorEvents, threatLevel, trustedFailedLogins, trustedIps: Array.from(trustedIps) };
+    const incidents = lockouts + tampers + foreignFailed;
+
+    return { total, lockouts, failedLogins, unusualTimes, tampers, twoFactorEvents, threatLevel, trustedFailedLogins, trustedIps: Array.from(trustedIps), simulatedCount, malformedOrigin, incidents, unknownOriginFailed };
   }, [parsedEvents, ownIp]);
 
   // Filtered Events
@@ -280,7 +305,9 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
         username: e.log.username,
         action: e.log.action,
         severity: e.severity,
+        simulated: e.simulated,
         ipAddress: e.extractedIp,
+        originKnown: e.hasAddress,
         details: e.log.details
       }))
     };
@@ -323,6 +350,11 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
               <p className="text-[10px] text-neutral-500 font-mono mt-1">
                 {stats.trustedFailedLogins} failed attempt{stats.trustedFailedLogins === 1 ? '' : 's'} from a recognised admin IP
                 {stats.trustedIps.length ? ` (${stats.trustedIps.join(', ')})` : ''} kept in the log, not counted as attempts against the account
+              </p>
+            )}
+            {stats.unknownOriginFailed > 0 && (
+              <p className="text-[10px] text-neutral-500 font-mono mt-1">
+                {stats.unknownOriginFailed} {t('sec.unknownOriginFailedLine')}
               </p>
             )}
           </div>
@@ -442,6 +474,52 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
         <>
 
 
+      {/* STATUS: says plainly whether anything happened, and on what evidence */}
+      <div
+        data-testid="security-status"
+        data-incidents={stats.incidents}
+        data-simulated={stats.simulatedCount}
+        className={`p-4 rounded-2xl border shadow-sm ${
+          stats.incidents === 0
+            ? 'bg-emerald-950/20 border-emerald-500/25'
+            : stats.threatLevel === 'HIGH'
+            ? 'bg-rose-950/25 border-rose-500/30'
+            : stats.threatLevel === 'ELEVATED'
+            ? 'bg-amber-950/25 border-amber-500/30'
+            : 'bg-neutral-950/70 border-white/10'
+        }`}
+      >
+        <div className="flex items-start gap-3">
+          <div className={`p-2 rounded-xl shrink-0 ${
+            stats.incidents === 0 ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'
+          }`}>
+            {stats.incidents === 0 ? <ShieldCheck className="w-4 h-4" /> : <ShieldAlert className="w-4 h-4" />}
+          </div>
+          <div className="min-w-0 space-y-1">
+            <div className="text-sm font-bold text-white">
+              {stats.incidents === 0 ? t('sec.noIncidents') : `${t('sec.threatLevel')} ${stats.threatLevel === 'HIGH' ? t('sec.threatHigh') : stats.threatLevel === 'ELEVATED' ? t('sec.threatElevated') : t('sec.threatLow')}`}
+            </div>
+            <p className="text-[11px] text-neutral-400 font-mono leading-relaxed">
+              {stats.incidents === 0
+                ? `${t('sec.noIncidentsBody')}${
+                    stats.failedLogins > 0
+                      ? ` ${stats.failedLogins} ${stats.failedLogins === 1 ? t('sec.failedNoIncidentOne') : t('sec.failedNoIncidentMany')}`
+                      : ''
+                  }`
+                : `${stats.incidents} ${t('sec.incidentsCount')}`}
+            </p>
+            {stats.simulatedCount > 0 && (
+              <p className="text-[11px] text-neutral-500 font-mono">
+                {stats.simulatedCount} {stats.simulatedCount === 1 ? t('sec.simulatedCountOne') : t('sec.simulatedCount')}
+              </p>
+            )}
+            {stats.malformedOrigin > 0 && (
+              <p className="text-[11px] text-neutral-500 font-mono">{t('sec.unknownOriginNote')}</p>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* KPI METRIC TILES */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
         <div className="p-4 rounded-2xl bg-neutral-950/70 border border-white/10 shadow-sm relative overflow-hidden">
@@ -547,68 +625,68 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
           <button
             onClick={() => setSelectedFilter('all')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+            className={`inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
               selectedFilter === 'all' 
                 ? 'bg-white text-black shadow-sm' 
                 : 'bg-white/5 text-neutral-400 hover:text-white hover:bg-white/10'
             }`}
           >
-            All Incidents ({parsedEvents.length})
+            {t('sec.allEvents')} ({parsedEvents.length})
           </button>
 
           <button
             onClick={() => setSelectedFilter('critical')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+            className={`inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
               selectedFilter === 'critical' 
                 ? 'bg-rose-600 text-white shadow-sm shadow-rose-600/30' 
                 : 'bg-rose-500/10 text-rose-300 hover:bg-rose-500/20'
             }`}
           >
-            🚨 Lockouts ({stats.lockouts})
+            <span className="inline-flex items-center gap-1"><Lock className="w-3 h-3" /><bdi>{t('sec.lockouts')} ({stats.lockouts})</bdi></span>
           </button>
 
           <button
             onClick={() => setSelectedFilter('warning')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+            className={`inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
               selectedFilter === 'warning' 
                 ? 'bg-amber-600 text-white shadow-sm shadow-amber-600/30' 
                 : 'bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
             }`}
           >
-            ⚠️ {t('sec.failedLogins')} ({stats.failedLogins})
+            <span className="inline-flex items-center gap-1"><AlertTriangle className="w-3 h-3" /><bdi>{t('sec.failedLogins')} ({stats.failedLogins})</bdi></span>
           </button>
 
           <button
             onClick={() => setSelectedFilter('unusual_time')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+            className={`inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
               selectedFilter === 'unusual_time' 
                 ? 'bg-purple-600 text-white shadow-sm shadow-purple-600/30' 
                 : 'bg-purple-500/10 text-purple-300 hover:bg-purple-500/20'
             }`}
           >
-            🌙 Unusual Hours ({stats.unusualTimes})
+            <span className="inline-flex items-center gap-1"><Clock className="w-3 h-3" /><bdi>{t('sec.unusualHours')} ({stats.unusualTimes})</bdi></span>
           </button>
 
           <button
             onClick={() => setSelectedFilter('tamper')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+            className={`inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
               selectedFilter === 'tamper' 
                 ? 'bg-cyan-600 text-white shadow-sm shadow-cyan-600/30' 
                 : 'bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20'
             }`}
           >
-            ⚡ Tamper Attempts ({stats.tampers})
+            <span className="inline-flex items-center gap-1"><Terminal className="w-3 h-3" /><bdi>{t('sec.tamperAttempts')} ({stats.tampers})</bdi></span>
           </button>
 
           <button
             onClick={() => setSelectedFilter('two_factor')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+            className={`inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
               selectedFilter === 'two_factor' 
                 ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/30' 
                 : 'bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20'
             }`}
           >
-            🔐 2FA / TOTP ({stats.twoFactorEvents})
+            <span className="inline-flex items-center gap-1"><ShieldCheck className="w-3 h-3" /><bdi>{t('sec.twoFactor')} ({stats.twoFactorEvents})</bdi></span>
           </button>
         </div>
 
@@ -644,9 +722,10 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                 <div
                   key={`sec-event-${event.log.id || 'log'}-${idx}`}
                   onClick={() => setSelectedLog(isSelected ? null : event)}
+                  data-simulated={event.simulated ? 'true' : 'false'}
                   className={`p-4 transition-all cursor-pointer hover:bg-white/[0.03] ${
                     isSelected ? 'bg-indigo-950/20 border-l-4 border-indigo-500' : ''
-                  }`}
+                  } ${event.simulated ? 'opacity-70 border-dashed border-s border-white/10' : ''}`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     {/* Left info */}
@@ -685,18 +764,31 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                             {event.severity}
                           </span>
 
+                          {event.simulated && (
+                            <span
+                              data-testid="security-simulated-badge"
+                              className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-neutral-800 text-neutral-300 border border-white/20"
+                            >
+                              {t('sec.simulatedRow')} · {t('sec.simulatedNote')}
+                            </span>
+                          )}
+
                           <span className="text-white text-xs font-semibold font-mono">
                             {t('sec.user')} <strong className="text-indigo-300">{event.log.username}</strong>
                           </span>
 
                           <span className="text-neutral-400 text-xs font-mono flex items-center gap-1">
                             <Globe className="w-3 h-3 text-neutral-500" />
-                            {event.extractedIp || t('sec.noAddress')}
+                            {!event.extractedIp
+                              ? t('sec.noAddress')
+                              : event.hasAddress
+                              ? event.extractedIp
+                              : t('sec.unknownOrigin')}
                           </span>
 
                           {event.isUnusualTime && (
                             <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-purple-500/20 text-purple-300 border border-purple-500/30 flex items-center gap-1">
-                              🌙 Off-Hours ({event.timeStr})
+                              <Clock className="w-3 h-3" /> {t('sec.offHoursBadge')} ({event.timeStr})
                             </span>
                           )}
                         </div>
@@ -735,7 +827,14 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                           <div><strong>{t('sec.eventId')}</strong> {event.log.id}</div>
                           <div><strong>{t('sec.actionCode')}</strong> {event.log.action}</div>
                           <div><strong>{t('sec.timestampIso')}</strong> {event.log.timestamp}</div>
-                          <div><strong>{t('sec.ip')}</strong> {event.extractedIp}</div>
+                          <div>
+                            <strong>{t('sec.ip')}</strong>{' '}
+                            {event.extractedIp
+                              ? event.hasAddress
+                                ? event.extractedIp
+                                : `${event.extractedIp} (${t('sec.unknownOrigin')})`
+                              : t('sec.noAddress')}
+                          </div>
                           <div><strong>{t('sec.cairoTime')}</strong> {event.timeStr} (Hour: {event.timeHour}:00)</div>
                           <div><strong>{t('sec.severity')}</strong> {event.severity.toUpperCase()}</div>
                           <div className="pt-1 text-[11px] text-neutral-400">

@@ -9,6 +9,8 @@ import { createRoot } from 'react-dom/client';
 import { LangProvider } from '../../src/lib/lang';
 import { EntitlementPackagesPanel } from '../../src/components/admin/EntitlementPackagesPanel';
 import { EntitlementReviewPanel } from '../../src/components/admin/EntitlementReviewPanel';
+import { SecurityLogsDashboard } from '../../src/components/SecurityLogsDashboard';
+import type { UserActivityLog } from '../../src/types';
 import { normalizeEntitlementConfig } from '../../src/lib/entitlements';
 import { SubscriptionLedgerPanel } from '../../src/components/admin/SubscriptionLedgerPanel';
 import { applySubscriptionAction, SubscriptionAction } from '../../src/lib/subscriptionLedger';
@@ -250,6 +252,44 @@ const ledgerLog: AuditEntry[] = [
   },
 ];
 
+/**
+ * Security-logs scenarios. The rows are shaped exactly like the ones the app writes:
+ * a simulated test row, a row whose "IP" field holds the site host, and real sign-ins.
+ */
+const securityLogs = (kind: 'simulated' | 'empty'): UserActivityLog[] => {
+  const base = Date.parse('2026-12-19T13:00:00.000Z');
+  const at = (minutes: number) => new Date(base + minutes * 60_000).toISOString();
+  const rows: UserActivityLog[] = [
+    { id: 'log-1', username: 'instinct', action: 'login_success', details: 'Member sign-in. IP: 197.38.12.9', timestamp: at(0) },
+    { id: 'log-2', username: 'instinct', action: 'logout', details: 'Signed out', timestamp: at(35) },
+  ];
+  if (kind === 'simulated') {
+    rows.push(
+      {
+        id: 'log-3',
+        username: 'Intruder_Probe',
+        action: 'security_simulated_event',
+        details: 'SIMULATED test event (not a real sign-in). Failed login password attempt (4/5). IP: 203.0.113.44 | Late-night / Unusual Hour (03:42)',
+        timestamp: at(90),
+      },
+      {
+        id: 'log-4',
+        username: 'instinct',
+        action: 'security_login_attempt',
+        details: 'Failed login password attempt (1/5). IP: e-gymworkout.vercel.app',
+        timestamp: at(120),
+      }
+    );
+  }
+  return rows;
+};
+
+const SecurityScenario: React.FC<{ kind: 'simulated' | 'empty' }> = ({ kind }) => (
+  <div style={{ background: '#0a0a0a', minHeight: '100vh', padding: 12 }}>
+    <SecurityLogsDashboard activityLogs={securityLogs(kind)} defaultCollapsed={false} />
+  </div>
+);
+
 const Scenario = () => {
   const [config, setConfig] = useState(sampleConfig);
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -315,8 +355,10 @@ const Scenario = () => {
   );
 };
 
+const securityKind = (window as any).__PREVIEW_SCENARIO?.security as 'simulated' | 'empty' | undefined;
+
 createRoot(document.getElementById('root')!).render(
   <LangProvider>
-    <Scenario />
+    {securityKind ? <SecurityScenario kind={securityKind} /> : <Scenario />}
   </LangProvider>,
 );

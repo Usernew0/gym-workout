@@ -11,7 +11,7 @@ import {
 } from '../server/memberWritePolicy.js';
 import { requireLiveAuth } from '../server/sessionGuard.js';
 import { enforceRateLimit } from '../server/apiRateLimit.js';
-import { listActivityLogs, writeActivityLog } from '../server/activityLog.js';
+import { listActivityLogs, purgeSeededActivityLogs, writeActivityLog } from '../server/activityLog.js';
 import { bumpAccountTokenVersion, deleteUserAccountFields } from '../server/accountStore.js';
 import { loadUserSecret, saveUserSecret } from '../server/secretStore.js';
 import { listTargets, saveTarget, deleteTarget, testTarget, runDryRun, runCopyStep, listSnapshots, restoreSnapshotStep, cleanupCopyData, deleteRun, listRuns, createSnapshot, deleteSnapshot } from '../server/dbCopy.js';
@@ -369,6 +369,13 @@ export default async function handler(req: any, res: any) {
       });
       if (!entry) return res.status(503).json({ success: false, error: 'Database unavailable' });
       return res.status(200).json({ success: true, entry });
+    }
+
+    // One-time cleanup: the simulate control wrote rows that read as attacks, and the
+    // IP field held the site hostname. Both go, so the screen starts from real events.
+    if (action === 'activity-log-purge') {
+      const deleted = await purgeSeededActivityLogs();
+      return res.status(200).json({ success: true, deleted });
     }
 
     if (action === 'activity-log-list') {

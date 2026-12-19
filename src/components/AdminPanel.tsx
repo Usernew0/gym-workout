@@ -59,6 +59,7 @@ import { saveUserAccountDoc,
   saveAdminSettingDoc,
   subscribeToActivityLogs,
   getFirestoreActivityLogs,
+  purgeSeededActivityLogs,
   logActivity,
   useDatabaseStatus,
   useSupabaseTableDiagnostics,
@@ -1825,12 +1826,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [logs, setLogs] = useState<UserActivityLog[]>([]);
   const [logSearchQuery, setLogSearchQuery] = useState('');
   
+  // The seeded and malformed rows go once, before the trail is shown, so the security
+  // screen starts from events that really happened. Admin only; a member's call is refused
+  // by the server and returns 0, which changes nothing.
+  const [purgedSeeded, setPurgedSeeded] = useState(0);
+
   // Subscribe to activity logs on mount
   useEffect(() => {
+    let cancelled = false;
+    purgeSeededActivityLogs()
+      .then((deleted) => {
+        if (cancelled) return;
+        if (deleted > 0) {
+          setPurgedSeeded(deleted);
+          getFirestoreActivityLogs().then(setLogs).catch(() => {});
+        }
+      })
+      .catch(() => {});
     const unsubscribe = subscribeToActivityLogs((data) => {
       setLogs(data);
     });
-    return () => unsubscribe();
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, []);
 
   // Favicon Helpers
@@ -2477,10 +2496,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const sampleIps = ['197.38.45.12', '156.204.88.3', '41.233.19.45', '102.189.72.10'];
       const randomIp = sampleIps[Math.floor(Math.random() * sampleIps.length)];
       const randomUser = ['Intruder_Probe', 'Unknown_Visitor', 'admin'][Math.floor(Math.random() * 3)];
+      // Marked at the row: the security dashboard reads this and never counts it as an
+      // incident, whatever the button was called.
       await logActivity(
         randomUser,
-        'security_failed_login',
-        `Failed login password attempt (4/5). IP: ${randomIp} | Late-night / Unusual Hour (03:42)`
+        'security_simulated_event',
+        `SIMULATED test event (not a real sign-in). Failed login password attempt (4/5). IP: ${randomIp} | Late-night / Unusual Hour (03:42)`
       );
       setAdminSuccessMsg(t('admin.toast.testEvent').replace('{u}', randomUser).replace('{ip}', randomIp));
       setTimeout(() => setAdminSuccessMsg(null), 3500);
@@ -3601,6 +3622,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
           {/* SECURITY LOGS & THREAT INTELLIGENCE DASHBOARD */}
           <div id="security_threats_section" className="bg-neutral-900/60 border border-white/10 rounded-3xl p-5 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24">
+            {purgedSeeded > 0 && (
+              <p className="mb-3 text-[11px] font-mono text-neutral-400">
+                {lang === 'ar'
+                  ? `اتمسح ${purgedSeeded} صف قديم (محاكاة أو عنوان مش IP) قبل عرض السجل.`
+                  : `Cleared ${purgedSeeded} old row${purgedSeeded === 1 ? '' : 's'} (simulated, or an address that is not an IP) before showing this log.`}
+              </p>
+            )}
             <SecurityLogsDashboard
               activityLogs={logs}
               defaultCollapsed={true}

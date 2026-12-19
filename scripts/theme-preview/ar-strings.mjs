@@ -40,6 +40,13 @@ for (const [tab, labels] of Object.entries(TABS)) {
     if (!ok) { console.log('== ' + tab + ' TAB NOT FOUND'); continue; }
     await new Promise(r => setTimeout(r, 700));
   }
+  if (tab === 'workouts') {
+    await page.evaluate(() => {
+      const btns = [...document.querySelectorAll("[aria-label^='Expand']")].slice(0, 2);
+      btns.forEach((b) => b.click());
+    });
+    await new Promise(r => setTimeout(r, 600));
+  }
   const found = await page.evaluate(() => {
     const out = new Set();
     const scope = document.querySelector('main') || document.body;

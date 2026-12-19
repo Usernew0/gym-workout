@@ -745,9 +745,21 @@ export const strings: Record<string, Entry> = {
   'sec.collapse': { en: 'Collapse Dashboard', ar: 'طي اللوحة' },
   'sec.collapsedNote': { en: 'Section Collapsed (Saving Space & Data)', ar: 'القسم مطوي (لتوفير المساحة والبيانات)' },
   'sec.clickExpand': { en: 'Click to Expand', ar: 'اضغط للتوسيع' },
-  'sec.totalIncidents': { en: 'Total Incidents', ar: 'إجمالي الحوادث' },
+  'sec.totalIncidents': { en: 'Security Events', ar: 'أحداث أمنية' },
   'sec.loggedEvents': { en: 'Logged security events', ar: 'أحداث أمان مسجلة' },
   'sec.failedLogins': { en: 'Failed Logins', ar: 'محاولات دخول فاشلة' },
+  'sec.unusualHours': { en: 'Unusual Hours', ar: 'أوقات غير معتادة' },
+  'sec.twoFactor': { en: '2FA / TOTP', ar: 'التحقق بخطوتين' },
+  'sec.tamperAttempts': { en: 'Tamper Attempts', ar: 'محاولات تلاعب' },
+  'sec.offHoursBadge': { en: 'Off-Hours', ar: 'خارج الدوام' },
+  'sec.failedNoIncidentOne': {
+    en: 'failed sign-in is listed below and carries no placeable address, so it is not an incident.',
+    ar: 'محاولة دخول فاشلة متسجلة تحت ومفيش عنوان ليها، فمش حادثة.'
+  },
+  'sec.failedNoIncidentMany': {
+    en: 'failed sign-ins are listed below and carry no placeable address, so they are not incidents.',
+    ar: 'محاولات دخول فاشلة متسجلة تحت ومفيش عنوان ليها، فمش حوادث.'
+  },
   'sec.badPasswords': { en: 'Bad passwords rejected', ar: 'كلمات مرور خاطئة مرفوضة' },
   'sec.activeLockouts': { en: 'Active Lockouts', ar: 'عمليات قفل نشطة' },
   'sec.cooldowns': { en: 'Cooldowns triggered', ar: 'فترات تهدئة مفعّلة' },
@@ -945,6 +957,29 @@ export const strings: Record<string, Entry> = {
   'logs.phFilter': { en: 'Filter logs by user or action...', ar: 'فلتر السجلات بالمستخدم أو الإجراء...' },
   'diag.phSearch': { en: 'Search test names, categories or messages...', ar: 'ابحث في أسماء الاختبارات أو الفئات أو الرسائل...' },
   'sec.noAddress': { en: 'No address recorded', ar: 'مفيش عنوان متسجل' },
+  'sec.simulatedRow': { en: 'Simulated', ar: 'محاكاة' },
+  'sec.simulatedNote': { en: 'test row, not an incident', ar: 'صف اختبار، مش حادثة' },
+  'sec.simulatedCount': { en: 'simulated rows excluded from the counts', ar: 'صفوف محاكاة مستبعدة من الأرقام' },
+  'sec.simulatedCountOne': { en: 'simulated row excluded from the counts', ar: 'صف محاكاة مستبعد من الأرقام' },
+  'sec.unknownOriginFailedLine': {
+    en: 'failed sign-in from an origin the log cannot place: not counted as a foreign attempt',
+    ar: 'محاولة دخول فاشلة من مصدر مش معروف: مش بتتحسب كمحاولة خارجية'
+  },
+  'sec.unknownOrigin': { en: 'Origin unknown', ar: 'المصدر غير معروف' },
+  'sec.unknownOriginNote': {
+    en: 'This entry carries no address, so its origin is unknown. It is not counted as a foreign source.',
+    ar: 'الإدخال ده مفيهوش عنوان، فالمصدر غير معروف. مش بيتحسب كمصدر خارجي.'
+  },
+  'sec.noIncidents': { en: 'No security incidents recorded', ar: 'مفيش حوادث أمنية متسجلة' },
+  'sec.incidentsCount': { en: 'incidents recorded', ar: 'حادثة متسجلة' },
+  'sec.allEvents': { en: 'All events', ar: 'كل الأحداث' },
+  'sec.noIncidentsBody': {
+    en: 'No lockouts or tamper attempts have been recorded.',
+    ar: 'مفيش قفل حساب ولا محاولات تلاعب متسجلة.'
+  },
+  'sec.threatLow': { en: 'No threat indicators', ar: 'مفيش مؤشرات تهديد' },
+  'sec.threatElevated': { en: 'Repeated failed sign-ins', ar: 'محاولات دخول فاشلة متكررة' },
+  'sec.threatHigh': { en: 'Lockout or tamper recorded', ar: 'قفل حساب أو محاولة تلاعب متسجلة' },
   'sec.failedSignIns': { en: 'failed sign-ins', ar: 'محاولة دخول فاشلة' },
   'sec.sessionGuard': { en: 'session-guard entries', ar: 'حالة جلسة قديمة' },
   'sec.logEntries': { en: 'log entries', ar: 'سطر في السجل' },
