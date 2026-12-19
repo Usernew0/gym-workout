@@ -219,6 +219,18 @@ export async function resolveMemberEntitlements(
   return resolveEntitlements(config, username);
 }
 
+/**
+ * The chat half of the bot (free text, buttons, logging from the chat) is per package.
+ * A package that has not opened it keeps exactly the behaviour the bot has today:
+ * the commands answer, and anything else gets the menu.
+ */
+export async function isChatSurfaceOpen(
+  username: string | null | undefined
+): Promise<boolean> {
+  const entitlements = await resolveMemberEntitlements(username);
+  return entitlements.bot.chatSurface === true;
+}
+
 export interface BotEntitlementDecision {
   gate: BotGateResult;
   entitlements: ResolvedEntitlements;
@@ -250,6 +262,16 @@ export async function checkBotCommandEntitlement(
     return { gate: probe, entitlements, dayKey };
   }
 
+  // A package that sets no command field and no cap keeps the single shared budget the
+  // bot has always had: one number for the whole day across every metered command. That
+  // is what a package saved before these fields existed resolves to, so nothing a member
+  // sees today changes until an admin gives a command its own number.
+  const commandFields = entitlements.bot.perCommand || ({} as Record<string, number | null>);
+  const anyCommandSet = Object.keys(commandFields).some(
+    (command) => typeof commandFields[command] === 'number' && commandFields[command] !== null
+  );
+  const sharedBudget = !anyCommandSet && ceiling === null;
+
   const who = String(username || '');
   const current = store();
   let granted = true;
@@ -265,6 +287,16 @@ export async function checkBotCommandEntitlement(
     return { granted: true, used: next };
   };
 
+  /** The old single pool: one counter for the day, whatever the command. */
+  const takeShared = async (): Promise<{ granted: boolean; used: number }> => {
+    if (commandLimit === null) return { granted: true, used: 0 };
+    if (current.reserveUsage) return current.reserveUsage(who, dayKey, commandLimit);
+    const next = (await current.readUsage(who, dayKey)) + 1;
+    if (next > commandLimit) return { granted: false, used: next - 1 };
+    await current.addUsage(who, dayKey, 1);
+    return { granted: true, used: next };
+  };
+
   const takeCommand = async (): Promise<{ granted: boolean; used: number }> => {
     if (commandLimit === null) return { granted: true, used: 0 };
     if (current.reserveScoped) return current.reserveScoped(who, dayKey, probe.canonical, commandLimit);
@@ -272,25 +304,32 @@ export async function checkBotCommandEntitlement(
   };
 
   try {
-    // The command's own number goes first: when it refuses, the sum has not been spent,
-    // so a member blocked on /pdf has not used up the room the other commands need.
-    const scoped = await takeCommand();
-    if (!scoped.granted) {
-      granted = false;
-      blockedBy = 'command';
-      used = scoped.used;
+    if (sharedBudget) {
+      const shared = await takeShared();
+      granted = shared.granted;
+      used = shared.used;
+      blockedBy = shared.granted ? null : 'command';
     } else {
-      const total = await takeCeiling();
-      if (!total.granted) {
+      // The command's own number goes first: when it refuses, the sum has not been spent,
+      // so a member blocked on /pdf has not used up the room the other commands need.
+      const scoped = await takeCommand();
+      if (!scoped.granted) {
         granted = false;
-        blockedBy = 'ceiling';
-        used = total.used;
-        // The use did not happen, so its slot goes back.
-        if (commandLimit !== null && current.releaseScoped) {
-          await current.releaseScoped(who, dayKey, probe.canonical).catch(() => undefined);
-        }
+        blockedBy = 'command';
+        used = scoped.used;
       } else {
-        used = commandLimit !== null ? scoped.used : total.used;
+        const total = await takeCeiling();
+        if (!total.granted) {
+          granted = false;
+          blockedBy = 'ceiling';
+          used = total.used;
+          // The use did not happen, so its slot goes back.
+          if (commandLimit !== null && current.releaseScoped) {
+            await current.releaseScoped(who, dayKey, probe.canonical).catch(() => undefined);
+          }
+        } else {
+          used = commandLimit !== null ? scoped.used : total.used;
+        }
       }
     }
   } catch (err) {

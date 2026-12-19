@@ -862,6 +862,23 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                   />
                 </label>
 
+                {/* The chat half of the bot: free text, buttons, logging from the chat.
+                    Off, the bot answers its commands only, exactly as it does today. */}
+                <div className="sm:col-span-2">
+                  <Toggle
+                    testId={`bot-chat-surface-${pkg.id}`}
+                    on={pkg.bot.chatSurface}
+                    label={t(lang, 'Chat surface', 'سطح الشات')}
+                    hint={t(
+                      lang,
+                      'Free text and buttons in the chat. Off, the bot answers its commands only.',
+                      'كلام حر وأزرار في الشات. مقفول، البوت بيرد على أوامره بس.'
+                    )}
+                    onChange={(next) =>
+                      updatePackage(pkg.id, (p) => ({ ...p, bot: { ...p.bot, chatSurface: next } }))
+                    }
+                  />
+                </div>
               </div>
             </div>
 

@@ -109,6 +109,12 @@ export interface PackageEntitlements {
      * few answers the package allows. 60 when a stored package does not say.
      */
     logWritesPerDay: number | null;
+    /**
+     * The chat half of the bot: free text, buttons, and logging a session from the chat.
+     * Opt-in per package and off everywhere else, so no member reaches it until it has
+     * been exercised on a real chat.
+     */
+    chatSurface: boolean;
     /** `summary` hides per-exercise detail in /workout and /progress. */
     dataScope: BotDataScope;
     /** A message the member sends from the app to their own Telegram chat. */
@@ -270,6 +276,8 @@ export interface ResolvedEntitlements {
     perCommand: Record<GatedBotCommand, number | null>;
     totalCeiling: number | null;
     logWritesPerDay: number | null;
+    /** Free text and buttons in the chat. Off means the bot answers its commands only. */
+    chatSurface: boolean;
     dataScope: BotDataScope;
     memberSend: { enabled: boolean; perDay: number | null };
     notifications: { water: boolean; workout: boolean };
@@ -335,6 +343,7 @@ export const LEGACY_FULL_PACKAGE: PackageDefinition = {
     perCommand: { workout: null, progress: null, pdf: null, excel: null, water: null },
     totalCeiling: null,
     logWritesPerDay: 60,
+    chatSurface: false,
     dataScope: 'full',
     memberSend: { enabled: true, perDay: null },
     notifications: { water: true, workout: true },
@@ -446,6 +455,8 @@ export function normalizePackage(raw: any): PackageDefinition | null {
         raw.bot?.logWritesPerDay === undefined
           ? 60
           : normalizeDailyLimit(raw.bot?.logWritesPerDay),
+      // Absent is shut. Only a package that says so opens the chat half of the bot.
+      chatSurface: raw.bot?.chatSurface === true,
       dataScope: normalizeScope(raw.bot?.dataScope),
       memberSend: {
         enabled: raw.bot?.memberSend?.enabled === true,
@@ -875,6 +886,9 @@ export function resolveEntitlements(
       perCommand: botPerCommand,
       totalCeiling: bot ? botTotalCeiling : null,
       logWritesPerDay: bot ? botLogWritesPerDay : 0,
+      // A closed bot closes the chat half with it, and no member exception opens it:
+      // the flag belongs to the package.
+      chatSurface: bot && pkg.bot.chatSurface,
       dataScope: botDataScope,
       // Sending from the app is a bot surface too, so a closed bot closes it.
       memberSend: {

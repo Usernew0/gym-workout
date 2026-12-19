@@ -16,7 +16,7 @@ import {
   type FirestoreUserRecord,
   type FirestoreWorkoutPlanRecord,
 } from './telegramBotEngine.js';
-import { checkBotCommandEntitlement, resolveMemberEntitlements } from './entitlements.js';
+import { checkBotCommandEntitlement, isChatSurfaceOpen, resolveMemberEntitlements } from './entitlements.js';
 import { buildMenuHint, buildReplyKeyboard, parseBotIntent, type BotIntent, type QuestionId } from './telegramIntents.js';
 import { formatShortlist, matchPlanExercise, type ExerciseCandidate } from './telegramExerciseMatch.js';
 import {
@@ -92,6 +92,14 @@ export async function routeChatMessage(ctx: ChatContext): Promise<ChatResult> {
     return { handled: false, intent: intent.kind };
   }
   const account = access.linkedAccount || null;
+
+  // Free text and buttons are the package's chat surface. A package that has not opened
+  // it gets the old path untouched: the command engine's own fallback answers the text,
+  // which is what every member has today.
+  if (!(await isChatSurfaceOpen(account?.username))) {
+    return { handled: false, intent: `chat:closed:${intent.kind}` };
+  }
+
   const plans: FirestoreWorkoutPlanRecord[] = account
     ? allPlans.filter(
         (p) => (p.ownerUsername || '').trim().toLowerCase() === account.username.trim().toLowerCase()

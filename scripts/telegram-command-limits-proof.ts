@@ -78,14 +78,28 @@ const DAY = new Date('2026-12-19T09:00:00.000Z');
 const ask = (command: string, store: any) =>
   checkBotCommandEntitlement('ebrahim', command, { day: DAY }).then((d) => d.gate);
 
-// 1 · every command empty, default 5: each gets its own five
+// 1 · every command empty and no cap: the single shared budget the bot has always had
 {
   const store = memoryStore(configWith({ dailyMessages: 5, perCommand: {} }));
   setEntitlementStore(store);
   const pdf = [];
   for (let i = 0; i < 6; i += 1) pdf.push((await ask('pdf', store)).allowed);
-  eq('default: five pass then the sixth is refused', pdf, [true, true, true, true, true, false]);
-  eq('default: another command still has its own five', (await ask('progress', store)).allowed, true);
+  eq('all fields empty: five pass then the sixth is refused', pdf, [true, true, true, true, true, false]);
+  eq('all fields empty: the pool is shared, another command is refused too', (await ask('progress', store)).allowed, false);
+  eq('all fields empty: the refusal reports the one number', (await ask('progress', store)).limit, 5);
+}
+
+// 1b · a package saved before these fields existed resolves to that same shared budget
+{
+  const saved = configWith({ dailyMessages: 4 });
+  delete (saved.packages[0].bot as any).perCommand;
+  delete (saved.packages[0].bot as any).totalCeiling;
+  const store = memoryStore(saved);
+  setEntitlementStore(store);
+  const both: boolean[] = [];
+  for (let i = 0; i < 2; i += 1) both.push((await ask('pdf', store)).allowed);
+  for (let i = 0; i < 3; i += 1) both.push((await ask('progress', store)).allowed);
+  eq('older package: one budget across two commands', both, [true, true, true, true, false]);
 }
 
 // 2 · a command above the default: PDF 8 with the default at 5
