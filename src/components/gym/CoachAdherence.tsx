@@ -223,6 +223,7 @@ export default function CoachAdherence({
         <div className="gym-card h-32 rounded-xl border border-dashed border-white/10 bg-neutral-950/50 flex flex-col items-center justify-center text-center p-4">
           <Users className="w-7 h-7 text-neutral-600 mb-2" />
           <p className="text-xs font-semibold text-neutral-300">{t('admin.adherence.noMembers')}</p>
+          <p className="text-[11px] text-neutral-500 mt-1">{t('admin.adherence.noMembersHint')}</p>
         </div>
       ) : (
         <div className="overflow-x-auto">

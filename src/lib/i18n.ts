@@ -1919,6 +1919,14 @@ Object.assign(strings, {
   'gym.reps': { en: 'Reps', ar: 'التكرارات' },
   'gym.warmup': { en: 'Warm-up', ar: 'إحماء' },
   'gym.close': { en: 'Close', ar: 'اقفل' },
+  'measure.emptyHint': {
+    en: 'Log your first measurement in the fields above and it shows up here.',
+    ar: 'سجّل أول قياس من الحقول اللي فوق وهتلاقيه هنا.',
+  },
+  'admin.adherence.noMembersHint': {
+    en: 'Nobody is on a package yet. Start from the packages tab.',
+    ar: 'لسه محدش على باقة. ابدأ من تاب الباقات.',
+  },
   'gym.restTimerOpen': { en: 'Open the rest timer', ar: 'افتح مؤقت الراحة' },
   'gym.restTimerClose': { en: 'Close the rest timer', ar: 'اقفل مؤقت الراحة' },
   'gym.restTimerPause': { en: 'Pause active rest timer', ar: 'وقّف مؤقت الراحة' },

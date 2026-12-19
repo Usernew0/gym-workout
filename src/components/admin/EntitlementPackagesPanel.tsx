@@ -1388,7 +1388,11 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
           })}
           {filteredMembers.length === 0 && (
             <p className="text-[11px] text-neutral-500 text-center py-3">
-              {t(lang, 'No member matches that search.', 'مفيش عضو بالبحث ده.')}
+              {t(
+                lang,
+                'No member matches that search. Try part of the name, or clear the box.',
+                'مفيش عضو بالاسم ده. جرّب جزء من الاسم أو سيب الخانة فاضية.'
+              )}
             </p>
           )}
         </div>

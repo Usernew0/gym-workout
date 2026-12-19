@@ -222,7 +222,12 @@ const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
       )}
 
       <div className="space-y-1.5">
-        {ordered.length === 0 && <p className="text-[10px] text-neutral-500">{t('measure.empty')}</p>}
+        {ordered.length === 0 && (
+          <div className="space-y-1">
+            <p className="text-[11px] text-neutral-300">{t('measure.empty')}</p>
+            <p className="text-[10px] text-neutral-500">{t('measure.emptyHint')}</p>
+          </div>
+        )}
         {ordered.map((entry) => (
           <div
             key={entry.id}
