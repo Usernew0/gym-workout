@@ -34,6 +34,25 @@ eq('resolution carries it to the member', resolveEntitlements(lowered, 'ebrahim'
 const closed = normalizeEntitlementConfig({ version: 1, defaultPackageId: 'p1', packages: [pkg({ enabled: false, logWritesPerDay: 40 })], assignments: { ebrahim: { packageId: 'p1', overrides: {} } }, globalDisabled: [] });
 eq('a closed bot logs nothing', resolveEntitlements(closed, 'ebrahim').bot.logWritesPerDay, 0);
 
+// --- per-member exceptions, falling back to the package
+const withMember = (overrides: Record<string, unknown>) =>
+  normalizeEntitlementConfig({
+    version: 1,
+    defaultPackageId: 'p1',
+    packages: [pkg({ dailyMessages: 5, logWritesPerDay: 60 })],
+    assignments: { ebrahim: { packageId: 'p1', overrides } },
+    globalDisabled: [],
+  });
+eq('no exception follows the package', resolveEntitlements(withMember({}), 'ebrahim').bot.logWritesPerDay, 60);
+eq('member logs more than the package', resolveEntitlements(withMember({ botLogWritesPerDay: 200 }), 'ebrahim').bot.logWritesPerDay, 200);
+eq('member logs less than the package', resolveEntitlements(withMember({ botLogWritesPerDay: 5 }), 'ebrahim').bot.logWritesPerDay, 5);
+eq('member reply budget already overridable', resolveEntitlements(withMember({ botDailyMessages: 30 }), 'ebrahim').bot.dailyMessages, 30);
+eq('both numbers can differ at once', [
+  resolveEntitlements(withMember({ botDailyMessages: 30, botLogWritesPerDay: 7 }), 'ebrahim').bot.dailyMessages,
+  resolveEntitlements(withMember({ botDailyMessages: 30, botLogWritesPerDay: 7 }), 'ebrahim').bot.logWritesPerDay,
+], [30, 7]);
+eq('another member keeps the package numbers', resolveEntitlements(withMember({ botLogWritesPerDay: 7 }), 'instinct').bot.logWritesPerDay, 60);
+
 let failures = 0;
 for (const c of checks) {
   const ok = JSON.stringify(c.got) === JSON.stringify(c.want);

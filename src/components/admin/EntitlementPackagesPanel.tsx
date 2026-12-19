@@ -1180,6 +1180,29 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                         className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
                       />
                     </label>
+                    <label className="text-[10px] text-neutral-400 space-y-1 block">
+                      <span className="block">{t(lang, 'Logged sets / day', 'تسجيل / يوم')}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        data-testid={`member-log-writes-${key}`}
+                        placeholder={t(lang, 'Follow package', 'زي الباقة')}
+                        value={
+                          typeof overrides.botLogWritesPerDay === 'number'
+                            ? overrides.botLogWritesPerDay
+                            : ''
+                        }
+                        onChange={(e) =>
+                          setOverride(key, {
+                            botLogWritesPerDay:
+                              e.target.value === ''
+                                ? undefined
+                                : Math.max(0, Number(e.target.value)),
+                          })
+                        }
+                        className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
+                      />
+                    </label>
                   </div>
                 )}
               </div>

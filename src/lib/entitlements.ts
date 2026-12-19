@@ -142,6 +142,8 @@ export interface MemberOverride {
   botEnabled?: boolean;
   botCommands?: GatedBotCommand[];
   botDailyMessages?: number | null;
+  /** This member's own logging budget; unset follows the package. */
+  botLogWritesPerDay?: number | null;
   botDataScope?: BotDataScope;
   botMemberSendEnabled?: boolean;
   botMemberSendPerDay?: number | null;
@@ -480,6 +482,11 @@ export function normalizeOverride(raw: any): MemberOverride {
   } else if (Number.isFinite(Number(raw.botDailyMessages))) {
     out.botDailyMessages = normalizeDailyLimit(raw.botDailyMessages);
   }
+  if (raw.botLogWritesPerDay === null) {
+    out.botLogWritesPerDay = null;
+  } else if (Number.isFinite(Number(raw.botLogWritesPerDay))) {
+    out.botLogWritesPerDay = normalizeDailyLimit(raw.botLogWritesPerDay);
+  }
   if (raw.botDataScope === 'full' || raw.botDataScope === 'summary') {
     out.botDataScope = raw.botDataScope;
   }
@@ -732,11 +739,17 @@ export function resolveEntitlements(
   const botCommands = Array.isArray(override.botCommands) ? [...override.botCommands] : [...pkg.bot.commands];
   const botDailyMessages =
     typeof override.botDailyMessages !== 'undefined' ? override.botDailyMessages : pkg.bot.dailyMessages;
+  // A member's own logging budget bends the package the same way their reply budget does.
+  const botLogWritesPerDay =
+    typeof override.botLogWritesPerDay !== 'undefined'
+      ? override.botLogWritesPerDay
+      : pkg.bot.logWritesPerDay;
   const botDataScope = override.botDataScope || pkg.bot.dataScope;
   const botSource: EntitlementSource =
     typeof override.botEnabled === 'boolean' ||
     Array.isArray(override.botCommands) ||
     typeof override.botDailyMessages !== 'undefined' ||
+    typeof override.botLogWritesPerDay !== 'undefined' ||
     typeof override.botDataScope !== 'undefined' ||
     typeof override.botMemberSendEnabled === 'boolean' ||
     typeof override.botMemberSendPerDay !== 'undefined' ||
@@ -798,7 +811,7 @@ export function resolveEntitlements(
       enabled: bot,
       commands: bot ? botCommands : [],
       dailyMessages: botDailyMessages,
-      logWritesPerDay: bot ? pkg.bot.logWritesPerDay : 0,
+      logWritesPerDay: bot ? botLogWritesPerDay : 0,
       dataScope: botDataScope,
       // Sending from the app is a bot surface too, so a closed bot closes it.
       memberSend: {
