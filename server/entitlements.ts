@@ -238,12 +238,15 @@ export async function checkBotCommandEntitlement(
   const entitlements = await resolveMemberEntitlements(username);
   const probe = gateBotCommand(entitlements, command, 0);
 
-  const totalLimit = entitlements.bot.dailyMessages;
-  const commandLimit = entitlements.bot.perCommand?.[probe.canonical] ?? null;
+  // The command's own number, or the package default when its field is empty. It is a
+  // default, not a shared pool: two commands with the default each get the whole number.
+  const commandLimit = entitlements.bot.perCommand?.[probe.canonical] ?? entitlements.bot.dailyMessages;
+  // Optional cap on the sum across every metered command. Empty means nothing caps it.
+  const ceiling = entitlements.bot.totalCeiling ?? null;
 
-  // Free commands, refused commands, and packages with no ceiling at all never touch
-  // a counter.
-  if (!probe.metered || !probe.allowed || (totalLimit === null && commandLimit === null)) {
+  // Free commands, refused commands, and a package that limits nothing never touch a
+  // counter.
+  if (!probe.metered || !probe.allowed || (commandLimit === null && ceiling === null)) {
     return { gate: probe, entitlements, dayKey };
   }
 
@@ -251,13 +254,13 @@ export async function checkBotCommandEntitlement(
   const current = store();
   let granted = true;
   let used = 0;
-  let blockedBy: 'command' | 'total' | null = null;
+  let blockedBy: 'command' | 'ceiling' | null = null;
 
-  const takeTotal = async (): Promise<{ granted: boolean; used: number }> => {
-    if (totalLimit === null) return { granted: true, used: 0 };
-    if (current.reserveUsage) return current.reserveUsage(who, dayKey, totalLimit);
+  const takeCeiling = async (): Promise<{ granted: boolean; used: number }> => {
+    if (ceiling === null) return { granted: true, used: 0 };
+    if (current.reserveUsage) return current.reserveUsage(who, dayKey, ceiling);
     const next = (await current.readUsage(who, dayKey)) + 1;
-    if (next > totalLimit) return { granted: false, used: next - 1 };
+    if (next > ceiling) return { granted: false, used: next - 1 };
     await current.addUsage(who, dayKey, 1);
     return { granted: true, used: next };
   };
@@ -269,25 +272,25 @@ export async function checkBotCommandEntitlement(
   };
 
   try {
-    // The command's own ceiling goes first: when it refuses, the shared pool has not
-    // been spent, so a member blocked on /pdf still has their /progress left.
+    // The command's own number goes first: when it refuses, the sum has not been spent,
+    // so a member blocked on /pdf has not used up the room the other commands need.
     const scoped = await takeCommand();
     if (!scoped.granted) {
       granted = false;
       blockedBy = 'command';
       used = scoped.used;
     } else {
-      const total = await takeTotal();
+      const total = await takeCeiling();
       if (!total.granted) {
         granted = false;
-        blockedBy = 'total';
+        blockedBy = 'ceiling';
         used = total.used;
-        // Give back the command's slot: the use did not happen.
+        // The use did not happen, so its slot goes back.
         if (commandLimit !== null && current.releaseScoped) {
           await current.releaseScoped(who, dayKey, probe.canonical).catch(() => undefined);
         }
       } else {
-        used = totalLimit !== null ? total.used : scoped.used;
+        used = commandLimit !== null ? scoped.used : total.used;
       }
     }
   } catch (err) {
@@ -298,15 +301,15 @@ export async function checkBotCommandEntitlement(
     blockedBy = null;
   }
 
-  // What the member sees is the tighter of the two ceilings.
+  // What the member sees is the number that decided: the command's own, or the sum cap.
   const reportingLimit =
     blockedBy === 'command'
       ? (commandLimit as number)
-      : blockedBy === 'total'
-        ? (totalLimit as number)
-        : commandLimit !== null && totalLimit !== null
-          ? Math.min(commandLimit, totalLimit)
-          : (commandLimit ?? totalLimit ?? 0);
+      : blockedBy === 'ceiling'
+        ? (ceiling as number)
+        : commandLimit !== null && ceiling !== null
+          ? Math.min(commandLimit, ceiling)
+          : (commandLimit ?? ceiling ?? 0);
 
   if (!granted) {
     return {

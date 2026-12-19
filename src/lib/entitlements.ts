@@ -87,13 +87,22 @@ export interface PackageEntitlements {
     enabled: boolean;
     /** Gated commands this package allows. Free commands are not listed here. */
     commands: GatedBotCommand[];
-    /** Replies per member per day, across every metered command. `null` means no cap. */
+    /**
+     * The number a command gets when its own field is empty. `null` means no cap for
+     * that command. It is a default, not a shared pool: two commands with the default
+     * each get the whole number.
+     */
     dailyMessages: number | null;
     /**
-     * A tighter ceiling for one command, on top of `dailyMessages`. `null` inherits
-     * the total. A use counts against both, so whichever has less room decides.
+     * A command's own number per day. Set, it replaces the default for that command
+     * entirely — it may sit above it. `null` uses the default.
      */
     perCommand: Record<GatedBotCommand, number | null>;
+    /**
+     * Optional cap on the sum across every metered command. Empty means nothing caps
+     * the sum, which is the usual case.
+     */
+    totalCeiling: number | null;
     /**
      * Writes the member may log from the chat per day (a set, water, weight).
      * Separate from `dailyMessages` on purpose: logging a session must not spend the
@@ -149,8 +158,10 @@ export interface MemberOverride {
   botDailyMessages?: number | null;
   /** This member's own logging budget; unset follows the package. */
   botLogWritesPerDay?: number | null;
-  /** This member's own per-command ceilings; an unset key follows the package. */
+  /** This member's own per-command numbers; an unset key follows the package. */
   botPerCommand?: Partial<Record<GatedBotCommand, number | null>>;
+  /** This member's own cap on the sum; unset follows the package. */
+  botTotalCeiling?: number | null;
   botDataScope?: BotDataScope;
   botMemberSendEnabled?: boolean;
   botMemberSendPerDay?: number | null;
@@ -257,6 +268,7 @@ export interface ResolvedEntitlements {
     commands: GatedBotCommand[];
     dailyMessages: number | null;
     perCommand: Record<GatedBotCommand, number | null>;
+    totalCeiling: number | null;
     logWritesPerDay: number | null;
     dataScope: BotDataScope;
     memberSend: { enabled: boolean; perDay: number | null };
@@ -321,6 +333,7 @@ export const LEGACY_FULL_PACKAGE: PackageDefinition = {
     commands: [...GATED_BOT_COMMANDS],
     dailyMessages: null,
     perCommand: { workout: null, progress: null, pdf: null, excel: null, water: null },
+    totalCeiling: null,
     logWritesPerDay: 60,
     dataScope: 'full',
     memberSend: { enabled: true, perDay: null },
@@ -425,6 +438,8 @@ export function normalizePackage(raw: any): PackageDefinition | null {
       commands,
       dailyMessages: normalizeDailyLimit(raw.bot?.dailyMessages),
       perCommand: normalizePerCommand(raw.bot?.perCommand),
+      totalCeiling:
+        raw.bot?.totalCeiling === undefined ? null : normalizeDailyLimit(raw.bot?.totalCeiling),
       // A package saved before this field existed logs 60 a day, not zero and not
       // unlimited: the number only moves when an admin moves it.
       logWritesPerDay:
@@ -501,6 +516,11 @@ export function normalizeOverride(raw: any): MemberOverride {
     out.botDailyMessages = null;
   } else if (Number.isFinite(Number(raw.botDailyMessages))) {
     out.botDailyMessages = normalizeDailyLimit(raw.botDailyMessages);
+  }
+  if (raw.botTotalCeiling === null) {
+    out.botTotalCeiling = null;
+  } else if (Number.isFinite(Number(raw.botTotalCeiling))) {
+    out.botTotalCeiling = normalizeDailyLimit(raw.botTotalCeiling);
   }
   if (raw.botPerCommand && typeof raw.botPerCommand === 'object') {
     const cleaned: Partial<Record<GatedBotCommand, number | null>> = {};
@@ -776,6 +796,8 @@ export function resolveEntitlements(
       if (typeof value !== 'undefined') botPerCommand[command] = value;
     }
   }
+  const botTotalCeiling =
+    typeof override.botTotalCeiling !== 'undefined' ? override.botTotalCeiling : pkg.bot.totalCeiling;
   // A member's own logging budget bends the package the same way their reply budget does.
   const botLogWritesPerDay =
     typeof override.botLogWritesPerDay !== 'undefined'
@@ -787,6 +809,7 @@ export function resolveEntitlements(
     Array.isArray(override.botCommands) ||
     typeof override.botDailyMessages !== 'undefined' ||
     typeof override.botPerCommand !== 'undefined' ||
+    typeof override.botTotalCeiling !== 'undefined' ||
     typeof override.botLogWritesPerDay !== 'undefined' ||
     typeof override.botDataScope !== 'undefined' ||
     typeof override.botMemberSendEnabled === 'boolean' ||
@@ -850,6 +873,7 @@ export function resolveEntitlements(
       commands: bot ? botCommands : [],
       dailyMessages: botDailyMessages,
       perCommand: botPerCommand,
+      totalCeiling: bot ? botTotalCeiling : null,
       logWritesPerDay: bot ? botLogWritesPerDay : 0,
       dataScope: botDataScope,
       // Sending from the app is a bot surface too, so a closed bot closes it.

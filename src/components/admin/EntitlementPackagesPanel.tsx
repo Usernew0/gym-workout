@@ -63,7 +63,7 @@ const COMMAND_LIMIT_FIELDS: { command: 'pdf' | 'excel' | 'progress' | 'workout';
   { command: 'pdf', en: 'PDF / day', ar: 'PDF / يوم' },
   { command: 'excel', en: 'Excel / day', ar: 'Excel / يوم' },
   { command: 'progress', en: 'Progress / day', ar: 'التقدم / يوم' },
-  { command: 'workout', en: 'Summary / day', ar: 'الملخص / يوم' },
+  { command: 'workout', en: 'Workout / day', ar: 'التمرين / يوم' },
 ];
 
 const COMMAND_LABELS: Record<string, { en: string; ar: string }> = {
@@ -705,7 +705,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
               <div className="grid grid-cols-2 gap-2">
                 <label className="space-y-1 block">
                   <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
-                    {t(lang, 'Total / day', 'إجمالي / يوم')}
+                    {t(lang, 'Default / day', 'الافتراضي / يوم')}
                   </span>
                   <input
                     type="number"
@@ -725,8 +725,32 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                     className="w-full rounded-lg border border-white/10 bg-neutral-950/70 px-2 py-1.5 text-[12px] text-white outline-none focus:border-amber-500/50"
                   />
                 </label>
-                {/* One ceiling per command, under the total. A use counts against both,
-                    so whichever has less room decides; empty follows the total. */}
+                {/* Optional cap on the sum across every command. Empty is the usual
+                    case: nothing caps the sum, and each command keeps its own number. */}
+                <label className="space-y-1 block">
+                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
+                    {t(lang, 'Overall cap / day', 'سقف كلي / يوم')}
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    data-testid={`bot-ceiling-${pkg.id}`}
+                    placeholder={t(lang, 'No cap', 'بلا سقف')}
+                    value={pkg.bot.totalCeiling === null ? '' : pkg.bot.totalCeiling}
+                    onChange={(e) =>
+                      updatePackage(pkg.id, (p) => ({
+                        ...p,
+                        bot: {
+                          ...p.bot,
+                          totalCeiling: e.target.value === '' ? null : Math.max(0, Number(e.target.value)),
+                        },
+                      }))
+                    }
+                    className="w-full rounded-lg border border-white/10 bg-neutral-950/70 px-2 py-1.5 text-[12px] text-white outline-none focus:border-amber-500/50"
+                  />
+                </label>
+                {/* A command's own number. Set, it replaces the default for that command
+                    and may sit above it; empty uses the default. */}
                 {COMMAND_LIMIT_FIELDS.map((field) => (
                   <label key={field.command} className="space-y-1 block">
                     <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
@@ -736,7 +760,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                       type="number"
                       min={0}
                       data-testid={`bot-cap-${field.command}-${pkg.id}`}
-                      placeholder={t(lang, 'As the total', 'زي الإجمالي')}
+                      placeholder={t(lang, 'As the default', 'زي الافتراضي')}
                       value={
                         typeof pkg.bot.perCommand?.[field.command] === 'number'
                           ? (pkg.bot.perCommand[field.command] as number)
@@ -761,11 +785,29 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                     />
                   </label>
                 ))}
+                <label className="space-y-1 block">
+                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
+                    {t(lang, 'Bot detail', 'تفاصيل البوت')}
+                  </span>
+                  <select
+                    value={pkg.bot.dataScope}
+                    onChange={(e) =>
+                      updatePackage(pkg.id, (p) => ({
+                        ...p,
+                        bot: { ...p.bot, dataScope: e.target.value as 'full' | 'summary' },
+                      }))
+                    }
+                    className="w-full rounded-lg border border-white/10 bg-neutral-950/70 px-2 py-1.5 text-[12px] text-white outline-none focus:border-amber-500/50"
+                  >
+                    <option value="full">{t(lang, 'Full detail', 'تفاصيل كاملة')}</option>
+                    <option value="summary">{t(lang, 'Counts only', 'أرقام بس')}</option>
+                  </select>
+                </label>
                 {/* Logging from the chat has its own budget: a session of ten sets must
                     not spend the handful of answers the package allows. */}
                 <label className="space-y-1 block">
                   <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
-                    {t(lang, 'Logged sets / day', 'تسجيل / يوم')}
+                    {t(lang, 'Chat logging / day', 'تسجيل الشات / يوم')}
                   </span>
                   <input
                     type="number"
@@ -786,24 +828,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                     className="w-full rounded-lg border border-white/10 bg-neutral-950/70 px-2 py-1.5 text-[12px] text-white outline-none focus:border-amber-500/50"
                   />
                 </label>
-                <label className="space-y-1 block">
-                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
-                    {t(lang, 'Bot detail', 'تفاصيل البوت')}
-                  </span>
-                  <select
-                    value={pkg.bot.dataScope}
-                    onChange={(e) =>
-                      updatePackage(pkg.id, (p) => ({
-                        ...p,
-                        bot: { ...p.bot, dataScope: e.target.value as 'full' | 'summary' },
-                      }))
-                    }
-                    className="w-full rounded-lg border border-white/10 bg-neutral-950/70 px-2 py-1.5 text-[12px] text-white outline-none focus:border-amber-500/50"
-                  >
-                    <option value="full">{t(lang, 'Full detail', 'تفاصيل كاملة')}</option>
-                    <option value="summary">{t(lang, 'Counts only', 'أرقام بس')}</option>
-                  </select>
-                </label>
+
               </div>
             </div>
 
@@ -1203,7 +1228,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                       </select>
                     </label>
                     <label className="text-[10px] text-neutral-400 space-y-1 block">
-                      <span className="block">{t(lang, 'Total / day', 'إجمالي / يوم')}</span>
+                      <span className="block">{t(lang, 'Default / day', 'الافتراضي / يوم')}</span>
                       <input
                         type="number"
                         min={0}
@@ -1216,29 +1241,6 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                         onChange={(e) =>
                           setOverride(key, {
                             botDailyMessages:
-                              e.target.value === ''
-                                ? undefined
-                                : Math.max(0, Number(e.target.value)),
-                          })
-                        }
-                        className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
-                      />
-                    </label>
-                    <label className="text-[10px] text-neutral-400 space-y-1 block">
-                      <span className="block">{t(lang, 'Logged sets / day', 'تسجيل / يوم')}</span>
-                      <input
-                        type="number"
-                        min={0}
-                        data-testid={`member-log-writes-${key}`}
-                        placeholder={t(lang, 'Follow package', 'زي الباقة')}
-                        value={
-                          typeof overrides.botLogWritesPerDay === 'number'
-                            ? overrides.botLogWritesPerDay
-                            : ''
-                        }
-                        onChange={(e) =>
-                          setOverride(key, {
-                            botLogWritesPerDay:
                               e.target.value === ''
                                 ? undefined
                                 : Math.max(0, Number(e.target.value)),
@@ -1275,6 +1277,33 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                         />
                       </label>
                     ))}
+                    {/* The chat's logging budget is its own number: it does not count
+                        against the reply limits, so it sits on its own row. */}
+                    <div className="w-full pt-1 mt-1 border-t border-white/10">
+                      <label className="text-[10px] text-neutral-400 space-y-1 block max-w-[180px]">
+                        <span className="block">{t(lang, 'Chat logging / day', 'تسجيل الشات / يوم')}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          data-testid={`member-log-writes-${key}`}
+                          placeholder={t(lang, 'Follow package', 'زي الباقة')}
+                          value={
+                            typeof overrides.botLogWritesPerDay === 'number'
+                              ? overrides.botLogWritesPerDay
+                              : ''
+                          }
+                          onChange={(e) =>
+                            setOverride(key, {
+                              botLogWritesPerDay:
+                                e.target.value === ''
+                                  ? undefined
+                                  : Math.max(0, Number(e.target.value)),
+                            })
+                          }
+                          className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
+                        />
+                      </label>
+                    </div>
                   </div>
                 )}
               </div>

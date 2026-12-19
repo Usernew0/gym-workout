@@ -78,69 +78,88 @@ const DAY = new Date('2026-12-19T09:00:00.000Z');
 const ask = (command: string, store: any) =>
   checkBotCommandEntitlement('ebrahim', command, { day: DAY }).then((d) => d.gate);
 
-// 1 · both have room
+// 1 · every command empty, default 5: each gets its own five
 {
-  const store = memoryStore(configWith({ dailyMessages: 10, perCommand: { pdf: 3 } }));
+  const store = memoryStore(configWith({ dailyMessages: 5, perCommand: {} }));
   setEntitlementStore(store);
-  const gate = await ask('pdf', store);
-  eq('both have room: allowed', gate.allowed, true);
-  eq('both have room: reports the tighter ceiling', gate.limit, 3);
-  eq('both have room: one left on the command', gate.remaining, 2);
+  const pdf = [];
+  for (let i = 0; i < 6; i += 1) pdf.push((await ask('pdf', store)).allowed);
+  eq('default: five pass then the sixth is refused', pdf, [true, true, true, true, true, false]);
+  eq('default: another command still has its own five', (await ask('progress', store)).allowed, true);
 }
 
-// 2 · the command's own number blocks while the pool has room
+// 2 · a command above the default: PDF 8 with the default at 5
 {
-  const store = memoryStore(configWith({ dailyMessages: 10, perCommand: { pdf: 1 } }));
+  const store = memoryStore(configWith({ dailyMessages: 5, perCommand: { pdf: 8 } }));
+  setEntitlementStore(store);
+  const pdf = [];
+  for (let i = 0; i < 9; i += 1) pdf.push((await ask('pdf', store)).allowed);
+  eq('PDF 8 above the default: eight pass, the ninth is refused', pdf.filter(Boolean).length, 8);
+  eq('PDF 8 above the default: the ninth refused', pdf[8], false);
+  const others = [];
+  for (let i = 0; i < 6; i += 1) others.push((await ask('progress', store)).allowed);
+  eq('the rest still stop at the default 5', others.filter(Boolean).length, 5);
+}
+
+// 3 · a command below the default: PDF 3 with the default at 5
+{
+  const store = memoryStore(configWith({ dailyMessages: 5, perCommand: { pdf: 3 } }));
+  setEntitlementStore(store);
+  const pdf = [];
+  for (let i = 0; i < 4; i += 1) pdf.push((await ask('pdf', store)).allowed);
+  eq('PDF 3: three pass, the fourth is refused', pdf.filter(Boolean).length, 3);
+  const others = [];
+  for (let i = 0; i < 6; i += 1) others.push((await ask('progress', store)).allowed);
+  eq('the rest still stop at 5', others.filter(Boolean).length, 5);
+}
+
+// 4 · the sum cap binds: PDF 8 with a ceiling of 5
+{
+  const store = memoryStore(configWith({ dailyMessages: 5, perCommand: { pdf: 8 }, totalCeiling: 5 }));
+  setEntitlementStore(store);
+  const pdf = [];
+  for (let i = 0; i < 6; i += 1) pdf.push((await ask('pdf', store)).allowed);
+  eq('ceiling binds: five pass, the sixth is refused', pdf.filter(Boolean).length, 5);
+  eq('ceiling binds: the refusal is the ceiling', (await ask('pdf', store)).limit, 5);
+}
+
+// 5 · no ceiling: nothing caps the sum across commands
+{
+  const store = memoryStore(configWith({ dailyMessages: 5, perCommand: { pdf: 8 }, totalCeiling: null }));
+  setEntitlementStore(store);
+  for (let i = 0; i < 5; i += 1) await ask('progress', store);
+  const pdf = [];
+  for (let i = 0; i < 8; i += 1) pdf.push((await ask('pdf', store)).allowed);
+  eq('no ceiling: PDF still gets its full eight after progress used five', pdf.filter(Boolean).length, 8);
+}
+
+// 6 · a member's own number beats the package's
+{
+  const store = memoryStore(configWith({ dailyMessages: 5, perCommand: { pdf: 8 } }, { botPerCommand: { pdf: 2 } }));
+  setEntitlementStore(store);
+  const pdf = [];
+  for (let i = 0; i < 3; i += 1) pdf.push((await ask('pdf', store)).allowed);
+  eq('override beats the package', pdf, [true, true, false]);
+  eq('override number is what it reports', (await ask('pdf', store)).limit, 2);
+}
+
+// 7 · a member's own sum cap beats the package's
+{
+  const store = memoryStore(configWith({ dailyMessages: 10, totalCeiling: null }, { botTotalCeiling: 2 }));
+  setEntitlementStore(store);
+  eq('member ceiling: first allowed', (await ask('pdf', store)).allowed, true);
+  eq('member ceiling: second allowed', (await ask('excel', store)).allowed, true);
+  eq('member ceiling: third refused', (await ask('progress', store)).allowed, false);
+}
+
+// 8 · logging is untouched by any of it
+{
+  const store = memoryStore(configWith({ dailyMessages: 1, perCommand: { pdf: 1 }, totalCeiling: 1 }));
   setEntitlementStore(store);
   await ask('pdf', store);
-  const blocked = await ask('pdf', store);
-  eq('command cap blocks', blocked.allowed, false);
-  eq('command cap is what it reports', blocked.limit, 1);
-  const other = await ask('progress', store);
-  eq('another command still has the pool', other.allowed, true);
-}
-
-// 3 · the pool blocks while the command has room, and gives its slot back
-{
-  const store = memoryStore(configWith({ dailyMessages: 1, perCommand: { progress: 5 } }));
-  setEntitlementStore(store);
-  await ask('progress', store);
-  const blocked = await ask('progress', store);
-  eq('pool blocks', blocked.allowed, false);
-  eq('pool is what it reports', blocked.limit, 1);
-  const scoped = store.counts.get('ebrahim_2026-12-19_progress');
-  eq('the refused use gave its command slot back', scoped, 1);
-}
-
-// 4 · an empty per-command number inherits the pool
-{
-  const store = memoryStore(configWith({ dailyMessages: 2, perCommand: {} }));
-  setEntitlementStore(store);
-  eq('inherit: first allowed', (await ask('pdf', store)).allowed, true);
-  eq('inherit: second allowed', (await ask('excel', store)).allowed, true);
-  const third = await ask('workout', store);
-  eq('inherit: the pool is the only ceiling', third.allowed, false);
-  eq('inherit: reports the pool', third.limit, 2);
-}
-
-// 5 · a member's own number beats the package's
-{
-  const store = memoryStore(configWith({ dailyMessages: 10, perCommand: { pdf: 5 } }, { botPerCommand: { pdf: 2 } }));
-  setEntitlementStore(store);
-  eq('override: first allowed', (await ask('pdf', store)).allowed, true);
-  eq('override: second allowed', (await ask('pdf', store)).allowed, true);
-  const third = await ask('pdf', store);
-  eq('override beats the package', third.allowed, false);
-  eq('override number is what it reports', third.limit, 2);
-}
-
-// 6 · a package with all four empty behaves exactly as before
-{
-  const store = memoryStore(configWith({ dailyMessages: 3, perCommand: {} }));
-  setEntitlementStore(store);
-  const results = [];
-  for (let i = 0; i < 4; i += 1) results.push((await ask('pdf', store)).allowed);
-  eq('unchanged: three allowed then blocked', results, [true, true, true, false]);
+  await ask('pdf', store);
+  const decision = await checkBotCommandEntitlement('ebrahim', 'pdf', { day: DAY });
+  eq('logging budget unchanged by the reply limits', decision.entitlements.bot.logWritesPerDay, 60);
 }
 
 setEntitlementStore(null);
