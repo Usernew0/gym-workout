@@ -344,9 +344,35 @@ export default function App() {
   // Keeps the field being typed in visible above the phone keyboard, on every screen.
   useMobileKeyboard();
 
+  // Which screen a signed-in person gets is decided by matching their username against the
+  // admin list, and that list is a settings document that arrives after sign-in. The server
+  // already made the same call when it issued the session (it reads the same two lists), so
+  // an admin's first frame must not be answered with "not an admin": it used to render the
+  // member app for as long as the settings took to load, then swap to the panel.
+  const adminIdentityLoaded = adminSettings.some(
+    (s) => s.id === 'adminAccounts' || s.id === 'credentials'
+  );
+  const [adminIdentityWaitOver, setAdminIdentityWaitOver] = useState(false);
+  useEffect(() => {
+    if (!isLoggedIn || userRole !== 'admin' || adminIdentityLoaded) {
+      setAdminIdentityWaitOver(false);
+      return;
+    }
+    // A settings read that never lands must not strand the panel behind a spinner: after
+    // this the previous answer stands and the member app renders as it did before.
+    const timer = setTimeout(() => setAdminIdentityWaitOver(true), 6000);
+    return () => clearTimeout(timer);
+  }, [isLoggedIn, userRole, adminIdentityLoaded]);
+
   if (!isLoggedIn) {
     if (!sessionChecked) return <ViewLoadingFallback />;
     return <Login onLoginSuccess={handleLoginSuccess} userAccounts={userAccounts} adminSettings={adminSettings} logoutMessage={logoutMessage} />;
+  }
+
+  // An admin's session says admin before the settings that name the admins have loaded.
+  // Nothing renders in that window: the member app would be a screen we are about to leave.
+  if (userRole === 'admin' && !adminIdentityLoaded && !adminIdentityWaitOver) {
+    return <ViewLoadingFallback />;
   }
 
   // Intercept and render AdminPanel if the user matches any admin username from the database
