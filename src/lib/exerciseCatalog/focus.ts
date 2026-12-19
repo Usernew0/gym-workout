@@ -175,7 +175,7 @@ export interface ProgrammeInfo {
  */
 export interface ProgressHeadline {
   /** Which of the three rows this is. The label never changes; the sentence may. */
-  label: 'improved' | 'neglected' | 'focusNext' | 'notYet';
+  label: 'improved' | 'neglected' | 'focusNext' | 'notYet' | 'held';
   /** The copy to print. Several ids share a label, so a row can say it has nothing to report. */
   id: ProgressItemId;
   values: Record<string, string | number>;
@@ -626,8 +626,9 @@ export function buildProgressHeadlines(
       tone: 'good',
     });
   } else if (summary.period.hasPrevious) {
+    // There is a period to compare with and nothing went up: that is a result, not a gap.
     headlines.push({
-      label: 'notYet',
+      label: 'held',
       id: 'improved-none',
       values: { days: summary.windowDays },
       tone: 'neutral',

@@ -10,7 +10,7 @@
  *
  * Three cards, never two: a line with nothing to report says so instead of disappearing.
  */
-import { AlertTriangle, ArrowUpRight, CheckCircle2, Target } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, CheckCircle2, Minus, Target } from 'lucide-react';
 import { useLang } from '../../../lib/lang';
 import { isolateNumbers } from '../../../lib/i18n';
 import { MUSCLE_BY_ID } from '../../../lib/exerciseCatalog/taxonomy';
@@ -45,6 +45,7 @@ const LABEL_COPY: Record<ProgressHeadline['label'], string> = {
   neglected: 'progress.label.neglected',
   focusNext: 'progress.label.focusNext',
   notYet: 'progress.label.notYet',
+  held: 'progress.label.held',
 };
 
 /** One short supporting line. A fact about the row, never a second opinion. */
@@ -53,6 +54,7 @@ const SUPPORT_COPY: Record<ProgressHeadline['label'], string> = {
   neglected: 'progress.support.neglected',
   focusNext: 'progress.support.focusNext',
   notYet: '',
+  held: '',
 };
 
 /** The icon says which row this is; the colour says what state it is in. */
@@ -61,6 +63,7 @@ const ICON: Record<ProgressHeadline['label'], typeof Target> = {
   neglected: AlertTriangle,
   focusNext: Target,
   notYet: CheckCircle2,
+  held: Minus,
 };
 
 const TONE: Record<ProgressHeadline['tone'], {
@@ -171,11 +174,25 @@ export default function ProgressLines({ headlines, className }: ProgressLinesPro
   /** The muscle in white, the number in the state's colour, so the figure reads first. */
   const Headline = ({ text, tone }: { text: string; tone: ProgressHeadline['tone'] }) => {
     const parts = text.split(NUMBER);
+    // In Arabic the sentence is one run: isolating each numeral inside an RTL sentence is
+    // what moved numbers away from the word they belong to. The colour stays.
+    if (lang === 'ar') {
+      return (
+        <p className="mt-1 text-[15px] font-extrabold leading-tight text-white">
+          <bdi>
+            {parts.map((part, index) => (
+              index % 2 === 1
+                ? <span key={index} className={`${TONE[tone].text} tabular-nums`}>{part}</span>
+                : <span key={index}>{part}</span>
+            ))}
+          </bdi>
+        </p>
+      );
+    }
     return (
       <p className="mt-1 text-[15px] font-extrabold leading-tight text-white">
         {parts.map((part, index) => (
           index % 2 === 1
-            // Isolated, so the number keeps its place inside the Arabic sentence.
             ? <bdi key={index} dir="ltr" className={`${TONE[tone].text} tabular-nums px-0.5`}>{part}</bdi>
             : <span key={index}>{part}</span>
         ))}

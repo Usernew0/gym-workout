@@ -8,7 +8,6 @@ import {
   ChevronDown, ChevronUp
 } from 'lucide-react';
 import { UserActivityLog } from '../types';
-import { formatMilestoneDateInEgypt } from '../utils';
 import { getClientIp } from '../utils/crypto';
 
 interface SecurityLogsDashboardProps {
@@ -30,6 +29,12 @@ const logTime = (date: Date, lang: 'ar' | 'en' = currentLang()): string => {
   return `${hour12}:${pad(date.getMinutes())}:${pad(date.getSeconds())} ${suffix}`;
 };
 
+/** The date under the time, in the same language and with the same digits. */
+const logDate = (date: Date, lang: 'ar' | 'en'): string => {
+  const month = date.toLocaleDateString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', { month: 'long' });
+  return lang === 'ar' ? `${date.getDate()} ${month} ${date.getFullYear()}` : `${month} ${date.getDate()}, ${date.getFullYear()}`;
+};
+
 const currentLang = (): 'ar' | 'en' => {
   try {
     return localStorage.getItem('love_app_lang') === 'en' ? 'en' : 'ar';
@@ -43,13 +48,13 @@ const currentLang = (): 'ar' | 'en' => {
  *  words: the screen translates what it wrote itself and never invents a translation of a
  *  free-text note. */
 const AR_DETAILS: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
-  [/^Member sign-in\. IP: (.+)$/i, (m) => `تسجيل دخول عضو. IP: ${m[1]}`],
-  [/^Admin sign-in\. IP: (.+)$/i, (m) => `تسجيل دخول الأدمن. IP: ${m[1]}`],
+  [/^Member sign-in\. IP: (.+)$/i, (m) => `تسجيل دخول عضو · IP: ${m[1]}`],
+  [/^Admin sign-in\. IP: (.+)$/i, (m) => `تسجيل دخول الأدمن · IP: ${m[1]}`],
   [/^Signed out$/i, () => 'تسجيل خروج'],
-  [/^Failed login password attempt \((\d+\/\d+)\)\. IP: (.+)$/i, (m) => `محاولة دخول بكلمة مرور غلط (${m[1]}). IP: ${m[2]}`],
+  [/^Failed login password attempt \((\d+\/\d+)\)\. IP: (.+)$/i, (m) => `محاولة دخول بكلمة مرور غلط (${m[1]}) · IP: ${m[2]}`],
   [/^SIMULATED test event \(not a real sign-in\)\. (.+)$/i, (m) => `حدث تجريبي محاكاة (مش دخول حقيقي). ${m[1]}`],
   [/^Failed login password attempt \((\d+\/\d+)\)\. IP: (.+) \| Late-night \/ Unusual Hour \((.+)\)$/i,
-    (m) => `محاولة دخول بكلمة مرور غلط (${m[1]}). IP: ${m[2]} | وقت غير معتاد (${m[3]})`],
+    (m) => `محاولة دخول بكلمة مرور غلط (${m[1]}) · IP: ${m[2]} · وقت غير معتاد (${m[3]})`],
 ];
 
 const localizeDetails = (details: string, lang: 'ar' | 'en'): string => {
@@ -75,6 +80,7 @@ interface ParsedSecurityEvent {
   isUnusualTime: boolean;
   timeHour: number;
   timeStr: string;
+  dateStr: string;
   category: 'lockout' | 'failed_login' | 'unusual_time' | 'tamper' | 'auto_logout' | 'auth_change' | 'two_factor';
 }
 
@@ -176,6 +182,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
         }
 
         const timeStr = logTime(dateObj, lang);
+        const dateStr = logDate(dateObj, lang);
 
         return {
           log,
@@ -186,6 +193,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
           isUnusualTime,
           timeHour: hour,
           timeStr,
+          dateStr,
           category
         };
       });
@@ -651,12 +659,12 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
       )}
 
       {/* FILTER BUTTONS & SEARCH BAR */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <div className="flex flex-col gap-2">
         {/* Category Pills */}
-        <div className="flex items-center gap-1.5 flex-wrap pb-1 sm:pb-0">
+        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
           <button
             onClick={() => setSelectedFilter('all')}
-            className={`inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+            className={`shrink-0 inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
               selectedFilter === 'all' 
                 ? 'bg-white text-black shadow-sm' 
                 : 'bg-white/5 text-neutral-400 hover:text-white hover:bg-white/10'
@@ -667,7 +675,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
 
           <button
             onClick={() => setSelectedFilter('critical')}
-            className={`inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+            className={`shrink-0 inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
               selectedFilter === 'critical' 
                 ? 'bg-rose-600 text-white shadow-sm shadow-rose-600/30' 
                 : 'bg-rose-500/10 text-rose-300 hover:bg-rose-500/20'
@@ -678,7 +686,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
 
           <button
             onClick={() => setSelectedFilter('warning')}
-            className={`inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+            className={`shrink-0 inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
               selectedFilter === 'warning' 
                 ? 'bg-amber-600 text-white shadow-sm shadow-amber-600/30' 
                 : 'bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
@@ -689,7 +697,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
 
           <button
             onClick={() => setSelectedFilter('unusual_time')}
-            className={`inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+            className={`shrink-0 inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
               selectedFilter === 'unusual_time' 
                 ? 'bg-purple-600 text-white shadow-sm shadow-purple-600/30' 
                 : 'bg-purple-500/10 text-purple-300 hover:bg-purple-500/20'
@@ -700,7 +708,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
 
           <button
             onClick={() => setSelectedFilter('tamper')}
-            className={`inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+            className={`shrink-0 inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
               selectedFilter === 'tamper' 
                 ? 'bg-cyan-600 text-white shadow-sm shadow-cyan-600/30' 
                 : 'bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20'
@@ -712,7 +720,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
           {stats.simulatedCount > 0 && (
             <button
               onClick={() => setSelectedFilter('test')}
-              className={`inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={`shrink-0 inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 selectedFilter === 'test'
                   ? 'bg-neutral-600 text-white'
                   : 'bg-white/5 text-neutral-400 hover:text-white hover:bg-white/10'
@@ -724,7 +732,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
 
           <button
             onClick={() => setSelectedFilter('two_factor')}
-            className={`inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+            className={`shrink-0 inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
               selectedFilter === 'two_factor' 
                 ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/30' 
                 : 'bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20'
@@ -849,7 +857,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                         {event.timeStr}
                       </div>
                       <div className="text-[10px] text-neutral-500 font-mono">
-                        {formatMilestoneDateInEgypt(event.log.timestamp.substring(0, 10))}
+                        {event.dateStr}
                       </div>
                     </div>
                   </div>
