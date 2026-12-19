@@ -12,6 +12,7 @@
  */
 import { Compass, Info } from 'lucide-react';
 import { useLang } from '../../../lib/lang';
+import { isolateNumbers } from '../../../lib/i18n';
 import type { Lang } from '../../../lib/i18n';
 import { MUSCLE_BY_ID } from '../../../lib/exerciseCatalog/taxonomy';
 import type { FocusItem, FocusItemId, FocusResult } from '../../../lib/exerciseCatalog/focus';
@@ -57,10 +58,6 @@ export function setsUnit(lang: Lang, count: number): string {
 }
 
 /** Days, agreed the same way: "7 أيام", "28 يوم". */
-/** Arabic-Indic digits, so a number inside an Arabic sentence keeps its place. */
-const numeral = (lang: Lang, value: number | string): string =>
-  lang === 'ar' ? String(value).replace(/\d/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]) : String(value);
-
 export function daysUnit(lang: Lang, count: number): string {
   if (lang === 'en') return count === 1 ? 'day' : 'days';
   if (count === 1) return 'يوم';
@@ -109,17 +106,17 @@ export default function FocusPanel({ focus, mapPeriodDays, className }: FocusPan
     if (item.muscle) values.muscle = MUSCLE_BY_ID[item.muscle].label[lang];
     // A line that names several muscles prints them in his language, never half-translated.
     if (item.muscles && item.muscles.length > 0) {
-      values.muscles = item.muscles.map((muscle) => MUSCLE_BY_ID[muscle].label[lang]).join(', ');
+      values.muscles = item.muscles.map((muscle) => MUSCLE_BY_ID[muscle].label[lang]).join(lang === 'ar' ? '، ' : ', ');
     }
     if (item.id === 'strength') values.lift = t(`focus.lift.${String(item.values.lift)}`);
     if (typeof values.sets === 'number') values.unit = setsUnit(lang, values.sets);
-    // Every count in these lines is Arabic-Indic in Arabic, so no digit re-orders a line.
+    // Counts stay ASCII, as the member's own sheet writes them.
     for (const key of ['sets', 'trained', 'planned', 'pct', 'weeks', 'push', 'pull', 'count', 'unmapped', 'total', 'days']) {
-      if (typeof values[key] === 'number') values[key] = numeral(lang, values[key] as number);
+      if (typeof values[key] === 'number') values[key] = String(values[key]);
     }
     return {
-      text: fill(COPY[item.id].text, values),
-      reason: fill(COPY[item.id].reason, values),
+      text: isolateNumbers(fill(COPY[item.id].text, values)),
+      reason: isolateNumbers(fill(COPY[item.id].reason, values)),
       tone: item.tone,
     };
   };
@@ -174,14 +171,14 @@ export default function FocusPanel({ focus, mapPeriodDays, className }: FocusPan
             sessions are inside it. */}
         {(focus.mode !== 'coverage' && focus.sessionsInWindow > 0
           ? t('focus.weeksLine')
-            .replace('{sessions}', numeral(lang, focus.sessionsInWindow))
+            .replace('{sessions}', String(focus.sessionsInWindow))
             .replace('{sessionUnit}', sessionUnit(lang, focus.sessionsInWindow))
           : focus.mode !== 'coverage'
             ? t('focus.weeksLineOnly')
             : t('focus.weeksLineShort')
-              .replace('{weeks}', numeral(lang, focus.loggedWeeks))
+              .replace('{weeks}', String(focus.loggedWeeks))
               .replace('{weeksUnit}', weeksUnit(lang, focus.loggedWeeks)))
-          .replace('{days}', numeral(lang, focus.windowDays))
+          .replace('{days}', String(focus.windowDays))
           .replace('{daysUnit}', daysUnit(lang, focus.windowDays))}
       </p>
 
@@ -191,9 +188,9 @@ export default function FocusPanel({ focus, mapPeriodDays, className }: FocusPan
           <span>
             {t('focus.windowNote')
               // The switch above prints ٧ and ٣٠, so this sentence uses the same numerals.
-              .replace('{mapDays}', numeral(lang, mapPeriodDays))
+              .replace('{mapDays}', String(mapPeriodDays))
               .replace('{mapDaysUnit}', daysUnit(lang, mapPeriodDays))
-              .replace('{days}', numeral(lang, focus.windowDays))
+              .replace('{days}', String(focus.windowDays))
               .replace('{daysUnit}', daysUnit(lang, focus.windowDays))}
           </span>
         </p>

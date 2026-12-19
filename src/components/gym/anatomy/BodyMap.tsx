@@ -40,7 +40,6 @@ import { MUSCLE_BY_ID } from '../../../lib/exerciseCatalog/taxonomy';
 import type { MuscleId } from '../../../lib/exerciseCatalog/taxonomy';
 import type { MuscleFocusSummary } from '../../../lib/exerciseCatalog/aggregate';
 import { useLang } from '../../../lib/lang';
-import { arabicDigits } from '../../../lib/i18n';
 
 type Region = { muscle: MuscleId; mirror: boolean; d: string; dm: string };
 
@@ -270,7 +269,7 @@ function View({
               onClick={onClick}
               style={{ cursor: onSelect ? 'pointer' : 'default' }}
             >
-              <title>{`${name[lang]} · ${lang === 'ar' ? arabicDigits(entry.value) : entry.value} ${summary.windowDays === 7 ? t('gym.days7') : t('gym.days30')}`}</title>
+              <title>{`${name[lang]} · ${entry.value} ${summary.windowDays === 7 ? t('gym.days7') : t('gym.days30')}`}</title>
               {entry.regions.map((region, i) => (
                 <g key={`hit-${i}`}>
                   <path d={region.d} fill="transparent" pointerEvents="all" />

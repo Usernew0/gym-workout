@@ -287,7 +287,7 @@ export const strings: Record<string, Entry> = {
   'profile.phUsername': { en: "Enter login username", ar: "اكتب اسم المستخدم" },
   'profile.phCurrent': { en: "Enter current password", ar: "اكتب كلمة المرور الحالية" },
   'profile.ariaOld': { en: "Toggle old password visibility", ar: "إظهار كلمة المرور الحالية" },
-  'profile.phNew': { en: "Minimum 8 characters", ar: "٨ أحرف على الأقل" },
+  'profile.phNew': { en: "Minimum 8 characters", ar: "8 أحرف على الأقل" },
   'profile.ariaNew': { en: "Toggle new password visibility", ar: "إظهار كلمة المرور الجديدة" },
   'profile.phConfirm': { en: "Re-enter new password", ar: "أعد كتابة كلمة المرور الجديدة" },
   'profile.ariaConfirm': { en: "Toggle confirm password visibility", ar: "إظهار تأكيد كلمة المرور" },
@@ -1367,7 +1367,7 @@ export const strings: Record<string, Entry> = {
   },
   'dbcopy.hintSnapshot': {
     en: 'A snapshot is a full copy of seven groups: member accounts, profiles, admin settings, workout plans, the activity log, SEO settings and public settings. It is stored in this same database, in a separate group called dbCopySnapshots, and expires after 30 days. Taking it writes nothing to the live tables. Two clicks: the first arms the button, the second takes the copy.',
-    ar: 'النسخة الاحتياطية نسخة كاملة من سبع مجموعات: حسابات الأعضاء، البروفايلات، إعدادات الأدمن، خطط التمرين، سجل النشاط، إعدادات السيو، والإعدادات العامة. بتتخزن في نفس قاعدة البيانات دي، في مجموعة منفصلة اسمها dbCopySnapshots، وبتنتهي بعد ٣٠ يوم. وأخدها مش بيكتب حاجة في الجداول الحية. ضغطتين: الأولى بتسلّح الزرار والتانية بتاخد النسخة.',
+    ar: 'النسخة الاحتياطية نسخة كاملة من سبع مجموعات: حسابات الأعضاء، البروفايلات، إعدادات الأدمن، خطط التمرين، سجل النشاط، إعدادات السيو، والإعدادات العامة. بتتخزن في نفس قاعدة البيانات دي، في مجموعة منفصلة اسمها dbCopySnapshots، وبتنتهي بعد 30 يوم. وأخدها مش بيكتب حاجة في الجداول الحية. ضغطتين: الأولى بتسلّح الزرار والتانية بتاخد النسخة.',
   },
   'dbcopy.hintSafeOrder': {
     en: 'Safe order: take a fresh snapshot of the current state first, then restore the old one, check the app, and only then delete old snapshots.',
@@ -1383,7 +1383,7 @@ export const strings: Record<string, Entry> = {
   },
   'dbcopy.hintCleanup': {
     en: 'Deletes expired snapshots (older than 30 days) and finished or failed runs older than 7 days, for good. Live tables are not touched.',
-    ar: 'بيحذف نهائيًا النسخ المنتهية (أقدم من ٣٠ يوم) والتشغيلات اللي خلصت أو فشلت الأقدم من ٧ أيام. الجداول الحية مش بتتأثر.',
+    ar: 'بيحذف نهائيًا النسخ المنتهية (أقدم من 30 يوم) والتشغيلات اللي خلصت أو فشلت الأقدم من 7 أيام. الجداول الحية مش بتتأثر.',
   },
   'dbcopy.hintDeleteRun': {
     en: 'Removes this run record from the history only. No document in any table is touched.',
@@ -1591,13 +1591,13 @@ export const strings: Record<string, Entry> = {
   'records.setOne': { en: 'set', ar: 'مجموعة' },
   'records.week': { en: 'Week', ar: 'أسبوع' },
   'records.unmatched': { en: 'This exercise is not in the catalogue yet, so no records are shown for it.', ar: 'التمرين ده لسه مش في الكتالوج، فمفيش أرقام بتتعرض ليه.' },
-  'records.tooManyReps': { en: 'No 1RM estimate: the best set is above 12 reps, where the estimate stops being useful.', ar: 'مفيش تقدير لأقصى وزن: أحسن مجموعة فوق ١٢ تكرار، والتقدير ساعتها مش مفيد.' },
+  'records.tooManyReps': { en: 'No 1RM estimate: the best set is above 12 reps, where the estimate stops being useful.', ar: 'مفيش تقدير لأقصى وزن: أحسن مجموعة فوق 12 تكرار، والتقدير ساعتها مش مفيد.' },
   'records.prWeight': { en: 'New PR · heaviest weight', ar: 'رقم قياسي · أتقل وزن' },
   'records.prEstimate': { en: 'New PR · estimated 1RM', ar: 'رقم قياسي · أقصى وزن تقديري' },
   'anatomy.title': { en: 'Body map', ar: 'خريطة الجسم' },
   'anatomy.sub': { en: 'Where your logged sets went, muscle by muscle.', ar: 'شغلك المسجّل رايح فين، عضلة عضلة.' },
-  'anatomy.period7': { en: '7 days', ar: '٧ أيام' },
-  'anatomy.period30': { en: '30 days', ar: '٣٠ يوم' },
+  'anatomy.period7': { en: '7 days', ar: '7 أيام' },
+  'anatomy.period30': { en: '30 days', ar: '30 يوم' },
   'anatomy.sets': { en: 'working sets', ar: 'مجموعة' },
   'anatomy.fromSessions': { en: 'associated with a session', ar: 'مرتبطة بجلسة' },
   'anatomy.assocNote': { en: 'A set is linked to a session by plan week and day, so this is an association, not verified per-set timing.', ar: 'المجموعة بتتربط بجلسة عن طريق أسبوع الخطة ويومها، فده ربط مش توقيت مؤكد لكل مجموعة.' },
@@ -1676,7 +1676,7 @@ export const strings: Record<string, Entry> = {
   'focus.programme.coversAllWhy': { en: 'Every large group is the main muscle of at least one exercise.', ar: 'كل مجموعة كبيرة هي العضلة الأساسية في تمرين واحد على الأقل.' },
   'focus.programme.unmapped': { en: '{unmapped} of {total} exercises in your programme are not in the catalogue yet, so what it covers is only partly known.', ar: '{unmapped} من {total} تمرين في برنامجك لسه مش في الكتالوج، فاللي بيغطيه معروف جزئيًا بس.' },
   'focus.programme.unmappedWhy': { en: 'The app will not guess a muscle from a name it does not know.', ar: 'التطبيق مش بيخمّن عضلة من اسم مش عارفه.' },
-  'focus.programme.volumeLater': { en: 'Sets per muscle against the 10–20 landmark come after four weeks of logs; you have {weeks}.', ar: 'عدد المجموعات لكل عضلة مقابل ١٠–٢٠ هيظهر بعد أربع أسابيع تسجيل؛ عندك {weeks}.' },
+  'focus.programme.volumeLater': { en: 'Sets per muscle against the 10–20 landmark come after four weeks of logs; you have {weeks}.', ar: 'عدد المجموعات لكل عضلة مقابل 10–20 هيظهر بعد أربع أسابيع تسجيل؛ عندك {weeks}.' },
   'focus.programme.volumeLaterWhy': { en: 'Under four weeks, one heavy week looks like a pattern when it is not.', ar: 'أقل من أربع أسابيع، أسبوع تقيل واحد يبان زي قاعدة وهو مش كده.' },
   'focus.programme.weekLabel': { en: 'Week', ar: 'أسبوع' },
   'focus.weeksLine': { en: 'Last {days} {daysUnit} · {sessions} {sessionUnit}.', ar: 'آخر {days} {daysUnit} · {sessions} {sessionUnit}.' },
@@ -1693,7 +1693,7 @@ export const strings: Record<string, Entry> = {
   'focus.noRecentWhy': { en: 'This panel reads the last {days} days only; older work is not counted.', ar: 'اللوحة دي بتقرأ آخر {days} يوم بس، والشغل الأقدم مش محسوب.' },
   'focus.estimateNote': { en: 'These numbers come from logs written after the session, so they are estimates.', ar: 'الأرقام دي من تسجيلات مكتوبة بعد الجلسة، يعني تقديرية.' },
   'focus.estimateNoteWhy': { en: 'Used instead of leaving the panel empty, and labelled as an estimate.', ar: 'بنستخدمها بدل ما نسيب اللوحة فاضية، ومكتوب إنها تقدير.' },
-  'focus.coverage.fullBody': { en: 'Cover the whole body two to three times a week.', ar: 'غطّي الجسم كله ٢–٣ مرات في الأسبوع.' },
+  'focus.coverage.fullBody': { en: 'Cover the whole body two to three times a week.', ar: 'غطّي الجسم كله 2–3 مرات في الأسبوع.' },
   'focus.coverage.fullBodyWhy': { en: 'Early on, full coverage beats specialising a muscle.', ar: 'في الأول التغطية الكاملة أهم من تخصيص عضلة.' },
   'focus.coverage.hinge': { en: 'The hinge: hamstrings and glutes.', ar: 'الهينج: الهامسترينج والجلوت.' },
   'focus.coverage.hingeWhy': { en: 'The most skipped pattern, and no pressing exercise replaces it.', ar: 'أكتر حركة بتتنسى، ومفيش تمرين دفع بيعوّضها.' },
@@ -1701,20 +1701,20 @@ export const strings: Record<string, Entry> = {
   'focus.coverage.pullWhy': { en: 'Most beginners push far more than they pull.', ar: 'أغلب المبتدئين بيدفعوا أضعاف اللي بيسحبوه.' },
   'focus.programmeKeep': { en: 'You are following a programme, so the app will not suggest one over it.', ar: 'انت ماشي على برنامج، فالتطبيق مش هيقترح حاجة فوقه.' },
   'focus.programmeKeepWhy': { en: 'What you already follow beats a generic recommendation.', ar: 'اللي بتمشي عليه أولى من توصية عامة.' },
-  'focus.noProgramme': { en: 'No programme: take a full-body plan two to three days a week and stay on it six weeks.', ar: 'مفيش برنامج: خد كامل الجسم ٢–٣ أيام وامشي عليه ٦ أسابيع.' },
+  'focus.noProgramme': { en: 'No programme: take a full-body plan two to three days a week and stay on it six weeks.', ar: 'مفيش برنامج: خد كامل الجسم 2–3 أيام وامشي عليه 6 أسابيع.' },
   'focus.noProgrammeWhy': { en: 'Changing every week hides your progress.', ar: 'التغيير كل أسبوع بيمنعك تشوف تقدم.' },
   'focus.weeklyTotal': { en: 'You average {sets} {unit} a week in total across the body, over the last {weeks} weeks.', ar: 'متوسطك {sets} {unit} في الأسبوع للجسم كله مع بعض، على آخر {weeks} أسابيع.' },
-  'focus.weeklyTotalWhy': { en: 'The usual range for a large group is 10 to 20 weekly sets.', ar: 'المدى المعتاد للمجموعة الكبيرة ١٠–٢٠ مجموعة في الأسبوع.' },
+  'focus.weeklyTotalWhy': { en: 'The usual range for a large group is 10 to 20 weekly sets.', ar: 'المدى المعتاد للمجموعة الكبيرة 10–20 مجموعة في الأسبوع.' },
   'focus.volumeLow': { en: '{muscle}: {sets} {unit} a week, under the range.', ar: '{muscle}: {sets} {unit} في الأسبوع، تحت المدى.' },
-  'focus.volumeLowWhy': { en: 'The range is 10 to 20 for a large group.', ar: 'المدى ١٠–٢٠ للمجموعة الكبيرة.' },
+  'focus.volumeLowWhy': { en: 'The range is 10 to 20 for a large group.', ar: 'المدى 10–20 للمجموعة الكبيرة.' },
   'focus.volumeHigh': { en: '{muscle}: {sets} {unit} a week, over the range.', ar: '{muscle}: {sets} {unit} في الأسبوع، فوق المدى.' },
-  'focus.volumeHighWhy': { en: 'Past 20 it stops adding and starts costing recovery.', ar: 'فوق ٢٠ مش بيضيف، بيحوّل الشغل لتعافي ناقص.' },
+  'focus.volumeHighWhy': { en: 'Past 20 it stops adding and starts costing recovery.', ar: 'فوق 20 مش بيضيف، بيحوّل الشغل لتعافي ناقص.' },
   'focus.pushPull': { en: 'Push {push} against pull {pull} a week (a set counts for every muscle it trains).', ar: 'دفع {push} مقابل سحب {pull} في الأسبوع (المجموعة بتتحسب لكل عضلة بتشتغل).' },
   'focus.pushPullWhy': { en: 'Shoulders count as push and traps as pull; most people push more than they pull.', ar: 'الكتف محسوب مع الدفع والترابيس مع السحب؛ والأغلب بيدفع أكتر مما بيسحب.' },
   'focus.neglected': { en: 'Most neglected group: {muscle}, {sets} {unit} a week.', ar: 'أكتر مجموعة مهملة: {muscle}، {sets} {unit} في الأسبوع.' },
   'focus.neglectedWhy': { en: 'The lowest number among your large groups.', ar: 'أقل رقم في مجموعاتك الكبيرة.' },
   'focus.noNeglected': { en: 'No large group is being neglected.', ar: 'مفيش مجموعة كبيرة مهملة عندك.' },
-  'focus.noNeglectedWhy': { en: 'Every large group is above 10 weekly sets.', ar: 'كل المجموعات الكبيرة فوق ١٠ مجموعات في الأسبوع.' },
+  'focus.noNeglectedWhy': { en: 'Every large group is above 10 weekly sets.', ar: 'كل المجموعات الكبيرة فوق 10 مجموعات في الأسبوع.' },
   'focus.strength': { en: '{lift} is {ratio}× your bodyweight ({weight} of {bodyweight}).', ar: '{lift} {ratio}× وزنك ({weight} من {bodyweight}).' },
   'focus.strengthWhy': { en: 'Context for relative strength: not a priority, and not a verdict on your body.', ar: 'ده سياق للقوة النسبية، مش أولوية ولا حكم على جسمك.' },
   'focus.lift.squat': { en: 'Squat', ar: 'السكوات' },  'focus.lift.bench': { en: 'Bench', ar: 'البنش' },
@@ -1752,22 +1752,22 @@ export const strings: Record<string, Entry> = {
   'progress.head.improved': { en: '{muscle} · {change} {unit}', ar: '{muscle} · {change} {unit}' },
   'progress.head.neglected': { en: '{muscle} · {sets} {unit}', ar: '{muscle} · {sets} {unit}' },
   'progress.head.focusNext': { en: '{muscle} · {sets} {unit} a week', ar: '{muscle} · {sets} {unit} في الأسبوع' },
-  // Arabic-Indic zero is a dot: «الصدر · ٠ مجموعة» reads as two dots. A count of nothing
+  // Arabic-Indic zero is a dot: «الصدر · 0 مجموعة» reads as two dots. A count of nothing
   // is said in words instead.
   'progress.head.neglectedZero': { en: '{muscle} · no sets in this period', ar: '{muscle} · مفيش مجموعات في الفترة دي' },
   'progress.head.focusNextZero': { en: '{muscle} · no sets a week yet', ar: '{muscle} · مفيش مجموعات في الأسبوع لسه' },
   'progress.support.improved': { en: 'more than the period before', ar: 'زيادة عن الفترة اللي قبلها' },
   'progress.support.neglected': { en: 'least-worked large group', ar: 'أقل مجموعة كبيرة اشتغلت' },
-  'progress.support.focusNext': { en: 'landmark: 10 to 20', ar: 'الحد: ١٠ لـ٢٠' },
+  'progress.support.focusNext': { en: 'landmark: 10 to 20', ar: 'الحد: 10 لـ20' },
   'progress.linesNote': { en: 'Counts your completed sets, not muscle activation, and says nothing about how you look.', ar: 'ده عدّ للمجموعات اللي خلصتها، مش قياس تنشيط العضلة، ومش بيقول حاجة عن شكلك.' },
   'progress.empty': { en: 'Nothing is logged in this period yet, so there is nothing to read.', ar: 'مفيش حاجة مسجلة في الفترة دي، فمفيش حاجة تتقرأ.' },
   // Three-question setup for a new member
-  'setup.title': { en: 'Three questions before we start', ar: '٣ أسئلة قبل ما نبدأ' },
+  'setup.title': { en: 'Three questions before we start', ar: '3 أسئلة قبل ما نبدأ' },
   'setup.sub': { en: 'So the report starts where you are instead of guessing.', ar: 'عشان التقرير يبدأ من مكانك، مش يخمّن.' },
   'setup.q.experience': { en: 'How long have you been training?', ar: 'بقالك قد إيه بتتمرن؟' },
   'setup.exp.new': { en: 'Just starting', ar: 'لسه بادئ' },
-  'setup.exp.under-6-months': { en: 'Under six months', ar: 'أقل من ٦ شهور' },
-  'setup.exp.six-to-24-months': { en: 'Six months to two years', ar: '٦ شهور لسنتين' },
+  'setup.exp.under-6-months': { en: 'Under six months', ar: 'أقل من 6 شهور' },
+  'setup.exp.six-to-24-months': { en: 'Six months to two years', ar: '6 شهور لسنتين' },
   'setup.exp.over-2-years': { en: 'Over two years', ar: 'أكتر من سنتين' },
   'setup.q.programme': { en: 'Are you following a programme now?', ar: 'بتمشي على برنامج دلوقتي؟' },
   'setup.prog.following': { en: 'Yes, I have one', ar: 'أيوه، عندي برنامج' },
@@ -1960,8 +1960,8 @@ Object.assign(strings, {
   },
   'gym.noteAria': { en: '{ex} Week {w} Note', ar: 'ملاحظة {ex} للأسبوع {w}' },
   'gym.exportAria': { en: 'Export {plan} as PDF or Excel', ar: 'تصدير {plan} كـ PDF أو Excel' },
-  'gym.days7': { en: '7d', ar: '٧ أيام' },
-  'gym.days30': { en: '30d', ar: '٣٠ يوم' },
+  'gym.days7': { en: '7d', ar: '7 أيام' },
+  'gym.days30': { en: '30d', ar: '30 يوم' },
   'gym.restTimerPauseWith': { en: 'Pause rest timer ({clock})', ar: 'وقّف مؤقت الراحة ({clock})' },
   'gym.restTimerRestart': { en: 'Restart {s}s rest timer', ar: 'ابدأ راحة {s} ثانية من جديد' },
   'gym.restLabel': { en: 'Rest {s}s', ar: 'راحة {s} ثانية' },
@@ -1973,12 +1973,13 @@ Object.assign(strings, {
 });
 
 /**
- * Arabic-Indic digits for an Arabic sentence. An ASCII digit is a weak-direction character:
- * dropped between two Arabic words it re-orders the line, which is how «الصدر 0 مجموعة»
- * came out as «مجموعة 0 الصدر».
+ * Wrap every digit run in a bidi isolate (LRI ... PDI), so a number inside an Arabic
+ * sentence keeps its place instead of re-ordering the words around it. The numerals stay
+ * the ones the member's own sheet uses, and the fix is the isolation rather than the
+ * numeral system, so a new string with a number in it cannot break the same way.
  */
-export function arabicDigits(value: string | number): string {
-  return String(value).replace(/\d/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
+export function isolateNumbers(text: string): string {
+  return text.replace(/\d[\d.,:]*/g, (run) => `\u2066${run}\u2069`);
 }
 
 /** Fill `{placeholders}` in a translated string, so a sentence can carry a number. */

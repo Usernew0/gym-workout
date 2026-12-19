@@ -12,7 +12,7 @@
  */
 import { AlertTriangle, ArrowUpRight, CheckCircle2, Target } from 'lucide-react';
 import { useLang } from '../../../lib/lang';
-import { arabicDigits } from '../../../lib/i18n';
+import { isolateNumbers } from '../../../lib/i18n';
 import { MUSCLE_BY_ID } from '../../../lib/exerciseCatalog/taxonomy';
 import type { ProgressHeadline, ProgressItemId } from '../../../lib/exerciseCatalog/focus';
 import { daysUnit, setsUnit } from '../anatomy/FocusPanel';
@@ -119,21 +119,12 @@ export default function ProgressLines({ headlines, className }: ProgressLinesPro
 
   const valuesFor = (headline: ProgressHeadline): Record<string, string | number> => {
     const values: Record<string, string | number> = { ...headline.values };
-    // Arabic reads its own numerals here, and an ASCII digit between two Arabic words
-    // re-orders the line: «الصدر 0 مجموعة» came out as «مجموعة 0 الصدر».
-    const num = (value: number | string) => (lang === 'ar' ? arabicDigits(value) : String(value));
     if (headline.muscle) values.muscle = MUSCLE_BY_ID[headline.muscle].label[lang];
-    if (typeof values.sets === 'number') {
-      values.unit = setsUnit(lang, values.sets);
-      values.sets = num(values.sets);
-    }
+    if (typeof values.sets === 'number') values.unit = setsUnit(lang, values.sets);
     if (typeof values.change === 'number') {
-      values.change = num(`${values.change > 0 ? '+' : ''}${values.change}`);
+      values.change = `${values.change > 0 ? '+' : ''}${values.change}`;
     }
-    if (typeof values.days === 'number') {
-      values.daysUnit = daysUnit(lang, values.days);
-      values.days = num(values.days);
-    }
+    if (typeof values.days === 'number') values.daysUnit = daysUnit(lang, values.days);
     return values;
   };
 
@@ -179,7 +170,8 @@ export default function ProgressLines({ headlines, className }: ProgressLinesPro
       <p className="mt-1 text-[15px] font-extrabold leading-tight text-white">
         {parts.map((part, index) => (
           index % 2 === 1
-            ? <span key={index} className={`${TONE[tone].text} tabular-nums px-0.5`}>{part}</span>
+            // Isolated, so the number keeps its place inside the Arabic sentence.
+            ? <bdi key={index} dir="ltr" className={`${TONE[tone].text} tabular-nums px-0.5`}>{part}</bdi>
             : <span key={index}>{part}</span>
         ))}
       </p>
@@ -207,7 +199,7 @@ export default function ProgressLines({ headlines, className }: ProgressLinesPro
                   <Chip headline={headline} tone={tone} />
                   <Headline text={head} tone={tone} />
                   {support && (
-                    <p className="mt-1 text-[10px] text-neutral-400 leading-snug">{support}</p>
+                    <p className="mt-1 text-[10px] text-neutral-400 leading-snug">{isolateNumbers(support)}</p>
                   )}
                 </div>
               </div>
