@@ -233,8 +233,11 @@ export default function ProgressOverview({
            training day. Said once, in plain words, next to the number it explains. */
         <p className="text-[10px] text-neutral-400 leading-snug" data-testid="progress-imported">
           {t('progress.importedNote')}{' '}
-          <span className="font-mono text-neutral-300" data-testid="progress-imported-figure">
-            {grouped(dated.imported.volumeKg)} {t('progress.kg')} · {grouped(dated.imported.sets)} {t('progress.importedSetsUnit')}
+          {/* One run: a figure and its unit never split across lines in either language. */}
+          <span className="font-mono text-neutral-300 whitespace-nowrap" data-testid="progress-imported-figure">
+            <bdi>{grouped(dated.imported.volumeKg)} {t('progress.kg')}</bdi>
+            {' · '}
+            <bdi>{grouped(dated.imported.sets)} {t('progress.importedSetsUnit')}</bdi>
           </span>
         </p>
       )}
