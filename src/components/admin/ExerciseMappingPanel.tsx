@@ -38,7 +38,8 @@ import {
   loadCreatedEntries,
 } from '../../lib/exerciseCatalog/aliasStore';
 import type { ExerciseAlias } from '../../lib/exerciseCatalog/aliases';
-import type { CatalogExercise, CatalogIndex } from '../../lib/exerciseCatalog/types';
+import type { CatalogExercise } from '../../lib/exerciseCatalog/types';
+import { readableDate } from './formatDate';
 import type { WorkoutPlan } from '../../types';
 
 export interface ExerciseMappingPanelProps {
@@ -296,8 +297,10 @@ const ExerciseMappingPanel: React.FC<ExerciseMappingPanelProps> = ({ decidedBy }
         <h3 className="text-sm font-bold text-white inline-flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-amber-300" /> {t('mapping.title')}
         </h3>
-        <span className="text-[10px] font-mono text-neutral-400" dir="ltr" data-mapping-totals="true">
-          {number(queue.totals.unmapped)} / {number(queue.totals.names)}
+        <span className="text-[10px] text-neutral-400" data-mapping-totals="true">
+          {t('mapping.totalsLabel')
+            .replace('{unmapped}', number(queue.totals.unmapped))
+            .replace('{names}', number(queue.totals.names))}
         </span>
       </div>
       <p className="text-[10px] leading-relaxed text-neutral-400">{t('mapping.help')}</p>
@@ -612,11 +615,12 @@ const ExerciseMappingPanel: React.FC<ExerciseMappingPanelProps> = ({ decidedBy }
                               <Trash2 className="w-3 h-3" /> {t('mapping.deleteDecision')}
                             </button>
                           )}
-                          {decision?.decidedBy && (
-                            <span className="text-[10px] text-neutral-500">
-                              {t('mapping.decidedBy')
-                                .replace('{who}', decision.decidedBy)
-                                .replace('{when}', String(decision.decidedAt || '').slice(0, 10))}
+                          {decision && (
+                            // Who decided, in words. The stored value can be an internal
+                            // account id, which is not a person's name and must not be read
+                            // as one; it stays on the tooltip for whoever needs it.
+                            <span className="text-[10px] text-neutral-500" title={decision.decidedBy || undefined}>
+                              {t('mapping.decidedBy').replace('{when}', readableDate(decision.decidedAt, lang))}
                             </span>
                           )}
                         </>

@@ -15,6 +15,7 @@ import React, { useMemo, useState } from 'react';
 import { AlertCircle, Check, Crown, Plus, Search, ShieldOff, Trash2, Users } from 'lucide-react';
 import { Dialog } from './Dialog';
 import { toneFor } from './packageTones';
+import { readableDate } from './formatDate';
 import {
   ALL_THEMES,
   CHART_IDS,
@@ -1162,7 +1163,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                       <label className="flex-1 text-[10px] text-neutral-400">
                         <span className="block mb-0.5">
                           {t(lang, 'Starts', 'بتبدأ')}
-                          <span className="text-neutral-600"> · {t(lang, 'day/month/year', 'يوم/شهر/سنة')}</span>
+                          <span className="text-neutral-600"> · {t(lang, 'from the calendar', 'من التقويم')}</span>
                         </span>
                         <input
                           type="date"
@@ -1172,11 +1173,16 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                           onChange={(e) => setAssignmentDate(key, 'startsAt', e.target.value)}
                           className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white outline-none focus:border-amber-500/50"
                         />
+                        {assignment.startsAt ? (
+                          <span className="mt-0.5 block text-[10px] text-neutral-300" data-testid={`member-${key}-starts-text`}>
+                            {readableDate(assignment.startsAt, lang)}
+                          </span>
+                        ) : null}
                       </label>
                       <label className="flex-1 text-[10px] text-neutral-400">
                         <span className="block mb-0.5">
                           {t(lang, 'Ends', 'بتنتهي')}
-                          <span className="text-neutral-600"> · {t(lang, 'day/month/year', 'يوم/شهر/سنة')}</span>
+                          <span className="text-neutral-600"> · {t(lang, 'from the calendar', 'من التقويم')}</span>
                         </span>
                         <input
                           type="date"
@@ -1186,6 +1192,11 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                           onChange={(e) => setAssignmentDate(key, 'expiresAt', e.target.value)}
                           className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white outline-none focus:border-amber-500/50"
                         />
+                        {assignment.expiresAt ? (
+                          <span className="mt-0.5 block text-[10px] text-neutral-300" data-testid={`member-${key}-expires-text`}>
+                            {readableDate(assignment.expiresAt, lang)}
+                          </span>
+                        ) : null}
                       </label>
                     </div>
                   ) : null}
@@ -1199,7 +1210,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                       <label className="flex-1 text-[10px] text-neutral-400">
                         <span className="block mb-0.5">
                           {t(lang, 'Exception ends (optional)', 'الاستثناء ينتهي (اختياري)')}
-                          <span className="text-neutral-600"> · {t(lang, 'day/month/year', 'يوم/شهر/سنة')}</span>
+                          <span className="text-neutral-600"> · {t(lang, 'from the calendar', 'من التقويم')}</span>
                         </span>
                         <input
                           type="date"

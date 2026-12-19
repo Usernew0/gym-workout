@@ -1589,7 +1589,8 @@ export const strings: Record<string, Entry> = {
     ar: '«{name}» بيرجع لطابور القرار فوق في الشاشة دي. التمارين اللي في الخطط بتفضل مربوطة بالتمرين اللي القرار ده إداه، فمفيش حاجة العضو شايفها بتتغير.',
   },
   'mapping.removed': { en: 'The decision for “{name}” was removed.', ar: 'قرار «{name}» اتمسح.' },
-  'mapping.decidedBy': { en: 'decided by {who} · {when}', ar: 'قرره {who} · {when}' },
+  'mapping.decidedBy': { en: 'your decision · {when}', ar: 'قرارك · {when}' },
+  'mapping.totalsLabel': { en: 'waiting for a decision: {unmapped} of {names} names', ar: 'مستني قرار منك: {unmapped} من {names} اسم' },
   'mapping.noDecision': {
     en: 'The catalogue knows this spelling itself, so there is no decision here to change.',
     ar: 'الكتالوج عارف التهجئة دي بنفسه، فمفيش قرار هنا تغيّره.',

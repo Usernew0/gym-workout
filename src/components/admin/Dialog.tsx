@@ -31,23 +31,36 @@ export interface DialogProps {
 export const Dialog: React.FC<DialogProps> = ({ title, subtitle, onClose, footer, size = 'md', children }) => {
   const { lang } = useLang();
   const panel = useRef<HTMLDivElement | null>(null);
+  /**
+   * The close handler, read through a ref.
+   *
+   * It used to be the effect's dependency, and every caller passes an inline arrow, so the
+   * effect re-ran on every render: each keystroke in a field re-focused the first control in
+   * the dialog, which is the close button. The panel's settings form was unusable because of
+   * it. The effect now runs once, when the dialog opens, and Escape still closes the current
+   * handler because it reads it from here.
+   */
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') closeRef.current();
     };
     document.addEventListener('keydown', onKey);
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const first = panel.current?.querySelector<HTMLElement>(
-      'input, select, textarea, button, [tabindex]:not([tabindex="-1"])',
-    );
+    // The first field, not the first button: a dialog opens with the cursor where the work is.
+    const first =
+      panel.current?.querySelector<HTMLElement>('input, select, textarea') ||
+      panel.current?.querySelector<HTMLElement>('button, [tabindex]:not([tabindex="-1"])');
     first?.focus();
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = previous;
     };
-  }, [onClose]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const overlay = (
     <div
