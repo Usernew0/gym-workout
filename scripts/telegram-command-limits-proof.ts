@@ -150,6 +150,8 @@ const ask = (command: string, store: any) =>
   eq('member ceiling: first allowed', (await ask('pdf', store)).allowed, true);
   eq('member ceiling: second allowed', (await ask('excel', store)).allowed, true);
   eq('member ceiling: third refused', (await ask('progress', store)).allowed, false);
+  // The refusal names the member's own sum cap, not the package's (which is empty here).
+  eq('member ceiling: the refusal is that cap', (await ask('progress', store)).limit, 2);
 }
 
 // 8 · logging is untouched by any of it

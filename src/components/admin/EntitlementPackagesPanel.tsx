@@ -202,6 +202,24 @@ const CapInput: React.FC<{
   </label>
 );
 
+/**
+ * A field label sits at its own field's edge.
+ *
+ * The app-wide Arabic rule (`index.css`) gives every span `unicode-bidi: plaintext` so an
+ * untranslated English sentence keeps its punctuation at the end. That rule also resolves
+ * a *label* by its first strong character, so «PDF / يوم» was laid out as a left-to-right
+ * paragraph and sat against the left edge of a field whose Arabic neighbours sat right.
+ * These labels opt out of plaintext and take the panel's direction, so the whole column
+ * lines up whatever the label happens to start with.
+ */
+const labelDir = (lang: 'ar' | 'en') => {
+  const rtl = lang === 'ar';
+  return {
+    dir: rtl ? ('rtl' as const) : ('ltr' as const),
+    style: { unicodeBidi: 'isolate' as const, textAlign: rtl ? ('right' as const) : ('left' as const) },
+  };
+};
+
 export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> = ({
   config,
   members,
@@ -705,7 +723,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
               <div className="grid grid-cols-2 gap-2">
                 <label className="space-y-1 block">
                   <span
-                    dir={lang === 'ar' ? 'rtl' : 'ltr'}
+                    {...labelDir(lang)}
                     className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block"
                   >
                     {t(lang, 'Default / day', 'الافتراضي / يوم')}
@@ -732,7 +750,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                     case: nothing caps the sum, and each command keeps its own number. */}
                 <label className="space-y-1 block">
                   <span
-                    dir={lang === 'ar' ? 'rtl' : 'ltr'}
+                    {...labelDir(lang)}
                     className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block"
                   >
                     {t(lang, 'Overall cap / day', 'سقف كلي / يوم')}
@@ -760,7 +778,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                 {COMMAND_LIMIT_FIELDS.map((field) => (
                   <label key={field.command} className="space-y-1 block">
                     <span
-                      dir={lang === 'ar' ? 'rtl' : 'ltr'}
+                      {...labelDir(lang)}
                       className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block"
                     >
                       {t(lang, field.en, field.ar)}
@@ -796,7 +814,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                 ))}
                 <label className="space-y-1 block">
                   <span
-                    dir={lang === 'ar' ? 'rtl' : 'ltr'}
+                    {...labelDir(lang)}
                     className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block"
                   >
                     {t(lang, 'Bot detail', 'تفاصيل البوت')}
@@ -819,7 +837,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                     not spend the handful of answers the package allows. */}
                 <label className="space-y-1 block">
                   <span
-                    dir={lang === 'ar' ? 'rtl' : 'ltr'}
+                    {...labelDir(lang)}
                     className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block"
                   >
                     {t(lang, 'Chat logging / day', 'تسجيل الشات / يوم')}
@@ -1243,7 +1261,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                       </select>
                     </label>
                     <label className="text-[10px] text-neutral-400 space-y-1 block">
-                      <span className="block" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+                      <span className="block" {...labelDir(lang)}>
                         {t(lang, 'Default / day', 'الافتراضي / يوم')}
                       </span>
                       <input
@@ -1267,7 +1285,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                       />
                     </label>
                     <label className="text-[10px] text-neutral-400 space-y-1 block">
-                      <span className="block" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+                      <span className="block" {...labelDir(lang)}>
                         {t(lang, 'Overall cap / day', 'سقف كلي / يوم')}
                       </span>
                       <input
@@ -1289,7 +1307,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                     </label>
                     {COMMAND_LIMIT_FIELDS.map((field) => (
                       <label key={field.command} className="text-[10px] text-neutral-400 space-y-1 block">
-                        <span className="block" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+                        <span className="block" {...labelDir(lang)}>
                           {t(lang, field.en, field.ar)}
                         </span>
                         <input
@@ -1321,7 +1339,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                         against the reply limits, so it sits on its own row. */}
                     <div className="w-full pt-1 mt-1 border-t border-white/10">
                       <label className="text-[10px] text-neutral-400 space-y-1 block max-w-[180px]">
-                        <span className="block" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+                        <span className="block" {...labelDir(lang)}>
                           {t(lang, 'Chat logging / day', 'تسجيل الشات / يوم')}
                         </span>
                         <input
