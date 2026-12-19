@@ -4978,7 +4978,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
                   <span className="whitespace-nowrap sm:hidden">{worksheetEditPlanId === plan.id ? 'Close' : t('ui.modifyAction')}</span>
-                  <span className="hidden sm:inline">{worksheetEditPlanId === plan.id ? 'Close Editor' : 'Modify Worksheet'}</span>
+                  <span className="hidden sm:inline">{worksheetEditPlanId === plan.id ? t('gym.closeEditor') : t('gym.modifyWorksheet')}</span>
                 </button>
               )}
 
@@ -5050,11 +5050,11 @@ export const GymApp: React.FC<GymAppProps> = ({
               <div>
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
-                  Modify Worksheet — {plan.title}
+                  {fill(t('gym.modifyWorksheetTitle'), { plan: plan.title })}
                 </h3>
                 <p className="text-xs text-emerald-300/90 mt-0.5 flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                  Saved data protection active: all existing weights, reps, weekly history, and completion checkmarks are preserved.
+                  {t('gym.savedDataProtected')}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">

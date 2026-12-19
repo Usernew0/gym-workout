@@ -12,6 +12,7 @@
  */
 import { AlertTriangle, ArrowUpRight, CheckCircle2, Target } from 'lucide-react';
 import { useLang } from '../../../lib/lang';
+import { arabicDigits } from '../../../lib/i18n';
 import { MUSCLE_BY_ID } from '../../../lib/exerciseCatalog/taxonomy';
 import type { ProgressHeadline, ProgressItemId } from '../../../lib/exerciseCatalog/focus';
 import { daysUnit, setsUnit } from '../anatomy/FocusPanel';
@@ -118,12 +119,21 @@ export default function ProgressLines({ headlines, className }: ProgressLinesPro
 
   const valuesFor = (headline: ProgressHeadline): Record<string, string | number> => {
     const values: Record<string, string | number> = { ...headline.values };
+    // Arabic reads its own numerals here, and an ASCII digit between two Arabic words
+    // re-orders the line: «الصدر 0 مجموعة» came out as «مجموعة 0 الصدر».
+    const num = (value: number | string) => (lang === 'ar' ? arabicDigits(value) : String(value));
     if (headline.muscle) values.muscle = MUSCLE_BY_ID[headline.muscle].label[lang];
-    if (typeof values.sets === 'number') values.unit = setsUnit(lang, values.sets);
-    if (typeof values.change === 'number') {
-      values.change = `${values.change > 0 ? '+' : ''}${values.change}`;
+    if (typeof values.sets === 'number') {
+      values.unit = setsUnit(lang, values.sets);
+      values.sets = num(values.sets);
     }
-    if (typeof values.days === 'number') values.daysUnit = daysUnit(lang, values.days);
+    if (typeof values.change === 'number') {
+      values.change = num(`${values.change > 0 ? '+' : ''}${values.change}`);
+    }
+    if (typeof values.days === 'number') {
+      values.daysUnit = daysUnit(lang, values.days);
+      values.days = num(values.days);
+    }
     return values;
   };
 
@@ -137,15 +147,27 @@ export default function ProgressLines({ headlines, className }: ProgressLinesPro
     const values = valuesFor(headline);
     const headKey = HEAD_COPY[headline.id];
     const named = Boolean(headKey && headline.muscle);
+    // A count of nothing is words, not a digit: Arabic-Indic zero is a dot on the line.
+    // `values.sets` has already been formatted; the raw number is the one to test.
+    const zeroKey =
+      named && headline.values?.sets === 0
+        ? headline.id === 'neglected'
+          ? 'progress.head.neglectedZero'
+          : 'progress.head.focusNextZero'
+        : null;
     return {
-      head: named ? fill(headKey as string, values) : fill(LINE_COPY[headline.id], values),
+      head: zeroKey
+        ? fill(zeroKey, values)
+        : named
+          ? fill(headKey as string, values)
+          : fill(LINE_COPY[headline.id], values),
       support: named ? t(SUPPORT_COPY[headline.label]) : '',
       named,
     };
   };
 
   const Chip = ({ headline, tone }: { headline: ProgressHeadline; tone: ProgressHeadline['tone'] }) => (
-    <span className={`inline-flex items-center px-1.5 py-0.5 rounded-md border text-[10px] font-bold ${TONE[tone].chip}`}>
+    <span className={`inline-flex items-center px-1.5 py-0.5 rounded-md border text-[11px] font-bold ${TONE[tone].chip}`}>
       {t(LABEL_COPY[headline.label])}
     </span>
   );

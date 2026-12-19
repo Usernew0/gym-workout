@@ -1664,7 +1664,7 @@ export const strings: Record<string, Entry> = {
   'focus.mode.coverage': { en: 'Coverage', ar: 'تغطية' },
   'focus.mode.programme': { en: 'Your programme', ar: 'برنامجك' },
   // Read from his own programme, never a generic rule
-  'focus.programme.adherence': { en: '“{title}”: {trained} of {planned} weeks trained, {pct}% of the exercises ticked in those weeks.', ar: '«{title}»: اتمرّنت {trained} من {planned} أسبوع، وعلّمت {pct}% من تمارين الأسابيع دي.' },
+  'focus.programme.adherence': { en: '“{title}”: {trained} of {planned} weeks trained, {pct}% of the exercises ticked in those weeks.', ar: '«{title}»: اتمرّنت {trained} من أصل {planned} أسابيع، وعلّمت {pct}% من تمارين الأسابيع دي.' },
   'focus.programme.adherenceWhy': { en: 'Read from your own plan: a week counts when it holds a session or a logged set.', ar: 'مقروء من خطتك انت: الأسبوع بيتحسب لما يكون فيه جلسة أو مجموعة مسجلة.' },
   'focus.programme.notUploaded': { en: 'You said you follow a programme, but none is on your account yet. Upload it and this panel reads it instead of guessing.', ar: 'قلت إنك ماشي على برنامج، بس مفيش برنامج على حسابك لسه. ارفعه واللوحة دي هتقراه بدل ما تخمّن.' },
   'focus.programme.notUploadedWhy': { en: 'A programme you already follow beats anything the app would suggest.', ar: 'البرنامج اللي انت ماشي عليه أولى من أي حاجة التطبيق يقترحها.' },
@@ -1738,7 +1738,8 @@ export const strings: Record<string, Entry> = {
   'progress.lines.title': { en: 'What the numbers say', ar: 'الأرقام بتقول إيه' },
   'progress.line.improved': { en: '{muscle}: {sets} {unit} in this period, {change} more than the period before.', ar: '{muscle}: {sets} {unit} في الفترة دي، و{change} زيادة عن الفترة اللي قبلها.' },
   'progress.line.improvedNone': { en: 'No muscle got more work than in the previous {days} days.', ar: 'مفيش عضلة خدت شغل أكتر من الـ{days} يوم اللي فاتوا.' },
-  'progress.line.improvedNoBaseline': { en: 'Nothing to compare with yet: the {days} days before this one hold no logged sets.', ar: 'مفيش حاجة نقارن بيها لسه: الـ{days} يوم اللي قبل الفترة دي مفيهمش مجموعات مسجلة.' },
+  // No count in the Arabic: a digit dropped between two Arabic words re-orders the line.
+  'progress.line.improvedNoBaseline': { en: 'Nothing to compare with yet: the {days} days before this one hold no logged sets.', ar: 'مفيش حاجة نقارن بيها لسه: مفيش مجموعات مسجلة في الأيام اللي قبل الفترة دي.' },
   'progress.line.neglected': { en: '{muscle}: only {sets} {unit} in this period.', ar: '{muscle}: {sets} {unit} بس في الفترة دي.' },
   'progress.line.neglectedNoData': { en: 'Nothing is logged in this period, so no muscle is being neglected.', ar: 'مفيش حاجة مسجلة في الفترة دي، فمفيش عضلة مهملة.' },
   'progress.line.neglectedNone': { en: 'No large muscle group was left out this period.', ar: 'مفيش مجموعة كبيرة اتسابت في الفترة دي.' },
@@ -1748,9 +1749,13 @@ export const strings: Record<string, Entry> = {
   'progress.label.improved': { en: 'Improved', ar: 'اتحسن' },
   'progress.label.neglected': { en: 'Neglected', ar: 'مهمل' },
   'progress.label.focusNext': { en: 'Focus next week', ar: 'ركّز عليه الأسبوع الجاي' },
-  'progress.head.improved': { en: '{muscle} {change} {unit}', ar: '{muscle} {change} {unit}' },
-  'progress.head.neglected': { en: '{muscle} {sets} {unit}', ar: '{muscle} {sets} {unit}' },
-  'progress.head.focusNext': { en: '{muscle} {sets} {unit} a week', ar: '{muscle} {sets} {unit} في الأسبوع' },
+  'progress.head.improved': { en: '{muscle} · {change} {unit}', ar: '{muscle} · {change} {unit}' },
+  'progress.head.neglected': { en: '{muscle} · {sets} {unit}', ar: '{muscle} · {sets} {unit}' },
+  'progress.head.focusNext': { en: '{muscle} · {sets} {unit} a week', ar: '{muscle} · {sets} {unit} في الأسبوع' },
+  // Arabic-Indic zero is a dot: «الصدر · ٠ مجموعة» reads as two dots. A count of nothing
+  // is said in words instead.
+  'progress.head.neglectedZero': { en: '{muscle} · no sets in this period', ar: '{muscle} · مفيش مجموعات في الفترة دي' },
+  'progress.head.focusNextZero': { en: '{muscle} · no sets a week yet', ar: '{muscle} · مفيش مجموعات في الأسبوع لسه' },
   'progress.support.improved': { en: 'more than the period before', ar: 'زيادة عن الفترة اللي قبلها' },
   'progress.support.neglected': { en: 'least-worked large group', ar: 'أقل مجموعة كبيرة اشتغلت' },
   'progress.support.focusNext': { en: 'landmark: 10 to 20', ar: 'الحد: ١٠ لـ٢٠' },
@@ -1920,6 +1925,13 @@ Object.assign(strings, {
   'gym.warmup': { en: 'Warm-up', ar: 'إحماء' },
   'gym.close': { en: 'Close', ar: 'اقفل' },
   'gym.updated': { en: 'Updated', ar: 'آخر تحديث' },
+  'gym.modifyWorksheet': { en: 'Modify Worksheet', ar: 'تعديل الجدول' },
+  'gym.closeEditor': { en: 'Close Editor', ar: 'اقفل المحرر' },
+  'gym.modifyWorksheetTitle': { en: 'Modify Worksheet — {plan}', ar: 'تعديل الجدول — {plan}' },
+  'gym.savedDataProtected': {
+    en: 'Saved data protection active: all existing weights, reps, weekly history, and completion checkmarks are preserved.',
+    ar: 'حماية البيانات شغالة: كل الأوزان والتكرارات وسجل الأسابيع وعلامات الإكمال اللي موجودة بتفضل زي ما هي.',
+  },
   'gym.saved': { en: 'Saved', ar: 'اتحفظ' },
   'gym.sessionNotesFor': { en: 'Session Notes for Week {w} {scope}', ar: 'ملاحظات الجلسة للأسبوع {w} {scope}' },
   'gym.sessionNotesPlaceholder': {
@@ -1959,6 +1971,15 @@ Object.assign(strings, {
   'gym.setSheetRir': { en: 'Set {n} Sheet RIR', ar: 'RIR الشيت للمجموعة {n}' },
   'gym.resetSetTimer': { en: 'Reset Set {n} rest timer', ar: 'صفّر مؤقت راحة المجموعة {n}' },
 });
+
+/**
+ * Arabic-Indic digits for an Arabic sentence. An ASCII digit is a weak-direction character:
+ * dropped between two Arabic words it re-orders the line, which is how «الصدر 0 مجموعة»
+ * came out as «مجموعة 0 الصدر».
+ */
+export function arabicDigits(value: string | number): string {
+  return String(value).replace(/\d/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
+}
 
 /** Fill `{placeholders}` in a translated string, so a sentence can carry a number. */
 export function fill(template: string, vars: Record<string, string | number>): string {

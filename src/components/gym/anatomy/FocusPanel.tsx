@@ -57,6 +57,10 @@ export function setsUnit(lang: Lang, count: number): string {
 }
 
 /** Days, agreed the same way: "7 أيام", "28 يوم". */
+/** Arabic-Indic digits, so a number inside an Arabic sentence keeps its place. */
+const numeral = (lang: Lang, value: number | string): string =>
+  lang === 'ar' ? String(value).replace(/\d/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]) : String(value);
+
 export function daysUnit(lang: Lang, count: number): string {
   if (lang === 'en') return count === 1 ? 'day' : 'days';
   if (count === 1) return 'يوم';
@@ -109,6 +113,10 @@ export default function FocusPanel({ focus, mapPeriodDays, className }: FocusPan
     }
     if (item.id === 'strength') values.lift = t(`focus.lift.${String(item.values.lift)}`);
     if (typeof values.sets === 'number') values.unit = setsUnit(lang, values.sets);
+    // Every count in these lines is Arabic-Indic in Arabic, so no digit re-orders a line.
+    for (const key of ['sets', 'trained', 'planned', 'pct', 'weeks', 'push', 'pull', 'count', 'unmapped', 'total', 'days']) {
+      if (typeof values[key] === 'number') values[key] = numeral(lang, values[key] as number);
+    }
     return {
       text: fill(COPY[item.id].text, values),
       reason: fill(COPY[item.id].reason, values),
@@ -166,14 +174,14 @@ export default function FocusPanel({ focus, mapPeriodDays, className }: FocusPan
             sessions are inside it. */}
         {(focus.mode !== 'coverage' && focus.sessionsInWindow > 0
           ? t('focus.weeksLine')
-            .replace('{sessions}', String(focus.sessionsInWindow))
+            .replace('{sessions}', numeral(lang, focus.sessionsInWindow))
             .replace('{sessionUnit}', sessionUnit(lang, focus.sessionsInWindow))
           : focus.mode !== 'coverage'
             ? t('focus.weeksLineOnly')
             : t('focus.weeksLineShort')
-              .replace('{weeks}', String(focus.loggedWeeks))
+              .replace('{weeks}', numeral(lang, focus.loggedWeeks))
               .replace('{weeksUnit}', weeksUnit(lang, focus.loggedWeeks)))
-          .replace('{days}', String(focus.windowDays))
+          .replace('{days}', numeral(lang, focus.windowDays))
           .replace('{daysUnit}', daysUnit(lang, focus.windowDays))}
       </p>
 
@@ -182,12 +190,10 @@ export default function FocusPanel({ focus, mapPeriodDays, className }: FocusPan
           <Info className="w-3 h-3 mt-0.5 shrink-0" />
           <span>
             {t('focus.windowNote')
-              .replace('{mapDays}', lang === 'ar'
-                // The switch above prints ٧ and ٣٠, so this sentence uses the same numerals.
-                ? String(mapPeriodDays).replace(/\d/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)])
-                : String(mapPeriodDays))
+              // The switch above prints ٧ and ٣٠, so this sentence uses the same numerals.
+              .replace('{mapDays}', numeral(lang, mapPeriodDays))
               .replace('{mapDaysUnit}', daysUnit(lang, mapPeriodDays))
-              .replace('{days}', String(focus.windowDays))
+              .replace('{days}', numeral(lang, focus.windowDays))
               .replace('{daysUnit}', daysUnit(lang, focus.windowDays))}
           </span>
         </p>
