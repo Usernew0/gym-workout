@@ -12,7 +12,7 @@
  * The queue is built here rather than in the screen because the numbers it shows decide what the
  * admin works on first: how many members and how many logged sets sit on each undecided name.
  */
-import { collection, doc, getDocs, writeBatch, type Firestore } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, writeBatch, type Firestore } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { EXERCISE_ALIAS_COLLECTION, relinkPlans, toAlias, type ExerciseAlias } from './aliases.js';
 import type { CatalogExercise } from './types.js';
@@ -46,6 +46,19 @@ export async function loadAllPlans(): Promise<WorkoutPlan[]> {
 export async function loadCreatedEntries(): Promise<CatalogExercise[]> {
   const snapshot = await getDocs(collection(db, EXERCISE_CATALOGUE_COLLECTION));
   return asDocs(snapshot).map((row) => ({ ...(row.data as CatalogExercise), id: (row.data as CatalogExercise).id || row.id }));
+}
+
+/**
+ * Take one decision back.
+ *
+ * Only the alias document goes: the plans keep the `catalogueId` a decision already wrote,
+ * so nothing a member is looking at changes under them, and the name returns to the queue
+ * where it can be decided again. Removing a decision is not a way to unmap history.
+ */
+export async function deleteDecision(nameKey: string, firestore: Firestore = db): Promise<void> {
+  const key = String(nameKey || '').trim();
+  if (!key) throw new Error('A decision is identified by its name key.');
+  await deleteDoc(doc(firestore, EXERCISE_ALIAS_COLLECTION, key));
 }
 
 export interface DecisionInput {

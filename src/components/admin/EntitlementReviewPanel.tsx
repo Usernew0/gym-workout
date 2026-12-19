@@ -18,10 +18,12 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CalendarClock,
+  ChevronDown,
   Eye,
   History,
   Lock,
   ShieldOff,
+  Trash2,
   UserCog,
 } from 'lucide-react';
 import { EntitlementConfig, EntitlementSource } from '../../lib/entitlements';
@@ -44,6 +46,10 @@ export interface EntitlementReviewPanelProps {
   now?: Date;
   loading?: boolean;
   error?: string | null;
+  /** Removes one line from the change history. The server decides who may do it. */
+  onDeleteLogEntry?: (id: string) => void;
+  /** The line whose delete is in flight, so its button cannot be pressed twice. */
+  deletingId?: string | null;
 }
 
 const t = (lang: EntitlementsLang, en: string, ar: string) => (lang === 'ar' ? ar : en);
@@ -109,6 +115,8 @@ export const EntitlementReviewPanel: React.FC<EntitlementReviewPanelProps> = ({
   now,
   loading = false,
   error = null,
+  onDeleteLogEntry,
+  deletingId = null,
 }) => {
   const clock = useMemo(() => now || new Date(), [now]);
   const expiring = useMemo(() => buildExpiringRows(config, clock), [config, clock]);
@@ -124,6 +132,10 @@ export const EntitlementReviewPanel: React.FC<EntitlementReviewPanelProps> = ({
     [config, members]
   );
   const [previewUser, setPreviewUser] = useState<string>('');
+  /** The log starts folded: it is the part an admin opens to look, not the working surface. */
+  const [openLog, setOpenLog] = useState(false);
+  /** The line one click away from being removed, so a mis-tap cannot delete history. */
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const selected = previewUser || candidates[0] || '';
   const preview = useMemo(
     () => (selected ? previewMember(config, selected, clock) : null),
@@ -156,11 +168,11 @@ export const EntitlementReviewPanel: React.FC<EntitlementReviewPanelProps> = ({
       <section className="rounded-2xl border border-white/10 bg-neutral-900/40 p-3.5 space-y-3" data-testid="review-expiring">
         <SectionHeader
           icon={<CalendarClock size={15} />}
-          title={t(lang, 'Subscriptions running out', 'الاشتراكات اللي بتخلص')}
+          title={t(lang, 'Subscriptions running out', 'مين اشتراكه بيخلص')}
           hint={t(
             lang,
-            'Soonest first. An expired row is a member who is on the default package now, not a member who lost their data.',
-            'الأقرب الأول. الصف اللي خلص معناه إن العضو بقى على الباقة الافتراضية، مش إن بياناته ضاعت.'
+            'A reminder list, nothing else: every member with an end date, soonest first. No money moves here and nothing is charged. The date is the end of the package, and when it passes the member falls back to the fallback package. Their data stays.',
+            'قايمة تنبيه وخلاص: كل عضو عنده تاريخ نهاية، الأقرب الأول. مفيش فلوس بتتحرك هنا ومفيش تحصيل. التاريخ ده آخر مدة الباقة، ولما يعدّي العضو بيرجع للباقة الاحتياطية. بياناته بتفضل زي ما هي.'
           )}
         />
         {loading ? (
@@ -209,18 +221,46 @@ export const EntitlementReviewPanel: React.FC<EntitlementReviewPanelProps> = ({
         )}
       </section>
 
-      {/* 2. The override log */}
+      {/* 2. The override log. Collapsed by default: it is the part an admin reads on
+          purpose, not the part he keeps open while working. */}
       <section className="rounded-2xl border border-white/10 bg-neutral-900/40 p-3.5 space-y-3" data-testid="review-overrides">
-        <SectionHeader
-          icon={<UserCog size={15} />}
-          title={t(lang, 'Override log', 'سجل الاستثناءات')}
-          hint={t(
-            lang,
-            'Who has an exception today, and what an admin changed with the value before it.',
-            'مين عنده استثناء دلوقتي، وإيه اللي الأدمن غيّره والقيمة اللي كانت قبله.'
-          )}
-        />
+        <button
+          type="button"
+          data-testid="override-log-toggle"
+          aria-expanded={openLog}
+          onClick={() => setOpenLog((prev) => !prev)}
+          className="w-full flex items-start justify-between gap-2 text-start cursor-pointer"
+        >
+          <span className="flex items-start gap-2.5">
+            <span className="mt-0.5 text-amber-400"><UserCog size={15} /></span>
+            <span>
+              <span className="block text-[13px] font-bold text-white">
+                {t(lang, 'Override log', 'سجل الاستثناءات')}
+                <span className="ms-1.5 text-[10px] font-normal text-neutral-400">
+                  {t(
+                    lang,
+                    `${liveOverrides.length} in force · ${audit.length} changes recorded`,
+                    `${liveOverrides.length} ساري · ${audit.length} تغيير متسجل`
+                  )}
+                </span>
+              </span>
+              <span className="block text-[11px] leading-relaxed text-neutral-400">
+                {t(
+                  lang,
+                  'Who has an exception today, and what an admin changed with the value before it.',
+                  'مين عنده استثناء دلوقتي، وإيه اللي الأدمن غيّره والقيمة اللي كانت قبله.'
+                )}
+              </span>
+            </span>
+          </span>
+          <span className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-neutral-300">
+            {openLog ? t(lang, 'Collapse', 'اطوي') : t(lang, 'Open', 'افتح')}
+            <ChevronDown className={`w-3 h-3 transition-transform ${openLog ? 'rotate-180' : ''}`} />
+          </span>
+        </button>
 
+        {openLog && (
+        <>
         <div className="space-y-1.5">
           <p className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">
             {t(lang, 'Exceptions in force', 'الاستثناءات السارية')}
@@ -336,6 +376,7 @@ export const EntitlementReviewPanel: React.FC<EntitlementReviewPanelProps> = ({
                 data-testid={`audit-${row.id}`}
                 className="rounded-xl border border-white/10 bg-neutral-950/60 px-3 py-2 space-y-1"
               >
+                <div className="flex items-start justify-between gap-2">
                 <p className="text-[10px] text-neutral-400">
                   <bdi className="font-semibold text-neutral-200">{row.actor}</bdi>
                   <span className="mx-1">→</span>
@@ -347,6 +388,40 @@ export const EntitlementReviewPanel: React.FC<EntitlementReviewPanelProps> = ({
                   <span className="mx-1">·</span>
                   <bdi>{row.at.slice(0, 16).replace('T', ' ')}</bdi>
                 </p>
+                {onDeleteLogEntry ? (
+                  confirmDelete === row.id ? (
+                    <span className="shrink-0 flex items-center gap-1">
+                      <button
+                        type="button"
+                        data-testid={`audit-delete-confirm-${row.id}`}
+                        disabled={deletingId === row.id}
+                        onClick={() => { onDeleteLogEntry(row.id); setConfirmDelete(null); }}
+                        className="rounded-lg bg-rose-600 hover:bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white cursor-pointer disabled:opacity-40"
+                      >
+                        {deletingId === row.id ? t(lang, 'Removing…', 'بيتمسح…') : t(lang, 'Remove', 'امسح')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDelete(null)}
+                        className="rounded-lg bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-neutral-300 cursor-pointer"
+                      >
+                        {t(lang, 'Cancel', 'إلغاء')}
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid={`audit-delete-${row.id}`}
+                      disabled={deletingId === row.id}
+                      onClick={() => setConfirmDelete(row.id)}
+                      aria-label={t(lang, 'Remove this line', 'امسح السطر ده')}
+                      className="shrink-0 rounded-lg border border-rose-400/30 bg-rose-500/10 p-1 text-rose-200 hover:bg-rose-500/20 cursor-pointer disabled:opacity-40"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  )
+                ) : null}
+                </div>
                 {row.changes.length === 0 ? (
                   <p className="text-[10px] text-neutral-500">{row.raw}</p>
                 ) : (
@@ -366,6 +441,8 @@ export const EntitlementReviewPanel: React.FC<EntitlementReviewPanelProps> = ({
             ))
           )}
         </div>
+        </>
+        )}
       </section>
 
       {/* 3. Preview as member */}

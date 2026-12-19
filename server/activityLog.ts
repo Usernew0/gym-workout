@@ -50,6 +50,8 @@ export interface ActivityLogStore {
   list(limit: number): Promise<ActivityLogEntry[]>;
   /** Removes the rows that were never a real event. Returns how many went. */
   purge(): Promise<number>;
+  /** Removes one row by id. Returns true when a row went. */
+  remove(id: string): Promise<boolean>;
 }
 
 /**
@@ -76,6 +78,15 @@ export function firestoreActivityLogStore(): ActivityLogStore {
       if (!db) throw new Error('Database unavailable');
       await db.collection('activityLogs').doc(entry.id).set(entry);
       return entry;
+    },
+    async remove(id) {
+      const db = await getAdminDb();
+      if (!db) return false;
+      const ref = db.collection('activityLogs').doc(String(id));
+      const snap = await ref.get();
+      if (!snap.exists) return false;
+      await ref.delete();
+      return true;
     },
     async purge() {
       const db = await getAdminDb();
@@ -118,6 +129,11 @@ export function memoryActivityLogStore(seed: ActivityLogEntry[] = []): ActivityL
       const before = rows.length;
       rows = rows.filter((row) => !isSeededOrMalformed({ action: row.action, details: row.details }));
       return before - rows.length;
+    },
+    async remove(id) {
+      const before = rows.length;
+      rows = rows.filter((row) => row.id !== id);
+      return rows.length !== before;
     },
     async write(entry) {
       rows.push(entry);
@@ -165,6 +181,24 @@ export async function listActivityLogs(limit = 200): Promise<ActivityLogEntry[]>
     // eslint-disable-next-line no-console
     console.error('[activity-log] list failed', err);
     return [];
+  }
+}
+
+/**
+ * Remove one row from the trail.
+ *
+ * Only the caller that has already checked the row is one it may remove should use this:
+ * the id is the whole input, so the decision about what may go is not made here.
+ */
+export async function removeActivityLog(id: string): Promise<boolean> {
+  const key = String(id || '').trim();
+  if (!key) return false;
+  try {
+    return await activityStore().remove(key);
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error('[activity-log] remove failed', err);
+    return false;
   }
 }
 

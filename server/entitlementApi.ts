@@ -13,7 +13,7 @@
  * the precedence rules. The admin endpoints are the only writers.
  */
 import { requireAuth } from './security.js';
-import { listActivityLogs } from './activityLog.js';
+import { listActivityLogs, removeActivityLog, writeActivityLog } from './activityLog.js';
 import { ENTITLEMENT_AUDIT_ACTIONS } from '../src/lib/entitlementReview.js';
 import {
   applySubscriptionChange,
@@ -106,11 +106,16 @@ export async function handleAdminEntitlements(req: any, res: any) {
  * same resolver the server uses.
  */
 export async function handleAdminEntitlementsReview(req: any, res: any) {
+  const claims = requireAuth(req, res, { admin: true });
+  if (!claims) return;
+
+  if (req.method === 'DELETE') {
+    return removeAuditLine(req, res, claims.u);
+  }
+
   if (req.method !== 'GET') {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
-  const claims = requireAuth(req, res, { admin: true });
-  if (!claims) return;
 
   try {
     const { config, degraded } = await loadEntitlementConfig({ fresh: true });
@@ -129,6 +134,47 @@ export async function handleAdminEntitlementsReview(req: any, res: any) {
     // eslint-disable-next-line no-console
     console.error('[entitlements] admin review read failed', err);
     return res.status(500).json({ success: false, error: 'Could not read the review' });
+  }
+}
+
+/**
+ * Remove one line from the packages change history.
+ *
+ * The panel asks for it because a log an admin cannot clean is a log he stops reading.
+ * Three things are decided here rather than in the browser: the session is an admin, the
+ * line exists, and the line is a package-change line. A security or sign-in entry can
+ * never be removed through this path, and the removal is itself written to the trail
+ * under an action this panel does not list, so the history still says a line went.
+ */
+async function removeAuditLine(req: any, res: any, actor: string) {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const id = String(body.id || req.query?.id || '').trim();
+  if (!id) {
+    return res.status(400).json({ success: false, error: 'Name the line to remove' });
+  }
+  try {
+    const entries = await listActivityLogs(400);
+    const entry = entries.find((row) => row.id === id);
+    if (!entry) {
+      return res.status(404).json({ success: false, error: 'That line is not in the log' });
+    }
+    if (!(ENTITLEMENT_AUDIT_ACTIONS as readonly string[]).includes(entry.action)) {
+      return res.status(403).json({ success: false, error: 'That line is not a package change' });
+    }
+    const removed = await removeActivityLog(id);
+    if (!removed) {
+      return res.status(404).json({ success: false, error: 'That line is not in the log' });
+    }
+    await writeActivityLog({
+      username: actor,
+      action: 'entitlements.audit-line-removed',
+      details: `Removed one line from the packages history (${entry.action} · ${entry.timestamp} · ${entry.username}).`,
+    });
+    return res.status(200).json({ success: true, removed: id });
+  } catch (err: any) {
+    // eslint-disable-next-line no-console
+    console.error('[entitlements] audit line removal failed', err);
+    return res.status(500).json({ success: false, error: 'Could not remove that line' });
   }
 }
 

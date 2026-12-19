@@ -244,6 +244,30 @@ export async function loadAdminEntitlementReview(): Promise<AdminReviewResult> {
   }
 }
 
+/**
+ * Remove one line from the packages change history.
+ *
+ * The server checks the session is an admin and that the line is one of the entitlement
+ * audit lines, so this cannot reach a security or sign-in entry. The panel re-reads the
+ * list afterwards instead of dropping the row locally.
+ */
+export async function deleteAdminAuditEntry(id: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    const res = await authFetch('/api/admin/entitlements/review', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    });
+    const json: any = await res.json().catch(() => null);
+    if (!res.ok || !json?.success) {
+      return { success: false, error: json?.error || `Server error (${res.status})` };
+    }
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Could not reach the server' };
+  }
+}
+
 export async function saveAdminEntitlementConfig(
   config: EntitlementConfig
 ): Promise<AdminConfigResult> {

@@ -11,6 +11,7 @@ import { AlertCircle, Crown, Loader2, RefreshCw } from 'lucide-react';
 import { useLang } from '../../lib/lang';
 import { EntitlementConfig, emptyEntitlementConfig } from '../../lib/entitlements';
 import {
+  deleteAdminAuditEntry,
   loadAdminEntitlementConfig,
   loadAdminEntitlementReview,
   postAdminSubscriptionAction,
@@ -38,6 +39,8 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [busyUser, setBusyUser] = useState<string | null>(null);
   const [subStatus, setSubStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  /** The history line whose delete is in flight. */
+  const [deletingLogId, setDeletingLogId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -142,6 +145,23 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
     }
   };
 
+  /**
+   * Remove one line from the change history. The server is the one that decides who may
+   * do it, and the list is re-read afterwards rather than removed locally, so the screen
+   * never claims a deletion that did not land.
+   */
+  const handleDeleteLogEntry = async (id: string) => {
+    setDeletingLogId(id);
+    setReviewError(null);
+    const result = await deleteAdminAuditEntry(id);
+    setDeletingLogId(null);
+    if (result.success) {
+      void loadReview();
+    } else {
+      setReviewError(result.error || 'Could not remove that line');
+    }
+  };
+
   return (
     <div
       id="packages_section"
@@ -222,6 +242,8 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
           lang={lang}
           loading={reviewLoading}
           error={reviewError}
+          onDeleteLogEntry={(id) => void handleDeleteLogEntry(id)}
+          deletingId={deletingLogId}
         />
       </div>
     </div>

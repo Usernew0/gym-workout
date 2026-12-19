@@ -440,6 +440,7 @@ const Scenario = () => {
             members={sampleMembers}
             lang={previewLang()}
             now={REVIEW_NOW}
+            onDeleteLogEntry={() => {}}
           />
         </div>
       ) : null}

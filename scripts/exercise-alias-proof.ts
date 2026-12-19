@@ -141,6 +141,23 @@ check('the rules carry a block for the catalogue collection', catalogueBlockBody
 check('members may read the catalogue too', catalogueBlockBody.includes('allow read: if signedIn()'), catalogueBlockBody);
 check('and only an admin may write it', catalogueBlockBody.includes('allow write: if isAdmin()'), catalogueBlockBody);
 
+// The screen's own controls: a decision can be re-pointed, and it can be taken back.
+// Removing one must not rewrite a single plan, because the plans keep the link the
+// decision already gave them — a member's screen cannot change under them.
+const panel = fs.readFileSync(path.join(process.cwd(), 'src/components/admin/ExerciseMappingPanel.tsx'), 'utf8');
+check('the known list has a control to re-point a decision', panel.includes('data-mapping-relink'));
+check('and one to remove it', panel.includes('data-mapping-delete='));
+check('removing asks once more before it writes', panel.includes('data-mapping-delete-confirm'));
+check('the screen says how a name gets recorded', panel.includes('data-mapping-howto') && panel.includes("'mapping.howTitle'"));
+check('a name no plan uses yet can be recorded by hand', panel.includes('data-mapping-add-form'));
+const store = fs.readFileSync(path.join(process.cwd(), 'src/lib/exerciseCatalog/aliasStore.ts'), 'utf8');
+check('the store can delete one decision document', /export async function deleteDecision/.test(store) && store.includes('deleteDoc'));
+const mapped = PLAN({
+  exercises: [{ id: 'ex1', name: '5A. T-Bar Row (Superset A)', day: 'DAY 1', catalogueId: 'ex.t-bar-row' } as any],
+});
+eq('a plan already carrying a link is not rewritten when a decision goes', relinkPlans([mapped], []).totals, { planExercises: 0, loggedSets: 0, plans: 0 });
+check('and the plan comes back as the same object', relinkPlans([mapped], []).plans[0] === mapped);
+
 console.log(`checks passed: ${passed}`);
 if (failures.length > 0) {
   console.log('FAILURES:');

@@ -14,6 +14,7 @@
 import React, { useMemo, useState } from 'react';
 import { AlertCircle, Check, Crown, Plus, Search, ShieldOff, Trash2, Users } from 'lucide-react';
 import { Dialog } from './Dialog';
+import { toneFor } from './packageTones';
 import {
   ALL_THEMES,
   CHART_IDS,
@@ -235,6 +236,8 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
   const [openMember, setOpenMember] = useState<string | null>(null);
   /** Which package's editor is open. The editor writes, so it lives in a dialog. */
   const [editingPackage, setEditingPackage] = useState<string | null>(null);
+  /** The new package being named. Adding one writes too, so it is a dialog as well. */
+  const [adding, setAdding] = useState<{ nameEn: string; nameAr: string; template: string } | null>(null);
 
   // The panel is remounted by the caller when a save returns, so a fresh config
   // replaces the draft. Until then the admin's edits are kept.
@@ -257,6 +260,30 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
       packages: prev.packages.map((pkg) => (pkg.id === id ? patch(pkg) : pkg)),
     }));
     setDirty(true);
+  };
+
+  /**
+   * Add one package from the dialog: a name, and either the empty starter or a copy of a
+   * package that already exists. The copy keeps the switches, never the id.
+   */
+  const createPackage = () => {
+    if (!adding) return;
+    const starter = blankPackage(draft.packages.length);
+    const template = adding.template ? draft.packages.find((p) => p.id === adding.template) : null;
+    const base: PackageDefinition = template
+      ? (JSON.parse(JSON.stringify(template)) as PackageDefinition)
+      : starter;
+    const next: PackageDefinition = {
+      ...base,
+      id: starter.id,
+      nameEn: adding.nameEn.trim() || starter.nameEn,
+      nameAr: adding.nameAr.trim() || starter.nameAr,
+    };
+    update({
+      packages: [...draft.packages, next],
+      defaultPackageId: draft.defaultPackageId || next.id,
+    });
+    setAdding(null);
   };
 
   const removePackage = (id: string) => {
@@ -402,13 +429,8 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
           </h3>
           <button
             type="button"
-            onClick={() => {
-              const pkg = blankPackage(draft.packages.length);
-              update({
-                packages: [...draft.packages, pkg],
-                defaultPackageId: draft.defaultPackageId || pkg.id,
-              });
-            }}
+            data-testid="add-package"
+            onClick={() => setAdding({ nameEn: '', nameAr: '', template: '' })}
             className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-semibold text-neutral-200 hover:bg-white/10 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -426,23 +448,25 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
           </p>
         )}
 
-        {draft.packages.map((pkg) => (
+        {draft.packages.map((pkg, index) => {
+          const tone = toneFor(index);
+          return (
           <div
             key={pkg.id}
             data-testid={`package-${pkg.id}`}
-            className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4 space-y-3"
+            className={`rounded-2xl border p-4 space-y-3 ${tone.card}`}
           >
             <div className="flex flex-wrap items-center gap-2">
-              <input
-                value={lang === 'ar' ? pkg.nameAr : pkg.nameEn}
-                onChange={(e) =>
-                  updatePackage(pkg.id, (p) =>
-                    lang === 'ar' ? { ...p, nameAr: e.target.value } : { ...p, nameEn: e.target.value }
-                  )
-                }
-                className="flex-1 min-w-[140px] rounded-lg border border-white/10 bg-neutral-950/70 px-2.5 py-1.5 text-[12px] font-bold text-white outline-none focus:border-amber-500/50"
-                aria-label={t(lang, 'Package name', 'اسم الباقة')}
-              />
+              <span className={`h-7 w-1.5 shrink-0 rounded-full ${tone.bar}`} aria-hidden="true" />
+              <span
+                data-testid={`package-colour-${pkg.id}`}
+                className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md border px-1 text-[10px] font-bold ${tone.chip}`}
+              >
+                {index + 1}
+              </span>
+              <span className="flex-1 min-w-[120px] truncate text-[13px] font-bold text-white" dir="auto">
+                {lang === 'ar' ? pkg.nameAr : pkg.nameEn}
+              </span>
               <button
                 type="button"
                 data-testid={`fallback-${pkg.id}`}
@@ -483,7 +507,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
 
             <p
               data-testid={`package-summary-${pkg.id}`}
-              className="text-[10px] text-neutral-400 font-mono leading-relaxed"
+              className="text-[10px] text-neutral-300 font-mono leading-relaxed"
             >
               {packageSummary(pkg, lang)}
             </p>
@@ -504,6 +528,35 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                   </button>
                 }
               >
+            {/* The name is edited here, in the dialog, not in the card. A card you can
+                type in looks like the editor, and the edit dialog looked like a second one. */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <label className="space-y-1 block">
+                <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
+                  {t(lang, 'Name (English)', 'الاسم بالإنجليزي')}
+                </span>
+                <input
+                  value={pkg.nameEn}
+                  data-testid={`package-name-en-${pkg.id}`}
+                  onChange={(e) => updatePackage(pkg.id, (p) => ({ ...p, nameEn: e.target.value }))}
+                  className="w-full rounded-lg border border-white/10 bg-neutral-950/70 px-2.5 py-1.5 text-[12px] font-bold text-white outline-none focus:border-amber-500/50"
+                  dir="ltr"
+                />
+              </label>
+              <label className="space-y-1 block">
+                <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
+                  {t(lang, 'Name (Arabic)', 'الاسم بالعربي')}
+                </span>
+                <input
+                  value={pkg.nameAr}
+                  data-testid={`package-name-ar-${pkg.id}`}
+                  onChange={(e) => updatePackage(pkg.id, (p) => ({ ...p, nameAr: e.target.value }))}
+                  className="w-full rounded-lg border border-white/10 bg-neutral-950/70 px-2.5 py-1.5 text-[12px] font-bold text-white outline-none focus:border-amber-500/50"
+                  dir="rtl"
+                />
+              </label>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div className="rounded-xl border border-white/10 bg-neutral-950/60 px-3 py-2 space-y-1.5">
                 <p className="text-[12px] font-semibold text-neutral-100">
@@ -937,8 +990,89 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
               </Dialog>
             )}
           </div>
-        ))}
+          );
+        })}
       </div>
+
+      {/* Adding a package is a dialog like editing one: it writes, so it is a decision with
+          a beginning and an end instead of a card that appears mid-list. */}
+      {adding && (
+        <Dialog
+          title={t(lang, 'Add package', 'أضف باقة')}
+          subtitle={t(
+            lang,
+            'It starts empty. Its switches are in the Edit dialog on the card.',
+            'بتبدأ فاضية. مفاتيحها في نافذة التعديل على الكارت.'
+          )}
+          onClose={() => setAdding(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setAdding(null)}
+                className="rounded-xl border border-white/15 px-3 py-1.5 text-[11px] font-bold text-neutral-200 hover:bg-white/5 cursor-pointer"
+              >
+                {t(lang, 'Cancel', 'إلغاء')}
+              </button>
+              <button
+                type="button"
+                data-testid="add-package-confirm"
+                disabled={!adding.nameEn.trim() && !adding.nameAr.trim()}
+                onClick={createPackage}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-1.5 text-[11px] font-bold text-black hover:bg-amber-400 disabled:opacity-40 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                {t(lang, 'Add it', 'ضيفها')}
+              </button>
+            </>
+          }
+        >
+          <label className="space-y-1 block">
+            <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
+              {t(lang, 'Name (English)', 'الاسم بالإنجليزي')}
+            </span>
+            <input
+              value={adding.nameEn}
+              data-testid="add-package-name-en"
+              onChange={(e) => setAdding({ ...adding, nameEn: e.target.value })}
+              placeholder="Package 3"
+              className="w-full rounded-lg border border-white/10 bg-neutral-950/70 px-2.5 py-1.5 text-[12px] text-white outline-none focus:border-amber-500/50"
+              dir="ltr"
+            />
+          </label>
+          <label className="space-y-1 block">
+            <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
+              {t(lang, 'Name (Arabic)', 'الاسم بالعربي')}
+            </span>
+            <input
+              value={adding.nameAr}
+              data-testid="add-package-name-ar"
+              onChange={(e) => setAdding({ ...adding, nameAr: e.target.value })}
+              placeholder="باقة 3"
+              className="w-full rounded-lg border border-white/10 bg-neutral-950/70 px-2.5 py-1.5 text-[12px] text-white outline-none focus:border-amber-500/50"
+              dir="rtl"
+            />
+          </label>
+          <label className="space-y-1 block">
+            <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
+              {t(lang, 'Start from', 'ابدأ من' )}
+            </span>
+            <select
+              value={adding.template}
+              data-testid="add-package-template"
+              onChange={(e) => setAdding({ ...adding, template: e.target.value })}
+              className="w-full rounded-lg border border-white/10 bg-neutral-950/70 px-2 py-1.5 text-[12px] text-white outline-none focus:border-amber-500/50"
+            >
+              <option value="">{t(lang, 'Empty package', 'باقة فاضية')}</option>
+              {draft.packages.map((pkg) => (
+                <option key={pkg.id} value={pkg.id}>
+                  {t(lang, 'A copy of', 'نسخة من')} {lang === 'ar' ? pkg.nameAr : pkg.nameEn}
+                </option>
+              ))}
+            </select>
+          </label>
+        </Dialog>
+      )}
 
       {/* Members */}
       <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
@@ -978,11 +1112,15 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
             const assignment = draft.assignments[key];
             const open = openMember === key;
             const overrides = assignment?.overrides || {};
+            // The row carries the colour of the package the member is on, so the list reads
+            // as the same colours as the cards above it.
+            const assignedIndex = draft.packages.findIndex((p) => p.id === assignment?.packageId);
+            const tone = assignedIndex >= 0 ? toneFor(assignedIndex) : null;
             return (
               <div
                 key={key}
                 data-testid={`member-${key}`}
-                className="rounded-xl border border-white/10 bg-neutral-950/60"
+                className={`rounded-xl border bg-neutral-950/60 ${tone ? tone.card : 'border-white/10'}`}
               >
                 <div className="px-3 py-2 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">

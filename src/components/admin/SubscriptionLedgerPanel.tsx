@@ -29,6 +29,7 @@ import {
   buildLedgerRows,
 } from '../../lib/subscriptionLedger';
 import type { EntitlementsLang, PackageMember } from './EntitlementPackagesPanel';
+import { toneFor } from './packageTones';
 
 export interface SubscriptionLedgerPanelProps {
   config: EntitlementConfig;
@@ -203,8 +204,8 @@ export const SubscriptionLedgerPanel: React.FC<SubscriptionLedgerPanelProps> = (
             <p className="text-[11px] leading-relaxed text-neutral-400">
               {t(
                 lang,
-                'Every client, the state of their subscription, and renew or stop from here. Every change is written to the history with who did it and why.',
-                'كل عميل، حالة اشتراكه، والتجديد أو الإيقاف من هنا. كل تغيير بيتكتب في السجل بمين عمله وليه.'
+                'One row per member and the state of their package right now — active, ending today, ran out, or stopped — and the two things you do about it: renew, or stop. It is not an invoice and nothing is charged; every change is written to the history with who did it and why.',
+                'سطر لكل عضو وحالة باقته دلوقتي — شغال، بيخلص النهاردة، خلص، أو متوقف — والحاجتين اللي بتعملهم: تجديد أو إيقاف. دي مش فاتورة ومفيش تحصيل؛ كل تغيير بيتكتب في السجل بمين عمله وليه.'
               )}
             </p>
           </div>
@@ -264,6 +265,9 @@ export const SubscriptionLedgerPanel: React.FC<SubscriptionLedgerPanelProps> = (
         <div className="mt-3 space-y-2">
           {rows.map((row) => {
             const expanded = open === row.username;
+            // The same colour the package has on its card, so a row and a card are one thing.
+            const packageIndex = config.packages.findIndex((pkg) => pkg.id === row.packageId);
+            const tone = packageIndex >= 0 ? toneFor(packageIndex) : null;
             return (
               <div
                 key={row.username}
@@ -290,7 +294,8 @@ export const SubscriptionLedgerPanel: React.FC<SubscriptionLedgerPanelProps> = (
                     </span>
                   </button>
                   <StateBadge state={row.state} lang={lang} />
-                  <div className="text-[10px] text-neutral-400">
+                  <div className="flex items-center gap-1.5 text-[10px] text-neutral-400">
+                    {tone ? <span className={`h-2 w-2 shrink-0 rounded-full ${tone.bar}`} aria-hidden="true" /> : null}
                     <span className="font-semibold text-neutral-200">{t(lang, row.packageNameEn, row.packageNameAr)}</span>
                     {row.assignedPackageId && row.assignedPackageId !== row.packageId ? (
                       <span className="ms-1 text-neutral-500">

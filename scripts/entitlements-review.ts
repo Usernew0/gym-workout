@@ -427,15 +427,92 @@ async function main() {
     check('and reads as an exception end date, not the subscription one', audit[0]?.changes[0]?.labelEn === 'Exception ends', String(audit[0]?.changes[0]?.labelEn));
   }
 
-  console.log('\n6. The screen has no write path');
+  console.log('\n6. The screen cannot change a package');
   {
     const file = path.resolve('src/components/admin/EntitlementReviewPanel.tsx');
     const source = fs.readFileSync(file, 'utf8');
-    check('no save handler is wired in', !/onSave|saveAdminEntitlementConfig|saveEntitlementConfig/.test(source));
+    check('no package save handler is wired in', !/onSave|saveAdminEntitlementConfig|saveEntitlementConfig/.test(source));
     check('no request of its own', !/authFetch|fetch\(/.test(source));
-    check('no button at all', !/<button/.test(source));
     check('no input that writes (only the preview picker)', (source.match(/<input|<textarea/g) || []).length === 0);
     check('it says it is read-only', source.includes('Read-only') && source.includes('قراءة بس'));
+    // The only write it can reach is the one passed in from the section: a log line.
+    check('the only write it names is the log line', /onDeleteLogEntry\?\.|onDeleteLogEntry\b/.test(source) && !/onSave\b/.test(source));
+    check('and the log starts folded', /useState\(false\)/.test(source) && source.includes('override-log-toggle'));
+  }
+
+  console.log('\n7. One line of the change history can be removed, and only that');
+  {
+    setEntitlementStore(memoryEntitlementStore());
+    const log = memoryActivityLogStore();
+    setActivityLogStore(log);
+    const base = {
+      version: 1,
+      defaultPackageId: 'classic',
+      packages: [classic as any, pro as any],
+      globalDisabled: [],
+      assignments: { hassan: { packageId: 'classic' } },
+    };
+    await saveEntitlementConfig(base, 'ebrahim');
+    await saveEntitlementConfig(
+      { ...base, version: 2, assignments: { hassan: { packageId: 'pro', expiresAt: iso(30) } } },
+      'ebrahim'
+    );
+    // A line this path must never touch.
+    await log.write({
+      id: 'log_security_1',
+      username: 'someone',
+      action: 'auth.login_failed',
+      details: 'Wrong password',
+      timestamp: new Date().toISOString(),
+    });
+
+    const app = express();
+    app.use(express.json());
+    app.all('/api/admin/entitlements/review', handleAdminEntitlementsReview);
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise<void>((r) => server.once('listening', () => r()));
+    const baseUrl = `http://127.0.0.1:${(server.address() as any).port}`;
+    const adminToken = signToken({ typ: 'session', sub: 'acc-admin', u: 'ebrahim', role: 'admin', src: 'adminAccount' });
+    const memberToken = signToken({ typ: 'session', sub: 'acc-hassan', u: 'hassan', role: 'user', src: 'userAccount' });
+    const call = (method: string, body: any, token?: string) =>
+      fetch(`${baseUrl}/api/admin/entitlements/review`, {
+        method,
+        headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+
+    const before = await log.list(400);
+    const target = before.find((row) => row.action.startsWith('entitlement.'))!;
+    check('there is a package line to remove', Boolean(target), String(target?.action));
+
+    const anon = await call('DELETE', { id: target.id });
+    check('removing a line needs a session', anon.status === 401, String(anon.status));
+
+    const member = await call('DELETE', { id: target.id }, memberToken);
+    check('a member cannot remove a line', member.status === 403, String(member.status));
+
+    const security = await call('DELETE', { id: 'log_security_1' }, adminToken);
+    check('a sign-in line is refused', security.status === 403, String(security.status));
+    check('and it is still there', (await log.list(400)).some((row) => row.id === 'log_security_1'));
+
+    const unknown = await call('DELETE', { id: 'log_does_not_exist' }, adminToken);
+    check('an unknown id is a 404', unknown.status === 404, String(unknown.status));
+
+    const noId = await call('DELETE', {}, adminToken);
+    check('no id is a 400', noId.status === 400, String(noId.status));
+
+    const removed = await call('DELETE', { id: target.id }, adminToken);
+    const removedBody: any = await removed.json().catch(() => null);
+    check('an admin removes the package line', removed.status === 200 && removedBody?.removed === target.id, String(removed.status));
+    const after = await log.list(400);
+    check('the line is gone', !after.some((row) => row.id === target.id));
+    check('the removal is written to the trail', after.some((row) => row.action === 'entitlements.audit-line-removed' && row.username === 'ebrahim'));
+
+    const still = await call('GET', undefined, adminToken);
+    const stillBody: any = await still.json().catch(() => null);
+    check('the review no longer lists it', Array.isArray(stillBody?.log) && !stillBody.log.some((row: any) => row.id === target.id));
+
+    server.close();
   }
 
   console.log(`\n${passed} checks passed, ${failures.length} failed`);
