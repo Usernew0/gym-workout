@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { heldSetCount, isColumnComplete, isExerciseComplete } from '../src/lib/exerciseCompletion';
+import { withWeekDone } from '../src/lib/localProgress';
 import type { SetLogEntry } from '../src/types';
 
 let passed = 0;
@@ -73,6 +74,23 @@ check('the handler writes and then confirms', /const saveSetsFromButton[\s\S]{0,
 check('a failed write is reported by the same handler', /const saveSetsFromButton[\s\S]{0,600}showProfileToast\('error'/.test(app));
 check('the button says it is saving while it writes', app.includes("setSaveState === 'saving' ? ("));
 check('the confirmation is a real message, not a colour', app.includes("t('ex.save.savedToast')"));
+
+// ---------------------------------------------------------------- the tick lands with the write
+const basePlan = {
+  id: 'plan-tick', ownerUsername: 'member', title: 'Sheet', weeks: 2,
+  exercises: [], createdBy: 'coach', createdAt: '2026-12-13T09:00:00+02:00',
+  progress: { w1: ['ex-a'], w2: ['ex-b'] },
+} as unknown as Parameters<typeof withWeekDone>[0];
+
+const ticked = withWeekDone(basePlan, 'w2', ['ex-b', 'ex-c']);
+check('the returned done list replaces that week', JSON.stringify(ticked.progress?.w2) === JSON.stringify(['ex-b', 'ex-c']));
+check('the other week is left alone', JSON.stringify(ticked.progress?.w1) === JSON.stringify(['ex-a']));
+check('the plan object itself is not mutated', JSON.stringify(basePlan.progress?.w2) === JSON.stringify(['ex-b']));
+check('the same list twice hands back the same plan object', withWeekDone(basePlan, 'w1', ['ex-a']) === basePlan);
+check('an untick comes through too', JSON.stringify(withWeekDone(basePlan, 'w1', []).progress?.w1) === '[]');
+check('a week with no progress yet is created', JSON.stringify(withWeekDone({ ...basePlan, progress: undefined } as any, 'w1', ['ex-a']).progress?.w1) === JSON.stringify(['ex-a']));
+check('the screen applies the list the transaction returned', app.includes('withWeekDone(p, wKey, nextDone)'));
+check('and it captures that list from the write', app.includes('const nextDone = await saveExerciseSetLog('));
 
 console.log(`checks passed: ${passed}`);
 if (failures.length > 0) {

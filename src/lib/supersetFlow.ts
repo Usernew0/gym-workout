@@ -49,19 +49,32 @@ export interface SupersetPosition {
 const groupKeyOf = (ex: WorkoutExercise): string =>
   (ex.supersetGroup || '').trim().toLowerCase();
 
+const dayKeyOf = (ex: WorkoutExercise): string => (ex.day || '').trim().toLowerCase();
+
 /**
  * The exercises performed together with this one, in plan order. The exercise itself is
  * included, so a group of one is reported as a group of one rather than as an error.
+ *
+ * A label names a group only inside one day. A sheet that repeats the same label on three
+ * days ("SUPERSET (SUPERSET)" on every superset row, which is how his sheet is written) is
+ * three supersets, not one of six: the member performs a superset inside a single session, so
+ * the day is part of the group's identity. Before this, a repeated label pulled every day's
+ * partners into one group, the round advanced on the slowest of them, and a group that was
+ * finished on its own day never reported as finished.
  */
 export function supersetGroup(plan: WorkoutPlan, exerciseId: string): WorkoutExercise[] {
   const all = (plan.exercises || []).filter((ex) => ex.isSuperset);
   const self = all.find((ex) => ex.id === exerciseId);
   if (!self) return [];
+  const day = dayKeyOf(self);
   const key = groupKeyOf(self);
-  if (key) return all.filter((ex) => groupKeyOf(ex) === key);
+  if (key) {
+    const labelled = all.filter((ex) => groupKeyOf(ex) === key);
+    const days = new Set(labelled.map(dayKeyOf));
+    return days.size > 1 ? labelled.filter((ex) => dayKeyOf(ex) === day) : labelled;
+  }
   // Unlabeled: only the ones on the same day, in plan order.
-  const day = (self.day || '').trim().toLowerCase();
-  return all.filter((ex) => !groupKeyOf(ex) && (ex.day || '').trim().toLowerCase() === day);
+  return all.filter((ex) => !groupKeyOf(ex) && dayKeyOf(ex) === day);
 }
 
 /** How many sets the plan asks for, or 1 when the sheet gave nothing usable. */

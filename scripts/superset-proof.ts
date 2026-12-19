@@ -92,6 +92,35 @@ eq('a zero rest is not a rest', restBetweenPartners(0, 0, 90), { seconds: 90, ba
 eq('after the round the exercise\'s own rest applies', restAfterRound(120, 90), { seconds: 120, basis: 'own' });
 eq('after the round with no rest set, the default applies', restAfterRound(undefined, 90), { seconds: 90, basis: 'fallback' });
 
+// ---------------------------------------------------------------- his sheet: one label, three days
+/* His plan writes "SUPERSET (SUPERSET)" on every superset row: 5A/5B on DAY 1, 7A/7B on DAY 2,
+   6A/6B on DAY 4. A label names a group inside one day, so that is three supersets of two. */
+const hisSheet = plan({
+  exercises: [
+    { id: 's5a', name: '5A. T-Bar Row (Superset A)', day: 'DAY 1 — TORSO A', sets: '3', isSuperset: true, supersetGroup: 'SUPERSET (SUPERSET)' },
+    { id: 's5b', name: '5B. Kelso Shrugs (Superset A)', day: 'DAY 1 — TORSO A', sets: '3', isSuperset: true, supersetGroup: 'SUPERSET (SUPERSET)' },
+    { id: 's7a', name: '7A. Preacher Curl (Superset A)', day: 'DAY 2 — LIMBS A', sets: '2', isSuperset: true, supersetGroup: 'SUPERSET (SUPERSET)' },
+    { id: 's7b', name: '7B. Wrist Flexors (Superset A)', day: 'DAY 2 — LIMBS A', sets: '2', isSuperset: true, supersetGroup: 'SUPERSET (SUPERSET)' },
+    { id: 's6a', name: '6A. Dead Hang (Superset A)', day: 'DAY 4 — LIMBS B', sets: '2', isSuperset: true, supersetGroup: 'SUPERSET (SUPERSET)' },
+    { id: 's6b', name: '6B. Reverse Curl (Superset A)', day: 'DAY 4 — LIMBS B', sets: '2', isSuperset: true, supersetGroup: 'SUPERSET (SUPERSET)' },
+  ],
+});
+eq('DAY 1 is its own group of two', supersetGroup(hisSheet, 's5a').map((ex) => ex.id), ['s5a', 's5b']);
+eq('DAY 2 is its own group of two', supersetGroup(hisSheet, 's7a').map((ex) => ex.id), ['s7a', 's7b']);
+eq('DAY 4 is its own group of two', supersetGroup(hisSheet, 's6b').map((ex) => ex.id), ['s6a', 's6b']);
+eq('the last partner on DAY 1 points back at the first, not at another day',
+  supersetPosition(hisSheet, 's5b', { s5a: 1, s5b: 1 })?.next?.exerciseId, 's5a');
+/* Week 5 as he left it: 5A and 5B hold 3 sets each, the other days hold nothing. */
+const hisWeek = { s5a: 3, s5b: 3, s7a: 0, s7b: 0, s6a: 0, s6b: 0 };
+eq('DAY 1 runs three rounds, not two', supersetPosition(hisSheet, 's5a', hisWeek)?.rounds, 3);
+eq('and DAY 1 reports itself finished', supersetPosition(hisSheet, 's5a', hisWeek)?.finished, true);
+eq('DAY 2 is untouched by what DAY 1 logged', supersetPosition(hisSheet, 's7a', hisWeek)?.round, 1);
+eq('DAY 2 is not finished', supersetPosition(hisSheet, 's7a', hisWeek)?.finished, false);
+eq('two partners, never six', supersetPosition(hisSheet, 's5a', hisWeek)?.partners, 2);
+/* A label used on one day still means one group, however many exercises carry it. */
+eq('a label inside one day still groups all of them',
+  supersetGroup(labelled, 'a').map((ex) => ex.id), ['a', 'b', 'c']);
+
 // ---------------------------------------------------------------- report
 const OUT_DIR = resolve(process.cwd(), 'tmp/superset-proof');
 mkdirSync(OUT_DIR, { recursive: true });

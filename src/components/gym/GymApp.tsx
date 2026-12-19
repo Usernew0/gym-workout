@@ -88,6 +88,7 @@ import { exportWorkoutPlanToPdf, exportWorkoutPlanToPdfBuffer, exportAllWorkoutP
 import { exportWorkoutPlanToExcel, exportWorkoutPlanToExcelBuffer, exportAllWorkoutPlansToExcel } from '../../lib/workoutExcelExport';
 import { SetSaveQueue, SaveState } from '../../lib/setSaveQueue';
 import { heldSetCount, isExerciseComplete } from '../../lib/exerciseCompletion';
+import { withWeekDone } from '../../lib/localProgress';
 import { TwoFactorSetupModal } from '../TwoFactorSetupModal';
 import { SheetUploader } from './SheetUploader';
 
@@ -2071,7 +2072,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     try {
       // Field-path write inside a transaction: this exercise's log, plus the
       // week's completed list read fresh, so another tab's tick is not lost.
-      await saveExerciseSetLog({
+      const nextDone = await saveExerciseSetLog({
         planId: plan.id,
         weekKeyValue: wKey,
         exerciseId: ex.id,
@@ -2082,6 +2083,9 @@ export const GymApp: React.FC<GymAppProps> = ({
             : null,
         markDone: shouldAutoCheck ? true : shouldAutoUncheck ? false : undefined,
       });
+      /* The transaction already read the week's done list and handed it back. Applying it now
+         makes the tick land with the write instead of with the snapshot that follows it. */
+      setPlans(prev => prev.map(p => (p.id === plan.id ? withWeekDone(p, wKey, nextDone) : p)));
       setSaveFailure(null);
       // A record is claimed only against this member's own history, and the entry that
       // was just written is left out of the history it is compared with, so saving the
