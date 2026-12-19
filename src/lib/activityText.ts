@@ -207,6 +207,7 @@ export function detailsText(action: string, details: string, lang: Lang): string
     [/^Login detected during unusual off-hours \([^)]*?(\d{2}:\d{2})[^)]*\) from IP: (.+)$/i,
       (m) => `دخول في وقت غير معتاد (${m[1]}) · ${addressLabel(m[2], lang)}`],
     [/^Signed out automatically after the idle timeout\.?$/i, () => 'تسجيل خروج تلقائي بعد مدة الخمول'],
+    [/^Logged into the gym website successfully\.?$/i, () => 'دخول ناجح للموقع'],
     [/^Logged out of the gym website\.?$/i, () => 'تسجيل خروج'],
     [/^Updated admin credentials in (.+?)\.?$/i, (m) => `بيانات دخول الأدمن اتحدثت على ${m[1].replace(/\s*&\s*/g, ' و')}`],
     [/^Uploaded and set a new website favicon\.?$/i, () => 'اترفعت أيقونة جديدة للموقع واتظبطت'],

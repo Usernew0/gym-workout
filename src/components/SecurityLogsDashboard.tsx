@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { UserActivityLog } from '../types';
 import { getClientIp } from '../utils/crypto';
+import { isAddressValue } from '../lib/activityText';
 import { addressFrom, classifySecurityRow, detailsText, isSessionExpiry, isTestRow } from '../lib/activityText';
 
 interface SecurityLogsDashboardProps {
@@ -266,7 +267,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
   useEffect(() => {
     let alive = true;
     getClientIp()
-      .then(ip => { if (alive) setOwnIp(ip); })
+      .then(ip => { if (alive && ip) setOwnIp(ip); })
       .catch(() => {});
     return () => { alive = false; };
   }, []);
@@ -277,7 +278,9 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
   const stats = useMemo(() => {
     const now = Date.now();
     const trustedIps = new Set<string>();
-    if (ownIp && ownIp !== 'Local / Browser') trustedIps.add(ownIp);
+    // Only a real address can stand for his own machine. Anything else — a hostname, a
+    // label, an unknown — is not an address and cannot make an attempt "his own".
+    if (ownIp && isAddressValue(ownIp)) trustedIps.add(ownIp);
 
     // An address that completed a sign-in for an account in the last 24 hours counts
     // as recognised. A failed attempt from any other address still counts in full.

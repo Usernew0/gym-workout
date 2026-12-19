@@ -132,20 +132,24 @@ export async function verifySessionToken(tokenString: string | null): Promise<{ 
   }
 }
 
+let clientIpResolved = false;
 let cachedClientIp: string | null = null;
 
-/**
- * Retrieves public client IP address for security logging and threat detection
- */
 /**
  * The browser cannot know its own public IP: the old ipify lookup was blocked by the
  * page's Content-Security-Policy, so it failed on every login and logged two console
  * errors. The server records the real address on the events it writes (failed logins,
- * audit entries), so the client only needs a stable label.
+ * audit entries).
+ *
+ * So this returns null — "unknown" — and never a stand-in. It used to return
+ * `window.location.hostname`, which put the site's own domain into a slot that callers
+ * read as an address; a function that promises an address must not answer with a domain.
+ * A caller that needs the admin's own address has to treat null as unknown, not as trust.
  */
-export async function getClientIp(): Promise<string> {
-  if (cachedClientIp) return cachedClientIp;
-  cachedClientIp = typeof window !== 'undefined' ? (window.location.hostname || 'client-local') : 'client-local';
+export async function getClientIp(): Promise<string | null> {
+  if (clientIpResolved) return cachedClientIp;
+  clientIpResolved = true;
+  cachedClientIp = null;
   return cachedClientIp;
 }
 
