@@ -704,7 +704,10 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
 
               <div className="grid grid-cols-2 gap-2">
                 <label className="space-y-1 block">
-                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
+                  <span
+                    dir={lang === 'ar' ? 'rtl' : 'ltr'}
+                    className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block"
+                  >
                     {t(lang, 'Default / day', 'الافتراضي / يوم')}
                   </span>
                   <input
@@ -728,7 +731,10 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                 {/* Optional cap on the sum across every command. Empty is the usual
                     case: nothing caps the sum, and each command keeps its own number. */}
                 <label className="space-y-1 block">
-                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
+                  <span
+                    dir={lang === 'ar' ? 'rtl' : 'ltr'}
+                    className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block"
+                  >
                     {t(lang, 'Overall cap / day', 'سقف كلي / يوم')}
                   </span>
                   <input
@@ -753,7 +759,10 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                     and may sit above it; empty uses the default. */}
                 {COMMAND_LIMIT_FIELDS.map((field) => (
                   <label key={field.command} className="space-y-1 block">
-                    <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
+                    <span
+                      dir={lang === 'ar' ? 'rtl' : 'ltr'}
+                      className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block"
+                    >
                       {t(lang, field.en, field.ar)}
                     </span>
                     <input
@@ -786,7 +795,10 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                   </label>
                 ))}
                 <label className="space-y-1 block">
-                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
+                  <span
+                    dir={lang === 'ar' ? 'rtl' : 'ltr'}
+                    className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block"
+                  >
                     {t(lang, 'Bot detail', 'تفاصيل البوت')}
                   </span>
                   <select
@@ -806,7 +818,10 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                 {/* Logging from the chat has its own budget: a session of ten sets must
                     not spend the handful of answers the package allows. */}
                 <label className="space-y-1 block">
-                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
+                  <span
+                    dir={lang === 'ar' ? 'rtl' : 'ltr'}
+                    className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block"
+                  >
                     {t(lang, 'Chat logging / day', 'تسجيل الشات / يوم')}
                   </span>
                   <input
@@ -1228,7 +1243,9 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                       </select>
                     </label>
                     <label className="text-[10px] text-neutral-400 space-y-1 block">
-                      <span className="block">{t(lang, 'Default / day', 'الافتراضي / يوم')}</span>
+                      <span className="block" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+                        {t(lang, 'Default / day', 'الافتراضي / يوم')}
+                      </span>
                       <input
                         type="number"
                         min={0}
@@ -1249,9 +1266,32 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                         className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
                       />
                     </label>
+                    <label className="text-[10px] text-neutral-400 space-y-1 block">
+                      <span className="block" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+                        {t(lang, 'Overall cap / day', 'سقف كلي / يوم')}
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        data-testid={`member-ceiling-${key}`}
+                        placeholder={t(lang, 'Follow package', 'زي الباقة')}
+                        value={
+                          typeof overrides.botTotalCeiling === 'number' ? overrides.botTotalCeiling : ''
+                        }
+                        onChange={(e) =>
+                          setOverride(key, {
+                            botTotalCeiling:
+                              e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)),
+                          })
+                        }
+                        className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
+                      />
+                    </label>
                     {COMMAND_LIMIT_FIELDS.map((field) => (
                       <label key={field.command} className="text-[10px] text-neutral-400 space-y-1 block">
-                        <span className="block">{t(lang, field.en, field.ar)}</span>
+                        <span className="block" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+                          {t(lang, field.en, field.ar)}
+                        </span>
                         <input
                           type="number"
                           min={0}
@@ -1281,7 +1321,9 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                         against the reply limits, so it sits on its own row. */}
                     <div className="w-full pt-1 mt-1 border-t border-white/10">
                       <label className="text-[10px] text-neutral-400 space-y-1 block max-w-[180px]">
-                        <span className="block">{t(lang, 'Chat logging / day', 'تسجيل الشات / يوم')}</span>
+                        <span className="block" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+                          {t(lang, 'Chat logging / day', 'تسجيل الشات / يوم')}
+                        </span>
                         <input
                           type="number"
                           min={0}
