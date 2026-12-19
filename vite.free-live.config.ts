@@ -42,6 +42,7 @@ export default defineConfig({
         theme: path.resolve(__dirname, 'scripts/theme-preview/index.html'),
         packages: path.resolve(__dirname, 'scripts/entitlements-preview/index.html'),
         mapping: path.resolve(__dirname, 'scripts/mapping-preview/index.html'),
+        security: path.resolve(__dirname, 'scripts/security-preview/index.html'),
       },
     },
   },

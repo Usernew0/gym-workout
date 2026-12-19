@@ -36,6 +36,8 @@ import {
   previewMember,
 } from '../../lib/entitlementReview';
 import type { EntitlementsLang, PackageMember } from './EntitlementPackagesPanel';
+import { readableDate } from './formatDate';
+import { rowTime } from '../../lib/activityText';
 
 export interface EntitlementReviewPanelProps {
   config: EntitlementConfig;
@@ -54,6 +56,15 @@ export interface EntitlementReviewPanelProps {
 
 const t = (lang: EntitlementsLang, en: string, ar: string) => (lang === 'ar' ? ar : en);
 
+/** The feature a veto names, in words: the preview used to print the internal key. */
+const FEATURE_WORDS: Record<string, { en: string; ar: string }> = {
+  charts: { en: 'progress charts', ar: 'رسوم التقدم' },
+  themes: { en: 'themes', ar: 'الثيمات' },
+  bot: { en: 'the Telegram bot', ar: 'بوت تليجرام' },
+  anatomy: { en: 'the body map', ar: 'خريطة الجسم' },
+  reference: { en: 'the exercise reference', ar: 'مرجع التمارين' },
+};
+
 const SOURCE_LABELS: Record<EntitlementSource, { en: string; ar: string }> = {
   package: { en: 'from the package', ar: 'من الباقة' },
   override: { en: 'from an exception', ar: 'من استثناء' },
@@ -71,7 +82,8 @@ const dayText = (lang: EntitlementsLang, days: number): string => {
   return t(lang, `in ${days} days`, `بعد ${days} يوم`);
 };
 
-const dateText = (iso: string | null): string => (iso ? iso.slice(0, 10) : '—');
+const dateText = (iso: string | null, lang: EntitlementsLang = 'ar'): string =>
+  iso ? readableDate(iso, lang) : '—';
 
 const StateBadge: React.FC<{ state: string; lang: EntitlementsLang }> = ({ state, lang }) => {
   const map: Record<string, { en: string; ar: string; className: string }> = {
@@ -210,7 +222,7 @@ export const EntitlementReviewPanel: React.FC<EntitlementReviewPanelProps> = ({
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="text-end">
-                    <p className="text-[11px] font-mono text-neutral-200">{dateText(row.expiresAt)}</p>
+                    <p className="text-[11px] font-mono text-neutral-200">{dateText(row.expiresAt, lang)}</p>
                     <p className="text-[10px] text-neutral-500">{dayText(lang, row.daysLeft)}</p>
                   </div>
                   <StateBadge state={row.state} lang={lang} />
@@ -293,10 +305,10 @@ export const EntitlementReviewPanel: React.FC<EntitlementReviewPanelProps> = ({
                     {row.updatedBy
                       ? t(lang, `set by ${row.updatedBy}`, `ظبطها ${row.updatedBy}`)
                       : t(lang, 'no author recorded', 'مفيش اسم مسجل')}
-                    {row.updatedAt ? ` · ${dateText(row.updatedAt)}` : ''}
-                    {row.expiresAt ? ` · ${t(lang, 'ends', 'بتنتهي')} ${dateText(row.expiresAt)}` : ''}
+                    {row.updatedAt ? ` · ${dateText(row.updatedAt, lang)}` : ''}
+                    {row.expiresAt ? ` · ${t(lang, 'ends', 'بتنتهي')} ${dateText(row.expiresAt, lang)}` : ''}
                     {row.overrideExpiresAt
-                      ? ` · ${t(lang, 'exception ends', 'الاستثناء ينتهي')} ${dateText(row.overrideExpiresAt)}`
+                      ? ` · ${t(lang, 'exception ends', 'الاستثناء ينتهي')} ${dateText(row.overrideExpiresAt, lang)}`
                       : ''}
                   </p>
                 </div>
@@ -386,7 +398,7 @@ export const EntitlementReviewPanel: React.FC<EntitlementReviewPanelProps> = ({
                     <span>{t(lang, 'package list', 'قائمة الباقات')}</span>
                   )}
                   <span className="mx-1">·</span>
-                  <bdi>{row.at.slice(0, 16).replace('T', ' ')}</bdi>
+                  <bdi>{rowTime(row.at, lang)}</bdi>
                 </p>
                 {onDeleteLogEntry ? (
                   confirmDelete === row.id ? (
@@ -485,9 +497,6 @@ export const EntitlementReviewPanel: React.FC<EntitlementReviewPanelProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-[12px] font-bold text-white" data-testid="preview-package">
                     {lang === 'ar' ? preview.packageNameAr : preview.packageNameEn}
-                    <span className="ms-1.5 font-mono text-[10px] font-normal text-neutral-500">
-                      {preview.packageId}
-                    </span>
                   </p>
                   <span
                     data-testid="preview-source"
@@ -501,7 +510,7 @@ export const EntitlementReviewPanel: React.FC<EntitlementReviewPanelProps> = ({
                   {preview.isLegacyDefault
                     ? t(lang, 'No package assigned: the built-in full package answers.', 'مفيش باقة متعينة: الباقة الكاملة المدمجة هي اللي بترد.')
                     : preview.expiresAt
-                      ? `${t(lang, 'ends', 'بتنتهي')} ${dateText(preview.expiresAt)} · ${dayText(lang, preview.daysLeft ?? 0)}`
+                      ? `${t(lang, 'ends', 'بتنتهي')} ${dateText(preview.expiresAt, lang)} · ${dayText(lang, preview.daysLeft ?? 0)}`
                       : t(lang, 'no end date', 'من غير تاريخ انتهاء')}
                 </p>
 
@@ -527,8 +536,8 @@ export const EntitlementReviewPanel: React.FC<EntitlementReviewPanelProps> = ({
                     <ShieldOff size={11} className="mt-0.5 shrink-0" />
                     {t(
                       lang,
-                      `Closed for everyone: ${preview.vetoes.join(', ')}. No package or exception opens these.`,
-                      `مقفول للكل: ${preview.vetoes.join(', ')}. مفيش باقة ولا استثناء بيفتحهم.`
+                      `Closed for everyone: ${preview.vetoes.map((v) => FEATURE_WORDS[v]?.en || v).join(', ')}. No package or exception opens these.`,
+                      `مقفول للكل: ${preview.vetoes.map((v) => FEATURE_WORDS[v]?.ar || v).join('، ')}. مفيش باقة ولا استثناء بيفتحهم.`
                     )}
                   </p>
                 ) : null}

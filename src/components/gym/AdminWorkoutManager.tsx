@@ -512,11 +512,18 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                           {t('admin.plans.coachBadge')}
                         </span>
                       )}
-                      <span className="text-[10px] font-mono font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-full px-2 py-0.5 shrink-0">
-                        {completion.pct}% ({completion.done}/{completion.total})
+                      {/* Labelled: the bare "46% (121/264)" and a bare "kg" said nothing. */}
+                      <span
+                        data-testid={`plan-completion-${plan.id}`}
+                        className="text-[10px] font-mono font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-full px-2 py-0.5 shrink-0"
+                      >
+                        {t('admin.plans.doneLabel')} {completion.pct}% ({completion.done}/{completion.total} {t('admin.plans.exercisesShort')})
                       </span>
-                      <span className="text-[10px] font-mono uppercase text-neutral-300 bg-white/5 border border-white/10 rounded-md px-1.5 py-0.5 shrink-0">
-                        {planUnit}
+                      <span
+                        data-testid={`plan-unit-${plan.id}`}
+                        className="text-[10px] font-mono text-neutral-300 bg-white/5 border border-white/10 rounded-md px-1.5 py-0.5 shrink-0"
+                      >
+                        {t('admin.plans.unitLabel')} <bdi>{planUnit}</bdi>
                       </span>
                     </div>
 

@@ -1,3 +1,5 @@
+import { readableDate } from './admin/formatDate';
+import { rowTime } from '../lib/activityText';
 import { useLang } from '../lib/lang';
 import { translateServerMessage } from '../lib/i18n';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -668,9 +670,13 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
         {(snapshots || []).map((s: any) => (
           <div key={s.snapshotId} className="rounded-xl border border-white/10 bg-black/30 p-3 flex flex-wrap items-center gap-3">
             <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-mono text-white">{s.snapshotId}</div>
+              {/* A snapshot is named by when it was taken; the stored id is not a name a
+                  person can use, so it sits on the tooltip instead of being the label. */}
+              <div className="text-[11px] font-semibold text-white" title={s.snapshotId} data-testid={`snapshot-${s.snapshotId}`}>
+                {t('dbcopy.snapshotTaken')} {rowTime(s.takenAt || s.createdAt || '', lang) || '—'}
+              </div>
               <div className="text-[11px] text-neutral-500">
-                {s.documents} {t('dbcopy.documents')} · {t('dbcopy.expires')} {s.expiresAt ? new Date(s.expiresAt).toLocaleDateString() : '—'}
+                {s.documents} {t('dbcopy.documents')} · {t('dbcopy.expires')} {s.expiresAt ? readableDate(s.expiresAt, lang) : '—'}
               </div>
             </div>
             <button

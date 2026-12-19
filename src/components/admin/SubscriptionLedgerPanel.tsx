@@ -30,6 +30,7 @@ import {
 } from '../../lib/subscriptionLedger';
 import type { EntitlementsLang, PackageMember } from './EntitlementPackagesPanel';
 import { toneFor } from './packageTones';
+import { readableDate } from './formatDate';
 
 export interface SubscriptionLedgerPanelProps {
   config: EntitlementConfig;
@@ -60,7 +61,8 @@ const STATE_TEXT: Record<SubscriptionState, { en: string; ar: string; className:
   open: { en: 'no end date', ar: 'بلا تاريخ نهاية', className: 'border-sky-500/30 bg-sky-500/5 text-sky-200' },
 };
 
-const dateText = (iso: string | null): string => (iso ? iso.slice(0, 10) : '—');
+const dateText = (iso: string | null, lang: EntitlementsLang = 'ar'): string =>
+  iso ? readableDate(iso, lang) : '—';
 
 const dayText = (lang: EntitlementsLang, days: number | null): string => {
   if (days === null) return t(lang, 'no end date', 'بلا تاريخ نهاية');
@@ -304,7 +306,7 @@ export const SubscriptionLedgerPanel: React.FC<SubscriptionLedgerPanelProps> = (
                     ) : null}
                   </div>
                   <div className="text-[10px] text-neutral-400 font-mono">
-                    {dateText(row.startsAt)} → {dateText(row.expiresAt)}
+                    {dateText(row.startsAt, lang)} → {dateText(row.expiresAt, lang)}
                     <span className="ms-1 text-neutral-500">{dayText(lang, row.daysLeft)}</span>
                   </div>
                   {row.renewals.length > 0 ? (
@@ -314,8 +316,8 @@ export const SubscriptionLedgerPanel: React.FC<SubscriptionLedgerPanelProps> = (
                     >
                       {t(
                         lang,
-                        `renewed ${row.renewals.length}× — last ${dateText(row.renewals[0].at)}`,
-                        `اتجدد ${row.renewals.length} مرة — آخر مرة ${dateText(row.renewals[0].at)}`
+                        `renewed ${row.renewals.length}× — last ${dateText(row.renewals[0].at, lang)}`,
+                        `اتجدد ${row.renewals.length} مرة — آخر مرة ${dateText(row.renewals[0].at, lang)}`
                       )}
                     </span>
                   ) : null}
@@ -324,7 +326,7 @@ export const SubscriptionLedgerPanel: React.FC<SubscriptionLedgerPanelProps> = (
                 {row.state === 'stopped' ? (
                   <div className="mt-1.5 rounded-xl border border-rose-500/20 bg-rose-500/5 px-2.5 py-1.5 text-[10px] text-rose-100">
                     <span className="font-semibold">
-                      {t(lang, 'Stopped', 'اتوقف')} {dateText(row.stoppedAt)}
+                      {t(lang, 'Stopped', 'اتوقف')} {dateText(row.stoppedAt, lang)}
                     </span>
                     {row.stoppedBy ? <span className="ms-1 text-rose-200/80">— {row.stoppedBy}</span> : null}
                     {row.stopReason ? <span className="ms-1">· {row.stopReason}</span> : null}

@@ -411,6 +411,9 @@ export const strings: Record<string, Entry> = {
   'admin.plans.uploadIntro': { en: "Upload an Excel / CSV / PDF sheet and assign it to a member, or select an existing plan below to update it cleanly.", ar: "ارفع شيت Excel أو CSV أو PDF ووزّعه على عضو، أو اختر خطة موجودة بالأسفل لتحديثها بشكل نظيف." },
   'admin.plans.coachBadge': { en: "Coach", ar: "المدرب" },
   'admin.plans.member': { en: "Member:", ar: "العضو:" },
+  'admin.plans.doneLabel': { en: 'completed', ar: 'مكتمل' },
+  'admin.plans.unitLabel': { en: 'weights in', ar: 'الأوزان بـ' },
+  'admin.plans.exercisesShort': { en: 'exercises', ar: 'تمرين' },
   'admin.plans.exercises': { en: "exercises", ar: "تمرين" },
   'admin.plans.updated': { en: "Updated", ar: "محدّث" },
   'admin.plans.created': { en: "Created", ar: "أُنشئ" },
@@ -772,7 +775,7 @@ export const strings: Record<string, Entry> = {
   'sec.cooldowns': { en: 'Cooldowns triggered', ar: 'فترات تهدئة مفعّلة' },
   'sec.unusualTimes': { en: 'Unusual Times', ar: 'أوقات غير معتادة' },
   'sec.offHours': { en: '1:00 AM – 5:00 AM off-hours', ar: 'من 1:00 ص إلى 5:00 ص خارج ساعات العمل' },
-  'sec.devTools': { en: 'DevTools Tamper', ar: 'تلاعب عبر DevTools' },
+  'sec.devTools': { en: 'Browser tampering', ar: 'تلاعب في المتصفح' },
   'sec.storageBypass': { en: 'Storage bypass attempts', ar: 'محاولات تجاوز التخزين' },
   'sec.patternAlert': { en: 'Automated Pattern Analysis: Suspicious Activity Detected', ar: 'تحليل تلقائي للأنماط: تم رصد نشاط مشبوه' },
   'sec.targetedUsers': { en: 'Targeted usernames:', ar: 'أسماء المستخدمين المستهدفة:' },
@@ -841,6 +844,7 @@ export const strings: Record<string, Entry> = {
   'admin.db.chipActive': { en: 'Active', ar: 'شغال' },
   'admin.db.chipMissing': { en: 'Missing', ar: 'ناقص' },
   'admin.db.chipError': { en: 'Error', ar: 'خطأ' },
+  'dbcopy.snapshotTaken': { en: 'Snapshot taken', ar: 'نسخة محفوظة' },
   'dbcopy.documents': { en: 'documents', ar: 'ملف' },
   'dbcopy.expires': { en: 'expires', ar: 'تنتهي' },
   'dbcopy.phProjectUrl': { en: 'Project URL (https://xxxx.supabase.co)', ar: 'رابط المشروع (https://xxxx.supabase.co)' },
@@ -981,14 +985,18 @@ export const strings: Record<string, Entry> = {
   'sec.incidentsCount': { en: 'incidents recorded', ar: 'حادثة متسجلة' },
   'sec.allEvents': { en: 'All events', ar: 'كل الأحداث' },
   'sec.noIncidentsBody': {
-    en: 'No lockouts or tamper attempts have been recorded.',
-    ar: 'مفيش قفل حساب ولا محاولات تلاعب متسجلة.'
+    en: 'No lockouts and no tamper attempts have been recorded.',
+    ar: 'مفيش قفل حساب ولا محاولة تلاعب متسجلة.'
+  },
+  'sec.failedButNoIncident': {
+    en: 'There were {n} failed sign-ins. None of them locked an account and none of them was a tamper attempt.',
+    ar: 'فيه {n} محاولة دخول فاشلة. ولا واحدة منها قفلت حساب، ولا واحدة منها كانت محاولة تلاعب.'
   },
   'sec.threatLow': { en: 'No threat indicators', ar: 'مفيش مؤشرات تهديد' },
   'sec.threatElevated': { en: 'Repeated failed sign-ins', ar: 'محاولات دخول فاشلة متكررة' },
   'sec.threatHigh': { en: 'Lockout or tamper recorded', ar: 'قفل حساب أو محاولة تلاعب متسجلة' },
   'sec.failedSignIns': { en: 'failed sign-ins', ar: 'محاولة دخول فاشلة' },
-  'sec.sessionGuard': { en: 'session-guard entries', ar: 'سجل حارس الجلسة' },
+  'sec.sessionGuard': { en: 'blocked session rows', ar: 'صفوف جلسات اتقفلت' },
   'sec.logEntries': { en: 'log entries', ar: 'سطر في السجل' },
   'sec.threatLevel': { en: 'Threat Level:', ar: 'مستوى التهديد:' },
   'sec.eventsAnalyzed': { en: 'Events Analyzed', ar: 'أحداث تم تحليلها' },

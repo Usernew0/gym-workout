@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { UserActivityLog } from '../types';
 import { getClientIp } from '../utils/crypto';
+import { addressFrom, classifySecurityRow, detailsText, isSessionExpiry, isTestRow } from '../lib/activityText';
 
 interface SecurityLogsDashboardProps {
   activityLogs: UserActivityLog[];
@@ -109,6 +110,26 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<ThreatSeverity>('all');
   const [selectedLog, setSelectedLog] = useState<ParsedSecurityEvent | null>(null);
+  /**
+   * The hours he calls unusual. It used to be hard-coded 1am-5am, which is when he trains,
+   * so his own sign-ins were flagged. Two small selects set it, and it is kept per device.
+   */
+  const [band, setBand] = useState<{ from: number; to: number }>(() => {
+    try {
+      const raw = localStorage.getItem('admin_unusual_hours');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed?.from === 'number' && typeof parsed?.to === 'number') return parsed;
+      }
+    } catch {}
+    return { from: 1, to: 5 };
+  });
+  const setBandHours = (next: { from: number; to: number }) => {
+    setBand(next);
+    try {
+      localStorage.setItem('admin_unusual_hours', JSON.stringify(next));
+    } catch {}
+  };
 
   const toggleCollapse = () => {
     setIsCollapsed(prev => {
@@ -145,15 +166,15 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
         const actionLower = log.action.toLowerCase();
         const detailsLower = (log.details || '').toLowerCase();
 
-        // Extract IP address from details string if present (e.g. IP: 197.38.12.9)
-        const ipMatch = log.details.match(/IP:\s*([a-zA-Z0-9\.\_\:\-]+)/i);
         // No address in the entry means no address: the panel says so rather than
-        // printing a placeholder in a field that reads as an address.
-        const extractedIp = ipMatch ? ipMatch[1].trim() : '';
-        const looksLikeAddress = /^\d{1,3}(\.\d{1,3}){3}$/.test(extractedIp) || /^[0-9a-f:]+$/i.test(extractedIp) && extractedIp.includes(':');
-        const simulated =
-          actionLower.includes('simulated') ||
-          (log.details || '').toLowerCase().includes('simulated');
+        // printing a placeholder in a field that reads as an address. A hostname in that
+        // field (the site's own domain, which older rows wrote) is not an address either.
+        const origin = addressFrom(log.details || '');
+        const extractedIp = origin.value;
+        const looksLikeAddress = origin.isAddress;
+        // A test row is recognised by its own marker, not by the word "simulated" appearing
+        // somewhere: the oldest rows predate that word and were counted as real attacks.
+        const simulated = isTestRow(log.action, log.details || '');
 
         // Parse date in Egypt timezone
         let dateObj = new Date(log.timestamp);
@@ -161,33 +182,22 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
           dateObj = new Date();
         }
         const hour = dateObj.getHours();
-        const isUnusualTime = (hour >= 1 && hour < 5) || detailsLower.includes('unusual');
+        // The band is his, not a guess: it is set on the screen and kept on this device.
+        const isUnusualTime = hour >= band.from && hour < band.to;
+        // A row whose own reason is an expired session is a logout that happened on its own,
+        // not someone tampering with storage. It used to be counted as an attack.
+        const expiredSession = isSessionExpiry(log.details || '');
+        void expiredSession;
 
-        let severity: 'critical' | 'warning' | 'suspicious' | 'info' = 'info';
-        let category: ParsedSecurityEvent['category'] = 'auth_change';
-
-        if (actionLower.includes('lockout') || detailsLower.includes('locked out')) {
-          severity = 'critical';
-          category = 'lockout';
-        } else if (actionLower.includes('tamper') || detailsLower.includes('bypass') || detailsLower.includes('tamper')) {
-          severity = 'critical';
-          category = 'tamper';
-        } else if (actionLower.includes('backup_code') || detailsLower.includes('backup code') || detailsLower.includes('recovery code')) {
-          severity = 'warning';
-          category = 'two_factor';
-        } else if (actionLower.includes('2fa') || detailsLower.includes('two-factor') || detailsLower.includes('totp') || detailsLower.includes('authenticator')) {
-          severity = actionLower.includes('failed') ? 'warning' : 'info';
-          category = 'two_factor';
-        } else if (actionLower.includes('failed_login') || detailsLower.includes('failed login')) {
-          severity = 'warning';
-          category = 'failed_login';
-        } else if (actionLower.includes('unusual_time') || isUnusualTime) {
-          severity = 'suspicious';
-          category = 'unusual_time';
-        } else if (actionLower.includes('auto_logout')) {
-          severity = 'info';
-          category = 'auto_logout';
-        }
+        // One classifier, shared with the counts, so the list and the numbers cannot disagree.
+        const classified = classifySecurityRow({
+          action: log.action,
+          details: log.details || '',
+          hour,
+          band,
+        });
+        const severity = classified.severity;
+        const category = classified.category;
 
         const timeStr = logTime(dateObj, lang);
         const dateStr = logDate(dateObj, lang);
@@ -205,7 +215,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
           category
         };
       });
-  }, [activityLogs, lang]);
+  }, [activityLogs, lang, band]);
 
   // Pattern Detection Engine: Group suspicious activity by IP and by Username
   const patternAnalysis = useMemo(() => {
@@ -274,7 +284,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
     parsedEvents.forEach(e => {
       const at = new Date(e.log.timestamp).getTime();
       if (isNaN(at) || now - at > TRUSTED_IP_WINDOW_MS) return;
-      if (!e.extractedIp) return;
+      if (!e.extractedIp || !e.hasAddress) return;
       const actionLower = (e.log.action || '').toLowerCase();
       const detailsLower = (e.log.details || '').toLowerCase();
       const failedish = actionLower.includes('failed') || detailsLower.includes('failed') || detailsLower.includes('locked out');
@@ -297,7 +307,9 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
     const total = real.length;
     const lockouts = real.filter(e => e.category === 'lockout').length;
     const failedLogins = real.filter(e => e.category === 'failed_login').length;
-    const unusualTimes = real.filter(e => e.isUnusualTime).length;
+    // An off-hours sign-in from an address that already signed in successfully is his own
+    // routine, not a threat: it is listed, and it does not raise a number here.
+    const unusualTimes = real.filter(e => e.isUnusualTime && (!e.hasAddress || !fromTrustedIp(e))).length;
     const tampers = real.filter(e => e.category === 'tamper').length;
     const twoFactorEvents = real.filter(e => e.category === 'two_factor').length;
 
@@ -309,14 +321,19 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
     const trustedFailedLogins = real.filter(e => e.category === 'failed_login' && e.hasAddress && fromTrustedIp(e)).length;
     const unknownOriginFailed = real.filter(e => e.category === 'failed_login' && !e.hasAddress).length;
 
+    // A level says what happened, not how it feels. A lockout or a tamper is HIGH; a run of
+    // failed attempts from addresses we cannot place is ELEVATED; anything else is LOW, and
+    // then the pattern card below is a list, not an alarm.
     let threatLevel: 'LOW' | 'ELEVATED' | 'HIGH' = 'LOW';
-    if (foreignLockouts > 0 || tampers > 0 || foreignFailed >= 5) {
+    if (lockouts > 0 || tampers > 0) {
       threatLevel = 'HIGH';
-    } else if (foreignFailed > 1 || foreignUnusual > 0) {
+    } else if (foreignFailed >= 5) {
       threatLevel = 'ELEVATED';
     }
 
-    const incidents = lockouts + tampers + foreignFailed;
+    // An incident is a lockout or a confirmed tamper. A failed password is an attempt,
+    // counted on its own line; calling thirty attempts thirty-six incidents was wrong.
+    const incidents = lockouts + tampers;
 
     return { total, lockouts, failedLogins, unusualTimes, tampers, twoFactorEvents, threatLevel, trustedFailedLogins, trustedIps: Array.from(trustedIps), simulatedCount, malformedOrigin, incidents, unknownOriginFailed };
   }, [parsedEvents, ownIp]);
@@ -403,8 +420,9 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
             </p>
             {stats.trustedFailedLogins > 0 && (
               <p className="text-[10px] text-neutral-500 font-mono mt-1">
-                {stats.trustedFailedLogins} failed attempt{stats.trustedFailedLogins === 1 ? '' : 's'} from a recognised admin IP
-                {stats.trustedIps.length ? ` (${stats.trustedIps.join(', ')})` : ''} kept in the log, not counted as attempts against the account
+                {lang === 'ar'
+                  ? `${stats.trustedFailedLogins} محاولة فاشلة من عنوان معروف (${stats.trustedIps.join(', ') || '—'}) — مسجلة في السجل ومش محسوبة محاولات على الحساب`
+                  : `${stats.trustedFailedLogins} failed attempt(s) from a recognised address (${stats.trustedIps.join(', ') || '—'}), kept in the log and not counted against the account`}
               </p>
             )}
             {stats.unknownOriginFailed > 0 && (
@@ -535,33 +553,44 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
         data-incidents={stats.incidents}
         data-simulated={stats.simulatedCount}
         className={`p-4 rounded-2xl border shadow-sm ${
-          stats.incidents === 0
+          stats.threatLevel === 'LOW'
             ? 'bg-emerald-950/20 border-emerald-500/25'
             : stats.threatLevel === 'HIGH'
             ? 'bg-rose-950/25 border-rose-500/30'
-            : stats.threatLevel === 'ELEVATED'
-            ? 'bg-amber-950/25 border-amber-500/30'
-            : 'bg-neutral-950/70 border-white/10'
+            : 'bg-amber-950/25 border-amber-500/30'
         }`}
       >
         <div className="flex items-start gap-3">
           <div className={`p-2 rounded-xl shrink-0 ${
-            stats.incidents === 0 ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'
+            stats.threatLevel === 'LOW'
+              ? 'bg-emerald-500/15 text-emerald-300'
+              : stats.threatLevel === 'HIGH'
+                ? 'bg-rose-500/15 text-rose-300'
+                : 'bg-amber-500/15 text-amber-300'
           }`}>
-            {stats.incidents === 0 ? <ShieldCheck className="w-4 h-4" /> : <ShieldAlert className="w-4 h-4" />}
+            {stats.threatLevel === 'LOW' ? <ShieldCheck className="w-4 h-4" /> : <ShieldAlert className="w-4 h-4" />}
           </div>
           <div className="min-w-0 space-y-1">
             <div className="text-sm font-bold text-white">
-              {stats.incidents === 0 ? t('sec.noIncidents') : `${t('sec.threatLevel')} ${stats.threatLevel === 'HIGH' ? t('sec.threatHigh') : stats.threatLevel === 'ELEVATED' ? t('sec.threatElevated') : t('sec.threatLow')}`}
+              {stats.threatLevel === 'LOW'
+                ? t('sec.noIncidents')
+                : stats.threatLevel === 'HIGH'
+                  ? t('sec.threatHigh')
+                  : t('sec.threatElevated')}
             </div>
-            <p className="text-[11px] text-neutral-400 font-mono leading-relaxed">
-              {stats.incidents === 0
+            {/* One sentence that stands on its own, carrying the same facts as the cards below. */}
+            <p className="text-[11px] text-neutral-300 font-mono leading-relaxed">
+              {stats.threatLevel === 'LOW'
                 ? `${t('sec.noIncidentsBody')}${
                     stats.failedLogins > 0
-                      ? ` ${stats.failedLogins} ${stats.failedLogins === 1 ? t('sec.failedNoIncidentOne') : t('sec.failedNoIncidentMany')}`
+                      ? ` ${t('sec.failedButNoIncident').replace('{n}', String(stats.failedLogins))}`
                       : ''
                   }`
-                : `${stats.incidents} ${t('sec.incidentsCount')}`}
+                : stats.threatLevel === 'HIGH'
+                  ? `${stats.incidents} ${t('sec.incidentsCount')}`
+                  : (lang === 'ar'
+                      ? `${stats.failedLogins} محاولة دخول فاشلة من عناوين مش معروفة. مفيش قفل حساب ومفيش محاولة تلاعب.`
+                      : `${stats.failedLogins} failed sign-ins from addresses we cannot place. No lockout and no tamper.`)}
             </p>
           </div>
         </div>
@@ -615,12 +644,63 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
         </div>
       </div>
 
+      {/* THE OFF-HOURS BAND, SET BY HIM. It used to be hard-coded 1am-5am, which is when
+          he trains, so his own sign-ins were flagged as suspicious. */}
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-neutral-950/60 px-3 py-2 text-[11px] text-neutral-400">
+        <Clock className="w-3.5 h-3.5 text-purple-400" />
+        <span>{lang === 'ar' ? 'الأوقات اللي بتتحسب غير معتادة:' : 'Hours counted as unusual:'}</span>
+        <select
+          data-testid="unusual-band-from"
+          value={band.from}
+          onChange={(e) => setBandHours({ ...band, from: Number(e.target.value) })}
+          className="rounded-lg border border-white/10 bg-neutral-900 px-1.5 py-0.5 text-[11px] text-white"
+        >
+          {Array.from({ length: 24 }, (_, hour) => (
+            <option key={hour} value={hour}>{String(hour).padStart(2, '0')}:00</option>
+          ))}
+        </select>
+        <span>{lang === 'ar' ? 'لحد' : 'to'}</span>
+        <select
+          data-testid="unusual-band-to"
+          value={band.to}
+          onChange={(e) => setBandHours({ ...band, to: Number(e.target.value) })}
+          className="rounded-lg border border-white/10 bg-neutral-900 px-1.5 py-0.5 text-[11px] text-white"
+        >
+          {Array.from({ length: 25 }, (_, hour) => (
+            <option key={hour} value={hour}>{String(hour).padStart(2, '0')}:00</option>
+          ))}
+        </select>
+        <span className="text-neutral-500">
+          {lang === 'ar'
+            ? 'دخول في الباند دي بيتعرض كملاحظة، ومش بيتحسب تهديد لو العنوان معروف'
+            : 'A sign-in in this band is a note, and is not a threat when the address is recognised'}
+        </span>
+      </div>
+
       {/* PATTERN INTELLIGENCE ALERTS (AUTOMATIC DETECTION) */}
       {(patternAnalysis.suspiciousIps.length > 0 || patternAnalysis.targetedUsers.length > 0) && (
-        <div className="p-4 rounded-2xl bg-gradient-to-r from-rose-950/40 via-amber-950/30 to-purple-950/40 border border-rose-500/30 space-y-3 shadow-lg">
-          <div className="flex items-center gap-2 text-rose-300 font-bold text-sm">
-            <AlertTriangle className="w-4 h-4 text-rose-400" />
-            <span>{t('sec.patternAlert')}</span>
+        <div className={`p-4 rounded-2xl border space-y-3 shadow-lg ${
+          stats.threatLevel === 'HIGH'
+            ? 'bg-gradient-to-r from-rose-950/40 via-amber-950/30 to-purple-950/40 border-rose-500/30'
+            : stats.threatLevel === 'ELEVATED'
+              ? 'bg-amber-950/20 border-amber-500/25'
+              : 'bg-neutral-950/70 border-white/10'
+        }`}>
+          <div className={`flex items-center gap-2 font-bold text-sm ${
+            stats.threatLevel === 'HIGH' ? 'text-rose-300' : stats.threatLevel === 'ELEVATED' ? 'text-amber-300' : 'text-neutral-300'
+          }`}>
+            <AlertTriangle className={`w-4 h-4 ${
+              stats.threatLevel === 'HIGH' ? 'text-rose-400' : stats.threatLevel === 'ELEVATED' ? 'text-amber-400' : 'text-neutral-500'
+            }`} />
+            {/* One truth per page: this card only calls it suspicious when the status card
+                above has already stopped reassuring him. */}
+            <span>
+              {stats.threatLevel === 'HIGH'
+                ? t('sec.patternAlert')
+                : stats.threatLevel === 'ELEVATED'
+                  ? (lang === 'ar' ? 'محاولات دخول فاشلة متكررة على حسابين' : 'Repeated failed sign-ins on two accounts')
+                  : (lang === 'ar' ? 'أكثر الحسابات عليها محاولات فاشلة' : 'Accounts with the most failed attempts')}
+            </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
@@ -651,7 +731,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                 <div className="flex items-center justify-between">
                   <span className="font-mono font-semibold text-amber-300 flex items-center gap-1.5">
                     <User className="w-3.5 h-3.5 text-amber-400" />
-                    Targeted {t('sec.user')} "{u.username}"
+                    {lang === 'ar' ? 'الحساب' : 'Account'} <bdi>{u.username}</bdi>
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-mono font-bold">
                     {u.failedCount} {t('sec.failedLogins')}
@@ -854,9 +934,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                         </div>
 
                         <p className="text-xs text-neutral-300 font-mono leading-relaxed">
-                          {event.hasAddress
-                            ? localizeDetails(event.log.details, lang)
-                            : relabelOrigin(localizeDetails(event.log.details, lang), lang)}
+                          {detailsText(event.log.action, event.log.details, lang)}
                         </p>
                       </div>
                     </div>

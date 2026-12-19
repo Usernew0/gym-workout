@@ -17,6 +17,20 @@ import { apiTwoFactorSetup, authFetch } from '../lib/authClient';
 import { useLang } from '../lib/lang';
 import { DEFAULT_THEME, THEME_IDS, THEME_META, ThemeId, isThemeId } from '../lib/theme';
 import { formatDateTime } from '../lib/i18n';
+import { actionLabel, addressFrom, detailsText, isTestRow, rowTime } from '../lib/activityText';
+
+/** The tester's six categories, in the panel's language. */
+/** A test status, in the panel's language. The case id stays English; this is the label. */
+const TEST_STATUS_AR: Record<string, string> = { all: 'الكل', passed: 'نجح', warning: 'تحذير', failed: 'فشل' };
+
+const CATEGORY_AR: Record<string, string> = {
+  'Database & Cloud Services': 'قواعد البيانات والسحابة',
+  'Data Schema & Integrity': 'بنية البيانات وسلامتها',
+  'Workout & Telegram Engine': 'محرك التمرين وتيليجرام',
+  'Browser & Runtime APIs': 'المتصفح وواجهات التشغيل',
+  'Component & Navigation': 'المكوّنات والتنقل',
+  'Responsiveness & Layout': 'التوافق مع الشاشات والتخطيط',
+};
 
 import imageCompression from 'browser-image-compression';
 import { 
@@ -1527,7 +1541,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleRunAutoTests = async () => {
     setIsRunningAutoTests(true);
     try {
-      const report = await runAutomatedWebsiteTests();
+      const report = await runAutomatedWebsiteTests(lang);
       setTestReport(report);
     } catch (err) {
       console.error('Failed to run automated website tests:', err);
@@ -1806,7 +1820,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     const runInitialTests = async () => {
       setIsRunningAutoTests(true);
       try {
-        const report = await runAutomatedWebsiteTests();
+        const report = await runAutomatedWebsiteTests(lang);
         if (isMounted) {
           setTestReport(report);
         }
@@ -1824,30 +1838,66 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   // Logs state
   const [logs, setLogs] = useState<UserActivityLog[]>([]);
+
+  /** The rows the cleanup control would remove, counted the same way the server counts them. */
+  const testRowCandidates = useMemo(
+    () =>
+      logs.filter((row) => {
+        if (isTestRow(row.action, row.details || '')) return true;
+        const origin = addressFrom(row.details || '');
+        return Boolean(origin.value) && !origin.isAddress;
+      }).length,
+    [logs]
+  );
+
+  /** The cleanup, only ever on a second click, and it leaves a line saying what went. */
+  const runCleanup = async () => {
+    setCleanupArmed(false);
+    const before = logs.length;
+    const deleted = await purgeSeededActivityLogs();
+    const fresh = await getFirestoreActivityLogs().catch(() => [] as UserActivityLog[]);
+    setLogs(fresh);
+    setCleanupNote(
+      lang === 'ar'
+        ? `اتمسح ${deleted} صف من ${before}، والمسح نفسه متسجل في السجل.`
+        : `Removed ${deleted} of ${before} rows; the removal itself is written to the log.`
+    );
+    await logActivity(
+      currentAdmin || 'Admin',
+      'activity_logs_cleaned',
+      `Removed ${deleted} test or malformed activity rows out of ${before}.`
+    ).catch(() => {});
+  };
   const [logSearchQuery, setLogSearchQuery] = useState('');
   
-  // The seeded and malformed rows go once, before the trail is shown, so the security
-  // screen starts from events that really happened. Admin only; a member's call is refused
-  // by the server and returns 0, which changes nothing.
-  const [purgedSeeded, setPurgedSeeded] = useState(0);
+  /**
+   * Opening the panel no longer deletes anything.
+   *
+   * It used to purge "test" rows on mount, with no confirmation and no record of what went:
+   * on a screen whose whole job is the audit trail, that was the worst thing it did. The
+   * cleanup is now a control in the security section, armed by a first click and confirmed
+   * by a second, which says how many rows and what kind, and writes the removal into the log.
+   */
+  const [cleanupArmed, setCleanupArmed] = useState(false);
+  /** A bulk action runs on the second click, the same shape Cross-Database Copy uses. */
+  const [armedBulk, setArmedBulk] = useState<string | null>(null);
+  const armOrRun = (key: string, run: () => void) => {
+    if (armedBulk === key) {
+      setArmedBulk(null);
+      run();
+      return;
+    }
+    setArmedBulk(key);
+    window.setTimeout(() => setArmedBulk((current) => (current === key ? null : current)), 6000);
+  };
+  const [cleanupNote, setCleanupNote] = useState<string | null>(null);
 
   // Subscribe to activity logs on mount
   useEffect(() => {
-    let cancelled = false;
-    purgeSeededActivityLogs()
-      .then((deleted) => {
-        if (cancelled) return;
-        if (deleted > 0) {
-          setPurgedSeeded(deleted);
-          getFirestoreActivityLogs().then(setLogs).catch(() => {});
-        }
-      })
-      .catch(() => {});
     const unsubscribe = subscribeToActivityLogs((data) => {
       setLogs(data);
     });
     return () => {
-      cancelled = true;
       unsubscribe();
     };
   }, []);
@@ -2939,9 +2989,41 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </span>
           </div>
 
-          <p className="text-xs text-neutral-400 leading-relaxed mb-5">
+          <p className="text-xs text-neutral-400 leading-relaxed mb-4">
             {t('admin.seo.help')}
           </p>
+
+          {/* What is actually saved, readable without opening the form. The badge above used
+              to say "saved values" while every value lived inside the dialog. */}
+          <dl className="mb-5 grid grid-cols-1 lg:grid-cols-2 gap-2" data-testid="seo-saved-values">
+            {([
+              ['admin.seo.pageTitle', seoForm.title],
+              ['admin.seo.canonical', seoForm.canonicalUrl],
+              ['admin.seo.shareImage', seoForm.ogImageUrl],
+              ['admin.seo.keywords', seoForm.keywords],
+            ] as Array<[string, string]>).map(([key, value]) => (
+              <div key={key} className="rounded-xl border border-white/10 bg-neutral-950/60 px-3 py-2">
+                <dt className="text-[10px] font-mono text-neutral-500">{t(key)}</dt>
+                <dd className="mt-0.5 break-words text-[12px] text-neutral-200" dir="auto">
+                  {String(value || '').trim() || (lang === 'ar' ? 'فاضي' : 'empty')}
+                </dd>
+              </div>
+            ))}
+            <div className="rounded-xl border border-white/10 bg-neutral-950/60 px-3 py-2">
+              <dt className="text-[10px] font-mono text-neutral-500">{t('admin.seo.description')}</dt>
+              <dd className="mt-0.5 text-[12px] leading-relaxed text-neutral-200" dir="auto">
+                {String(seoForm.description || '').trim() || (lang === 'ar' ? 'فاضي' : 'empty')}
+              </dd>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-neutral-950/60 px-3 py-2">
+              <dt className="text-[10px] font-mono text-neutral-500">{t('admin.seo.indexTitle')}</dt>
+              <dd className={`mt-0.5 text-[12px] font-semibold ${seoForm.robotsIndex ? 'text-emerald-300' : 'text-rose-300'}`}>
+                {seoForm.robotsIndex
+                  ? (lang === 'ar' ? 'مسموح لمحركات البحث' : 'Search engines allowed')
+                  : (lang === 'ar' ? 'ممنوع على محركات البحث' : 'Search engines blocked')}
+              </dd>
+            </div>
+          </dl>
 
           <button
             type="button"
@@ -3329,20 +3411,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
                     <span>{t('usr.syncAllUsers')}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = !showAllUserPasswords;
-                      setShowAllUserPasswords(next);
-                      if (!next) {
-                        setVisiblePasswordIds({});
-                      }
-                    }}
-                    className="text-[11px] text-indigo-400 hover:text-indigo-300 font-mono flex items-center gap-1.5 bg-indigo-500/10 px-2.5 py-1 rounded-lg border border-indigo-500/20 transition-all cursor-pointer"
-                  >
-                    {showAllUserPasswords ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    <span>{showAllUserPasswords ? t('adm.hideAllPasswords') : t('adm.showAllPasswords')}</span>
-                  </button>
+
                 </div>
               </div>
 
@@ -3582,13 +3651,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   if (filteredLogs.length === 0) {
                     return (
                       <div className="p-12 text-center text-xs text-neutral-500 font-mono">
-                        {logs.length === 0 ? 'No activity logs found. Try performing actions on the website!' : 'No matching logs found.'}
+                        {logs.length === 0
+                          ? (lang === 'ar' ? 'مفيش أي نشاط متسجل لسه. أي حركة على الموقع هتظهر هنا.' : 'No activity logs found. Try performing actions on the website!')
+                          : (lang === 'ar' ? `مفيش صف مطابق لـ «${logSearchQuery.trim()}».` : 'No matching logs found.')}
                       </div>
                     );
                   }
 
                   return filteredLogs.map((log, index) => {
-                    const formattedDate = formatDateTime(lang, log.timestamp);
+                    const formattedDate = rowTime(log.timestamp, lang);
 
                     return (
                       <div key={`log-${log.id || 'log'}-${index}`} className="p-3 sm:p-4 hover:bg-white/5 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
@@ -3599,11 +3670,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <div>
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="font-semibold text-white capitalize">{log.username}</span>
-                              <span className="px-1.5 py-0.5 rounded bg-indigo-950/60 text-indigo-300 font-mono text-[9px] uppercase tracking-wider border border-indigo-900/30">
-                                {log.action.replace(/_/g, ' ')}
+                              <span className="px-1.5 py-0.5 rounded bg-indigo-950/60 text-indigo-300 font-mono text-[9px] tracking-wider border border-indigo-900/30">
+                                {actionLabel(log.action, lang)}
                               </span>
                             </div>
-                            <p className="text-neutral-400 mt-1 leading-relaxed break-all font-sans">{log.details}</p>
+                            <p className="text-neutral-400 mt-1 leading-relaxed break-words font-sans" dir="auto">
+                              {detailsText(log.action, log.details, lang)}
+                            </p>
                           </div>
                         </div>
 
@@ -3618,21 +3691,64 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             </div>
             
-            <div className="mt-4 text-[10px] text-neutral-500 font-mono flex items-center justify-between">
-              <span>Showing {logs.length} total logged events</span>
+            <div className="mt-4 text-[10px] text-neutral-500 font-mono flex items-center justify-between gap-2 flex-wrap">
+              <span data-testid="activity-log-count">
+                {(() => {
+                  const query = logSearchQuery.toLowerCase().trim();
+                  const shown = query
+                    ? logs.filter((l) => `${l.username} ${l.action} ${l.details}`.toLowerCase().includes(query)).length
+                    : logs.length;
+                  return lang === 'ar'
+                    ? `بيعرض ${shown} من ${logs.length} حدث`
+                    : `Showing ${shown} of ${logs.length} events`;
+                })()}
+              </span>
               <span>{t('diag.auditTitle')}</span>
             </div>
           </div>
 
           {/* SECURITY LOGS & THREAT INTELLIGENCE DASHBOARD */}
           <div id="security_threats_section" className="bg-neutral-900/60 border border-white/10 rounded-3xl p-5 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24">
-            {purgedSeeded > 0 && (
-              <p className="mb-3 text-[11px] font-mono text-neutral-400">
+            <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px] text-neutral-400">
+              <span>
                 {lang === 'ar'
-                  ? `اتمسح ${purgedSeeded} صف قديم (محاكاة أو عنوان مش IP) قبل عرض السجل.`
-                  : `Cleared ${purgedSeeded} old row${purgedSeeded === 1 ? '' : 's'} (simulated, or an address that is not an IP) before showing this log.`}
-              </p>
-            )}
+                  ? 'صفوف الاختبار والصفوف اللي فيها عنوان مش عنوان بتتحسب هنا، ومش بتتمسح لوحدها.'
+                  : 'Test rows and rows whose address field is not an address are counted here, and are never deleted on their own.'}
+              </span>
+              <span className="rounded-lg border border-white/10 bg-neutral-950/60 px-2 py-0.5 font-mono text-neutral-300" data-testid="cleanup-candidates">
+                {testRowCandidates} {lang === 'ar' ? 'صف' : 'rows'}
+              </span>
+              {cleanupArmed ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="cleanup-confirm"
+                    onClick={() => void runCleanup()}
+                    className="rounded-lg bg-rose-600 hover:bg-rose-500 px-2 py-0.5 text-[11px] font-bold text-white cursor-pointer"
+                  >
+                    {lang === 'ar' ? `أيوه، امسح ${testRowCandidates}` : `Yes, remove ${testRowCandidates}`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCleanupArmed(false)}
+                    className="rounded-lg bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-neutral-300 cursor-pointer"
+                  >
+                    {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="cleanup-arm"
+                  disabled={testRowCandidates === 0}
+                  onClick={() => setCleanupArmed(true)}
+                  className="rounded-lg border border-rose-400/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-40 cursor-pointer"
+                >
+                  {lang === 'ar' ? 'نضّف صفوف الاختبار' : 'Clean up test rows'}
+                </button>
+              )}
+              {cleanupNote && <span className="text-emerald-300">{cleanupNote}</span>}
+            </div>
             <SecurityLogsDashboard
               activityLogs={logs}
               defaultCollapsed={true}
@@ -5455,20 +5571,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
                   {t('admin.creds.registered')} ({adminAccountsList.length})
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !showAllAdminPasswords;
-                    setShowAllAdminPasswords(next);
-                    if (!next) {
-                      setShowAdminPasswordIds({});
-                    }
-                  }}
-                  className="text-[11px] text-neutral-400 hover:text-white font-mono flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  {showAllAdminPasswords ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  <span>{showAllAdminPasswords ? t('admin.creds.hidePw') : t('admin.creds.showPw')}</span>
-                </button>
+                
               </div>
 
               {adminAccountsList.length === 0 ? (
@@ -5689,7 +5792,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               {firestoreHealth && (
                 <p className="text-[10px] font-mono text-neutral-500 mt-2">
-                  {t('admin.db.fsChecked')} {new Date(firestoreHealth.checkedAt).toLocaleTimeString()}
+                  {t('admin.db.fsChecked')} {rowTime(firestoreHealth.checkedAt, lang)}
                 </p>
               )}
             </div>
@@ -5724,7 +5827,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </span>
                 </div>
                 <span className="text-[10px] font-mono text-neutral-400 shrink-0">
-                  {t('admin.db.checked')} {tableDiagnostics.checkedAt}
+                  {t('admin.db.checked')} {rowTime(tableDiagnostics.checkedAt, lang)}
                 </span>
               </div>
             )}
@@ -5897,13 +6000,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               <div className="grid grid-cols-1 gap-2">
                 <button
-                  onClick={handleRunMigration}
+                  data-testid="migration-run"
+                  onClick={() => armOrRun('migration', handleRunMigration)}
                   disabled={isMigrating || !canUseSupabase}
                   className="w-full bg-gradient-to-r from-indigo-600 to-rose-600 hover:from-indigo-500 hover:to-rose-500 text-white font-semibold text-xs py-2.5 px-4 rounded-2xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
                   title={!canUseSupabase ? 'Requires private SUPABASE_URL & SUPABASE_ANON_KEY (or SUPABASE_SERVICE_ROLE_KEY) in server environment' : 'Migrate & deduplicate activity logs to Supabase'}
                 >
                   <RefreshCw className={`w-4 h-4 ${isMigrating ? 'animate-spin' : ''}`} />
-                  {isMigrating ? t('sync.migrationRunning') : t('sync.migrationRun')}
+                  {isMigrating
+                    ? t('sync.migrationRunning')
+                    : armedBulk === 'migration'
+                      ? (lang === 'ar' ? 'متأكد؟ اضغط تاني' : 'Sure? click again')
+                      : t('sync.migrationRun')}
                 </button>
               </div>
 
@@ -5925,23 +6033,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   {/* Bulk Actions */}
                   <div className="flex items-center gap-2">
                     <button
-                      onClick={() => handleBulkSyncTables('firestore_to_supabase')}
+                      data-testid="bulk-sync-supabase"
+                      onClick={() => armOrRun('to_supabase', () => handleBulkSyncTables('firestore_to_supabase'))}
                       disabled={isSyncingAllData || !canUseSupabase}
                       className="px-3 py-1.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-medium text-[11px] rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shadow disabled:opacity-40"
                       title={t('adm.syncFsToSbTip')}
                     >
                       <Upload className={`w-3.5 h-3.5 ${bulkSyncDirection === 'to_supabase' ? 'animate-spin' : ''}`} />
-                      <span>{t('sync.syncAllSupa')}</span>
+                      <span>{armedBulk === 'to_supabase' ? (lang === 'ar' ? 'متأكد؟ اضغط تاني' : 'Sure? click again') : t('sync.syncAllSupa')}</span>
                     </button>
 
                     <button
-                      onClick={() => handleBulkSyncTables('supabase_to_firestore')}
+                      data-testid="bulk-sync-firestore"
+                      onClick={() => armOrRun('to_firestore', () => handleBulkSyncTables('supabase_to_firestore'))}
                       disabled={isSyncingAllData || !canUseSupabase}
                       className="px-3 py-1.5 bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-medium text-[11px] rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shadow disabled:opacity-40"
                       title={t('adm.syncSbToFsTip')}
                     >
                       <Download className={`w-3.5 h-3.5 ${bulkSyncDirection === 'to_firestore' ? 'animate-spin' : ''}`} />
-                      <span>{t('sync.syncAllFs')}</span>
+                      <span>{armedBulk === 'to_firestore' ? (lang === 'ar' ? 'متأكد؟ اضغط تاني' : 'Sure? click again') : t('sync.syncAllFs')}</span>
                     </button>
                   </div>
                 </div>
@@ -6209,7 +6319,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   title={t('adm.copyErrorsTip')}
                 >
                   {copiedErrors ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-rose-400" />}
-                  <span>{copiedErrors ? 'Copied!' : 'Copy Errors'}</span>
+                  <span>{copiedErrors ? (lang === 'ar' ? 'اتنسخ' : 'Copied!') : (lang === 'ar' ? 'انسخ الأخطاء' : 'Copy Errors')}</span>
                 </button>
               )}
 
@@ -6230,7 +6340,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 className="px-4 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-xs rounded-xl shadow-lg transition-all duration-200 flex items-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-4 h-4 ${isRunningAutoTests ? 'animate-spin' : ''}`} />
-                <span>{isRunningAutoTests ? 'Running Auto-Tests...' : 'Run Auto-Test Suite'}</span>
+                <span>{isRunningAutoTests ? (lang === 'ar' ? 'بيشغّل الاختبارات…' : 'Running Auto-Tests...') : (lang === 'ar' ? 'شغّل الاختبارات' : 'Run Auto-Test Suite')}</span>
               </button>
             </div>
           </div>
@@ -6273,10 +6383,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <div>
                     <span className="text-[10px] uppercase tracking-wider font-mono opacity-80">{t('diag.overallHealth')}</span>
                     <h3 className="text-base font-bold font-serif uppercase tracking-wide">
-                      {testReport.overallStatus === 'passed' ? 'System Healthy' : testReport.overallStatus === 'warning' ? 'Passed with Warnings' : 'Critical Errors Detected'}
+                      {testReport.overallStatus === 'passed'
+                        ? (lang === 'ar' ? 'كله سليم' : 'System Healthy')
+                        : testReport.overallStatus === 'warning'
+                          ? (lang === 'ar' ? 'نجح مع تحذيرات' : 'Passed with Warnings')
+                          : (lang === 'ar' ? 'فيه أخطاء' : 'Critical Errors Detected')}
                     </h3>
                     <p className="text-[10px] font-mono mt-0.5 opacity-80">
-                      Completed in {testReport.durationMs}ms ({testReport.timestamp})
+                      {lang === 'ar' ? 'خلص في' : 'Completed in'} {testReport.durationMs}ms
+                      {' · '}
+                      {rowTime(testReport.timestamp, lang)}
                     </p>
                   </div>
                 </div>
@@ -6354,7 +6470,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           : 'text-neutral-400 hover:text-neutral-200'
                       }`}
                     >
-                      {status}
+                      {lang === 'ar' ? (TEST_STATUS_AR[status] || status) : status}
                     </button>
                   ))}
                 </div>
@@ -6382,7 +6498,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         : 'bg-neutral-950/60 text-neutral-400 border-white/5 hover:border-white/15'
                     }`}
                   >
-                    {cat === 'all' ? 'All Categories' : cat}
+                    {cat === 'all' ? (lang === 'ar' ? 'كل الأقسام' : 'All Categories') : (lang === 'ar' ? (CATEGORY_AR[cat] || cat) : cat)}
                   </button>
                 ))}
               </div>
@@ -6450,7 +6566,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   {test.name}
                                 </span>
                                 <span className="px-2 py-0.2 rounded-md text-[9px] font-mono bg-white/5 text-neutral-400 border border-white/5">
-                                  {test.category}
+                                  {lang === 'ar' ? (CATEGORY_AR[test.category] || test.category) : test.category}
                                 </span>
                               </div>
                               <p className={`text-[11px] mt-0.5 font-mono truncate ${
@@ -6473,7 +6589,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 ? 'bg-amber-500/15 text-amber-400 border border-amber-500/25'
                                 : 'bg-rose-500/15 text-rose-400 border border-rose-500/25'
                             }`}>
-                              {test.status}
+                              {lang === 'ar' ? (TEST_STATUS_AR[test.status] || test.status) : test.status}
                             </span>
 
                             {(test.details || test.remedy) && (
@@ -6961,7 +7077,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               <p className="text-xs text-neutral-300 leading-relaxed">
-                {t('sql.introA')} <strong className="text-indigo-300">Supabase Dashboard → SQL Editor</strong> {t('sql.introB')}<code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">user_accounts</code>, <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">profiles</code>, <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">activity_logs</code>, <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">admin_settings</code>, and <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">workout_plans</code>) {t('sql.introC')}
+                {t('sql.introA')} <strong className="text-indigo-300">Supabase Dashboard → SQL Editor</strong> {t('sql.introB')}<code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">user_accounts</code>, <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">profiles</code>, <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">activity_logs</code>, <code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">admin_settings</code>{lang === 'ar' ? ' و' : ', and '}<code className="text-indigo-200 bg-white/5 px-1 py-0.5 rounded font-mono">workout_plans</code>) {t('sql.introC')}
               </p>
 
               <div className="relative">
