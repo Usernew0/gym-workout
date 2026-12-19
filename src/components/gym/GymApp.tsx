@@ -26,6 +26,7 @@ import { matchExercise } from '../../lib/exerciseCatalog/catalog';
 import { buildRecords, detectSavedRecord, type RecordEvent } from '../../lib/exerciseCatalog/records';
 import SessionList from './SessionList';
 import { useLang } from '../../lib/lang';
+import { fill } from '../../lib/i18n';
 import { THEME_IDS, THEME_META, useMemberTheme } from '../../lib/theme';
 import { useMemberEntitlements } from '../../lib/entitlementsClient';
 import { StatGrid, ThemePicker, ThemedNav, TodayBar, WaterCounter, WaterTicks } from './themed';
@@ -3872,7 +3873,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           onClick={() => setOpenExportMenu(prev => (prev === menuId ? null : menuId))}
           aria-expanded={isOpen}
           aria-haspopup="menu"
-          aria-label={`Export ${plan.title} as PDF or Excel`}
+          aria-label={fill(t('gym.exportAria'), { plan: plan.title })}
           className={buttonClasses}
           title={
             hasTelegramUsername
@@ -4738,7 +4739,9 @@ export const GymApp: React.FC<GymAppProps> = ({
       return (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-white uppercase tracking-wider">My Workouts (0)</h2>
+            <h2 className="text-sm font-bold text-white uppercase tracking-wider">
+              {t('nav.workouts')} ({myPlans.length})
+            </h2>
             {allowModify && (
               <button
                 onClick={() => setActiveTab('upload')}
@@ -5595,7 +5598,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                         </label>
                       </div>
                       <label className="flex flex-col gap-1">
-                        <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Warm-up Cue (optional)</span>
+                        <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">{t('gym.warmupCue')}</span>
                         <input
                           value={newWarmupDraft.notes}
                           onChange={(e) => setNewWarmupDraft({ ...newWarmupDraft, notes: e.target.value })}
@@ -5832,7 +5835,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                             <div className="rounded-lg border border-white/10 bg-neutral-950/70 p-2.5 space-y-2">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="text-xs font-bold uppercase tracking-wider text-amber-300/90 font-mono tabular-nums">
-                                  Warm-up Sets ({wuSetEntries.length}{targetSetsNum ? ` / Target ${targetSetsNum}` : ''})
+                                  {t('gym.warmupSets')} ({wuSetEntries.length}{targetSetsNum ? ` / ${t('gym.target')} ${targetSetsNum}` : ''})
                                 </span>
                                 <div className="flex items-center gap-1">
                                   {allowModify && worksheetEditPlanId === plan.id && (
@@ -5901,7 +5904,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                           onChange={(e) => updateWarmupSetField(plan, selectedWeek, wu, sIdx, 'weight', e.target.value)}
                                           onBlur={() => saveWarmupSets(plan, selectedWeek, wu)}
                                           placeholder="0"
-                                          aria-label={`Warm-up ${wu.name} Set ${sIdx + 1} Weight (${sUnit})`}
+                                          aria-label={`${t('gym.warmup')} ${wu.name} ${t('gym.set')} ${sIdx + 1} ${t('gym.weight')} (${sUnit})`}
                                           className="w-full min-w-0 h-10 sm:h-auto bg-neutral-900 border border-white/15 focus:border-amber-500/60 rounded-lg pl-2.5 pr-10 sm:pl-7 sm:pr-10 sm:py-1 text-sm sm:text-xs text-white font-mono outline-none"
                                         />
                                         <button
@@ -5922,7 +5925,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                           onChange={(e) => updateWarmupSetField(plan, selectedWeek, wu, sIdx, 'reps', e.target.value)}
                                           onBlur={() => saveWarmupSets(plan, selectedWeek, wu)}
                                           placeholder="0"
-                                          aria-label={`Warm-up ${wu.name} Set ${sIdx + 1} Reps`}
+                                          aria-label={`${t('gym.warmup')} ${wu.name} ${t('gym.set')} ${sIdx + 1} ${t('gym.reps')}`}
                                           className="w-full min-w-0 h-10 sm:h-auto bg-neutral-900 border border-white/15 focus:border-amber-500/60 rounded-lg px-2.5 sm:pl-9 sm:pr-2 sm:py-1 text-sm sm:text-xs text-white font-mono outline-none"
                                         />
                                       </label>
@@ -5936,7 +5939,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                             onChange={(e) => updateWarmupSetField(plan, selectedWeek, wu, sIdx, 'rpe', e.target.value)}
                                             onBlur={() => saveWarmupSets(plan, selectedWeek, wu)}
                                             placeholder="-"
-                                            aria-label={`Warm-up ${wu.name} Set ${sIdx + 1} RPE`}
+                                            aria-label={`${t('gym.warmup')} ${wu.name} ${t('gym.set')} ${sIdx + 1} RPE`}
                                             className="w-full min-w-0 h-10 sm:h-auto bg-neutral-900 border border-white/15 focus:border-amber-500/60 rounded-lg px-2.5 sm:pl-8 sm:pr-2 sm:py-1 text-sm sm:text-xs text-white font-mono outline-none"
                                           />
                                         </label>
@@ -5964,7 +5967,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           type="button"
           onClick={() => setRestTimerDockOpen(v => !v)}
           aria-expanded={restTimerDockOpen}
-          aria-label={restTimerDockOpen ? 'Close the rest timer' : 'Open the rest timer'}
+          aria-label={restTimerDockOpen ? t('gym.restTimerClose') : t('gym.restTimerOpen')}
           data-kb-occluder="bottom-keyboard"
           style={{ bottom: 'calc(5rem + var(--kb-inset, 0px))' }}
           className={`fixed bottom-20 end-4 z-40 h-12 rounded-full border shadow-xl inline-flex items-center justify-center cursor-pointer transition-colors ${
@@ -6180,7 +6183,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                     startOrToggleSetRestTimer(setRestTimer.timerKey, targetEx, setRestTimer.setNumber);
                   }
                 }}
-                aria-label={setRestTimer.running ? 'Pause active rest timer' : 'Resume rest timer'}
+                aria-label={setRestTimer.running ? t('gym.restTimerPause') : t('gym.restTimerResume')}
                 className="h-6 w-6 inline-flex items-center justify-center rounded bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 cursor-pointer"
               >
                 {setRestTimer.running ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
@@ -6369,7 +6372,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                             className="text-xs font-semibold text-neutral-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2 py-0.5 inline-flex items-center gap-1 cursor-pointer"
                             title={t('ex.freeEdit')}
                           >
-                            <Pencil className="w-3 h-3" /> <span className="hidden sm:inline">{isEditingThis ? 'Close' : 'Edit'}</span>
+                            <Pencil className="w-3 h-3" /> <span className="hidden sm:inline">{isEditingThis ? t('gym.close') : t('sessions.edit')}</span>
                           </button>
                         )}
                         {setSaveState === 'dirty' && (
@@ -6396,7 +6399,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                           type="button"
                           onClick={() => toggleExerciseOpen(ex.id)}
                           aria-expanded={isExerciseOpen(ex.id)}
-                          aria-label={isExerciseOpen(ex.id) ? `Collapse ${ex.name}` : `Expand ${ex.name}`}
+                          aria-label={isExerciseOpen(ex.id) ? `${t('gym.collapseExercise')} ${ex.name}` : `${t('gym.expandExercise')} ${ex.name}`}
                           className="ml-auto text-neutral-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2 py-0.5 inline-flex items-center gap-1 cursor-pointer"
                         >
                           {isExerciseOpen(ex.id) ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -6442,7 +6445,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                               />
                             </label>
                             <label className="flex flex-col gap-1">
-                              <span className="text-xs uppercase text-neutral-400 font-semibold">Target Sets (or e.g. 4 × 5–12)</span>
+                              <span className="text-xs uppercase text-neutral-400 font-semibold">{t('gym.targetSets')}</span>
                               <input
                                 value={editDraft.sets}
                                 onChange={(e) => {
@@ -6468,7 +6471,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                               />
                             </label>
                             <label className="flex flex-col gap-1">
-                              <span className="text-xs uppercase text-neutral-400 font-semibold">Target RPE (from sheet / goal)</span>
+                              <span className="text-xs uppercase text-neutral-400 font-semibold">{t('gym.targetRpe')}</span>
                               <input
                                 value={editDraft.targetRpe}
                                 onChange={(e) => setEditDraft({ ...editDraft, targetRpe: e.target.value })}
@@ -6478,7 +6481,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                             </label>
                             {editDraft.targetRir?.trim() && (
                               <div className="flex flex-col gap-1">
-                                <span className="text-xs uppercase text-neutral-400 font-semibold">Target RIR (from workout sheet)</span>
+                                <span className="text-xs uppercase text-neutral-400 font-semibold">{t('gym.targetRir')}</span>
                                 <div className="bg-neutral-900/60 border border-sky-500/25 rounded-lg px-2.5 py-1.5 text-sky-200 font-mono select-text">
                                   {editDraft.targetRir}
                                 </div>
@@ -6568,7 +6571,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                       <div className={`gym-card rd-set-card rounded-xl border p-2.5 sm:p-3 space-y-2 ${isSuperset ? 'border-fuchsia-500/30 bg-black/45' : 'border-white/10 bg-neutral-950/60'}`}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">
-                            Week {selectedWeek} Sets ({setEntries.length})
+                            {t('gym.week')} {selectedWeek} · {t('gym.sets')} ({setEntries.length})
                           </span>
                           <div className="flex items-center gap-1.5">
                             {allowModify && worksheetEditPlanId === plan.id && (
@@ -6733,7 +6736,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                         : 'bg-white/5 hover:bg-white/10 border-white/15 text-neutral-200'
                                     }`}
                                   >
-                                    <Check className="w-3 h-3" /> Save Note
+                                    <Check className="w-3 h-3" /> {t('gym.saveNote')}
                                   </button>
                                 </div>
                               )}
@@ -6745,8 +6748,8 @@ export const GymApp: React.FC<GymAppProps> = ({
                                 value={exNoteVal}
                                 onChange={(e) => updateExerciseWeekNoteDraft(plan, selectedWeek, ex.id, e.target.value)}
                                 onBlur={() => saveExerciseWeekNote(plan, selectedWeek, ex)}
-                                placeholder={`Write a Week ${selectedWeek} note for ${ex.name} (tempo, soreness, form cue, weight adjustment)...`}
-                                aria-label={`${ex.name} Week ${selectedWeek} Note`}
+                                placeholder={fill(t('gym.notePlaceholder'), { w: selectedWeek, ex: ex.name })}
+                                aria-label={fill(t('gym.noteAria'), { ex: ex.name, w: selectedWeek })}
                                 className="w-full bg-neutral-900 border border-white/15 focus:border-red-500/60 rounded-lg px-3 py-2 text-xs text-white placeholder:text-neutral-500 outline-none resize-y leading-relaxed"
                               />
                             )}
@@ -6775,16 +6778,16 @@ export const GymApp: React.FC<GymAppProps> = ({
                               {hasAnyHistoryRpe && (
                                 <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-neutral-400">
                                   <span className="inline-flex items-center gap-1">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Light (&lt;6.5)
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> {t('gym.intensityLight')}
                                   </span>
                                   <span className="inline-flex items-center gap-1">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400" /> Mod (6.5–7.9)
+                                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400" /> {t('gym.intensityMod')}
                                   </span>
                                   <span className="inline-flex items-center gap-1">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-orange-400" /> Hard (8–8.9)
+                                    <span className="w-1.5 h-1.5 rounded-full bg-orange-400" /> {t('gym.intensityHard')}
                                   </span>
                                   <span className="inline-flex items-center gap-1">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-red-500" /> Max (9–10)
+                                    <span className="w-1.5 h-1.5 rounded-full bg-red-500" /> {t('gym.intensityMax')}
                                   </span>
                                 </div>
                               )}
@@ -6797,7 +6800,9 @@ export const GymApp: React.FC<GymAppProps> = ({
                                   className="flex flex-col gap-1 text-xs bg-black/30 border border-white/5 rounded-lg px-2.5 py-1.5"
                                 >
                                   <div className="flex flex-wrap items-center gap-2">
-                                    <span className="font-bold text-indigo-200 min-w-[68px]">{rec.weekLabel}</span>
+                                    <span className="font-bold text-indigo-200 min-w-[68px]">
+                                      {rec.weekNum ? `${t('gym.week')} ${rec.weekNum}` : rec.weekLabel}
+                                    </span>
                                     <div className="flex flex-wrap gap-1.5 flex-1">
                                       {rec.setEntries.map((s) => {
                                         const rpeMeta = getRpeIntensityMeta(s.rpe);
@@ -7067,7 +7072,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                         }`}
                       >
                         <Check className="w-3.5 h-3.5" />
-                        Save Notes
+                        {t('gym.saveNotes')}
                       </button>
                     </div>
                   )}
@@ -7808,7 +7813,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                           setBodyWeightUnitInput(entry.unit);
                           setBodyWeightNoteInput(entry.note || '');
                         }}
-                        aria-label={`{t('bw.editEntry')} ${entry.date}`}
+                        aria-label={`${t('bw.editEntry')} ${entry.date}`}
                         className="p-1.5 text-neutral-400 hover:text-amber-300 rounded-lg hover:bg-white/5 cursor-pointer"
                         title={t('ex.loadToEdit')}
                       >
@@ -7817,7 +7822,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                       <button
                         type="button"
                         onClick={() => handleDeleteBodyWeight(entry.id)}
-                        aria-label={`{t('bw.deleteEntry')} ${entry.date}`}
+                        aria-label={`${t('bw.deleteEntry')} ${entry.date}`}
                         className="p-1.5 text-neutral-500 hover:text-red-400 rounded-lg hover:bg-red-500/10 cursor-pointer"
                         title={t('ex.deleteEntry')}
                       >

@@ -134,6 +134,7 @@ function View({
   label: string;
   wide?: boolean;
 }) {
+  const { t, lang } = useLang();
   const byMuscle = new Map(summary.muscles.map((row) => [row.muscle, row]));
   const max = Math.max(...summary.muscles.map((row) => row.estimated), 0);
   const panelId = `panel-${view}`;
@@ -268,7 +269,7 @@ function View({
               onClick={onClick}
               style={{ cursor: onSelect ? 'pointer' : 'default' }}
             >
-              <title>{`${name.en} · ${entry.value} ${summary.windowDays === 7 ? '7d' : '30d'}`}</title>
+              <title>{`${name[lang]} · ${entry.value} ${summary.windowDays === 7 ? t('gym.days7') : t('gym.days30')}`}</title>
               {entry.regions.map((region, i) => (
                 <g key={`hit-${i}`}>
                   <path d={region.d} fill="transparent" pointerEvents="all" />

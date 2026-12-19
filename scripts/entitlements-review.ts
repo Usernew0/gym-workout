@@ -224,6 +224,30 @@ async function main() {
     check('a removed assignment is its own action', removed.find((draft) => draft.member === 'adel')?.action === 'entitlement.remove', JSON.stringify(removed.map((d) => d.action)));
 
     check('a save that changes nothing writes nothing', diffEntitlementConfig(before, before).length === 0);
+
+    // The bot's numbers and its chat switch are fields an admin changes on their own, so
+    // each one has to leave a line without any other field moving.
+    const botFields = (patch: Record<string, unknown>) =>
+      normalizeEntitlementConfig({
+        ...before,
+        packages: before.packages.map((pkg) =>
+          pkg.id === 'pro' ? { ...pkg, bot: { ...pkg.bot, ...patch } } : pkg
+        ),
+      });
+    const limitLine = diffEntitlementConfig(before, botFields({ perCommand: { pdf: 8 } }))
+      .flatMap((draft) => draft.changes)
+      .find((change) => change.field === 'package:pro');
+    check('a command limit on its own is recorded', Boolean(limitLine), JSON.stringify(limitLine));
+    check('and the line names the command and its number', Boolean(limitLine?.after.includes('limits=pdf:8')), limitLine?.after);
+    const capLine = diffEntitlementConfig(before, botFields({ totalCeiling: 5 }))
+      .flatMap((draft) => draft.changes)
+      .find((change) => change.field === 'package:pro');
+    check('the overall cap on its own is recorded', Boolean(capLine?.after.includes('cap=5/day')), capLine?.after);
+    const chatLine = diffEntitlementConfig(before, botFields({ chatSurface: true }))
+      .flatMap((draft) => draft.changes)
+      .find((change) => change.field === 'package:pro');
+    check('the chat surface on its own is recorded', Boolean(chatLine), JSON.stringify(chatLine));
+    check('and the line says it opened', Boolean(chatLine?.before.includes('chat=off') && chatLine?.after.includes('chat=on')), JSON.stringify(chatLine));
     check('no cap and not set are different answers', formatAuditValue(null) === 'no cap' && formatAuditValue(undefined) === 'not set');
   }
 

@@ -77,11 +77,32 @@ function diffAssignment(
   return changes;
 }
 
+/**
+ * A command's own number, when it has one. Empty means the command follows the default,
+ * which the line already states, so naming every command here would only add noise.
+ */
+const commandLimitsSummary = (pkg: any): string => {
+  const limits = pkg?.bot?.perCommand || {};
+  const set = Object.keys(limits)
+    .filter((command) => typeof limits[command] === 'number' && limits[command] !== null)
+    .sort()
+    .map((command) => `${command}:${limits[command]}`);
+  return set.length ? set.join(' ') : 'none';
+};
+
 const packageSummary = (pkg: any): string =>
   [
     `charts=${formatAuditValue(pkg?.charts?.mode === 'all' ? 'all' : pkg?.charts?.allowed)}`,
     `themes=${formatAuditValue(pkg?.themes?.mode === 'all' ? 'all' : pkg?.themes?.allowed)}`,
     `bot=${formatAuditValue(pkg?.bot?.enabled)}`,
+    // The bot's numbers and its chat switch are the fields an admin changes most and the
+    // ones a member notices, so a save that moves any of them leaves a line that names it.
+    `commands=${formatAuditValue(pkg?.bot?.commands)}`,
+    `default=${formatAuditValue(pkg?.bot?.dailyMessages)}/day`,
+    `limits=${commandLimitsSummary(pkg)}`,
+    `cap=${formatAuditValue(pkg?.bot?.totalCeiling)}/day`,
+    `logging=${formatAuditValue(pkg?.bot?.logWritesPerDay)}/day`,
+    `chat=${formatAuditValue(pkg?.bot?.chatSurface)}`,
     `anatomy=${formatAuditValue(pkg?.anatomy?.enabled)}/${formatAuditValue(pkg?.anatomy?.maxRegions)}`,
     `reference=${formatAuditValue(pkg?.reference?.enabled)}/${formatAuditValue(pkg?.reference?.maxRegions)}`,
   ].join(', ');

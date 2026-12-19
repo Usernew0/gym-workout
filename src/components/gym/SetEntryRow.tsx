@@ -9,6 +9,7 @@
 import React from 'react';
 import { Pause, Play, RotateCcw, Timer } from 'lucide-react';
 import { useLang } from '../../lib/lang';
+import { fill } from '../../lib/i18n';
 import SetTypeButton from './SetTypeButton';
 import type { SetLogEntry, WeightUnit, WorkoutExercise } from '../../types';
 
@@ -81,7 +82,7 @@ const SetEntryRow: React.FC<SetEntryRowProps> = ({
               }
             }}
             placeholder={prevForThisSet?.weight || '0'}
-            aria-label={`Set ${sIdx + 1} Weight (${setUnit})`}
+            aria-label={`${t('gym.set')} ${sIdx + 1} ${t('gym.weight')} (${setUnit})`}
             className="w-full min-w-0 h-11 sm:h-auto bg-neutral-900 border border-white/15 focus:border-red-500/70 rounded-lg pl-2 pr-10 sm:pl-8 sm:pr-11 sm:py-1.5 text-base sm:text-xs text-white font-mono outline-none"
           />
           <button
@@ -110,7 +111,7 @@ const SetEntryRow: React.FC<SetEntryRowProps> = ({
               }
             }}
             placeholder={prevForThisSet?.reps || '0'}
-            aria-label={`Set ${sIdx + 1} Reps`}
+            aria-label={`${t('gym.set')} ${sIdx + 1} ${t('gym.reps')}`}
             className="w-full min-w-0 h-11 sm:h-auto bg-neutral-900 border border-white/15 focus:border-red-500/70 rounded-lg px-2 sm:pl-9 sm:pr-2 sm:py-1.5 text-base sm:text-xs text-white font-mono outline-none"
           />
         </label>
@@ -132,7 +133,7 @@ const SetEntryRow: React.FC<SetEntryRowProps> = ({
                 }
               }}
               placeholder={ex.targetRpe || prevForThisSet?.rpe || 'RPE'}
-              aria-label={`Set ${sIdx + 1} RPE`}
+              aria-label={`${t('gym.set')} ${sIdx + 1} RPE`}
               className="w-full min-w-0 h-11 sm:h-auto bg-neutral-900 border border-white/15 focus:border-amber-500/70 rounded-lg px-1.5 sm:pl-8 sm:pr-2 sm:py-1.5 text-base sm:text-xs text-amber-200 font-mono outline-none"
             />
           </label>
@@ -141,8 +142,8 @@ const SetEntryRow: React.FC<SetEntryRowProps> = ({
         {/* Read-only RIR / RIP display (only rendered when RIR content exists in workout sheet) */}
         {hasSheetRirDisplay && (
           <div
-            title={sheetRirDisplay ? `Sheet RIR: ${sheetRirDisplay}` : 'No RIR value on this set'}
-            aria-label={`Set ${sIdx + 1} Sheet RIR`}
+            title={sheetRirDisplay ? fill(t('gym.sheetRir'), { v: sheetRirDisplay }) : t('gym.noRir')}
+            aria-label={fill(t('gym.setSheetRir'), { n: sIdx + 1 })}
             className={`h-11 sm:h-auto sm:py-1.5 px-1 sm:px-2 rounded-lg border font-mono text-xs flex items-center justify-center sm:justify-between gap-1 select-text ${
               sheetRirDisplay
                 ? 'bg-sky-950/35 border-sky-500/30 text-sky-200'
@@ -162,18 +163,18 @@ const SetEntryRow: React.FC<SetEntryRowProps> = ({
       aria-label={
         timer.isThisTimer
           ? timer.isTimerRunning
-            ? `Pause rest timer (${formatClock(timer.remainingSeconds)})`
+            ? fill(t('gym.restTimerPauseWith'), { clock: formatClock(timer.remainingSeconds) })
             : timer.isTimerDone
-            ? `Restart ${timer.defaultRestSeconds}s rest timer`
-            : `Resume rest timer`
-          : `Start ${timer.defaultRestSeconds}s rest timer for Set ${sIdx + 1}`
+            ? fill(t('gym.restTimerRestart'), { s: timer.defaultRestSeconds })
+            : t('gym.restTimerResume')
+          : fill(t('gym.restTimerStartFor'), { s: timer.defaultRestSeconds, n: sIdx + 1 })
       }
       title={
         timer.isThisTimer
           ? timer.isTimerRunning
-            ? 'Pause rest timer'
-            : 'Resume / Restart rest timer'
-          : `Start ${timer.defaultRestSeconds}s rest timer`
+            ? t('gym.restTimerPause')
+            : t('gym.restTimerResume')
+          : fill(t('gym.restTimerStart'), { s: timer.defaultRestSeconds })
       }
       className={`h-11 sm:h-auto sm:py-1.5 px-2 sm:px-2.5 rounded-lg border text-xs font-mono tabular-nums font-bold inline-flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
         timer.isTimerDone
@@ -193,10 +194,10 @@ const SetEntryRow: React.FC<SetEntryRowProps> = ({
         <Timer className="w-3.5 h-3.5 shrink-0" />
       )}
       {timer.isThisTimer ? (
-        <span>{timer.isTimerDone ? 'Done!' : formatClock(timer.remainingSeconds)}</span>
+        <span>{timer.isTimerDone ? t('gym.timerDone') : formatClock(timer.remainingSeconds)}</span>
       ) : (
         <>
-          <span className="hidden sm:inline">Rest {timer.defaultRestSeconds}s</span>
+          <span className="hidden sm:inline">{fill(t('gym.restLabel'), { s: timer.defaultRestSeconds })}</span>
           <span className="sm:hidden text-xs">{timer.defaultRestSeconds}s</span>
         </>
       )}
@@ -206,7 +207,7 @@ const SetEntryRow: React.FC<SetEntryRowProps> = ({
       <button
         type="button"
         onClick={onTimerStop}
-        aria-label={`Reset Set ${sIdx + 1} rest timer`}
+        aria-label={fill(t('gym.resetSetTimer'), { n: sIdx + 1 })}
         title={t('ar.resetStopwatch')}
         className="h-11 sm:h-7 w-7 inline-flex items-center justify-center rounded-lg bg-white/5 hover:bg-red-500/20 border border-white/10 text-neutral-400 hover:text-red-300 cursor-pointer shrink-0"
       >

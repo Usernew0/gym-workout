@@ -211,7 +211,10 @@ export default function SessionList({ plan }: { plan: WorkoutPlan }) {
                       </span>
                       {row.week > 0 && (
                         <>
-                          <span aria-hidden className="shrink-0 opacity-70">
+                          {/* The separator carries the muted text colour as it is. Fading
+                              it below that drops a 11px glyph under 4.5:1 on the dark
+                              themes, which no token can fix from underneath. */}
+                          <span aria-hidden className="shrink-0">
                             ·
                           </span>
                           <span className="shrink-0">

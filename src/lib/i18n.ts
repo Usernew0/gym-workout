@@ -87,10 +87,10 @@ export const strings: Record<string, Entry> = {
 
   // Progress page and the empty state
   'progress.week': { en: 'Week', ar: 'الأسبوع' },
-  'empty.noPlans': { en: 'No workout plans yet', ar: 'لا توجد خطط تمرين بعد' },
+  'empty.noPlans': { en: 'No workout plans yet', ar: 'لسه مفيش خطة تمرين' },
   'empty.noPlansHint': {
     en: 'Upload a sheet to get started, or wait for your coach to assign one.',
-    ar: 'ارفع جدولاً للبدء، أو انتظر أن يعيّن لك المدرب خطة.',
+    ar: 'ارفع شيت وابدأ، أو استنى الكوتش يعيّنلك خطة.',
   },
   'empty.upload': { en: 'Upload a sheet', ar: 'رفع جدول' },
 
@@ -106,12 +106,12 @@ export const strings: Record<string, Entry> = {
   'trends.weeklyVolume': { en: 'Weekly volume', ar: 'الحجم الأسبوعي' },
   'trends.topSetPerWeek': { en: 'Top set per week', ar: 'أعلى مجموعة كل أسبوع' },
   'trends.topSet': { en: 'Top set', ar: 'أعلى مجموعة' },
-  'trends.noSets': { en: 'No sets logged yet', ar: 'لا توجد مجموعات مسجلة بعد' },
+  'trends.noSets': { en: 'No sets logged yet', ar: 'لسه مفيش مجموعات متسجلة' },
   'trends.noSetsHint': {
     en: 'Log your sets during a workout and the weekly trend builds itself.',
     ar: 'سجّل مجموعاتك أثناء التمرين ليُبنى الرسم الأسبوعي تلقائياً.',
   },
-  'trends.noWeight': { en: 'No weight logged for this exercise', ar: 'لا توجد أوزان مسجلة لهذا التمرين' },
+  'trends.noWeight': { en: 'No weight logged for this exercise', ar: 'مفيش أوزان متسجلة للتمرين ده' },
   'trends.noWeightHint': {
     en: 'Log a weight and reps on any set to see it here.',
     ar: 'سجّل وزناً وعدّات في أي مجموعة ليظهر هنا.',
@@ -257,7 +257,7 @@ export const strings: Record<string, Entry> = {
   'sheet.doneWord': { en: 'done', ar: 'مكتمل' },
   'sheet.noWarmup': {
     en: 'No warm-up drills added yet. Click + Add Warm-up above to set minutes, target sets & ramp-up sets.',
-    ar: 'لا توجد تمارين إحماء بعد. اضغط + إضافة إحماء أعلاه لتحديد الدقائق والمجموعات المستهدفة ومجموعات التسخين.',
+    ar: 'لسه مفيش إحماء. دوس + إضافة إحماء فوق وحدد الدقايق والمجموعات.',
   },
 
   'profile.infoTitle': { en: "Profile Information", ar: "بيانات الملف الشخصي" },
@@ -426,7 +426,7 @@ export const strings: Record<string, Entry> = {
   'admin.security.autoLogoutHint': { en: "Enable automatic session termination", ar: "تفعيل إنهاء الجلسة تلقائيًا" },
   'admin.security.idleMinutes': { en: "Screen Inactivity Waiting Time (Minutes)", ar: "مدة خمول الشاشة (بالدقائق)" },
   'admin.security.idlePlaceholder': { en: "e.g. 15", ar: "مثال: 15" },
-  'admin.security.locksAfter': { en: "Screen will automatically lock after", ar: "سيتم قفل الشاشة تلقائيًا بعد" },
+  'admin.security.locksAfter': { en: "Screen will automatically lock after", ar: "الشاشة هتقفل لوحدها بعد" },
   'admin.security.minute': { en: "minute", ar: "دقيقة" },
   'admin.security.minutes': { en: "minutes", ar: "دقيقة" },
   'admin.security.ofInactivity': { en: "of inactivity.", ar: "من عدم النشاط." },
@@ -510,7 +510,7 @@ export const strings: Record<string, Entry> = {
   'admin.tg.confirmedLabel': { en: "Confirmed:", ar: "تم التأكيد:" },
   'admin.tg.refreshMessages': { en: "Refresh Messages", ar: "تحديث الرسائل" },
   'admin.tg.clearLog': { en: "Clear Log", ar: "مسح السجل" },
-  'admin.tg.emptyTitle': { en: "No recent Telegram bot messages captured yet.", ar: "لا توجد رسائل حديثة من البوت بعد." },
+  'admin.tg.emptyTitle': { en: "No recent Telegram bot messages captured yet.", ar: "لسه مفيش رسايل من البوت." },
   'admin.tg.emptyA': { en: "Open your bot in Telegram and send", ar: "افتح بوتك في تيليجرام وأرسل" },
   'admin.tg.emptyB': { en: "or", ar: "أو" },
   'admin.tg.emptyC': { en: ". Then click Refresh Messages or Auto-Detect Chat IDs above!", ar: "، ثم اضغط «تحديث الرسائل» أو «كشف معرّفات المحادثة» بالأعلى!" },
@@ -567,7 +567,7 @@ export const strings: Record<string, Entry> = {
   'admin.tg.testDelivered': { en: 'Test Message Delivered to Chat ID ✅', ar: 'تم تسليم رسالة الاختبار إلى معرّف المحادثة ✅' },
   'admin.tg.deliveryFailed': { en: 'Delivery Failed:', ar: 'فشل التسليم:' },
   'admin.tg.chatNotFound': { en: 'Chat not found', ar: 'المحادثة غير موجودة' },
-  'admin.tg.noDestChat': { en: 'No Destination Chat ID entered (message test skipped)', ar: 'لم يتم إدخال معرّف محادثة الوجهة (تم تخطي اختبار الرسالة)' },
+  'admin.tg.noDestChat': { en: 'No Destination Chat ID entered (message test skipped)', ar: 'مفيش معرّف محادثة الوجهة (اتخطى اختبار الرسالة)' },
   'admin.tg.botIdentityTitle': { en: 'Bot Identity & Permissions', ar: 'هوية البوت والصلاحيات' },
   'admin.tg.botId': { en: 'Bot ID:', ar: 'معرّف البوت:' },
   'admin.tg.username': { en: 'Username:', ar: 'اسم المستخدم:' },
@@ -786,7 +786,7 @@ export const strings: Record<string, Entry> = {
   'dbcopy.refreshing': { en: 'Refreshing…', ar: 'بيتم التحديث…' },
   'dbcopy.noSnapshots': { en: 'No snapshots.', ar: 'مفيش نسخ احتياطية.' },
   'dbcopy.noRuns': { en: 'No runs.', ar: 'مفيش تشغيلات.' },
-  'dbcopy.dryRunNothing': { en: 'Dry run · nothing written', ar: 'تجربة جافة · لم يتم كتابة حاجة' },
+  'dbcopy.dryRunNothing': { en: 'Dry run · nothing written', ar: 'تجربة جافة · مفيش حاجة اتكتبت' },
   'dbcopy.source': { en: 'Source', ar: 'المصدر' },
   'dbcopy.target': { en: 'Target', ar: 'الهدف' },
   'dbcopy.wouldCreate': { en: 'Would create', ar: 'هيتعمل' },
@@ -1891,6 +1891,65 @@ export function translateServerMessage(lang: Lang, message: string): string {
   const failed = message.match(/^Request failed \((\d+)\)$/);
   if (failed) return `الطلب فشل (${failed[1]})`;
   return message;
+}
+
+/**
+ * The workout screen's own words. They were written inline in English while the rest of
+ * the member app was translated, so an Arabic member read a half-Arabic screen: Arabic
+ * navigation, English captions and English screen-reader labels. Same vocabulary as the
+ * rest of the file ("مجموعات" for sets, "الأسبوع" for week, "هدف" for target).
+ */
+Object.assign(strings, {
+  'gym.week': { en: 'Week', ar: 'الأسبوع' },
+  'gym.sets': { en: 'Sets', ar: 'مجموعات' },
+  'gym.saveNote': { en: 'Save Note', ar: 'احفظ الملاحظة' },
+  'gym.saveNotes': { en: 'Save Notes', ar: 'احفظ الملاحظات' },
+  'gym.intensityLight': { en: 'Light (<6.5)', ar: 'خفيف (<6.5)' },
+  'gym.intensityMod': { en: 'Mod (6.5–7.9)', ar: 'متوسط (6.5–7.9)' },
+  'gym.intensityHard': { en: 'Hard (8–8.9)', ar: 'تقيل (8–8.9)' },
+  'gym.intensityMax': { en: 'Max (9–10)', ar: 'أقصى (9–10)' },
+  'gym.warmupSets': { en: 'Warm-up Sets', ar: 'مجموعات الإحماء' },
+  'gym.warmupCue': { en: 'Warm-up Cue (optional)', ar: 'ملاحظة الإحماء (اختياري)' },
+  'gym.target': { en: 'Target', ar: 'الهدف' },
+  'gym.targetSets': { en: 'Target Sets (or e.g. 4 × 5–12)', ar: 'المجموعات المستهدفة (أو مثلًا 4 × 5–12)' },
+  'gym.targetRpe': { en: 'Target RPE (from sheet / goal)', ar: 'هدف RPE (من الشيت أو الهدف)' },
+  'gym.targetRir': { en: 'Target RIR (from workout sheet)', ar: 'هدف RIR (من شيت التمرين)' },
+  'gym.set': { en: 'Set', ar: 'المجموعة' },
+  'gym.weight': { en: 'Weight', ar: 'الوزن' },
+  'gym.reps': { en: 'Reps', ar: 'التكرارات' },
+  'gym.warmup': { en: 'Warm-up', ar: 'إحماء' },
+  'gym.close': { en: 'Close', ar: 'اقفل' },
+  'gym.restTimerOpen': { en: 'Open the rest timer', ar: 'افتح مؤقت الراحة' },
+  'gym.restTimerClose': { en: 'Close the rest timer', ar: 'اقفل مؤقت الراحة' },
+  'gym.restTimerPause': { en: 'Pause active rest timer', ar: 'وقّف مؤقت الراحة' },
+  'gym.restTimerResume': { en: 'Resume rest timer', ar: 'كمّل مؤقت الراحة' },
+  'gym.restTimerStart': { en: 'Start {s}s rest timer', ar: 'ابدأ راحة {s} ثانية' },
+  'gym.restTimerStartFor': { en: 'Start {s}s rest timer for Set {n}', ar: 'ابدأ راحة {s} ثانية للمجموعة {n}' },
+  'gym.expandExercise': { en: 'Expand', ar: 'افتح' },
+  'gym.collapseExercise': { en: 'Collapse', ar: 'اقفل' },
+  'gym.notePlaceholder': {
+    en: 'Write a Week {w} note for {ex} (tempo, soreness, form cue, weight adjustment)...',
+    ar: 'اكتب ملاحظة الأسبوع {w} لتمرين {ex} (الإيقاع، الشد، شكل الأداء، تعديل الوزن)...',
+  },
+  'gym.noteAria': { en: '{ex} Week {w} Note', ar: 'ملاحظة {ex} للأسبوع {w}' },
+  'gym.exportAria': { en: 'Export {plan} as PDF or Excel', ar: 'تصدير {plan} كـ PDF أو Excel' },
+  'gym.days7': { en: '7d', ar: '٧ أيام' },
+  'gym.days30': { en: '30d', ar: '٣٠ يوم' },
+  'gym.restTimerPauseWith': { en: 'Pause rest timer ({clock})', ar: 'وقّف مؤقت الراحة ({clock})' },
+  'gym.restTimerRestart': { en: 'Restart {s}s rest timer', ar: 'ابدأ راحة {s} ثانية من جديد' },
+  'gym.restLabel': { en: 'Rest {s}s', ar: 'راحة {s} ثانية' },
+  'gym.timerDone': { en: 'Done!', ar: 'خلص!' },
+  'gym.sheetRir': { en: 'Sheet RIR: {v}', ar: 'RIR من الشيت: {v}' },
+  'gym.noRir': { en: 'No RIR value on this set', ar: 'مفيش RIR متسجل في المجموعة دي' },
+  'gym.setSheetRir': { en: 'Set {n} Sheet RIR', ar: 'RIR الشيت للمجموعة {n}' },
+  'gym.resetSetTimer': { en: 'Reset Set {n} rest timer', ar: 'صفّر مؤقت راحة المجموعة {n}' },
+});
+
+/** Fill `{placeholders}` in a translated string, so a sentence can carry a number. */
+export function fill(template: string, vars: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (whole, key: string) =>
+    vars[key] === undefined ? whole : String(vars[key])
+  );
 }
 
 export function translate(lang: Lang, key: string): string {
