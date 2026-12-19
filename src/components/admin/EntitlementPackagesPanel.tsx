@@ -58,6 +58,14 @@ const THEME_LABELS: Record<ThemeId, { en: string; ar: string }> = {
   cards: { en: 'Cards', ar: 'الكروت' },
 };
 
+/** The four metered commands with a ceiling of their own, in the order the panel shows them. */
+const COMMAND_LIMIT_FIELDS: { command: 'pdf' | 'excel' | 'progress' | 'workout'; en: string; ar: string }[] = [
+  { command: 'pdf', en: 'PDF / day', ar: 'PDF / يوم' },
+  { command: 'excel', en: 'Excel / day', ar: 'Excel / يوم' },
+  { command: 'progress', en: 'Progress / day', ar: 'التقدم / يوم' },
+  { command: 'workout', en: 'Summary / day', ar: 'الملخص / يوم' },
+];
+
 const COMMAND_LABELS: Record<string, { en: string; ar: string }> = {
   workout: { en: '/workout', ar: '/workout' },
   progress: { en: '/progress', ar: '/progress' },
@@ -697,7 +705,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
               <div className="grid grid-cols-2 gap-2">
                 <label className="space-y-1 block">
                   <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
-                    {t(lang, 'Replies / day', 'رسائل / يوم')}
+                    {t(lang, 'Total / day', 'إجمالي / يوم')}
                   </span>
                   <input
                     type="number"
@@ -717,6 +725,42 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                     className="w-full rounded-lg border border-white/10 bg-neutral-950/70 px-2 py-1.5 text-[12px] text-white outline-none focus:border-amber-500/50"
                   />
                 </label>
+                {/* One ceiling per command, under the total. A use counts against both,
+                    so whichever has less room decides; empty follows the total. */}
+                {COMMAND_LIMIT_FIELDS.map((field) => (
+                  <label key={field.command} className="space-y-1 block">
+                    <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide block">
+                      {t(lang, field.en, field.ar)}
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      data-testid={`bot-cap-${field.command}-${pkg.id}`}
+                      placeholder={t(lang, 'As the total', 'زي الإجمالي')}
+                      value={
+                        typeof pkg.bot.perCommand?.[field.command] === 'number'
+                          ? (pkg.bot.perCommand[field.command] as number)
+                          : ''
+                      }
+                      onChange={(e) =>
+                        updatePackage(pkg.id, (p) => ({
+                          ...p,
+                          bot: {
+                            ...p.bot,
+                            perCommand: {
+                              ...p.bot.perCommand,
+                              [field.command]:
+                                e.target.value === ''
+                                  ? null
+                                  : Math.max(0, Number(e.target.value)),
+                            },
+                          },
+                        }))
+                      }
+                      className="w-full rounded-lg border border-white/10 bg-neutral-950/70 px-2 py-1.5 text-[12px] text-white outline-none focus:border-amber-500/50"
+                    />
+                  </label>
+                ))}
                 {/* Logging from the chat has its own budget: a session of ten sets must
                     not spend the handful of answers the package allows. */}
                 <label className="space-y-1 block">
@@ -1159,7 +1203,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                       </select>
                     </label>
                     <label className="text-[10px] text-neutral-400 space-y-1 block">
-                      <span className="block">{t(lang, 'Replies / day', 'رسائل / يوم')}</span>
+                      <span className="block">{t(lang, 'Total / day', 'إجمالي / يوم')}</span>
                       <input
                         type="number"
                         min={0}
@@ -1203,6 +1247,34 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                         className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
                       />
                     </label>
+                    {COMMAND_LIMIT_FIELDS.map((field) => (
+                      <label key={field.command} className="text-[10px] text-neutral-400 space-y-1 block">
+                        <span className="block">{t(lang, field.en, field.ar)}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          data-testid={`member-cap-${field.command}-${key}`}
+                          placeholder={t(lang, 'Follow package', 'زي الباقة')}
+                          value={
+                            typeof overrides.botPerCommand?.[field.command] === 'number'
+                              ? (overrides.botPerCommand[field.command] as number)
+                              : ''
+                          }
+                          onChange={(e) =>
+                            setOverride(key, {
+                              botPerCommand: {
+                                ...(overrides.botPerCommand || {}),
+                                [field.command]:
+                                  e.target.value === ''
+                                    ? undefined
+                                    : Math.max(0, Number(e.target.value)),
+                              },
+                            })
+                          }
+                          className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
+                        />
+                      </label>
+                    ))}
                   </div>
                 )}
               </div>

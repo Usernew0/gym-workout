@@ -55,6 +55,10 @@ export interface EntitlementStore {
   reserveUsage?(username: string, dayKey: string, limit: number): Promise<{ granted: boolean; used: number }>;
   /** Same reservation, on the member-send counter (a separate budget). */
   reserveSend?(username: string, dayKey: string, limit: number): Promise<{ granted: boolean; used: number }>;
+  /** A reservation on one command's own counter, separate from the shared pool. */
+  reserveScoped?(username: string, dayKey: string, scope: string, limit: number): Promise<{ granted: boolean; used: number }>;
+  /** Gives a scoped reservation back when the other ceiling refuses the use. */
+  releaseScoped?(username: string, dayKey: string, scope: string): Promise<void>;
   readSendUsage?(username: string, dayKey: string): Promise<number>;
 }
 
@@ -112,6 +116,33 @@ export function firestoreEntitlementStore(): EntitlementStore {
         tx.set(ref, { sends: used + 1, username: username.toLowerCase(), day: dayKey }, { merge: true });
         return { granted: true, used: used + 1 };
       });
+    },
+    async reserveScoped(username, dayKey, scope, limit) {
+      const db = await getAdminDb();
+      if (!db) return { granted: true, used: 0 };
+      const ref = db
+        .collection(ENTITLEMENT_USAGE_COLLECTION)
+        .doc(`${usageDocId(username, dayKey)}_${scope}`);
+      return db.runTransaction(async (tx: any) => {
+        const snap = await tx.get(ref);
+        const used = snap.exists ? Number(snap.data()?.count) || 0 : 0;
+        if (used >= limit) return { granted: false, used };
+        tx.set(
+          ref,
+          { count: used + 1, username: username.toLowerCase(), day: dayKey, scope },
+          { merge: true }
+        );
+        return { granted: true, used: used + 1 };
+      });
+    },
+    async releaseScoped(username, dayKey, scope) {
+      const db = await getAdminDb();
+      if (!db) return;
+      const FieldValue = (await import('firebase-admin/firestore')).FieldValue;
+      await db
+        .collection(ENTITLEMENT_USAGE_COLLECTION)
+        .doc(`${usageDocId(username, dayKey)}_${scope}`)
+        .set({ count: FieldValue.increment(-1) }, { merge: true });
     },
     async readSendUsage(username, dayKey) {
       const db = await getAdminDb();
@@ -207,33 +238,75 @@ export async function checkBotCommandEntitlement(
   const entitlements = await resolveMemberEntitlements(username);
   const probe = gateBotCommand(entitlements, command, 0);
 
-  // Free commands, refused commands and packages with no cap never touch the counter.
-  if (!probe.metered || !probe.allowed || entitlements.bot.dailyMessages === null) {
+  const totalLimit = entitlements.bot.dailyMessages;
+  const commandLimit = entitlements.bot.perCommand?.[probe.canonical] ?? null;
+
+  // Free commands, refused commands, and packages with no ceiling at all never touch
+  // a counter.
+  if (!probe.metered || !probe.allowed || (totalLimit === null && commandLimit === null)) {
     return { gate: probe, entitlements, dayKey };
   }
 
-  const limit = entitlements.bot.dailyMessages;
   const who = String(username || '');
+  const current = store();
   let granted = true;
   let used = 0;
+  let blockedBy: 'command' | 'total' | null = null;
+
+  const takeTotal = async (): Promise<{ granted: boolean; used: number }> => {
+    if (totalLimit === null) return { granted: true, used: 0 };
+    if (current.reserveUsage) return current.reserveUsage(who, dayKey, totalLimit);
+    const next = (await current.readUsage(who, dayKey)) + 1;
+    if (next > totalLimit) return { granted: false, used: next - 1 };
+    await current.addUsage(who, dayKey, 1);
+    return { granted: true, used: next };
+  };
+
+  const takeCommand = async (): Promise<{ granted: boolean; used: number }> => {
+    if (commandLimit === null) return { granted: true, used: 0 };
+    if (current.reserveScoped) return current.reserveScoped(who, dayKey, probe.canonical, commandLimit);
+    return { granted: true, used: 0 };
+  };
+
   try {
-    const current = store();
-    if (current.reserveUsage) {
-      const reservation = await current.reserveUsage(who, dayKey, limit);
-      granted = reservation.granted;
-      used = reservation.used;
+    // The command's own ceiling goes first: when it refuses, the shared pool has not
+    // been spent, so a member blocked on /pdf still has their /progress left.
+    const scoped = await takeCommand();
+    if (!scoped.granted) {
+      granted = false;
+      blockedBy = 'command';
+      used = scoped.used;
     } else {
-      // No atomic path on this store (in-memory tests): read then add.
-      used = (await current.readUsage(who, dayKey)) + 1;
-      granted = used <= limit;
-      if (granted) await current.addUsage(who, dayKey, 1);
+      const total = await takeTotal();
+      if (!total.granted) {
+        granted = false;
+        blockedBy = 'total';
+        used = total.used;
+        // Give back the command's slot: the use did not happen.
+        if (commandLimit !== null && current.releaseScoped) {
+          await current.releaseScoped(who, dayKey, probe.canonical).catch(() => undefined);
+        }
+      } else {
+        used = totalLimit !== null ? total.used : scoped.used;
+      }
     }
   } catch (err) {
     // eslint-disable-next-line no-console
     console.warn('[entitlements] usage reservation failed, treating the day as unspent', err);
     granted = true;
     used = 0;
+    blockedBy = null;
   }
+
+  // What the member sees is the tighter of the two ceilings.
+  const reportingLimit =
+    blockedBy === 'command'
+      ? (commandLimit as number)
+      : blockedBy === 'total'
+        ? (totalLimit as number)
+        : commandLimit !== null && totalLimit !== null
+          ? Math.min(commandLimit, totalLimit)
+          : (commandLimit ?? totalLimit ?? 0);
 
   if (!granted) {
     return {
@@ -242,7 +315,7 @@ export async function checkBotCommandEntitlement(
         reason: 'quota_exhausted',
         canonical: probe.canonical,
         metered: true,
-        limit,
+        limit: reportingLimit,
         used,
         remaining: 0,
       },
@@ -256,9 +329,9 @@ export async function checkBotCommandEntitlement(
       allowed: true,
       canonical: probe.canonical,
       metered: true,
-      limit,
+      limit: reportingLimit,
       used,
-      remaining: Math.max(0, limit - used),
+      remaining: Math.max(0, reportingLimit - used),
     },
     entitlements,
     dayKey,
