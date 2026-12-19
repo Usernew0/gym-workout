@@ -222,6 +222,14 @@ export default function ProgressOverview({
           ? fill('progress.vsPrev', { days: dayCount(lang, period), daysUnit: daysUnit(lang, period) })
           : t('progress.noPrev')}
       </p>
+      {dated.singleDateWindow && (
+        /* One short line, only while it is true: the day count above is one because the app
+           holds one date for this work, not because he trained once. It disappears by itself
+           once the sets carry their own times. */
+        <p className="text-[10px] text-amber-300/90 leading-snug" data-testid="progress-single-date">
+          {t('progress.singleDate')}
+        </p>
+      )}
 
       {/* 3. The map: the app's own anatomy art, one tint per muscle by its volume */}
       {mapLocked ? (

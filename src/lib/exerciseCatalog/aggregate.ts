@@ -153,6 +153,12 @@ export type Confidence = 'none' | 'low' | 'medium' | 'high';
 
 export interface MuscleFocusSummary {
   windowDays: number;
+  /**
+   * Every counted set in this window carries the same day and none carries a date of its own:
+   * the window is one day because the app only knows one date, not because the member trained
+   * once. A screen that shows a day count has to say so when this is true.
+   */
+  singleDateWindow: boolean;
   fromISO: string;
   toISO: string;
   generatedAtISO: string;
@@ -364,14 +370,17 @@ function resolveEntryDate(
     .filter((session) => !wanted || (session.day || '').trim().toLowerCase() === wanted)
     .map((session) => parseIso(session.startedAt))
     .filter((value): value is number => value !== null);
+  let contradicted = false;
   if (sessionDates.length === 1) {
     const startedAt = sessionDates[0];
     const edited = parseIso(entry.updatedAt);
-    // A log written before the session started cannot be the record of that session, so
-    // it is not a date: a later edit of an older week looks exactly like this.
+    // A log written before the session started cannot be the record of that session: a later
+    // edit of an older week looks exactly like this. It is still a log with a date of its own,
+    // so it falls through to the plan-week path below rather than being thrown away — dropping
+    // it made a whole week vanish the moment a session was started in that week.
     if (edited !== null && edited < startedAt - 60_000) {
-      return { at: null, source: 'contradicted-session', clamped: false };
-    }
+      contradicted = true;
+    } else {
     const endedAt = (plan.sessions || [])
       .filter((session) => (session.weekKey || '').trim() === (weekKey || '').trim())
       .map((session) => parseIso(session.endedAt))
@@ -381,19 +390,21 @@ function resolveEntryDate(
       return { at: startedAt, source: 'session-late', clamped: false };
     }
     return { at: startedAt, source: 'session', clamped: false };
+    }
   }
   if (sessionDates.length > 1) return { at: null, source: 'ambiguous-sessions', clamped: false };
 
   const edited = parseIso(entry.updatedAt);
   if (edited === null) return { at: null, source: 'no-date', clamped: false };
   if (policy === 'exclude') return { at: null, source: 'no-anchor', clamped: false };
-  if (policy === 'trust') return { at: edited, source: 'plan-week', clamped: false };
+  const editSource: SetDateSource = contradicted ? 'contradicted-session' : 'plan-week';
+  if (policy === 'trust') return { at: edited, source: editSource, clamped: false };
 
   const bound = policy === 'calendar-clamp' ? weekEnd(plan, weekKey, anchor) : laterWeekBound(plan, weekKey);
   if (policy === 'calendar-clamp' && bound === null) return { at: null, source: 'no-anchor', clamped: false };
-  if (bound === null) return { at: edited, source: 'plan-week', clamped: false };
+  if (bound === null) return { at: edited, source: editSource, clamped: false };
   const at = Math.min(edited, bound);
-  return { at, source: 'plan-week', clamped: at !== edited };
+  return { at, source: editSource, clamped: at !== edited };
 }
 
 /** A set's own recorded performance time, when it has one that is a real, past date. */
@@ -430,6 +441,11 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
   /* A workout is a day with at least one logged set, on a plan day or in a free session.
      Counting session records instead meant a member who logs sets inside his plan — which is
      how the app is used — saw zero workouts next to hundreds of sets. */
+  /* Whether every counted set in this window carries the same day, and none of them carries a
+     date of its own. That is the shape of an imported sheet: one edit time, no per-set time, so
+     the whole history collapses into one day. The card says so instead of presenting it as fact. */
+  let countedDayKey: string | null = null;
+  let allCountedSameDay = true;
   const workoutDays = new Set<string>();
   const previousWorkoutDays = new Set<string>();
   const offsetMinutes = Number.isFinite(options.offsetMinutes) ? Number(options.offsetMinutes) : 0;
@@ -571,6 +587,9 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
           }
 
           totals.workingSets += 1;
+          const countedDay = dayKeyOf(at);
+          if (countedDayKey === null) countedDayKey = countedDay;
+          else if (countedDayKey !== countedDay) allCountedSameDay = false;
           volumeKg += setVolumeKg(set);
           if (num(set.weight) <= 0) totals.unloadedSets += 1;
           if (source === 'performed') totals.datedByPerformedSets += 1;
@@ -681,8 +700,14 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
     }
   }
 
+  const singleDateWindow = totals.workingSets > 0
+    && allCountedSameDay
+    && totals.datedByPerformedSets === 0
+    && totals.datedBySessionSets === 0;
+
   return {
     windowDays,
+    singleDateWindow,
     fromISO: new Date(fromMs).toISOString(),
     toISO: new Date(nowMs).toISOString(),
     generatedAtISO: new Date(nowMs).toISOString(),

@@ -72,6 +72,7 @@ export type ChartFactKey =
   | 'outsideWindow'
   | 'datedByPerformed'
   | 'datedBySession'
+  | 'datedByPlanWeek'
   | 'lateLogged';
 
 export interface ChartFact {
@@ -116,8 +117,11 @@ export function chartEvidence(summary: MuscleFocusSummary | null | undefined): C
   // The split is over the sets that were counted, not over every link the aggregation found:
   // a late log is linked to its session too, and it is not in the count, so it is named on its
   // own line below instead of being added to the session total.
-  push('datedByPerformed', dateLink.performedAtSets);
-  push('datedBySession', Math.max(0, totals.workingSets - dateLink.performedAtSets));
+  push('datedByPerformed', totals.datedByPerformedSets);
+  push('datedBySession', totals.datedBySessionSets);
+  // Sets dated from the plan week they sit in are neither: saying "dated by a session" about
+  // them claimed an association the aggregation never found.
+  push('datedByPlanWeek', totals.datedByEditSets);
   push('lateLogged', dateLink.lateLogged);
 
   const caveats: ChartCaveatKey[] = [];

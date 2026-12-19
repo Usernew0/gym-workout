@@ -9,6 +9,11 @@
  * A set that already held values without a stamp is left without one. Those are imported
  * or legacy rows, and inventing a time for them would be exactly the guessing the body map
  * refuses to do.
+ *
+ * One exception, and it is the member's own act: while a session is running, a row he fills or
+ * changes is work he is doing now, so it is stamped even though it already held values from the
+ * sheet. Without this, overwriting an imported row during a workout never produced a date, and
+ * today's training never reached the 7-day window. A row he did not touch is still left alone.
  */
 import type { ExerciseLogEntry, SetLogEntry } from '../types.js';
 
@@ -23,6 +28,16 @@ export const offsetMinutesAt = (iso: string): number | undefined => {
   if (!Number.isFinite(ms)) return undefined;
   return -new Date(ms).getTimezoneOffset();
 };
+
+export interface StampOptions {
+  /** A session is running: a changed row is work performed now, even if it held values before. */
+  duringSession?: boolean;
+}
+
+const sameValues = (a?: SetLogEntry | null, b?: SetLogEntry | null): boolean =>
+  (['weight', 'reps', 'rpe', 'rir'] as const).every(
+    (field) => ((a?.[field] as string | undefined) || '').trim() === ((b?.[field] as string | undefined) || '').trim(),
+  ) && (a?.unit || '') === (b?.unit || '');
 
 const isValidStamp = (value?: string): boolean => {
   if (!value) return false;
@@ -41,6 +56,7 @@ export function stampPerformedAt(
   next: ExerciseLogEntry,
   previous: ExerciseLogEntry | undefined | null,
   nowIso: string,
+  options: StampOptions = {},
 ): ExerciseLogEntry {
   const nextSets = next.setEntries || [];
   if (nextSets.length === 0) return next;
@@ -68,8 +84,16 @@ export function stampPerformedAt(
     }
 
     // The set already held values before this save but never carried a stamp: an imported
-    // or legacy row. Leave it unstamped instead of inventing a time for it.
-    if (setHasValues(before)) return set;
+    // or legacy row. Leave it unstamped instead of inventing a time for it — unless a session
+    // is running and the values actually changed, which is work done now.
+    if (setHasValues(before)) {
+      if (!options.duringSession || sameValues(set, before)) return set;
+      changed = true;
+      const sessionOffset = offsetMinutesAt(nowIso);
+      return sessionOffset === undefined
+        ? { ...set, performedAt: nowIso }
+        : { ...set, performedAt: nowIso, performedOffsetMinutes: sessionOffset };
+    }
 
     changed = true;
     const offset = offsetMinutesAt(nowIso);

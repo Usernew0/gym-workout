@@ -1386,6 +1386,7 @@ export const strings: Record<string, Entry> = {
   'ex.save.saved': { en: 'Saved', ar: 'اتسجل' },
   'ex.save.button': { en: 'Save', ar: 'حفظ' },
   'ex.save.savedToast': { en: 'Saved: {name}', ar: 'اتحفظ: {name}' },
+  'ex.save.alreadySaved': { en: 'Nothing new to save: {name} is already saved.', ar: 'مفيش جديد يتحفظ: {name} متسجل بالفعل.' },
   'ex.save.failedToast': { en: 'Not saved: {name}. Try again.', ar: 'ماتحفظش: {name}. جرب تاني.' },
   // Body map and exercise reference (src/components/gym/anatomy)
   // Per-exercise records (A1)
@@ -1422,6 +1423,7 @@ export const strings: Record<string, Entry> = {
   'muscleChart.fact.outsideWindow': { en: 'Outside this window: {value}', ar: 'بره الفترة دي: {value}' },
   'muscleChart.fact.datedByPerformed': { en: "Dated by the set's own time: {value}", ar: 'متأرخ بوقت المجموعة نفسها: {value}' },
   'muscleChart.fact.datedBySession': { en: 'Dated by a session, week and day: {value}', ar: 'متأرخ بجلسة، أسبوع ويوم: {value}' },
+  'muscleChart.fact.datedByPlanWeek': { en: 'Dated from the plan week it sits in: {value}', ar: 'متأرخ من أسبوع الخطة اللي هو فيه: {value}' },
   'muscleChart.fact.lateLogged': { en: 'Logged late, not in the count: {value}', ar: 'متسجل متأخر، مش في العدد: {value}' },
   'muscleChart.caveat.assistingIsAttribution': { en: 'An assisting muscle is credited the whole set, not a share of one.', ar: 'العضلة المساعدة بتتحسبلها مجموعة كاملة، مش جزء من مجموعة.' },
   'muscleChart.caveat.editTimeIsNotWorkoutTime': { en: 'The time a set was edited is not the time it was performed.', ar: 'وقت تعديل المجموعة مش وقت أدائها.' },
@@ -1711,6 +1713,7 @@ export const strings: Record<string, Entry> = {
   'progress.heading': { en: 'Progress', ar: 'التقدم' },
   'progress.sub': { en: 'Your logged work, for the period you pick.', ar: 'شغلك المسجل، للفترة اللي تختارها.' },
   'progress.stat.workouts': { en: 'Training days', ar: 'أيام التمرين' },
+  'progress.singleDate': { en: 'Older work carries a single date, so it counts as one day.', ar: 'الشغل الأقدم متسجل بتاريخ واحد، فبيتحسب يوم واحد.' },
   'progress.stat.volume': { en: 'Total volume', ar: 'الحجم الكلي' },
   'progress.stat.sets': { en: 'Sets', ar: 'السِتس' },
   'progress.unit.workout': { en: 'workout', ar: 'تمرين' },

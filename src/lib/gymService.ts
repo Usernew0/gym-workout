@@ -264,7 +264,10 @@ export async function saveExerciseSetLog(params: {
       // gets the same rule: a set is stamped once, an ordinary edit keeps the stamp, and
       // clearing a set clears it.
       const storedEntry = data?.exerciseLogs?.[weekKeyValue]?.[exerciseId] as ExerciseLogEntry | undefined;
-      const stampedEntry = stampPerformedAt(entry, storedEntry, new Date().toISOString());
+      /* A session with no end is a workout in progress: a row he changes now was performed now. */
+      const sessionRunning = Array.isArray(data?.sessions)
+        && data.sessions.some((session: any) => session && !session.endedAt);
+      const stampedEntry = stampPerformedAt(entry, storedEntry, new Date().toISOString(), { duringSession: sessionRunning });
 
       const args: any[] = [];
       Object.entries(sanitizeForFirestore(stampedEntry) as Record<string, unknown>).forEach(([key, value]) => {

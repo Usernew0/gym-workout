@@ -2219,6 +2219,12 @@ export const GymApp: React.FC<GymAppProps> = ({
       showProfileToast('error', t('ex.save.failedToast').replace('{name}', ex.name || ''));
       return;
     }
+    if (state !== 'saved') {
+      /* Nothing was waiting to be written. Saying "saved" here would confirm a write that never
+         happened, which is exactly how a no-op button press came to look like a save. */
+      showProfileToast('success', t('ex.save.alreadySaved').replace('{name}', ex.name || ''));
+      return;
+    }
     showProfileToast('success', t('ex.save.savedToast').replace('{name}', ex.name || ''));
   };
 
