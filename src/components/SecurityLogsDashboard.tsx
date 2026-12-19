@@ -85,7 +85,9 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
 
         // Extract IP address from details string if present (e.g. IP: 197.38.12.9)
         const ipMatch = log.details.match(/IP:\s*([a-zA-Z0-9\.\_\:\-]+)/i);
-        const extractedIp = ipMatch ? ipMatch[1].trim() : 'Local / Browser';
+        // No address in the entry means no address: the panel says so rather than
+        // printing a placeholder in a field that reads as an address.
+        const extractedIp = ipMatch ? ipMatch[1].trim() : '';
 
         // Parse date in Egypt timezone
         let dateObj = new Date(log.timestamp);
@@ -164,7 +166,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
     });
 
     const suspiciousIps = Object.entries(ipCounts)
-      .filter(([ip, data]) => ip !== 'Local / Browser' && (data.count >= 3 || data.lockouts > 0))
+      .filter(([ip, data]) => ip !== '' && (data.count >= 3 || data.lockouts > 0))
       .map(([ip, data]) => ({
         ip,
         incidents: data.count,
@@ -207,7 +209,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
     parsedEvents.forEach(e => {
       const at = new Date(e.log.timestamp).getTime();
       if (isNaN(at) || now - at > TRUSTED_IP_WINDOW_MS) return;
-      if (e.extractedIp === 'Local / Browser') return;
+      if (!e.extractedIp) return;
       const actionLower = (e.log.action || '').toLowerCase();
       const detailsLower = (e.log.details || '').toLowerCase();
       const failedish = actionLower.includes('failed') || detailsLower.includes('failed') || detailsLower.includes('locked out');
@@ -303,14 +305,9 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-xl font-serif font-bold text-white tracking-wide">{t('sec.title')}</h2>
-              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider border ${
-                stats.threatLevel === 'HIGH' 
-                  ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 animate-pulse' 
-                  : stats.threatLevel === 'ELEVATED'
-                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                  : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-              }`}>
-                {t('sec.threatLevel')} {t('sec.threat.' + stats.threatLevel.toLowerCase())}
+              {/* Counts read from the log, not a verdict about them. */}
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold tracking-wider border bg-neutral-800 text-neutral-300 border-white/10">
+                {stats.failedLogins} {t('sec.failedSignIns')} · {stats.tampers} {t('sec.sessionGuard')}
               </span>
 
               {isCollapsed && (
@@ -325,7 +322,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
             {stats.trustedFailedLogins > 0 && (
               <p className="text-[10px] text-neutral-500 font-mono mt-1">
                 {stats.trustedFailedLogins} failed attempt{stats.trustedFailedLogins === 1 ? '' : 's'} from a recognised admin IP
-                {stats.trustedIps.length ? ` (${stats.trustedIps.join(', ')})` : ''} kept in the log but left out of the threat level
+                {stats.trustedIps.length ? ` (${stats.trustedIps.join(', ')})` : ''} kept in the log, not counted as attempts against the account
               </p>
             )}
           </div>
@@ -497,7 +494,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
       {(patternAnalysis.suspiciousIps.length > 0 || patternAnalysis.targetedUsers.length > 0) && (
         <div className="p-4 rounded-2xl bg-gradient-to-r from-rose-950/40 via-amber-950/30 to-purple-950/40 border border-rose-500/30 space-y-3 shadow-lg">
           <div className="flex items-center gap-2 text-rose-300 font-bold text-sm">
-            <AlertTriangle className="w-4 h-4 text-rose-400 animate-pulse" />
+            <AlertTriangle className="w-4 h-4 text-rose-400" />
             <span>{t('sec.patternAlert')}</span>
           </div>
 
@@ -510,7 +507,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                     IP: {item.ip}
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-mono font-bold">
-                    {item.incidents} Incidents
+                    {item.incidents} {t('sec.logEntries')}
                   </span>
                 </div>
                 <p className="text-neutral-400 text-[11px]">
@@ -694,7 +691,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
 
                           <span className="text-neutral-400 text-xs font-mono flex items-center gap-1">
                             <Globe className="w-3 h-3 text-neutral-500" />
-                            {event.extractedIp}
+                            {event.extractedIp || t('sec.noAddress')}
                           </span>
 
                           {event.isUnusualTime && (

@@ -177,16 +177,20 @@ export async function runAutomatedWebsiteTests(): Promise<FullTestReport> {
           remedy: 'Create member accounts in Admin Panel -> Website User Accounts.'
         };
       }
-      const brokenUser = users.find(u => !u.username || !u.password || !u.id);
+      // The account API strips `password` on purpose: the hash lives in the server-only
+      // secrets collection, and `hasLegacyPassword` says whether a copy is still on the
+      // document. A missing password field is the correct shape now, not breakage.
+      const brokenUser = users.find(u => !u.username || !u.id);
       if (brokenUser) {
         return {
           status: 'failed',
-          message: `Found member account missing required username, password, or ID field (${brokenUser.id}).`
+          message: `Found member account missing its username or ID (${brokenUser.id || 'no id'}).`
         };
       }
+      const legacyCopies = users.filter(u => (u as any).hasLegacyPassword === true).length;
       return {
         status: 'passed',
-        message: `Verified ${users.length} registered gym member account(s) schema integrity.`
+        message: `Verified ${users.length} member account(s): username and ID on every one, ${legacyCopies} still carrying a legacy password copy, the rest held server-side.`
       };
     }
   );
