@@ -7,9 +7,9 @@
  * already count.
  */
 import React, { useMemo, useState } from 'react';
+import { useMemberCatalogIndex } from '../../lib/exerciseCatalog/memberIndex';
 import { useLang } from '../../lib/lang';
-import { SEED_CATALOG } from '../../lib/exerciseCatalog/catalog.seed';
-import { aggregateMuscleFocus, buildCatalog } from '../../lib/exerciseCatalog/index.js';
+import { aggregateMuscleFocus } from '../../lib/exerciseCatalog/index.js';
 import type { WorkoutPlan } from '../../types';
 import MuscleSetChart from './MuscleSetChart';
 
@@ -22,7 +22,7 @@ export interface MuscleSetsSectionProps {
 const MuscleSetsSection: React.FC<MuscleSetsSectionProps> = ({ plans, now }) => {
   const { t } = useLang();
   const [windowDays, setWindowDays] = useState<7 | 30>(30);
-  const index = useMemo(() => buildCatalog(SEED_CATALOG), []);
+  const index = useMemberCatalogIndex();
   const summary = useMemo(
     () => aggregateMuscleFocus(plans, { now: now ?? new Date(), windowDays, index }),
     [plans, windowDays, index, now],

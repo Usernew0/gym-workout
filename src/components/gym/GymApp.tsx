@@ -21,8 +21,8 @@ import { localOffsetMinutes } from '../../lib/streak';
 import { finishedASet } from '../../lib/restTimerStart';
 import { DEFAULT_LB_PLATE_SET, DEFAULT_PLATE_SET, pickPlateWeight, showsPlateCalculator } from '../../lib/plateMath';
 import { restAfterRound, restBetweenPartners, supersetPosition } from '../../lib/supersetFlow';
-import { SEED_CATALOG } from '../../lib/exerciseCatalog/catalog.seed';
-import { buildCatalog, matchExercise } from '../../lib/exerciseCatalog/catalog';
+import { useMemberCatalogIndex } from '../../lib/exerciseCatalog/memberIndex';
+import { matchExercise } from '../../lib/exerciseCatalog/catalog';
 import { buildRecords, detectSavedRecord, type RecordEvent } from '../../lib/exerciseCatalog/records';
 import SessionList from './SessionList';
 import { useLang } from '../../lib/lang';
@@ -1616,7 +1616,7 @@ export const GymApp: React.FC<GymAppProps> = ({
    * alias map. The index is built once; the book is rebuilt when a plan changes, which is
    * the same moment a set lands.
    */
-  const catalogIndex = useMemo(() => buildCatalog(SEED_CATALOG), []);
+  const catalogIndex = useMemberCatalogIndex();
   const recordBook = useMemo(() => buildRecords(myPlans, catalogIndex), [myPlans, catalogIndex]);
   const unmatchedRecordKeys = useMemo(
     () => new Set(recordBook.unmatched.map((row) => row.name.trim().toLowerCase())),

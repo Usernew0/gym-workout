@@ -16,11 +16,10 @@
  * that returns catalogue rows must re-derive the same policy on the server.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { useMemberCatalogIndex } from '../../../lib/exerciseCatalog/memberIndex';
 import { Activity, Info } from 'lucide-react';
 import type { WorkoutPlan } from '../../../types';
 import { useLang } from '../../../lib/lang';
-import { SEED_CATALOG } from '../../../lib/exerciseCatalog/catalog.seed';
-import { buildCatalog } from '../../../lib/exerciseCatalog/catalog';
 import { aggregateMuscleFocus } from '../../../lib/exerciseCatalog/aggregate';
 import { resolveCatalogAccess } from '../../../lib/exerciseCatalog/access';
 import { SAMPLE_VIDEOS } from '../../../lib/exerciseCatalog/sampleVideos';
@@ -85,7 +84,7 @@ export default function AnatomyScreen({
 }: AnatomyScreenProps) {
   const { t } = useLang();
   const now = useMemo(() => new Date().toISOString(), []);
-  const index = useMemo(() => buildCatalog(SEED_CATALOG), []);
+  const index = useMemberCatalogIndex();
   const anatomyPolicy = useMemo(
     () => resolveCatalogAccess({ packageLimits: { regionsPerMuscle: entitlements.anatomy.maxRegions } }),
     [entitlements.anatomy.maxRegions],
