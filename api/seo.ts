@@ -702,11 +702,38 @@ export default async function handler(req: any, res: any) {
       const payload: Record<string, any> = { ...account, id: accountId };
       for (const key of ['password', 'twoFactorSecret', 'twoFactorBackupCodes']) delete payload[key];
 
+      // Username uniqueness used to be checked in the browser, which can no longer read
+      // another member's document. Two documents with the same username make sign-in
+      // ambiguous, so the server keeps that check.
+      const allAccounts = await db.collection('userAccounts').get();
+      const usernameTaken = allAccounts.docs.some((d: any) =>
+        d.id !== accountId
+        && String(d.data()?.username || '').trim().toLowerCase() === username.toLowerCase()
+      );
+      if (usernameTaken) {
+        return res.status(409).json({
+          success: false,
+          error: `Username "${username}" is already used by another account.`,
+          code: 'username_taken',
+        });
+      }
+
       const existingSnap = await db.collection('userAccounts').doc(accountId).get();
       const existingSecret = await loadUserSecret(accountId, username).catch(() => null);
       const existingPassword =
         (existingSnap.exists ? String(existingSnap.data()?.password || '') : '') ||
         String(existingSecret?.passwordHash || '');
+
+      // An account with no password anywhere can never sign in. The client used to refuse
+      // this itself, but the published rules hide other members' documents from it, so the
+      // server is the only place that can tell an existing account from a new one.
+      if (!existingSnap.exists && !incomingPassword && !existingPassword) {
+        return res.status(400).json({
+          success: false,
+          error: `Account "${username}" has no password on record. Set a password before saving it.`,
+          code: 'no_password_on_record',
+        });
+      }
       if (incomingPassword && incomingPassword !== existingPassword) {
         const stored = await saveUserSecret(accountId, username, { passwordHash: incomingPassword });
         if (!stored) payload.password = incomingPassword;

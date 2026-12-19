@@ -309,6 +309,10 @@ const ALLOWED_FIRESTORE_USER_ACCOUNT_KEYS = new Set([
   'visibleTabs',
   'createdAt',
   'updatedAt',
+  // Setting a password resolves the member's reset request. Without this key the cleared
+  // flag was dropped here, so the panel kept showing "Password reset requested" after the
+  // admin had already set one.
+  'passwordResetRequestedAt',
 ]);
 
 /** One server-side write for an account document; the server checks who may write what. */
@@ -349,6 +353,8 @@ export async function saveFirestoreUserAccountDoc(user: UserAccount): Promise<Us
     }) as UserAccount;
 
     let targetId = (sanitized.id || '').trim();
+    // Whether the caller named the document. Without one there is nothing to save into yet.
+    const hasSuppliedId = Boolean(targetId);
     const cleanLower = cleanUsername.toLowerCase();
     let existingData: Record<string, any> | null = null;
 
@@ -397,8 +403,14 @@ export async function saveFirestoreUserAccountDoc(user: UserAccount): Promise<Us
           ? existingData.password
           : undefined;
 
-    if (!existingData && !resolvedPassword) {
-      throw new Error(`Account "${cleanUsername}" does not exist in Firestore yet or is missing a valid password.`);
+    // The published rules let a session read only its own account document, so the lookup
+    // above cannot see another member's document, and /api/admin/account-list never sends a
+    // password (hashes live in user_secrets). An existing account therefore arrives with
+    // neither readable data nor a password, which is normal, not an error. The server owns
+    // both checks now: /api/admin/account-save refuses to create a document that has no
+    // password on record, and refuses a username another account already uses.
+    if (!hasSuppliedId && !resolvedPassword) {
+      throw new Error(`Account "${cleanUsername}" needs a password before it can be created.`);
     }
 
     const mergedRaw: Record<string, any> = sanitizeForFirestore({
