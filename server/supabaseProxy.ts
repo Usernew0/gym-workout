@@ -446,7 +446,7 @@ export async function handleSupabaseProxyAction(
       return { status: 200, json: { success: true, configured: true, data: stripSecrets(rows) } };
     }
 
-    if (action === 'upsert' || action === 'insert') {
+    if (action === 'upsert' || action === 'insert' || action === 'upsert_many') {
       const payload: Record<string, any> = { ...(body?.payload || {}) };
       if (!isAdmin) {
         if (table === 'admin_settings') return { status: 403, json: { success: false, error: 'Forbidden' } };
@@ -502,6 +502,47 @@ export async function handleSupabaseProxyAction(
             return { status: 403, json: { success: false, error: 'Forbidden' } };
           }
         }
+      }
+
+      /**
+       * Many rows in one request.
+       *
+       * The log mirror used to be one request per row: 200 rows meant 200 sequential
+       * round trips, ~105 seconds, and a rate limit that fired part-way through. The rows
+       * are written in chunks; a chunk that fails is retried row by row through the same
+       * path as a single upsert, so a column problem costs speed, not data, and the ids
+       * that failed are named in the answer.
+       */
+      if (action === 'upsert_many') {
+        // A batch is an admin operation: the sync mirror is the only caller, and a member
+        // must not be able to write rows this way that the single-row guard would refuse.
+        if (!isAdmin) return { status: 403, json: { success: false, error: 'Forbidden' } };
+        const rows: any[] = Array.isArray(body?.payloads) ? body.payloads : [];
+        if (!rows.length) return { status: 200, json: { success: true, configured: true, synced: 0, failed: [] } };
+        const conflict =
+          typeof body?.onConflict === 'string' && SAFE_IDENT.test(body.onConflict) ? body.onConflict : 'id';
+        let synced = 0;
+        const failed: { id: string; error: string }[] = [];
+        for (let start = 0; start < rows.length; start += 50) {
+          const chunk = rows.slice(start, start + 50);
+          const { error } = await client.from(table).upsert(chunk, { onConflict: conflict });
+          if (!error) {
+            synced += chunk.length;
+            continue;
+          }
+          for (const row of chunk) {
+            const one = await serverSafeUpsert(client, table, row, conflict);
+            if (one?.success === false) {
+              failed.push({ id: String(row?.id ?? ''), error: errText(one.error || error.message) });
+            } else {
+              synced += 1;
+            }
+          }
+        }
+        return {
+          status: 200,
+          json: { success: failed.length === 0, configured: true, synced, failed },
+        };
       }
 
       if (action === 'upsert') {

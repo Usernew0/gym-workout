@@ -821,6 +821,56 @@ export async function logActivity(username: string, action: string, details: str
 /**
  * Helper to upsert a record with safe foreign key fallback and schema cache handling
  */
+/**
+ * Many rows, a handful of requests.
+ *
+ * The per-row loop this replaces took ~105 seconds for a 200-row log and tripped the admin
+ * rate limit part-way through, so rows were silently left behind. Rows go in chunks of 50;
+ * a chunk that fails comes back with the ids that failed, which the caller adds to the same
+ * summary it already reports, so a partial failure still shows as one.
+ */
+export async function safeUpsertMany(
+  table: string,
+  payloads: any[],
+  onConflict: string = 'id'
+): Promise<{ synced: number; failed: { id: string; error: string }[] }> {
+  const rows = (payloads || []).filter(Boolean);
+  if (!rows.length) return { synced: 0, failed: [] };
+
+  if (!isSupabaseConfigured || !supabase) {
+    if (await ensureSupabaseConfigured()) {
+      try {
+        const res = await callSupabaseProxy({ action: 'upsert_many', table, payloads: rows, onConflict });
+        const failed = Array.isArray(res?.failed) ? res.failed : [];
+        return { synced: Number(res?.synced || 0), failed };
+      } catch (err: any) {
+        return { synced: 0, failed: rows.map((r) => ({ id: String(r?.id || ''), error: err?.message || String(err) })) };
+      }
+    }
+    return { synced: 0, failed: rows.map((r) => ({ id: String(r?.id || ''), error: 'Supabase not configured' })) };
+  }
+
+  let synced = 0;
+  const failed: { id: string; error: string }[] = [];
+  for (let start = 0; start < rows.length; start += 50) {
+    const chunk = rows.slice(start, start + 50);
+    const { error } = await supabase.from(table).upsert(chunk, { onConflict });
+    if (!error) {
+      synced += chunk.length;
+      continue;
+    }
+    // The batch is one statement: a column the table does not have fails all of it. Fall
+    // back to the single-row path, which prunes unknown columns, so the cost of a schema
+    // drift is speed rather than lost rows.
+    for (const row of chunk) {
+      const one = await safeUpsert(table, row, onConflict);
+      if (one.success) synced += 1;
+      else failed.push({ id: String(row?.id || ''), error: one.error || error.message });
+    }
+  }
+  return { synced, failed };
+}
+
 export async function safeUpsert(table: string, payload: any, onConflict: string = 'id'): Promise<{ success: boolean; error?: string }> {
   if (!isSupabaseConfigured || !supabase) {
     if (await ensureSupabaseConfigured()) {
@@ -1033,11 +1083,14 @@ export async function syncAllDataToSupabase(seedData?: {
       else summary.errors.push(`workout_plans (${w.id}): ${res.error}`);
     }
 
-    for (const log of fsLogs) {
-      const res = await safeUpsert('activity_logs', mapToDb(log), 'id');
-      if (res.success) summary.activityLogsSynced++;
-      else summary.errors.push(`activity_logs (${log.id}): ${res.error}`);
-    }
+    // The log mirror goes in batches: one request per row meant 200 sequential requests on
+    // a normal sync, ~105 seconds, and the admin rate limit cutting the run short.
+    const logRows = fsLogs.map((log) => mapToDb(log));
+    const logResult = await safeUpsertMany('activity_logs', logRows, 'id');
+    summary.activityLogsSynced += logResult.synced;
+    logResult.failed.forEach((row) => {
+      summary.errors.push(`activity_logs (${row.id}): ${row.error}`);
+    });
 
     // Deleting a member, a plan or a setting removes it from Firestore only, so the
     // Supabase mirror keeps the row forever. Prune those leftovers, but only for
