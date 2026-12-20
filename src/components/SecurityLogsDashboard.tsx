@@ -712,7 +712,12 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
                 <div className="flex items-center justify-between">
                   <span className="font-mono font-semibold text-rose-300 flex items-center gap-1.5">
                     <Globe className="w-3.5 h-3.5 text-rose-400" />
-                    IP: {item.ip}
+                    {/* A row written before the origin fix holds the site's own hostname where
+                        an address belongs. It is one incident either way, so it is grouped and
+                        counted exactly as before, but the value is never printed as an IP. */}
+                    {isAddressValue(item.ip)
+                      ? <>IP: {item.ip}</>
+                      : <span title={item.ip}>{t('sec.unknownOrigin')}</span>}
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-mono font-bold">
                     {item.incidents} {t('sec.logEntries')}
