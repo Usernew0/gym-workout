@@ -611,6 +611,12 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
     return counts;
   }, [draft, members]);
 
+  /**
+   * The roster is the caller's read of the member accounts. When it comes back empty the
+   * count is not "zero members", it is "not loaded", and saying zero would be a claim the
+   * panel cannot support.
+   */
+  const rosterLoaded = members.length > 0;
   const assignedCount = Object.keys(draft.assignments).length;
   const unassignedCount = Math.max(0, members.length - assignedCount);
   const globalSet = new Set(draft.globalDisabled);
@@ -744,7 +750,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                   title={t(lang, 'Members who get this package right now', 'الأعضاء اللي بياخدوا الباقة دي دلوقتي')}
                   className="rounded-full border border-white/10 bg-black/30 px-2 py-0.5 text-[10px] text-neutral-300"
                 >
-                  {onIt} {t(lang, 'members', 'أعضاء')}
+                  {rosterLoaded ? `${onIt} ${t(lang, 'members', 'أعضاء')}` : '—'}
                 </span>
                 <button
                   type="button"
@@ -1405,11 +1411,17 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
               </h3>
             </div>
             <p className="text-[10px] text-neutral-500 mt-0.5">
-              {t(
-                lang,
-                'Each member is on one package. Leaving it empty means the fallback package.',
-                'كل عضو على باقة واحدة. لو سيبتها فاضية يعني الباقة الاحتياطية.'
-              )}
+              {rosterLoaded
+                ? t(
+                    lang,
+                    'Each member is on one package. Leaving it empty means the fallback package.',
+                    'كل عضو على باقة واحدة. لو سيبتها فاضية يعني الباقة الاحتياطية.'
+                  )
+                : t(
+                    lang,
+                    'The member list did not load, so nobody can be assigned from here right now. Press Reload at the top.',
+                    'قايمة الأعضاء مش محمّلة، فمش هينفع تعيّن حد من هنا دلوقتي. اضغط «حدّث» فوق.'
+                  )}
             </p>
           </div>
           <div className="relative">
@@ -1864,7 +1876,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
               </div>
             );
           })}
-          {filteredMembers.length === 0 && (
+          {rosterLoaded && filteredMembers.length === 0 && (
             <p className="text-[11px] text-neutral-500 text-center py-3">
               {t(
                 lang,
