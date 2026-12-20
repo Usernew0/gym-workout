@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { Dialog } from './Dialog';
 import { toneFor } from './packageTones';
+import { useEntitlementStore } from './entitlementStore';
 import { readableDate } from './formatDate';
 import {
   ALL_THEMES,
@@ -78,13 +79,13 @@ const THEME_LABELS: Record<ThemeId, { en: string; ar: string }> = {
   cards: { en: 'Cards', ar: 'الكروت' },
 };
 
-const CHART_LABELS: Record<ChartId, { en: string; ar: string }> = {
+export const CHART_LABELS: Record<ChartId, { en: string; ar: string }> = {
   volume: { en: 'Weekly volume', ar: 'الحجم الأسبوعي' },
   topSet: { en: 'Top set per week', ar: 'أعلى وزن أسبوعي' },
 };
 
 /** The command as the member types it, with a plain name beside it. */
-const COMMAND_LABELS: Record<string, { en: string; ar: string }> = {
+export const COMMAND_LABELS: Record<string, { en: string; ar: string }> = {
   workout: { en: '/workout', ar: '/workout' },
   progress: { en: '/progress', ar: '/progress' },
   pdf: { en: '/pdf', ar: '/pdf' },
@@ -101,7 +102,7 @@ const COMMAND_NAMES: Record<string, { en: string; ar: string }> = {
 };
 
 /** The four metered commands with a ceiling of their own, in the order the panel shows them. */
-const COMMAND_LIMIT_FIELDS: { command: 'pdf' | 'excel' | 'progress' | 'workout'; en: string; ar: string }[] = [
+export const COMMAND_LIMIT_FIELDS: { command: 'pdf' | 'excel' | 'progress' | 'workout'; en: string; ar: string }[] = [
   { command: 'pdf', en: 'PDF / day', ar: 'PDF في اليوم' },
   { command: 'excel', en: 'Excel / day', ar: 'Excel في اليوم' },
   { command: 'progress', en: 'Progress / day', ar: 'التقدم في اليوم' },
@@ -275,7 +276,7 @@ export function changeLines(
   return out;
 }
 
-const labelDir = (lang: EntitlementsLang) => {
+export const labelDir = (lang: EntitlementsLang) => {
   const rtl = lang === 'ar';
   return {
     dir: rtl ? ('rtl' as const) : ('ltr' as const),
@@ -318,7 +319,7 @@ const Toggle: React.FC<{
 );
 
 /** A fixed-count control: empty = unlimited (null), 0 = none, n = that many. */
-const CapInput: React.FC<{
+export const CapInput: React.FC<{
   label: string;
   value: number | null;
   onChange: (next: number | null) => void;
@@ -451,12 +452,9 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
   onSave,
   compact = false,
 }) => {
-  const [draft, setDraft] = useState<EntitlementConfig>(config);
-  const [dirty, setDirty] = useState(false);
-  const [search, setSearch] = useState('');
-  const [openMember, setOpenMember] = useState<string | null>(null);
-  /** Which member's dates are open for editing. Dates show as a line until asked for. */
-  const [openDates, setOpenDates] = useState<string | null>(null);
+  // The draft lives in the shared store: User accounts edits the same document, and two
+  // copies of it would mean the second save quietly undoing the first one's work.
+  const { draft, setDraft, dirty, discard } = useEntitlementStore();
   /** Which package's editor is open. The editor writes, so it lives in a dialog. */
   const [editingPackage, setEditingPackage] = useState<string | null>(null);
   /** The package a delete is waiting on. Deleting is irreversible once saved. */
@@ -480,19 +478,8 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
     surfaces: false,
   });
 
-  // A save returns a fresh config; that is what replaces the draft. Until then the
-  // admin's edits are kept.
-  const configVersion = config.version;
-  const [seenVersion, setSeenVersion] = useState(configVersion);
-  if (configVersion !== seenVersion) {
-    setSeenVersion(configVersion);
-    setDraft(config);
-    setDirty(false);
-  }
-
   const update = (next: Partial<EntitlementConfig>) => {
     setDraft((prev) => ({ ...prev, ...next }));
-    setDirty(true);
   };
 
   const updatePackage = (id: string, patch: (pkg: PackageDefinition) => PackageDefinition) => {
@@ -500,7 +487,6 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
       ...prev,
       packages: prev.packages.map((pkg) => (pkg.id === id ? patch(pkg) : pkg)),
     }));
-    setDirty(true);
   };
 
   /**
@@ -553,65 +539,9 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
           prev.defaultPackageId === id ? packages[0]?.id || '' : prev.defaultPackageId,
       };
     });
-    setDirty(true);
     setDeletingPackage(null);
   };
 
-  const setAssignment = (username: string, packageId: string) => {
-    setDraft((prev) => {
-      const assignments = { ...prev.assignments };
-      const key = username.toLowerCase();
-      if (!packageId) delete assignments[key];
-      else assignments[key] = { ...(assignments[key] || {}), packageId };
-      return { ...prev, assignments };
-    });
-    setDirty(true);
-  };
-
-  /**
-   * The subscription's dates. Stored as a timestamp: the start at the beginning of the
-   * day and the end at the end of it, in UTC, so "ends on the 20th" covers the 20th and
-   * the member is not cut off at midnight before their last day.
-   */
-  const setAssignmentDate = (username: string, field: 'startsAt' | 'expiresAt', value: string) => {
-    setDraft((prev) => {
-      const key = username.toLowerCase();
-      const current = prev.assignments[key];
-      if (!current) return prev;
-      const next: any = { ...current };
-      if (!value) delete next[field];
-      else next[field] = field === 'startsAt' ? `${value}T00:00:00.000Z` : `${value}T23:59:59.999Z`;
-      return { ...prev, assignments: { ...prev.assignments, [key]: next } };
-    });
-    setDirty(true);
-  };
-
-  const setOverride = (username: string, patch: MemberOverride) => {
-    setDraft((prev) => {
-      const key = username.toLowerCase();
-      const current = prev.assignments[key];
-      if (!current) return prev;
-      const overrides: MemberOverride = { ...(current.overrides || {}), ...patch };
-      Object.keys(patch).forEach((k) => {
-        const value = (patch as any)[k];
-        if (value === undefined) delete (overrides as any)[k];
-      });
-      return { ...prev, assignments: { ...prev.assignments, [key]: { ...current, overrides } } };
-    });
-    setDirty(true);
-  };
-
-  const filteredMembers = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    const list = needle
-      ? members.filter(
-          (m) =>
-            m.username.toLowerCase().includes(needle) ||
-            (m.displayName || '').toLowerCase().includes(needle)
-        )
-      : members;
-    return [...list].sort((a, b) => a.username.localeCompare(b.username));
-  }, [members, search]);
 
   /**
    * How many members each package carries right now, resolved rather than counted from
@@ -1547,497 +1477,6 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
           </Group>
         </Dialog>
       )}
-      {/* Members */}
-      <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-neutral-400" />
-              <h3 className="text-[12px] font-bold text-neutral-200">
-                {t(lang, 'Who is on what', 'مين على إيه')}{' '}
-                <span className="text-neutral-500 font-normal">
-                  ({assignedCount} {t(lang, 'assigned', 'معينين')})
-                </span>
-              </h3>
-            </div>
-            <p className="text-[10px] text-neutral-500 mt-0.5">
-              {rosterLoaded
-                ? t(
-                    lang,
-                    'Each member is on one package. Leaving it empty means the fallback package.',
-                    'كل عضو على باقة واحدة. لو سيبتها فاضية يعني الباقة الاحتياطية.'
-                  )
-                : t(
-                    lang,
-                    'The member list did not load, so nobody can be assigned from here right now. Press Reload at the top.',
-                    'قايمة الأعضاء مش محمّلة، فمش هينفع تعيّن حد من هنا دلوقتي. اضغط «حدّث» فوق.'
-                  )}
-            </p>
-          </div>
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-neutral-500 absolute start-2 top-1/2 -translate-y-1/2" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t(lang, 'Search members', 'ابحث عن عضو')}
-              className="rounded-lg border border-white/10 bg-neutral-950/70 ps-7 pe-2 py-1.5 text-[11px] text-white outline-none focus:border-amber-500/50 w-40"
-            />
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          {filteredMembers.slice(0, 60).map((member) => {
-            const key = member.username.toLowerCase();
-            const assignment = draft.assignments[key];
-            const open = openMember === key;
-            const overrides = assignment?.overrides || {};
-            // The row carries the colour of the package the member is on, so the list reads
-            // as the same colours as the cards above it.
-            const assignedIndex = draft.packages.findIndex((p) => p.id === assignment?.packageId);
-            const tone = assignedIndex >= 0 ? toneFor(assignedIndex) : null;
-            return (
-              <div
-                key={key}
-                data-testid={`member-${key}`}
-                className={`rounded-xl border bg-neutral-950/60 ${tone ? tone.card : 'border-white/10'}`}
-              >
-                <div className="px-3 py-2 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[12px] font-semibold text-neutral-100 truncate min-w-0">
-                      {member.displayName || member.username}
-                      <span className="text-neutral-500 font-normal"> · {member.username}</span>
-                    </span>
-                    <button
-                      type="button"
-                      disabled={!assignment}
-                      onClick={() => setOpenMember(open ? null : key)}
-                      className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-semibold cursor-pointer disabled:opacity-40 ${
-                        overrideFieldKeys(overrides).length > 0
-                          ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
-                          : 'border-white/10 bg-white/5 text-neutral-300'
-                      }`}
-                    >
-                      {t(lang, 'Exceptions', 'استثناءات')}
-                      {overrideFieldKeys(overrides).length > 0 ? ` (${overrideFieldKeys(overrides).length})` : ''}
-                    </button>
-                  </div>
-                  <select
-                    value={assignment?.packageId || ''}
-                    onChange={(e) => setAssignment(key, e.target.value)}
-                    className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1.5 text-[11px] text-white outline-none focus:border-amber-500/50"
-                    aria-label={t(lang, 'Package', 'الباقة')}
-                  >
-                    <option value="">
-                      {t(lang, 'No package (uses fallback)', 'من غير باقة (بتاخد الاحتياطية)')}
-                    </option>
-                    {draft.packages.map((pkg) => (
-                      <option key={pkg.id} value={pkg.id}>
-                        {lang === 'ar' ? pkg.nameAr : pkg.nameEn}
-                      </option>
-                    ))}
-                  </select>
-                  {assignment ? (
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[10px] text-neutral-400">
-                          {assignment.startsAt || assignment.expiresAt
-                            ? `${t(lang, 'From', 'من')} ${
-                                assignment.startsAt
-                                  ? readableDate(assignment.startsAt, lang)
-                                  : t(lang, 'any time', 'أي وقت')
-                              } ${t(lang, 'to', 'إلى')} ${
-                                assignment.expiresAt
-                                  ? readableDate(assignment.expiresAt, lang)
-                                  : t(lang, 'no end', 'من غير نهاية')
-                              }`
-                            : t(lang, 'No dates: it runs until you stop it.', 'من غير تواريخ: شغالة لحد ما توقفها.')}
-                        </span>
-                        <button
-                          type="button"
-                          data-testid={`member-${key}-dates-toggle`}
-                          onClick={() => setOpenDates(openDates === key ? null : key)}
-                          className="rounded-lg border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-neutral-300 hover:text-white cursor-pointer"
-                        >
-                          {openDates === key
-                            ? t(lang, 'Close', 'قفل')
-                            : t(lang, 'Change the dates', 'غيّر المدة')}
-                        </button>
-                      </div>
-                      {openDates === key && (
-                        <div className="flex items-center gap-2">
-                          <label className="flex-1 text-[10px] text-neutral-400">
-                            <span className="block mb-0.5">{t(lang, 'Starts', 'بتبدأ')}</span>
-                            <input
-                              type="date"
-                              lang={lang}
-                              data-testid={`member-${key}-starts`}
-                              value={String(assignment.startsAt || '').slice(0, 10)}
-                              onChange={(e) => setAssignmentDate(key, 'startsAt', e.target.value)}
-                              className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white outline-none focus:border-amber-500/50"
-                            />
-                          </label>
-                          <label className="flex-1 text-[10px] text-neutral-400">
-                            <span className="block mb-0.5">{t(lang, 'Ends', 'بتنتهي')}</span>
-                            <input
-                              type="date"
-                              lang={lang}
-                              data-testid={`member-${key}-expires`}
-                              value={String(assignment.expiresAt || '').slice(0, 10)}
-                              onChange={(e) => setAssignmentDate(key, 'expiresAt', e.target.value)}
-                              className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white outline-none focus:border-amber-500/50"
-                            />
-                          </label>
-                        </div>
-                      )}
-                    </div>
-                  ) : null}
-                </div>
-
-                {open && assignment && (
-                  <div className="border-t border-white/10 px-3 py-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {/* The exception's own end date: the package is not touched, and the
-                        member keeps it after the exception stops. */}
-                    <div className="sm:col-span-2 flex items-end gap-2">
-                      <label className="flex-1 text-[10px] text-neutral-400">
-                        <span className="block mb-0.5">
-                          {t(lang, 'Exception ends (optional)', 'الاستثناء ينتهي (اختياري)')}
-                          <span className="text-neutral-600"> · {t(lang, 'from the calendar', 'من التقويم')}</span>
-                        </span>
-                        <input
-                          type="date"
-                          lang={lang}
-                          data-testid={`member-${key}-exception-expires`}
-                          value={String(overrides.expiresAt || '').slice(0, 10)}
-                          onChange={(e) =>
-                            setOverride(key, {
-                              expiresAt: e.target.value ? `${e.target.value}T23:59:59.999Z` : undefined,
-                            })
-                          }
-                          className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white outline-none focus:border-amber-500/50"
-                        />
-                      </label>
-                      {overrides.expiresAt ? (
-                        <button
-                          type="button"
-                          data-testid={`member-${key}-exception-expires-clear`}
-                          onClick={() => setOverride(key, { expiresAt: undefined })}
-                          className="rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[10px] text-neutral-300 cursor-pointer hover:text-white"
-                        >
-                          {t(lang, 'Clear', 'مسح')}
-                        </button>
-                      ) : null}
-                    </div>
-                    <div className="text-[10px] text-neutral-400 space-y-1">
-                      <span className="block">{t(lang, 'Charts', 'الرسوم')}</span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {CHART_IDS.map((chart) => {
-                          const list = Array.isArray(overrides.charts)
-                            ? overrides.charts
-                            : draft.packages.find((x) => x.id === assignment.packageId)?.charts.allowed || [];
-                          const on = list.includes(chart);
-                          return (
-                            <button
-                              key={chart}
-                              type="button"
-                              onClick={() =>
-                                setOverride(key, {
-                                  charts: on ? list.filter((c) => c !== chart) : [...list, chart],
-                                })
-                              }
-                              className={`rounded-lg border px-2 py-1 text-[10px] cursor-pointer ${
-                                on
-                                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
-                                  : 'border-white/10 bg-neutral-900 text-neutral-500'
-                              }`}
-                            >
-                              {CHART_LABELS[chart][lang]}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                    <label className="text-[10px] text-neutral-400 space-y-1 block">
-                      <span className="block">{t(lang, 'Bot detail', 'تفاصيل البوت')}</span>
-                      <select
-                        value={overrides.botDataScope || 'inherit'}
-                        onChange={(e) =>
-                          setOverride(key, {
-                            botDataScope:
-                              e.target.value === 'inherit'
-                                ? undefined
-                                : (e.target.value as 'full' | 'summary'),
-                          })
-                        }
-                        className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
-                      >
-                        <option value="inherit">{t(lang, 'Follow package', 'زي الباقة')}</option>
-                        <option value="full">{t(lang, 'Full detail', 'تفاصيل كاملة')}</option>
-                        <option value="summary">{t(lang, 'Counts only', 'أرقام بس')}</option>
-                      </select>
-                    </label>
-                    <label className="text-[10px] text-neutral-400 space-y-1 block">
-                      <span className="block">{t(lang, 'Bot commands', 'أوامر البوت')}</span>
-                      <select
-                        value={Array.isArray(overrides.botCommands) ? 'custom' : 'inherit'}
-                        onChange={(e) =>
-                          setOverride(key, {
-                            botCommands: e.target.value === 'inherit' ? undefined : [],
-                          })
-                        }
-                        className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
-                      >
-                        <option value="inherit">{t(lang, 'Follow package', 'زي الباقة')}</option>
-                        <option value="custom">{t(lang, 'Custom list', 'قائمة مخصصة')}</option>
-                      </select>
-                    </label>
-                    {Array.isArray(overrides.botCommands) && (
-                      <div className="flex flex-wrap gap-1.5 items-center">
-                        {GATED_BOT_COMMANDS.map((cmd) => {
-                          const on = (overrides.botCommands || []).includes(cmd);
-                          return (
-                            <button
-                              key={cmd}
-                              type="button"
-                              onClick={() =>
-                                setOverride(key, {
-                                  botCommands: on
-                                    ? (overrides.botCommands || []).filter((c) => c !== cmd)
-                                    : [...(overrides.botCommands || []), cmd],
-                                })
-                              }
-                              dir="ltr"
-                              className={`rounded-lg border px-2 py-1 text-[10px] font-mono cursor-pointer ${
-                                on
-                                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
-                                  : 'border-white/10 bg-neutral-900 text-neutral-500'
-                              }`}
-                            >
-                              <bdi dir="ltr">{COMMAND_LABELS[cmd][lang]}</bdi>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                    <label className="text-[10px] text-neutral-400 space-y-1 block">
-                      <span className="block">{t(lang, 'Body map', 'خريطة الجسم')}</span>
-                      <select
-                        value={
-                          typeof overrides.anatomyEnabled === 'boolean'
-                            ? overrides.anatomyEnabled
-                              ? 'on'
-                              : 'off'
-                            : 'inherit'
-                        }
-                        onChange={(e) =>
-                          setOverride(key, {
-                            anatomyEnabled:
-                              e.target.value === 'inherit' ? undefined : e.target.value === 'on',
-                          })
-                        }
-                        className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
-                      >
-                        <option value="inherit">{t(lang, 'Follow package', 'زي الباقة')}</option>
-                        <option value="on">{t(lang, 'On', 'مفتوح')}</option>
-                        <option value="off">{t(lang, 'Off', 'مقفول')}</option>
-                      </select>
-                      <CapInput
-                  lang={lang}
-                        label={t(lang, 'Regions', 'المناطق')}
-                        value={typeof overrides.anatomyMaxRegions === 'undefined' ? null : overrides.anatomyMaxRegions}
-                        placeholder={t(lang, 'Follow package', 'زي الباقة')}
-                        onChange={(next) => setOverride(key, { anatomyMaxRegions: next === null ? undefined : next })}
-                      />
-                    </label>
-                    <label className="text-[10px] text-neutral-400 space-y-1 block">
-                      <span className="block">{t(lang, 'Exercise reference', 'مرجع التمارين')}</span>
-                      <select
-                        value={
-                          typeof overrides.referenceEnabled === 'boolean'
-                            ? overrides.referenceEnabled
-                              ? 'on'
-                              : 'off'
-                            : 'inherit'
-                        }
-                        onChange={(e) =>
-                          setOverride(key, {
-                            referenceEnabled:
-                              e.target.value === 'inherit' ? undefined : e.target.value === 'on',
-                          })
-                        }
-                        className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
-                      >
-                        <option value="inherit">{t(lang, 'Follow package', 'زي الباقة')}</option>
-                        <option value="on">{t(lang, 'On', 'مفتوح')}</option>
-                        <option value="off">{t(lang, 'Off', 'مقفول')}</option>
-                      </select>
-                      <span className="grid grid-cols-3 gap-1.5">
-                        <CapInput
-                  lang={lang}
-                          label={t(lang, 'Regions', 'المناطق')}
-                          value={typeof overrides.referenceMaxRegions === 'undefined' ? null : overrides.referenceMaxRegions}
-                          placeholder={t(lang, 'Follow package', 'زي الباقة')}
-                          onChange={(next) => setOverride(key, { referenceMaxRegions: next === null ? undefined : next })}
-                        />
-                        <CapInput
-                  lang={lang}
-                          label={t(lang, 'Per muscle', 'لكل عضلة')}
-                          value={typeof overrides.referenceMaxExercises === 'undefined' ? null : overrides.referenceMaxExercises}
-                          placeholder={t(lang, 'Follow package', 'زي الباقة')}
-                          onChange={(next) => setOverride(key, { referenceMaxExercises: next === null ? undefined : next })}
-                        />
-                        <CapInput
-                  lang={lang}
-                          label={t(lang, 'Videos', 'فيديوهات')}
-                          value={typeof overrides.referenceMaxVideos === 'undefined' ? null : overrides.referenceMaxVideos}
-                          placeholder={t(lang, 'Follow package', 'زي الباقة')}
-                          onChange={(next) => setOverride(key, { referenceMaxVideos: next === null ? undefined : next })}
-                        />
-                      </span>
-                    </label>
-                    <label className="text-[10px] text-neutral-400 space-y-1 block">
-                      <span className="block">{t(lang, 'App messages', 'رسائل التطبيق')}</span>
-                      <select
-                        value={
-                          typeof overrides.botMemberSendEnabled === 'boolean'
-                            ? overrides.botMemberSendEnabled
-                              ? 'on'
-                              : 'off'
-                            : 'inherit'
-                        }
-                        onChange={(e) =>
-                          setOverride(key, {
-                            botMemberSendEnabled:
-                              e.target.value === 'inherit' ? undefined : e.target.value === 'on',
-                          })
-                        }
-                        className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
-                      >
-                        <option value="inherit">{t(lang, 'Follow package', 'زي الباقة')}</option>
-                        <option value="on">{t(lang, 'On', 'مفتوح')}</option>
-                        <option value="off">{t(lang, 'Off', 'مقفول')}</option>
-                      </select>
-                    </label>
-                    <label className="text-[10px] text-neutral-400 space-y-1 block">
-                      <span className="block" {...labelDir(lang)}>
-                        {t(lang, 'Default / day', 'الافتراضي / يوم')}
-                      </span>
-                      <input
-                        type="number"
-                        min={0}
-                        placeholder={t(lang, 'Follow package', 'زي الباقة')}
-                        value={
-                          typeof overrides.botDailyMessages === 'number'
-                            ? overrides.botDailyMessages
-                            : ''
-                        }
-                        onChange={(e) =>
-                          setOverride(key, {
-                            botDailyMessages:
-                              e.target.value === ''
-                                ? undefined
-                                : Math.max(0, Number(e.target.value)),
-                          })
-                        }
-                        className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
-                      />
-                    </label>
-                    <label className="text-[10px] text-neutral-400 space-y-1 block">
-                      <span className="block" {...labelDir(lang)}>
-                        {t(lang, 'Overall cap / day', 'سقف كلي / يوم')}
-                      </span>
-                      <input
-                        type="number"
-                        min={0}
-                        data-testid={`member-ceiling-${key}`}
-                        placeholder={t(lang, 'Follow package', 'زي الباقة')}
-                        value={
-                          typeof overrides.botTotalCeiling === 'number' ? overrides.botTotalCeiling : ''
-                        }
-                        onChange={(e) =>
-                          setOverride(key, {
-                            botTotalCeiling:
-                              e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)),
-                          })
-                        }
-                        className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
-                      />
-                    </label>
-                    {COMMAND_LIMIT_FIELDS.map((field) => (
-                      <label key={field.command} className="text-[10px] text-neutral-400 space-y-1 block">
-                        <span className="block" {...labelDir(lang)}>
-                          {t(lang, field.en, field.ar)}
-                        </span>
-                        <input
-                          type="number"
-                          min={0}
-                          data-testid={`member-cap-${field.command}-${key}`}
-                          placeholder={t(lang, 'Follow package', 'زي الباقة')}
-                          value={
-                            typeof overrides.botPerCommand?.[field.command] === 'number'
-                              ? (overrides.botPerCommand[field.command] as number)
-                              : ''
-                          }
-                          onChange={(e) =>
-                            setOverride(key, {
-                              botPerCommand: {
-                                ...(overrides.botPerCommand || {}),
-                                [field.command]:
-                                  e.target.value === ''
-                                    ? undefined
-                                    : Math.max(0, Number(e.target.value)),
-                              },
-                            })
-                          }
-                          className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
-                        />
-                      </label>
-                    ))}
-                    {/* The chat's logging budget is its own number: it does not count
-                        against the reply limits, so it sits on its own row. */}
-                    <div className="w-full pt-1 mt-1 border-t border-white/10">
-                      <label className="text-[10px] text-neutral-400 space-y-1 block max-w-[180px]">
-                        <span className="block" {...labelDir(lang)}>
-                          {t(lang, 'Chat logging / day', 'تسجيل الشات / يوم')}
-                        </span>
-                        <input
-                          type="number"
-                          min={0}
-                          data-testid={`member-log-writes-${key}`}
-                          placeholder={t(lang, 'Follow package', 'زي الباقة')}
-                          value={
-                            typeof overrides.botLogWritesPerDay === 'number'
-                              ? overrides.botLogWritesPerDay
-                              : ''
-                          }
-                          onChange={(e) =>
-                            setOverride(key, {
-                              botLogWritesPerDay:
-                                e.target.value === ''
-                                  ? undefined
-                                  : Math.max(0, Number(e.target.value)),
-                            })
-                          }
-                          className="w-full rounded-lg border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
-                        />
-                      </label>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-          {rosterLoaded && filteredMembers.length === 0 && (
-            <p className="text-[11px] text-neutral-500 text-center py-3">
-              {t(
-                lang,
-                'No member matches that search. Try part of the name, or clear the box.',
-                'مفيش عضو بالاسم ده. جرّب جزء من الاسم أو سيب الخانة فاضية.'
-              )}
-            </p>
-          )}
-        </div>
-      </div>
-
       {/* Deleting a package moves everyone on it back to the fallback. That is a
           consequence, so it is said before it happens, not discovered afterwards. */}
       {deletingPackage && (() => {
@@ -2327,10 +1766,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
           <button
             type="button"
             disabled={!dirty || saving}
-            onClick={() => {
-              setDraft(config);
-              setDirty(false);
-            }}
+            onClick={() => discard()}
             className="rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-[12px] font-semibold text-neutral-200 disabled:opacity-40 cursor-pointer"
           >
             {t(lang, 'Discard changes', 'الغي التعديلات')}

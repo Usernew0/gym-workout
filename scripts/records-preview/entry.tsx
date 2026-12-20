@@ -40,13 +40,44 @@ import { useLang } from '../../src/lib/lang';
 const realFetch = window.fetch.bind(window);
 window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  if (url.includes('/api/admin/entitlements')) {
+    // Both sections read the same document now, so the harness has to answer with a real
+    // one instead of an empty success: an empty answer would photograph the empty state.
+    return Promise.resolve(
+      new Response(JSON.stringify({ success: true, config: harnessEntitlements(), degraded: false }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+  }
+  if (url.includes('/api/seo/get')) {
+    // The admin panel loads the SEO form on mount. Answering with an empty success made
+    // its own guard fire a red toast into every screenshot, which said nothing about the
+    // screen being photographed. This is the answer the real endpoint gives.
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          success: true,
+          stored: false,
+          settings: { title: 'Gym Workout', description: '', ogImageUrl: '', keywords: '', canonicalUrl: '', robotsIndex: true },
+          defaults: { title: 'Gym Workout', description: '', ogImageUrl: '', keywords: '', canonicalUrl: '', robotsIndex: true },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    );
+  }
   if (url.includes('/api/')) {
     return Promise.resolve(new Response('{"success":true}', { status: 200, headers: { 'content-type': 'application/json' } }));
   }
   return realFetch(input as RequestInfo, init);
 }) as typeof window.fetch;
+/** Declared as a function so the mock above can reach the fixture defined below it. */
+function harnessEntitlements() {
+  return PACKAGE_FIXTURE;
+}
 import AdminPanel from '../../src/components/AdminPanel';
 import { EntitlementPackagesPanel } from '../../src/components/admin/EntitlementPackagesPanel';
+import { EntitlementStoreProvider, useEnsureEntitlements } from '../../src/components/admin/entitlementStore';
 import { emptyEntitlementConfig, LEGACY_FULL_PACKAGE } from '../../src/lib/entitlements';
 import {
   buildRecords, buildCatalog, SEED_CATALOG, type ExerciseRecords, type RecordEvent,
@@ -118,8 +149,8 @@ const PACKAGE_FIXTURE = (() => {
     ...base,
     defaultPackageId: 'pkg.full',
     assignments: {
-      ebrahim: { packageId: 'pkg.full' },
-      sara: { packageId: 'pkg.core' },
+      ebrahim: { packageId: 'pkg.full', startsAt: '2026-12-01T00:00:00.000Z', expiresAt: '2027-12-01T00:00:00.000Z' },
+      sara: { packageId: 'pkg.core', startsAt: '2026-12-14T00:00:00.000Z', expiresAt: '2027-01-14T00:00:00.000Z' },
     },
     packages: [
       {
@@ -138,6 +169,8 @@ const PACKAGE_FIXTURE = (() => {
         anatomy: { ...LEGACY_FULL_PACKAGE.anatomy },
         reference: { ...LEGACY_FULL_PACKAGE.reference },
         note: 'Everything, for the fixture.',
+        price: 900,
+        durationMonths: 12,
       },
       {
         ...LEGACY_FULL_PACKAGE,
@@ -157,6 +190,8 @@ const PACKAGE_FIXTURE = (() => {
           notifications: { water: true, workout: false },
         },
         note: 'A smaller package, for the fixture.',
+        price: 300,
+        durationMonths: 3,
       },
     ],
   } as never;
@@ -643,16 +678,24 @@ const FullHarness = () => (
 
 const App = () => (BODY_MAP_ONLY ? <BodyMapOnly /> : <FullHarness />);
 
+const EnsureConfig: React.FC = () => {
+  useEnsureEntitlements();
+  return null;
+};
+
 const PackagesCard: React.FC = () => {
   const { lang } = useLang();
   return (
-    <EntitlementPackagesPanel
-      lang={lang}
-      config={PACKAGE_FIXTURE}
-      saving={false}
-      onSave={() => {}}
-      members={ADMIN_MEMBERS}
-    />
+    <EntitlementStoreProvider>
+      <EnsureConfig />
+      <EntitlementPackagesPanel
+        lang={lang}
+        config={PACKAGE_FIXTURE}
+        saving={false}
+        onSave={() => {}}
+        members={ADMIN_MEMBERS}
+      />
+    </EntitlementStoreProvider>
   );
 };
 

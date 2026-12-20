@@ -17,7 +17,6 @@ import { SEED_CATALOG } from '../../src/lib/exerciseCatalog/catalog.seed';
 import type { ExerciseLogEntry, SetLogEntry, WorkoutPlan } from '../../src/types';
 import type { UserActivityLog } from '../../src/types';
 import { normalizeEntitlementConfig } from '../../src/lib/entitlements';
-import { SubscriptionLedgerPanel } from '../../src/components/admin/SubscriptionLedgerPanel';
 import { applySubscriptionAction, SubscriptionAction } from '../../src/lib/subscriptionLedger';
 import type { AuditEntry } from '../../src/lib/entitlementReview';
 import '../../src/index.css';
@@ -409,28 +408,6 @@ const Scenario = () => {
         />
       ) : null}
       {panel === 'ledger' ? (
-        <SubscriptionLedgerPanel
-          config={ledgerConfig}
-          members={sampleMembers}
-          log={ledgerLog}
-          lang={previewLang()}
-          now={REVIEW_NOW}
-          status={status}
-          onAction={(username, action: SubscriptionAction, options) => {
-            const applied = applySubscriptionAction(ledgerConfig, username, {
-              action,
-              months: options?.months,
-              reason: options?.reason,
-              actor: 'ebrahim',
-              now: REVIEW_NOW,
-            });
-            setStatus(
-              applied.ok
-                ? { kind: 'ok', text: `${username}: ${applied.summary}` }
-                : { kind: 'error', text: applied.error || 'refused' }
-            );
-          }}
-        />
       ) : null}
       {panel !== 'packages' && panel !== 'ledger' ? (
         <div style={{ marginTop: panel === 'both' ? 18 : 0 }}>

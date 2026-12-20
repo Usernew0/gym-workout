@@ -70,6 +70,8 @@ import { HorizontalScrollWrapper } from './HorizontalScrollWrapper';
 import { SecurityLogsDashboard } from './SecurityLogsDashboard';
 import { AdminWorkoutManager } from './gym/AdminWorkoutManager';
 import { AdminPackagesSection } from './admin/AdminPackagesSection';
+import { MemberAssignmentTable } from './admin/MemberAssignmentTable';
+import { EntitlementStoreProvider } from './admin/entitlementStore';
 import { TwoFactorSetupModal } from './TwoFactorSetupModal';
 import { saveUserAccountDoc, 
   deleteUserAccountDoc, 
@@ -2646,6 +2648,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   return (
+    <EntitlementStoreProvider>
     <div id="admin_portal_container" className="min-h-screen bg-neutral-950 text-neutral-100 font-sans flex flex-col relative overflow-x-clip">
       {/* FLOATING TOAST NOTIFICATION */}
       <AnimatePresence>
@@ -3247,8 +3250,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 )}
 
         {/* USER MANAGEMENT CARD */}
+{/* The extra bottom padding on a phone is for the floating «الأقسام» button: it sits over
+    the bottom-right corner of the viewport, which is exactly where the last member row's
+    actions are. The space lets that row be scrolled clear of it. */}
 {mountedSections.has('users_section') && (
-        <div id="users_section" className="bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24">
+        <div id="users_section" className="bg-neutral-900/60 border border-white/10 rounded-3xl p-6 pb-28 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-2.5 bg-indigo-500/15 border border-indigo-500/25 rounded-2xl text-indigo-400 shadow-inner">
                 <Users className="w-5 h-5" />
@@ -3502,195 +3508,108 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
               </div>
 
-              {userAccounts.length === 0 ? (
-                <div className="text-center py-6 text-neutral-500 text-xs font-mono">
-                  {t('usr.loading')}
-                </div>
-              ) : (
-                <div className="divide-y divide-white/5 border border-white/10 rounded-2xl overflow-hidden bg-neutral-950/20">
-                  {(() => {
-                    const seen = new Set<string>();
-                    const uniqueUsers = userAccounts.filter(u => {
-                      const key = (u.id || u.username || '').toLowerCase().trim();
-                      if (!key || seen.has(key)) return false;
-                      seen.add(key);
-                      return true;
-                    });
-                    return uniqueUsers.map((user, uIdx) => {
-                    const isPasswordVisible = showAllUserPasswords || !!visiblePasswordIds[user.id];
-
-                    return (
-                      <div key={`user-row-${user.id || user.username}-${uIdx}`} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-white/5 transition-all">
-                        <div className="flex items-start gap-3">
-                          <div className="w-9 h-9 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 font-mono text-xs uppercase font-semibold flex-shrink-0 mt-0.5">
-                            {user.username.charAt(0)}
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <p className="text-sm font-semibold text-white">
-                                {user.displayName?.trim() ? user.displayName.trim() : user.username}
-                              </p>
-                              {user.displayName?.trim() && user.displayName.trim().toLowerCase() !== user.username.toLowerCase() && (
-                                <span className="text-[10px] font-mono text-neutral-400 bg-white/5 border border-white/10 px-1.5 py-0.5 rounded">
-                                  @{user.username}
-                                </span>
-                              )}
-                              {user.gender && (
-                                <span className="text-[10px] font-mono text-purple-300 bg-purple-500/15 border border-purple-500/30 px-2 py-0.5 rounded-md capitalize">
-                                  {user.gender === 'male' ? '👨 Male' : user.gender === 'female' ? '👩 Female' : `🧑 ${user.gender}`}
-                                </span>
-                              )}
-                              {user.telegramUsername && (
-                                <span className="text-[10px] font-mono text-sky-300 bg-sky-500/10 border border-sky-500/25 px-2 py-0.5 rounded-md">
-                                  {user.telegramUsername}{user.telegramChatId ? ' ✓' : ''}
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="flex items-center gap-2 mt-1">
-                              <p className="text-xs text-neutral-500 font-mono flex items-center gap-1">
-                                <span>{t('usr.password')}</span>
-                                <span className="text-indigo-300 font-sans tracking-wide">
-                                  {isPasswordVisible ? (user.password?.startsWith('sha256_v1:') ? '🔒 [SHA-256 Hashed]' : (user.password || '••••••••')) : '••••••••'}
-                                </span>
-                              </p>
-                              <button
-                                type="button"
-                                onClick={() => setVisiblePasswordIds(prev => ({
-                                  ...prev,
-                                  [user.id]: !isPasswordVisible
-                                }))}
-                                className="p-1 text-neutral-500 hover:text-indigo-300 hover:bg-white/5 rounded transition-all cursor-pointer"
-                                title={isPasswordVisible ? t('adm.hidePassword') : t('adm.showPassword')}
-                              >
-                                {isPasswordVisible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                              </button>
-                            </div>
-
-                            {/* Forgotten-password request filed from the login screen */}
-                            {user.passwordResetRequestedAt && (
-                              <div className="mt-2 flex flex-wrap items-center gap-2">
-                                <span className="inline-flex items-center gap-1 text-[10px] font-mono bg-amber-500/15 border border-amber-500/35 text-amber-200 px-2 py-0.5 rounded-full">
-                                  <KeyRound className="w-3 h-3 text-amber-300" />
-                                  <span>
-                                    Password reset requested
-                                    {(() => {
-                                      const d = new Date(user.passwordResetRequestedAt as string);
-                                      return Number.isNaN(d.getTime()) ? '' : ` · ${formatDateTime(lang, d, false)}`;
-                                    })()}
-                                  </span>
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setUserFormOpen(true);
-                                    setEditingUser(user);
-                                    setEditingUsername(user.username || '');
-                                    setEditingDisplayName(user.displayName || user.username || '');
-                                    setEditingPassword('');
-                                    setEditingUserGender(user.gender || 'male');
-                                    setEditingUserTelegram(user.telegramUsername || '');
-                                    setUserErrorMsg(null);
-                                  }}
-                                  className="inline-flex items-center gap-1 text-[10px] font-bold bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-100 px-2 py-1 rounded-lg transition-colors cursor-pointer"
-                                >
-                                  <KeyRound className="w-3 h-3" /> Set new password
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={async () => {
-                                    try {
-                                      await saveUserAccountDoc({ ...user, passwordResetRequestedAt: null });
-                                      showToast('success', 'Reset request dismissed.');
-                                    } catch (err: any) {
-                                      showToast('error', err?.message || 'Could not dismiss the request.');
-                                    }
-                                  }}
-                                  className="text-[10px] font-mono text-neutral-400 hover:text-white px-2 py-1 rounded-lg hover:bg-white/5 transition-colors cursor-pointer"
-                                >
-                                  Dismiss
-                                </button>
-                              </div>
-                            )}
-
-                            {/* Security & 2FA Badge */}
-                            <div className="mt-2 flex items-center gap-2 flex-wrap">
-                              {user.twoFactorEnabled ? (
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpen2FAModalForUser(user)}
-                                  className="inline-flex items-center gap-1 text-[10px] font-mono bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 px-2 py-0.5 rounded-full hover:bg-emerald-500/25 transition-colors cursor-pointer"
-                                  title={t('adm.tfaTip')}
-                                >
-                                  <ShieldCheck className="w-3 h-3 text-emerald-400" />
-                                  <span>{t('admin.creds.twoFaActive')}</span>
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpen2FAModalForUser(user)}
-                                  className="inline-flex items-center gap-1 text-[10px] font-mono bg-neutral-800/80 border border-neutral-700/50 text-neutral-400 hover:text-white px-2 py-0.5 rounded-full hover:bg-white/5 transition-colors cursor-pointer"
-                                  title={t('admin.creds.setup2faUser')}
-                                >
-                                  <KeyRound className="w-2.5 h-2.5 text-neutral-500" />
-                                  <span>{t('usr.twoFaOff')}</span>
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 self-end sm:self-center">
-                          <button
-                            type="button"
-                            onClick={() => handleOpen2FAModalForUser(user)}
-                            className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
-                              user.twoFactorEnabled 
-                                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20' 
-                                : 'border-white/10 text-neutral-400 hover:text-white hover:bg-white/5'
-                            }`}
-                            title={user.twoFactorEnabled ? t('admin.creds.manage2fa') : t('admin.creds.setup2faUser')}
-                          >
-                            <ShieldCheck className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => handleSyncUser(user)}
-                            disabled={isSyncing || syncingUserId === user.id}
-                            className="p-1.5 rounded-lg border border-sky-500/20 hover:bg-sky-500/10 text-sky-400 hover:text-sky-300 transition-all cursor-pointer"
-                            title={`Sync "${user.username}" to Firestore & Supabase`}
-                          >
-                            <RefreshCw className={`w-3.5 h-3.5 ${syncingUserId === user.id ? 'animate-spin text-sky-300' : ''}`} />
-                          </button>
-                          <button
-                            onClick={() => {
-                              setUserFormOpen(true);
-                              setEditingUser(user);
-                              setEditingUsername(user.username || '');
-                              setEditingDisplayName(user.displayName || user.username || '');
-                              setEditingPassword('');
-                              setEditingUserGender(user.gender || 'male');
-                              setEditingUserTelegram(user.telegramUsername || '');
-                              setUserErrorMsg(null);
-                            }}
-                            className="p-1.5 rounded-lg border border-white/10 hover:bg-white/5 text-neutral-400 hover:text-white transition-all cursor-pointer"
-                            title={t('adm.editAccountTip')}
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => setUserToDelete(user)}
-                            className="p-1.5 rounded-lg border border-rose-900/10 hover:bg-rose-950/20 text-neutral-500 hover:text-rose-400 transition-all cursor-pointer"
-                            title={t('adm.deleteAccountTip')}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  });
-                })()}
-                </div>
-              )}
+              <MemberAssignmentTable
+                members={userAccounts as any}
+                lang={lang}
+                rosterLoaded={userAccounts.length > 0}
+                renderAccountCell={(member) => {
+                  const visible = showAllUserPasswords || !!visiblePasswordIds[(member as any).id || ''];
+                  const raw = (member as any).password as string | undefined;
+                  return (
+                    <span className="flex items-center gap-1 whitespace-nowrap text-[10px] font-mono text-neutral-500">
+                      <span>{t('usr.password')}</span>
+                      <span className="text-indigo-300">
+                        {visible
+                          ? raw?.startsWith('sha256_v1:')
+                            ? '🔒 [SHA-256]'
+                            : raw || '••••••••'
+                          : '••••••••'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          const id = (member as any).id || '';
+                          setVisiblePasswordIds((prev) => ({ ...prev, [id]: !prev[id] }));
+                        }}
+                        className="rounded p-0.5 text-neutral-500 hover:text-white cursor-pointer"
+                        title={visible ? t('adm.hidePassword') : t('adm.showPassword')}
+                      >
+                        <KeyRound className="w-3 h-3" />
+                      </button>
+                      {member.telegramUsername && (
+                        <span className="ms-1 rounded border border-sky-500/25 bg-sky-500/10 px-1 text-sky-300">
+                          {member.telegramUsername}
+                          {member.telegramChatId ? ' ✓' : ''}
+                        </span>
+                      )}
+                    </span>
+                  );
+                }}
+                renderAccountActions={(member) => {
+                  const user = member as any;
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          handleOpen2FAModalForUser(user);
+                        }}
+                        className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
+                          user.twoFactorEnabled
+                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                            : 'border-white/10 text-neutral-400 hover:text-white hover:bg-white/5'
+                        }`}
+                        title={user.twoFactorEnabled ? t('admin.creds.manage2fa') : t('admin.creds.setup2faUser')}
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          void handleSyncUser(user);
+                        }}
+                        disabled={isSyncing || syncingUserId === user.id}
+                        className="p-1.5 rounded-lg border border-sky-500/20 hover:bg-sky-500/10 text-sky-400 hover:text-sky-300 transition-all cursor-pointer"
+                        title={`Sync "${user.username}" to Firestore & Supabase`}
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${syncingUserId === user.id ? 'animate-spin text-sky-300' : ''}`} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setUserFormOpen(true);
+                          setEditingUser(user);
+                          setEditingUsername(user.username || '');
+                          setEditingDisplayName(user.displayName || user.username || '');
+                          setEditingPassword('');
+                          setEditingUserGender(user.gender || 'male');
+                          setEditingUserTelegram(user.telegramUsername || '');
+                          setUserErrorMsg(null);
+                        }}
+                        className="p-1.5 rounded-lg border border-white/10 hover:bg-white/5 text-neutral-400 hover:text-white transition-all cursor-pointer"
+                        title={t('adm.editAccountTip')}
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setUserToDelete(user);
+                        }}
+                        className="p-1.5 rounded-lg border border-rose-900/10 hover:bg-rose-950/20 text-neutral-500 hover:text-rose-400 transition-all cursor-pointer"
+                        title={t('adm.deleteAccountTip')}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </>
+                  );
+                }}
+              />
             </div>
 
           </div>
@@ -7237,6 +7156,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       </AnimatePresence>
 
     </div>
+    </EntitlementStoreProvider>
   );
 };
 

@@ -543,28 +543,32 @@ async function main() {
 
   console.log('\n8. The screen that writes is the ledger');
   {
-    const ledger = fs.readFileSync(path.resolve('src/components/admin/SubscriptionLedgerPanel.tsx'), 'utf8');
-    check('the ledger has buttons', /<button/.test(ledger));
-    check('and fields for the reason', /<input/.test(ledger) && /ledger-reason/.test(ledger));
-    check('it hands the action to its caller', /onAction\(/.test(ledger));
-    check('it does not call the API itself', !/authFetch|fetch\(/.test(ledger));
-    check('it renders from the shared rows', /buildLedgerRows/.test(ledger));
-    check(
-      'it says a stop and an expiry are different',
-      /stop ends access now/i.test(ledger) && ledger.includes('الإيقاف بيقطع الوصول')
-    );
+    // The ledger panel is gone: its rows became the members table. The same guarantees are
+    // checked against the table now — it asks for a reason, it hands the action to the
+    // store rather than calling the API, and it says what a stop does before doing it.
+    const table = fs.readFileSync(path.resolve('src/components/admin/MemberAssignmentTable.tsx'), 'utf8');
+    check('the members table asks for a reason before a stop', /stop-reason/.test(table) && /reason/.test(table));
+    check('it hands the action to the store', /runSubscription\(/.test(table));
+    check('it does not call the API itself', !/authFetch|fetch\(/.test(table));
+    check('it says a stop cuts access now', table.includes('بيقطع الوصول فورًا'));
+    check('the ledger panel is gone', !fs.existsSync(path.resolve('src/components/admin/SubscriptionLedgerPanel.tsx')));
 
     const review = fs.readFileSync(path.resolve('src/components/admin/EntitlementReviewPanel.tsx'), 'utf8');
-    check('the review panel still has no button', !/<button/.test(review));
+    // The panel has two kinds of button and neither writes the config: a section that
+    // folds open, and the delete on one history line. What it must not have is a control
+    // that saves the packages, which is what this screen was built to be free of.
+    check('the review panel has no control that writes', !/onSave|saveAdminEntitlementConfig/.test(review));
     check('and no field that writes', (review.match(/<input|<textarea/g) || []).length === 0);
     check('and no request of its own', !/authFetch|fetch\(/.test(review));
     check('and does not import the ledger', !/subscriptionLedger|SubscriptionLedgerPanel/.test(review));
     check('and still says it is read-only', review.includes('Read-only') && review.includes('قراءة بس'));
 
+    // The ledger's rows are the member rows now: assignment, dates, state and the two
+    // actions live on the table in User accounts, and Packages keeps only packages.
     const section = fs.readFileSync(path.resolve('src/components/admin/AdminPackagesSection.tsx'), 'utf8');
-    check('the section mounts the ledger', /SubscriptionLedgerPanel/.test(section));
-    check('and gives it the action', /onAction=/.test(section));
-    check('and only the ledger gets it', (section.match(/onAction=/g) || []).length === 1);
+    check('the members table carries the two ledger actions', /runSubscription\([^)]*'renew'/.test(table) && /runSubscription\([^)]*'stop'/.test(table));
+    check('and shows each member its state', /<StateBadge state=\{row\.state\}/.test(table));
+    check('the packages section no longer mounts the ledger', !/SubscriptionLedgerPanel/.test(section));
     check('and the review panel gets no handler', /<EntitlementReviewPanel[\s\S]{0,400}?\/>/.test(section) && !/<EntitlementReviewPanel[\s\S]{0,400}?onAction/.test(section));
   }
 

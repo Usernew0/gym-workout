@@ -1,27 +1,17 @@
 /**
- * Admin panel section wrapper: loads the package config from the server, hands it
- * to the presentational panel, and saves it back through the same API.
+ * Admin panel section wrapper for packages: the section header, the package editor, and
+ * the read-only change history.
  *
- * All reads and writes go through the server (`/api/admin/entitlements`), never
- * through a client Firestore write, so the config cannot be edited by anything
- * holding only a member session.
+ * The config itself is not owned here any more. Packages and User accounts edit the same
+ * document, so the draft lives in `entitlementStore` and both screens read and write that
+ * one copy. What is left here is the chrome and the two panels that belong to packages.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { AlertCircle, Crown, Loader2, RefreshCw } from 'lucide-react';
 import { useLang } from '../../lib/lang';
-import { EntitlementConfig, emptyEntitlementConfig } from '../../lib/entitlements';
-import {
-  deleteAdminAuditEntry,
-  loadAdminEntitlementConfig,
-  loadAdminEntitlementReview,
-  postAdminSubscriptionAction,
-  saveAdminEntitlementConfig,
-} from '../../lib/entitlementsClient';
-import type { AuditEntry } from '../../lib/entitlementReview';
-import type { SubscriptionAction } from '../../lib/subscriptionLedger';
 import { EntitlementPackagesPanel, PackageMember } from './EntitlementPackagesPanel';
 import { EntitlementReviewPanel } from './EntitlementReviewPanel';
-import { SubscriptionLedgerPanel } from './SubscriptionLedgerPanel';
+import { useEnsureEntitlements } from './entitlementStore';
 
 export interface AdminPackagesSectionProps {
   members: PackageMember[];
@@ -29,146 +19,15 @@ export interface AdminPackagesSectionProps {
 
 export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ members }) => {
   const { lang } = useLang();
-  const [config, setConfig] = useState<EntitlementConfig>(emptyEntitlementConfig());
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  /**
-   * The server answered, but it could not read the stored config. The config it sent is
-   * an empty stand-in, not the truth: rendering it as "no packages yet" would invite a
-   * save that writes that emptiness over the real thing. So this state blocks the editor
-   * instead of pretending.
-   */
-  const [degraded, setDegraded] = useState(false);
-  const [reviewLog, setReviewLog] = useState<AuditEntry[]>([]);
-  const [reviewError, setReviewError] = useState<string | null>(null);
-  const [reviewLoading, setReviewLoading] = useState(true);
-  const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
-  /** When the last save landed, so the panel can say it instead of "saved" forever. */
-  const [savedAt, setSavedAt] = useState<string | null>(null);
-  const [busyUser, setBusyUser] = useState<string | null>(null);
-  const [subStatus, setSubStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
-  /** The history line whose delete is in flight. */
-  const [deletingLogId, setDeletingLogId] = useState<string | null>(null);
+  const store = useEnsureEntitlements();
+  const { config, loading, saving, degraded, loadError, status, savedAt, reload, save, reviewLog, reviewLoading, reviewError, removeAuditLine, deletingLogId, ensureLoaded } =
+    store;
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
-    const result = await loadAdminEntitlementConfig();
-    if (result.success && result.config) {
-      setConfig(result.config);
-      setDegraded(Boolean(result.degraded));
-      setStatus(null);
-    } else {
-      setLoadError(result.error || 'Could not load the package config');
-      setDegraded(false);
-    }
-    setLoading(false);
-  }, [lang]);
-
+  // The review log is a second, read-only read: it lives in the activity trail, not in the
+  // config, so a log that cannot be read never blocks the panel from showing the packages.
   useEffect(() => {
-    void load();
-  }, [load]);
-
-  /**
-   * The review is a second, read-only read: the change log lives in the activity trail,
-   * not in the config. It is fetched separately so a log that cannot be read never
-   * blocks the panel from showing the packages.
-   */
-  const loadReview = useCallback(async () => {
-    setReviewLoading(true);
-    setReviewError(null);
-    const result = await loadAdminEntitlementReview();
-    if (result.success) {
-      if (result.log) setReviewLog(result.log);
-      if (result.config) setConfig(result.config);
-    } else {
-      setReviewError(result.error || 'Could not read the review');
-    }
-    setReviewLoading(false);
-  }, []);
-
-  useEffect(() => {
-    void loadReview();
-  }, [loadReview]);
-
-  const handleSave = async (next: EntitlementConfig) => {
-    setSaving(true);
-    setStatus(null);
-    const result = await saveAdminEntitlementConfig(next);
-    setSaving(false);
-    if (result.success && result.config) {
-      setConfig(result.config);
-      const time = new Date().toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-      setSavedAt(time);
-      setStatus({
-        kind: 'ok',
-        text:
-          lang === 'ar'
-            ? `اتحفظت الساعة ${time}. التطبيق والبوت بياخدوا التعديل من غير إعادة تشغيل.`
-            : `Saved at ${time}. The app and the bot pick it up without a restart.`,
-      });
-    } else {
-      setStatus({
-        kind: 'error',
-        text:
-          (lang === 'ar' ? 'ماتحفظتش: ' : 'Not saved: ') + (result.error || 'unknown error'),
-      });
-    }
-  };
-
-  /**
-   * One subscription action. The server answers with the whole saved config, and that
-   * is what the panel renders next: the screen never assumes its own write landed. The
-   * history is re-read afterwards because the action just added a line to it.
-   */
-  const handleSubscription = async (
-    username: string,
-    action: SubscriptionAction,
-    options?: { months?: number; reason?: string }
-  ) => {
-    setBusyUser(username);
-    setSubStatus(null);
-    const result = await postAdminSubscriptionAction(username, action, options);
-    setBusyUser(null);
-    if (result.success && result.config) {
-      setConfig(result.config);
-      setSubStatus({
-        kind: 'ok',
-        text:
-          lang === 'ar'
-            ? 'اتعمل. الاشتراك اتحدّث والسجل فيه سطر جديد.'
-            : 'Done. The subscription is updated and the history has a new line.',
-      });
-      void loadReview();
-    } else {
-      setSubStatus({
-        kind: 'error',
-        text:
-          (lang === 'ar' ? 'ماتعملش: ' : 'Not done: ') + (result.error || 'unknown error'),
-      });
-    }
-  };
-
-  /**
-   * Remove one line from the change history. The server is the one that decides who may
-   * do it, and the list is re-read afterwards rather than removed locally, so the screen
-   * never claims a deletion that did not land.
-   */
-  const handleDeleteLogEntry = async (id: string) => {
-    setDeletingLogId(id);
-    setReviewError(null);
-    const result = await deleteAdminAuditEntry(id);
-    setDeletingLogId(null);
-    if (result.success) {
-      void loadReview();
-    } else {
-      setReviewError(result.error || 'Could not remove that line');
-    }
-  };
+    ensureLoaded();
+  }, [ensureLoaded]);
 
   return (
     <div
@@ -186,8 +45,8 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
             </h2>
             <p className="text-[11px] text-neutral-400 mt-0.5">
               {lang === 'ar'
-                ? 'الباقة بتحدد العضو يقدر يستخدم إيه، ومين على كل باقة'
-                : 'A package decides what a member can use, and who is on it'}
+                ? 'الباقة بتحدد العضو يقدر يستخدم إيه. مين على إيه بقى في «حسابات الأعضاء».'
+                : 'A package decides what a member can use. Who is on which one lives in User accounts.'}
             </p>
           </div>
         </div>
@@ -202,7 +61,7 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
         </span>
         <button
           type="button"
-          onClick={() => void load()}
+          onClick={() => reload()}
           disabled={loading || saving}
           className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-semibold text-neutral-200 hover:bg-white/10 disabled:opacity-40 cursor-pointer"
         >
@@ -242,7 +101,7 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
           </span>
           <button
             type="button"
-            onClick={() => void load()}
+            onClick={() => reload()}
             className="shrink-0 rounded-lg border border-red-400/40 px-2 py-1 text-[10px] font-bold text-red-100 hover:bg-red-500/20 cursor-pointer"
           >
             {lang === 'ar' ? 'جرّب تاني' : 'Try again'}
@@ -263,7 +122,7 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
           </p>
           <button
             type="button"
-            onClick={() => void load()}
+            onClick={() => reload()}
             className="rounded-lg border border-amber-400/40 px-2.5 py-1 text-[11px] font-bold text-amber-100 hover:bg-amber-500/20 cursor-pointer"
           >
             {lang === 'ar' ? 'جرّب تاني' : 'Try again'}
@@ -276,37 +135,23 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
           lang={lang}
           saving={saving}
           status={status}
-          onSave={handleSave}
+          onSave={() => save()}
         />
       )}
 
       {!degraded && !loadError && (
-      <>
-      <div className="mt-6 border-t border-white/10 pt-5">
-        <SubscriptionLedgerPanel
-          config={config}
-          members={members}
-          log={reviewLog}
-          lang={lang}
-          busyUser={busyUser}
-          status={subStatus}
-          onAction={(username, action, options) => void handleSubscription(username, action, options)}
-        />
-      </div>
-
-      <div className="mt-6 border-t border-white/10 pt-5">
-        <EntitlementReviewPanel
-          config={config}
-          log={reviewLog}
-          members={members}
-          lang={lang}
-          loading={reviewLoading}
-          error={reviewError}
-          onDeleteLogEntry={(id) => void handleDeleteLogEntry(id)}
-          deletingId={deletingLogId}
-        />
-      </div>
-      </>
+        <div className="mt-6 border-t border-white/10 pt-5">
+          <EntitlementReviewPanel
+            config={config}
+            log={reviewLog}
+            members={members}
+            lang={lang}
+            loading={reviewLoading}
+            error={reviewError}
+            onDeleteLogEntry={(id) => void removeAuditLine(id)}
+            deletingId={deletingLogId}
+          />
+        </div>
       )}
     </div>
   );
