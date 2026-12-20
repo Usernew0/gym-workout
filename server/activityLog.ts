@@ -47,7 +47,11 @@ export function cleanActivityLog(input: ActivityLogInput): Omit<ActivityLogEntry
  */
 export interface ActivityLogStore {
   write(entry: ActivityLogEntry): Promise<ActivityLogEntry>;
-  list(limit: number): Promise<ActivityLogEntry[]>;
+  /**
+   * Newest first. `actions` narrows the read at the source, so a screen that needs three
+   * kinds of line does not pull the whole trail and filter it in the browser.
+   */
+  list(limit: number, actions?: string[]): Promise<ActivityLogEntry[]>;
   /** Removes the rows that were never a real event. Returns how many went. */
   purge(): Promise<number>;
   /** Removes one row by id. Returns true when a row went. */
@@ -101,10 +105,20 @@ export function firestoreActivityLogStore(): ActivityLogStore {
       }
       return deleted;
     },
-    async list(limit) {
+    async list(limit, actions) {
       const db = await getAdminDb();
       if (!db) return [];
-      const snap = await db.collection('activityLogs').orderBy('timestamp', 'desc').limit(limit).get();
+      const wanted = Math.min(Math.max(Number(limit) || 200, 1), 500);
+      const filter = Array.isArray(actions) ? actions.filter(Boolean).slice(0, 30) : [];
+      // One filter field only. `where('action','in',…)` plus `orderBy('timestamp')` would
+      // need a composite index that this project does not have, and a missing index is a
+      // failed read, not a slow one. Firestore indexes `action` on its own, so the filter
+      // goes to the server and the sort happens here.
+      let query: any = db.collection('activityLogs');
+      query = filter.length
+        ? query.where('action', 'in', filter)
+        : query.orderBy('timestamp', 'desc');
+      const snap = await query.limit(filter.length ? Math.min(wanted, 300) : wanted).get();
       const rows: ActivityLogEntry[] = [];
       snap.forEach((doc: any) => {
         const data = doc.data() || {};
@@ -116,6 +130,9 @@ export function firestoreActivityLogStore(): ActivityLogStore {
           timestamp: String(data.timestamp || ''),
         });
       });
+      if (filter.length) {
+        rows.sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)));
+      }
       return rows;
     },
   };
@@ -139,8 +156,10 @@ export function memoryActivityLogStore(seed: ActivityLogEntry[] = []): ActivityL
       rows.push(entry);
       return entry;
     },
-    async list(limit) {
+    async list(limit, actions) {
+      const filter = Array.isArray(actions) ? actions.filter(Boolean) : [];
       return [...rows]
+        .filter((row) => (filter.length ? filter.includes(row.action) : true))
         .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
         .slice(0, Math.min(Math.max(limit, 1), 500));
     },
@@ -173,10 +192,13 @@ export async function writeActivityLog(input: ActivityLogInput): Promise<Activit
 }
 
 /** Newest first. Returns [] when the database is unavailable or the read fails. */
-export async function listActivityLogs(limit = 200): Promise<ActivityLogEntry[]> {
+export async function listActivityLogs(
+  limit = 200,
+  actions?: string[]
+): Promise<ActivityLogEntry[]> {
   const wanted = Math.min(Math.max(Number(limit) || 200, 1), 500);
   try {
-    return await activityStore().list(wanted);
+    return await activityStore().list(wanted, actions);
   } catch (err) {
     // eslint-disable-next-line no-console
     console.error('[activity-log] list failed', err);

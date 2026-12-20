@@ -119,7 +119,9 @@ export async function handleAdminEntitlementsReview(req: any, res: any) {
 
   try {
     const { config, degraded } = await loadEntitlementConfig({ fresh: true });
-    const entries = await listActivityLogs(400);
+    // Only the three package-change actions, filtered by the database. Reading 400 rows of
+    // everyone's activity to keep a handful was 42% of a panel visit.
+    const entries = await listActivityLogs(400, [...ENTITLEMENT_AUDIT_ACTIONS]);
     const log = entries.filter((entry) =>
       (ENTITLEMENT_AUDIT_ACTIONS as readonly string[]).includes(entry.action)
     );
@@ -153,8 +155,15 @@ async function removeAuditLine(req: any, res: any, actor: string) {
     return res.status(400).json({ success: false, error: 'Name the line to remove' });
   }
   try {
-    const entries = await listActivityLogs(400);
-    const entry = entries.find((row) => row.id === id);
+    const entries = await listActivityLogs(400, [...ENTITLEMENT_AUDIT_ACTIONS]);
+    let entry = entries.find((row) => row.id === id);
+    if (!entry) {
+      // A second look, only when the filtered read missed: a line this screen refuses to
+      // delete must answer "that is not a package change", not "no such line". Deletes are
+      // rare, so the extra read is paid by the case that needs it.
+      const all = await listActivityLogs(400);
+      entry = all.find((row) => row.id === id);
+    }
     if (!entry) {
       return res.status(404).json({ success: false, error: 'That line is not in the log' });
     }

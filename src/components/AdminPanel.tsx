@@ -313,6 +313,9 @@ interface AdminPanelProps {
   onUsernameChanged?: (newUsername: string) => Promise<void> | void;
 }
 
+/** Where the last auto-test report is kept, so the section opens with an answer. */
+const LAST_TEST_REPORT_KEY = 'gym_admin_last_test_report';
+
 export const AdminPanel: React.FC<AdminPanelProps> = ({ 
   userAccounts, 
   adminSettings, 
@@ -1546,6 +1549,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     try {
       const report = await runAutomatedWebsiteTests(lang);
       setTestReport(report);
+      try {
+        localStorage.setItem(LAST_TEST_REPORT_KEY, JSON.stringify(report));
+      } catch {
+        // Storage full or private mode: the report is still on screen for this visit.
+      }
     } catch (err) {
       console.error('Failed to run automated website tests:', err);
     } finally {
@@ -1817,26 +1825,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   }, [adminSettings, hasLoadedThemeSettings]);
 
-  // Run initial website auto-test suite on load
+  /**
+   * The suite no longer runs by itself when the panel opens.
+   *
+   * It reads every workout plan, the settings twice and every account (1+N+P+2K), which
+   * is the worst growth curve in the panel: ~1,700 reads on a visit once there are 300
+   * plans, on a page opened dozens of times a day, and its answer died with the tab. It
+   * runs when the button is pressed, and the last report is kept so the section still
+   * opens with the previous answer and the time it was taken.
+   */
   useEffect(() => {
-    let isMounted = true;
-    const runInitialTests = async () => {
-      setIsRunningAutoTests(true);
-      try {
-        const report = await runAutomatedWebsiteTests(lang);
-        if (isMounted) {
-          setTestReport(report);
-        }
-      } catch (err) {
-        console.error('Initial auto test failed:', err);
-      } finally {
-        if (isMounted) {
-          setIsRunningAutoTests(false);
-        }
-      }
-    };
-    runInitialTests();
-    return () => { isMounted = false; };
+    try {
+      const raw = localStorage.getItem(LAST_TEST_REPORT_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.results)) setTestReport(parsed as FullTestReport);
+    } catch {
+      // A corrupt entry is the same as no entry: the section opens with the button.
+    }
   }, []);
 
   // Logs state
@@ -1895,15 +1901,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
   const [cleanupNote, setCleanupNote] = useState<string | null>(null);
 
-  // Subscribe to activity logs on mount
+  /**
+   * The trail is read only when a screen that shows it is open.
+   *
+   * It used to subscribe on mount, which pulled the newest rows from Firestore and every
+   * row from Supabase on every panel visit, including visits that never looked at a log.
+   * Two sections show it: the activity log and the security dashboard.
+   */
+  const logsSectionOpen =
+    activeSectionId === 'activity_logs_section' || activeSectionId === 'security_threats_section';
   useEffect(() => {
+    if (!logsSectionOpen) return;
     const unsubscribe = subscribeToActivityLogs((data) => {
       setLogs(data);
     });
     return () => {
       unsubscribe();
     };
-  }, []);
+  }, [logsSectionOpen]);
 
   // Favicon Helpers
   const fileToBase64 = (file: Blob): Promise<string> => {
