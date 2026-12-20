@@ -37,6 +37,8 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [reviewLoading, setReviewLoading] = useState(true);
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  /** When the last save landed, so the panel can say it instead of "saved" forever. */
+  const [savedAt, setSavedAt] = useState<string | null>(null);
   const [busyUser, setBusyUser] = useState<string | null>(null);
   const [subStatus, setSubStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   /** The history line whose delete is in flight. */
@@ -96,12 +98,17 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
     setSaving(false);
     if (result.success && result.config) {
       setConfig(result.config);
+      const time = new Date().toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      setSavedAt(time);
       setStatus({
         kind: 'ok',
         text:
           lang === 'ar'
-            ? 'اتحفظت الباقات. القرار الجديد بيتطبق على السيرفر والبوت فورًا.'
-            : 'Packages saved. The server and the bot resolve the new config immediately.',
+            ? `اتحفظت الساعة ${time}. التطبيق والبوت بياخدوا التعديل من غير إعادة تشغيل.`
+            : `Saved at ${time}. The app and the bot pick it up without a restart.`,
       });
     } else {
       setStatus({
@@ -176,13 +183,22 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
             <h2 className="text-lg font-serif font-bold text-white tracking-wide">
               {lang === 'ar' ? 'الباقات والصلاحيات' : 'Packages & entitlements'}
             </h2>
-            <p className="text-[11px] text-neutral-400 font-mono mt-0.5">
+            <p className="text-[11px] text-neutral-400 mt-0.5">
               {lang === 'ar'
-                ? 'الرسوم · الثيمات · أوامر البوت · الحدود · استثناءات فردية'
-                : 'charts · themes · bot commands · limits · individual exceptions'}
+                ? 'الباقة بتحدد العضو يقدر يستخدم إيه، ومين على كل باقة'
+                : 'A package decides what a member can use, and who is on it'}
             </p>
           </div>
         </div>
+        <span className="hidden sm:inline text-[10px] text-neutral-500 me-1">
+          {savedAt
+            ? lang === 'ar'
+              ? `آخر حفظ ${savedAt}`
+              : `Last saved ${savedAt}`
+            : lang === 'ar'
+              ? 'لسه متحفظش من هنا'
+              : 'Not saved from here yet'}
+        </span>
         <button
           type="button"
           onClick={() => void load()}
@@ -199,17 +215,37 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
       </div>
 
       {loading ? (
-        <div className="flex items-center gap-2 text-[12px] text-neutral-400 py-6 justify-center">
-          <Loader2 className="w-4 h-4 animate-spin" />
-          {lang === 'ar' ? 'بيحمّل الباقات…' : 'Loading packages…'}
+        <div data-testid="packages-loading" className="space-y-2" aria-busy="true">
+          <div className="flex items-center gap-2 text-[11px] text-neutral-400">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            {lang === 'ar' ? 'بيقرا الباقات من السيرفر…' : 'Reading the packages from the server…'}
+          </div>
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="h-16 rounded-2xl border border-white/10 bg-white/[0.03] animate-pulse" />
+          ))}
         </div>
       ) : loadError ? (
-        <div className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[11px] text-red-200">
+        <div
+          data-testid="packages-load-error"
+          className="flex flex-wrap items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[11px] text-red-200"
+        >
           <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-          <span>
+          <span className="min-w-0 flex-1">
             {lang === 'ar' ? 'مقدرتش أقرأ الإعدادات: ' : 'Could not read the config: '}
             {loadError}
+            <span className="block text-[10px] text-red-300/80 mt-0.5">
+              {lang === 'ar'
+                ? 'الأعضاء على آخر إعداد متحفظ. مفيش حاجة اتغيرت بسبب المحاولة دي.'
+                : 'Members stay on the last saved config. Nothing changed because of this attempt.'}
+            </span>
           </span>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="shrink-0 rounded-lg border border-red-400/40 px-2 py-1 text-[10px] font-bold text-red-100 hover:bg-red-500/20 cursor-pointer"
+          >
+            {lang === 'ar' ? 'جرّب تاني' : 'Try again'}
+          </button>
         </div>
       ) : (
         <EntitlementPackagesPanel
