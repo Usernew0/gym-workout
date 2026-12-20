@@ -33,6 +33,13 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  /**
+   * The server answered, but it could not read the stored config. The config it sent is
+   * an empty stand-in, not the truth: rendering it as "no packages yet" would invite a
+   * save that writes that emptiness over the real thing. So this state blocks the editor
+   * instead of pretending.
+   */
+  const [degraded, setDegraded] = useState(false);
   const [reviewLog, setReviewLog] = useState<AuditEntry[]>([]);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [reviewLoading, setReviewLoading] = useState(true);
@@ -50,17 +57,11 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
     const result = await loadAdminEntitlementConfig();
     if (result.success && result.config) {
       setConfig(result.config);
-      if (result.degraded) {
-        setStatus({
-          kind: 'error',
-          text:
-            lang === 'ar'
-              ? 'قريت الإعدادات من غير ما أوصل للتخزين. الأعضاء على الوصول الكامل لحد ما يتحفظ إعداد صحيح.'
-              : 'The config could not be read from storage. Members stay on full access until a valid config is saved.',
-        });
-      }
+      setDegraded(Boolean(result.degraded));
+      setStatus(null);
     } else {
       setLoadError(result.error || 'Could not load the package config');
+      setDegraded(false);
     }
     setLoading(false);
   }, [lang]);
@@ -247,6 +248,27 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
             {lang === 'ar' ? 'جرّب تاني' : 'Try again'}
           </button>
         </div>
+      ) : degraded ? (
+        <div
+          data-testid="packages-degraded"
+          className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-3 space-y-1.5"
+        >
+          <p className="text-[12px] font-bold text-amber-100">
+            {lang === 'ar' ? 'مقدرتش أقرأ الباقات دلوقتي' : 'The packages could not be read just now'}
+          </p>
+          <p className="text-[11px] text-amber-100/80 leading-relaxed">
+            {lang === 'ar'
+              ? 'التخزين مارضاش يرد، فالشاشة مقفولة عشان ما نكتبش فوق الباقات الحقيقية بإعداد فاضي. الأعضاء على الوصول الكامل لحد ما القراءة ترجع، ومفيش حاجة اتغيرت.'
+              : 'Storage did not answer, so the editor is closed rather than writing an empty config over the real one. Members stay on full access until the read works again, and nothing has changed.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="rounded-lg border border-amber-400/40 px-2.5 py-1 text-[11px] font-bold text-amber-100 hover:bg-amber-500/20 cursor-pointer"
+          >
+            {lang === 'ar' ? 'جرّب تاني' : 'Try again'}
+          </button>
+        </div>
       ) : (
         <EntitlementPackagesPanel
           config={config}
@@ -258,6 +280,8 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
         />
       )}
 
+      {!degraded && !loadError && (
+      <>
       <div className="mt-6 border-t border-white/10 pt-5">
         <SubscriptionLedgerPanel
           config={config}
@@ -282,6 +306,8 @@ export const AdminPackagesSection: React.FC<AdminPackagesSectionProps> = ({ memb
           deletingId={deletingLogId}
         />
       </div>
+      </>
+      )}
     </div>
   );
 };
