@@ -29,16 +29,27 @@ const tester = read('src/utils/autoTester.ts');
 // The one remaining mention is the admin's own address from the server, compared against
 // the same placeholder — not an entry being given a made-up address.
 check('no entry is given a made-up address', !panel.includes("ipMatch ? ipMatch[1].trim() : 'Local / Browser'"));
-check('an entry with no address renders the honest label', panel.includes("event.extractedIp || t('sec.noAddress')"));
+// The row now carries three states, not two: no address at all, an address, and a value
+// that sits in the address field but is not an address (a hostname, "Local / Browser").
+// Each one gets a label that says which of the three it is.
+check(
+  'an entry with no address renders the honest label',
+  panel.includes("!event.extractedIp") &&
+    panel.includes("t('sec.noAddress')") &&
+    panel.includes("t('sec.unknownOrigin')")
+);
 check('the honest label exists in both languages', Boolean(strings['sec.noAddress']?.en) && Boolean(strings['sec.noAddress']?.ar));
 check(
-  'an entry with no address is left out of the per-address grouping',
-  panel.includes("if (!e.extractedIp) return;") && panel.includes("ip !== '' &&")
+  'an entry with no address never becomes a per-address threat card',
+  panel.includes('const ip = e.extractedIp;') && panel.includes(".filter(([ip, data]) => ip !== '' &&")
 );
 
 // ---------- the header states counts, not a verdict ----------
 check('no threat-level verdict is shown', !panel.includes("t('sec.threat.' +") && !panel.includes('sec.threatLevel'));
-check('the header states the failed sign-ins it counted', panel.includes("stats.failedLogins} {t('sec.failedSignIns')"));
+check(
+  'the header states the failed sign-ins it counted',
+  /\{stats\.failedLogins\}\s*\{stats\.failedLogins === 1 \? t\('sec\.failedSignInOne'\) : t\('sec\.failedSignIns'\)\}/.test(panel)
+);
 check('and the session-guard entries it counted', panel.includes("stats.tampers} {t('sec.sessionGuard')"));
 check('both count labels exist in both languages',
   Boolean(strings['sec.failedSignIns']?.en) && Boolean(strings['sec.failedSignIns']?.ar) &&
