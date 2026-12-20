@@ -220,11 +220,25 @@ export async function fetchFirestoreUserAccounts(): Promise<FirestoreUserRecord[
   }
 }
 
-export async function fetchFirestoreWorkoutPlans(): Promise<FirestoreWorkoutPlanRecord[]> {
+/**
+ * The plans a command needs, not the whole collection.
+ *
+ * This used to read up to 300 plan documents on every bot command, before it even knew
+ * which member was asking. A command answers for one member, so it asks for that member's
+ * plans; the unfiltered read stays only for callers that genuinely need a list (the
+ * admin's own screens), and it is bounded to what a page of them can be.
+ */
+export async function fetchFirestoreWorkoutPlans(
+  username?: string | null
+): Promise<FirestoreWorkoutPlanRecord[]> {
+  const wanted = String(username || '').trim().toLowerCase();
   try {
     const db = await getAdminDb();
     if (db) {
-      const snap = await db.collection('workoutPlans').limit(300).get();
+      const base: any = db.collection('workoutPlans');
+      const snap = wanted
+        ? await base.where('username', '==', wanted).limit(20).get()
+        : await base.limit(100).get();
       return snap.docs
         .map((d: any) => ({ ...(d.data() || {}), id: d.data()?.id || d.id }))
         .filter((d: any) => Boolean(d && d.title));
@@ -961,13 +975,16 @@ export async function buildTelegramCommandReply(params: {
   const safeHandle = tgUsername ? `<code>${escapeHtml(tgUsername)}</code>` : 'No @username';
 
   // Fetch whitelist config, member accounts, and workout plans from Firestore
-  const [tgConfig, accounts, allPlans] = await Promise.all([
+  const [tgConfig, accounts] = await Promise.all([
     fetchFirestoreTelegramConfig().catch(() => null),
     fetchFirestoreUserAccounts().catch(() => []),
-    fetchFirestoreWorkoutPlans().catch(() => []),
   ]);
 
   const access = resolveTelegramAccess(accounts, tgConfig, chatId, tgUsername);
+  // The member is known now, so the plans are read for that member only.
+  const allPlans = access.authorized
+    ? await fetchFirestoreWorkoutPlans(access.linkedAccount?.username).catch(() => [])
+    : [];
 
   // STRICT WHITELIST GATE: Unauthorized or paused senders get ZERO user/workout data
   if (!access.authorized) {
@@ -1422,13 +1439,15 @@ export async function replyToTelegramMessage(
 
   // Intercept /pdf and /excel (/sheet, /xlsx) document export commands with identical whitelist + 1-to-1 isolation
   if (command === 'pdf' || command === 'excel' || command === 'xlsx' || command === 'sheet') {
-    const [tgConfig, accounts, allPlans] = await Promise.all([
+    const [tgConfig, accounts] = await Promise.all([
       fetchFirestoreTelegramConfig().catch(() => null),
       fetchFirestoreUserAccounts().catch(() => []),
-      fetchFirestoreWorkoutPlans().catch(() => []),
     ]);
 
     const access = resolveTelegramAccess(accounts, tgConfig, chatId, tgUsername);
+    const allPlans = access.authorized
+      ? await fetchFirestoreWorkoutPlans(access.linkedAccount?.username).catch(() => [])
+      : [];
 
     const sendTextFallback = async (msgHtml: string) => {
       try {

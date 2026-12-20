@@ -81,12 +81,16 @@ export async function routeChatMessage(ctx: ChatContext): Promise<ChatResult> {
     return { handled: false, intent: `command:${intent.command}` };
   }
 
-  const [tgConfig, accounts, allPlans] = await Promise.all([
+  const [tgConfig, accounts] = await Promise.all([
     fetchFirestoreTelegramConfig().catch(() => null),
     fetchFirestoreUserAccounts().catch(() => []),
-    fetchFirestoreWorkoutPlans().catch(() => []),
   ]);
   const access = resolveTelegramAccess(accounts, tgConfig, ctx.chatId, ctx.tgUsername);
+  // Read after the gate, for the member the gate identified: one member's plans, not the
+  // whole collection on every message.
+  const allPlans = access.authorized
+    ? await fetchFirestoreWorkoutPlans(access.linkedAccount?.username).catch(() => [])
+    : [];
   if (!access.authorized) {
     // The whitelist gate belongs to the command engine, which already words it.
     return { handled: false, intent: intent.kind };
