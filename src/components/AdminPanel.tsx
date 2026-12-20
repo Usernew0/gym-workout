@@ -75,6 +75,7 @@ import { saveUserAccountDoc,
   deleteUserAccountDoc, 
   saveAdminSettingDoc,
   subscribeToActivityLogs,
+  clearAllActivityLogs,
   getFirestoreActivityLogs,
   purgeSeededActivityLogs,
   logActivity,
@@ -1913,6 +1914,31 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       `Removed ${deleted} test or malformed activity rows out of ${before}.`
     ).catch(() => {});
   };
+  /**
+   * The other control, and a different promise: this one empties the whole trail, both
+   * stores, so the screen is empty and stays empty after a reload. It writes no line of
+   * its own: an entry in the trail it just cleared would show up as a fresh row and read
+   * as "they came back". It shows how many rows it is about to remove, and needs the
+   * second click like the cleanup does.
+   */
+  const runClearAll = async () => {
+    setClearAllArmed(false);
+    const before = logs.length;
+    const cleared = await clearAllActivityLogs();
+    const fresh = await getFirestoreActivityLogs().catch(() => [] as UserActivityLog[]);
+    setLogs(fresh);
+    setClearAllNote(
+      lang === 'ar'
+        ? cleared.deleted > 0
+          ? `اتمسح ${cleared.deleted} صف (${cleared.firestore} من Firestore و${cleared.supabase} من Supabase) من ${before}. السجل بقى فاضي.`
+          : 'مفيش صفوف تتمسح، السجل فاضي أصلاً.'
+        : cleared.deleted > 0
+          ? `Cleared ${cleared.deleted} rows (${cleared.firestore} Firestore, ${cleared.supabase} Supabase) of ${before}. The trail is empty.`
+          : 'Nothing to clear; the trail is already empty.'
+    );
+  };
+  const [clearAllArmed, setClearAllArmed] = useState(false);
+  const [clearAllNote, setClearAllNote] = useState<string | null>(null);
   const [logSearchQuery, setLogSearchQuery] = useState('');
   
   /**
@@ -3813,6 +3839,46 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </button>
               )}
               {cleanupNote && <span className="text-emerald-300">{cleanupNote}</span>}
+            </div>
+            <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px] text-neutral-400">
+              <span>
+                {lang === 'ar'
+                  ? 'أو امسح كل السجلات خالص: كل صف في السجل، من المخزنين، عشان الشاشة تفضل فاضية بعد التحديث.'
+                  : 'Or clear every row: the whole trail, in both stores, so the screen stays empty after a reload.'}
+              </span>
+              <span className="rounded-lg border border-white/10 bg-neutral-950/60 px-2 py-0.5 font-mono text-neutral-300" data-testid="clear-all-count">
+                {logs.length} {lang === 'ar' ? 'صف' : 'rows'}
+              </span>
+              {clearAllArmed ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="clear-all-confirm"
+                    onClick={() => void runClearAll()}
+                    className="rounded-lg bg-rose-700 hover:bg-rose-600 px-2 py-0.5 text-[11px] font-bold text-white cursor-pointer"
+                  >
+                    {lang === 'ar' ? `أيوه، امسح ${logs.length} كلهم` : `Yes, clear all ${logs.length}`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setClearAllArmed(false)}
+                    className="rounded-lg bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-neutral-300 cursor-pointer"
+                  >
+                    {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="clear-all-arm"
+                  disabled={logs.length === 0}
+                  onClick={() => setClearAllArmed(true)}
+                  className="rounded-lg border border-rose-400/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-40 cursor-pointer"
+                >
+                  {lang === 'ar' ? 'امسح كل سجلات الأمان' : 'Clear all security logs'}
+                </button>
+              )}
+              {clearAllNote && <span className="text-emerald-300">{clearAllNote}</span>}
             </div>
             <SecurityLogsDashboard
               activityLogs={logs}

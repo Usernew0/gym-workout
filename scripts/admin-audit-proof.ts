@@ -136,6 +136,27 @@ console.log('\n4. The panel no longer deletes on open, and the bulk actions ask 
   check('and from the admin credentials', !admin.includes("t('admin.creds.showPw')"));
   check('SEO shows its saved values', admin.includes('data-testid="seo-saved-values"'));
   check('the activity count follows the filter', admin.includes('data-testid="activity-log-count"'));
+  check(
+    'clearing everything is its own control, and it asks twice',
+    admin.includes('data-testid="clear-all-arm"') && admin.includes('data-testid="clear-all-confirm"')
+  );
+  check('and it says how many rows it will remove', admin.includes('data-testid="clear-all-count"'));
+}
+
+console.log('\n4b. Clearing the trail covers both stores and leaves no row behind');
+{
+  const seo = fs.readFileSync(path.join(process.cwd(), 'api/seo.ts'), 'utf8');
+  const start = seo.indexOf("action === 'activity-log-clear'");
+  const end = seo.indexOf("action === 'activity-log-purge'");
+  const block = start === -1 || end === -1 ? '' : seo.slice(start, end);
+  check('the server has the clear action', start !== -1 && end !== -1 && end > start);
+  check('it clears both stores in one call', block.includes('await clearActivityLogs()'));
+  // An entry written into the trail it just emptied would show up as a fresh row on the
+  // next load, which is what "they came back" looks like. The clear records nothing.
+  check('and writes nothing back into the trail it just emptied', !block.includes('writeActivityLog'));
+  const trail = fs.readFileSync(path.join(process.cwd(), 'server/activityLog.ts'), 'utf8');
+  check('Firestore rows go in batches', trail.includes("db.collection('activityLogs').limit(400).get()"));
+  check('the Supabase mirror goes too', trail.includes("client.from('activity_logs').delete()"));
 }
 
 console.log('\n5. One truth on the security screen, and the labels that were missing');

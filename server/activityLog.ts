@@ -46,6 +46,48 @@ export function cleanActivityLog(input: ActivityLogInput): Omit<ActivityLogEntry
  * a save's audit lines can be asserted without a database.
  */
 /**
+ * Every row, both stores.
+ *
+ * The security screen reads the activity trail and its Supabase mirror merged, so
+ * "clear the security logs" is clearing that trail: a partial delete would leave the
+ * screen repopulating itself from the other store, which is the bug this whole screen
+ * already had once. Batched so a long trail does not become one huge delete.
+ */
+export async function clearActivityLogs(): Promise<{ firestore: number; supabase: number }> {
+  let firestore = 0;
+  try {
+    const db = await getAdminDb();
+    if (db) {
+      for (let pass = 0; pass < 40; pass += 1) {
+        const snap = await db.collection('activityLogs').limit(400).get();
+        if (snap.empty) break;
+        const batch = db.batch();
+        snap.docs.forEach((doc: any) => batch.delete(doc.ref));
+        await batch.commit();
+        firestore += snap.size;
+        if (snap.size < 400) break;
+      }
+    }
+  } catch {
+    // A failed clear leaves the rows where they are; the caller reports what went.
+  }
+
+  let supabase = 0;
+  try {
+    const { getServerSupabaseClient } = await import('./supabaseProxy.js');
+    const { client, configured } = getServerSupabaseClient();
+    if (configured && client) {
+      const { count } = await client.from('activity_logs').select('id', { count: 'exact', head: true });
+      const { error } = await client.from('activity_logs').delete().not('id', 'is', null);
+      if (!error) supabase = Number(count || 0);
+    }
+  } catch {
+    // Same: nothing is claimed that did not happen.
+  }
+  return { firestore, supabase };
+}
+
+/**
  * The same purge, on the Supabase mirror.
  *
  * The trail is written twice: the server writes Firestore, and the sync mirrors it into

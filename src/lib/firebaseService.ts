@@ -180,6 +180,26 @@ export async function purgeSeededActivityLogs(): Promise<number> {
   }
 }
 
+/**
+ * Empties the whole trail, both stores. The screen shows the Firestore trail and its
+ * Supabase mirror merged, so a clear that touches one store leaves rows behind that
+ * come back on the next load. Admin only; the server does the deleting.
+ */
+export async function clearAllActivityLogs(): Promise<{ deleted: number; firestore: number; supabase: number }> {
+  try {
+    const res = await authFetch('/api/seo?action=activity-log-clear', { method: 'POST' });
+    if (!res.ok) return { deleted: 0, firestore: 0, supabase: 0 };
+    const body = await res.json().catch(() => null);
+    return {
+      deleted: Number(body?.deleted) || 0,
+      firestore: Number(body?.firestore) || 0,
+      supabase: Number(body?.supabase) || 0,
+    };
+  } catch {
+    return { deleted: 0, firestore: 0, supabase: 0 };
+  }
+}
+
 export async function deleteFirestoreActivityLogDoc(id: string): Promise<boolean> {
   try {
     await deleteDoc(doc(db, 'activityLogs', id));

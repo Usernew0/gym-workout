@@ -11,7 +11,7 @@ import {
 } from '../server/memberWritePolicy.js';
 import { requireLiveAuth } from '../server/sessionGuard.js';
 import { enforceRateLimit } from '../server/apiRateLimit.js';
-import { listActivityLogs, purgeSeededActivityLogs, purgeSupabaseActivityLogs, writeActivityLog } from '../server/activityLog.js';
+import { clearActivityLogs, listActivityLogs, purgeSeededActivityLogs, purgeSupabaseActivityLogs, writeActivityLog } from '../server/activityLog.js';
 import { bumpAccountTokenVersion, deleteUserAccountFields } from '../server/accountStore.js';
 import { loadUserSecret, saveUserSecret } from '../server/secretStore.js';
 import { listTargets, saveTarget, deleteTarget, testTarget, runDryRun, runCopyStep, listSnapshots, restoreSnapshotStep, cleanupCopyData, deleteRun, listRuns, createSnapshot, deleteSnapshot } from '../server/dbCopy.js';
@@ -369,6 +369,15 @@ export default async function handler(req: any, res: any) {
       });
       if (!entry) return res.status(503).json({ success: false, error: 'Database unavailable' });
       return res.status(200).json({ success: true, entry });
+    }
+
+    // Clear everything: the control behind "I need to be able to clear the security logs".
+    // The screen reads the Firestore trail and its Supabase mirror merged, so both go.
+    // Deliberately no audit entry here: an entry written into the same trail would show up
+    // as a fresh row on the next load, which is exactly what "it came back" looks like.
+    if (action === 'activity-log-clear') {
+      const cleared = await clearActivityLogs();
+      return res.status(200).json({ success: true, ...cleared, deleted: cleared.firestore + cleared.supabase });
     }
 
     // One-time cleanup: the simulate control wrote rows that read as attacks, and the
