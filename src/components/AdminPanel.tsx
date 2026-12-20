@@ -11,7 +11,7 @@ import {
   CheckCircle2, XCircle, AlertTriangle, Bug, Terminal, Copy, FileCheck, ChevronDown, ChevronUp,
   Crown, Plus, Shield, DollarSign, Layers, Ticket, Tag, Percent,
   Compass, Navigation, ChevronRight, Wrench, Code, Cake, Timer, SlidersHorizontal, Send,
-  Music, Headphones, Volume2, VolumeX, Pause, ExternalLink, Dumbbell, Globe, Palette
+  Music, Headphones, Volume2, VolumeX, Pause, ExternalLink, Dumbbell, Globe, Palette, Library
 } from 'lucide-react';
 import { apiTwoFactorSetup, authFetch } from '../lib/authClient';
 import { useLang } from '../lib/lang';
@@ -39,6 +39,9 @@ import {
   TelegramAuthorizedUser, TelegramCapturedSender, TelegramDiagnosticReport
 } from '../types';
 import { runAutomatedWebsiteTests, FullTestReport, TestCaseResult } from '../utils/autoTester';
+import CatalogueAdmin from './admin/catalogue/CatalogueAdmin';
+import { SEED_CATALOG } from '../lib/exerciseCatalog/catalog.seed';
+import { apiRepository } from '../lib/exerciseCatalog/library/repository';
 import { 
   getTelegramConfig, 
   saveTelegramConfig as persistTelegramConfig, 
@@ -1386,6 +1389,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     { id: 'security_threats_section', label: t('admin.sec.security'), icon: ShieldAlert, badge: t('admin.badge.threats') },
     { id: 'security_favicon_section', label: t('admin.sec.settingsFavicon'), icon: ShieldCheck, badge: t('admin.badge.settings') },
     { id: 'exercise_mapping_section', label: t('admin.sec.mapping'), icon: Tag, badge: t('admin.badge.settings') },
+    { id: 'catalogue_section', label: t('admin.sec.catalogue'), icon: Library, badge: t('admin.badge.settings') },
     { id: 'packages_section', label: t('admin.sec.packages'), icon: Crown, badge: t('admin.badge.packages') },
     { id: 'telegram_alerts_section', label: t('admin.sec.telegram'), icon: Send, badge: t('admin.badge.telegram') },
     { id: 'credentials_section', label: t('admin.sec.credentials'), icon: KeyRound, badge: t('admin.badge.auth') },
@@ -1563,6 +1567,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [bulkSyncDirection, setBulkSyncDirection] = useState<'to_supabase' | 'to_firestore' | null>(null);
 
   // Automated Test Report state
+  /** The catalogue admin writes through the same authenticated API the panel uses. */
+  const catalogueRepository = useMemo(
+    () => apiRepository('/api/catalogue/admin', ((input: any, init?: any) => authFetch(input, init)) as typeof fetch),
+    []
+  );
   const [testReport, setTestReport] = useState<FullTestReport | null>(null);
   const [isRunningAutoTests, setIsRunningAutoTests] = useState(false);
   const [testSearchQuery, setTestSearchQuery] = useState('');
@@ -4134,6 +4143,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 {mountedSections.has('exercise_mapping_section') && (
         <div id="exercise_mapping_section">
           <ExerciseMappingPanel decidedBy={adminUsername || 'admin'} />
+        </div>
+)}
+
+        {mountedSections.has('catalogue_section') && (
+        <div id="catalogue_section" className="w-full bg-neutral-900/60 border border-white/10 rounded-3xl p-4 sm:p-6 relative shadow-xl backdrop-blur-xl scroll-mt-24">
+          <CatalogueAdmin
+            exercises={SEED_CATALOG}
+            repository={catalogueRepository}
+            admin={adminUsername || 'admin'}
+          />
         </div>
 )}
 

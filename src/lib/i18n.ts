@@ -1549,6 +1549,7 @@ export const strings: Record<string, Entry> = {
   'streak.undated': { en: 'Not counted here: {value} imported without a date.', ar: 'مش محسوبة هنا: {value} مستوردة من غير تاريخ.' },
   'streak.warmupsLeftOut': { en: 'Not counted here: {value} of warm-up work.', ar: 'مش محسوبة هنا: {value} إحماء.' },
   'admin.sec.mapping': { en: 'Exercise names', ar: 'أسماء التمارين' },
+  'admin.sec.catalogue': { en: 'Exercise catalogue', ar: 'كتالوج التمارين' },
   'mapping.title': { en: 'Exercise names and what they belong to', ar: 'أسماء التمارين وهي تبع إيه' },
   'mapping.help': {
     en: 'Every exercise name that appears in any plan is here. A name the catalogue does not know comes first, ranked by how much history sits behind it: link it to the entry it belongs to, or create that entry with its muscle data. The decision covers every plan that uses the name, now and later.',

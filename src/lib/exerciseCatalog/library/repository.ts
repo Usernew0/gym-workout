@@ -273,14 +273,22 @@ export function mapBulkResponse(
  * back as a reason the screen can show: `stale_decision` means someone decided that video
  * first, and the admin has to reload before deciding again.
  */
-export function apiRepository(baseUrl: string): CatalogueRepository {
+/**
+ * `fetchImpl` exists because the admin panel authenticates with a bearer token, not a
+ * cookie: the panel passes its own authenticated fetch and the repository never has to
+ * know how the session is carried.
+ */
+export function apiRepository(
+  baseUrl: string,
+  fetchImpl: typeof fetch = fetch
+): CatalogueRepository {
   const requireBase = (): string => {
     if (!baseUrl.trim()) throw new Error('catalogue admin API is not configured: see docs/catalogue-admin-api.md');
     return baseUrl.replace(/\/$/, '');
   };
   const call = async (path: string, init?: RequestInit): Promise<Response> => {
     try {
-      return await fetch(`${requireBase()}${path}`, {
+      return await fetchImpl(`${requireBase()}${path}`, {
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         ...init,
