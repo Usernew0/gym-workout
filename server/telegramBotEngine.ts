@@ -849,10 +849,17 @@ export function resolveTelegramAccess(
         (u) => (u.telegramUsername || '').trim().replace(/^@/, '').toLowerCase() === cleanBare
       )
     : [];
-  const isProfileAutoAllowed =
-    tgConfig?.autoSyncProfiles === true && matchingProfileByHandle.length > 0;
-
-  if (!activeAuthEntry && !isInExplicitWhitelist && !isPrimaryAdminChat && !isProfileAutoAllowed) {
+  // Auto-sync only pre-fills the admin's list for review (AdminPanel, autoSyncProfiles);
+  // it no longer authorizes on its own. A handle is writable by the member, so trusting
+  // it here let a recycled or squatted handle reach that member's data without the admin
+  // ever approving it.
+  if (!activeAuthEntry && !isInExplicitWhitelist && !isPrimaryAdminChat) {
+    if (tgConfig?.autoSyncProfiles === true && matchingProfileByHandle.length > 0) {
+      // The old behaviour let this sender in. Say it in the log so a member who stops
+      // being recognised is a line the admin can act on, not a silent refusal.
+      // eslint-disable-next-line no-console
+      console.warn('[telegram] profile handle matches an account but no admin entry exists:', cleanBare);
+    }
     return { authorized: false, denyReason: 'not_whitelisted', linkedAccount: null };
   }
 

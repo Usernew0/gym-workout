@@ -19,6 +19,35 @@ import { enforceRateLimit } from '../server/apiRateLimit.js';
  * /api/auth/<action> here, so every client URL is unchanged and the Express server
  * keeps its own routes untouched.
  */
+
+/**
+ * A slow or exhausted database must not hang the boot shell. The client calls
+ * /api/auth/session on every load, and with no deadline a stalled Firestore read kept
+ * the splash screen up for ~40 seconds. Answer with a fast, explicit error instead.
+ */
+const HANDLER_TIMEOUT_MS = 6000;
+
+async function withTimeout(
+  work: Promise<{ status: number; json: any }>
+): Promise<{ status: number; json: any }> {
+  let timer: any;
+  const deadline = new Promise<{ status: number; json: any }>((resolve) => {
+    timer = setTimeout(
+      () =>
+        resolve({
+          status: 503,
+          json: { success: false, error: 'The server is busy. Try again in a moment.', code: 'timeout' },
+        }),
+      HANDLER_TIMEOUT_MS
+    );
+  });
+  try {
+    return await Promise.race([work, deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export default async function handler(req: any, res: any) {
   const url = new URL(String(req.url || '/'), 'http://localhost');
   const fromQuery = String(req.query?.action || url.searchParams.get('action') || '');
@@ -34,35 +63,35 @@ export default async function handler(req: any, res: any) {
   switch (action) {
     case 'login': {
       if (req.method !== 'POST') return methodNotAllowed();
-      return reply(await handleLogin(req.body || {}, { ip: getClientIp(req) }));
+      return reply(await withTimeout(handleLogin(req.body || {}, { ip: getClientIp(req) })));
     }
     case 'verify-2fa': {
       if (req.method !== 'POST') return methodNotAllowed();
-      return reply(await handleVerify2FA(req.body || {}, { ip: getClientIp(req) }));
+      return reply(await withTimeout(handleVerify2FA(req.body || {}, { ip: getClientIp(req) })));
     }
     case 'check-password': {
       if (req.method !== 'POST') return methodNotAllowed();
-      return reply(await handleCheckPassword(getBearerToken(req), req.body || {}));
+      return reply(await withTimeout(handleCheckPassword(getBearerToken(req), req.body || {})));
     }
     case 'change-password': {
       if (req.method !== 'POST') return methodNotAllowed();
-      return reply(await handleChangePassword(getBearerToken(req), req.body || {}));
+      return reply(await withTimeout(handleChangePassword(getBearerToken(req), req.body || {})));
     }
     case 'password-reset-request': {
       if (req.method !== 'POST') return methodNotAllowed();
-      return reply(await handlePasswordResetRequest(req.body || {}, { ip: getClientIp(req) }));
+      return reply(await withTimeout(handlePasswordResetRequest(req.body || {}, { ip: getClientIp(req) })));
     }
     case '2fa-setup': {
       if (req.method !== 'POST') return methodNotAllowed();
-      return reply(await handle2FASetup(getBearerToken(req), req.body || {}));
+      return reply(await withTimeout(handle2FASetup(getBearerToken(req), req.body || {})));
     }
     case 'logout-all': {
       if (req.method !== 'POST') return methodNotAllowed();
-      return reply(await handleLogoutAll(getBearerToken(req)));
+      return reply(await withTimeout(handleLogoutAll(getBearerToken(req))));
     }
     case 'session': {
       if (req.method !== 'GET' && req.method !== 'POST') return methodNotAllowed();
-      return reply(await handleSession(getBearerToken(req), req.method === 'POST' ? req.body || {} : undefined));
+      return reply(await withTimeout(handleSession(getBearerToken(req), req.method === 'POST' ? req.body || {} : undefined)));
     }
     default:
       return res.status(404).json({ success: false, error: 'Unknown auth action' });

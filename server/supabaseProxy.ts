@@ -440,7 +440,10 @@ export async function handleSupabaseProxyAction(
         return { status: 200, json: { success: false, configured: true, error: errText(error.message) } };
       }
       const rows: any[] = (data as any[]) || [];
-      return { status: 200, json: { success: true, configured: true, data: isAdmin ? rows : stripSecrets(rows) } };
+      // Password hashes and 2FA material never travel to a browser, admin or not: the
+      // panel reads accounts through /api/seo?action=account-list, which strips the same
+      // columns, so nothing in the UI needs them here.
+      return { status: 200, json: { success: true, configured: true, data: stripSecrets(rows) } };
     }
 
     if (action === 'upsert' || action === 'insert') {
