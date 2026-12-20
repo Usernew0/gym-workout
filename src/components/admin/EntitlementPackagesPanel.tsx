@@ -472,6 +472,8 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
   } | null>(null);
   /** Which row has its resolved facts open. One at a time keeps the table short. */
   const [openFacts, setOpenFacts] = useState<string | null>(null);
+  /** The explanation of how a package reaches a member: one line until it is asked for. */
+  const [explainerOpen, setExplainerOpen] = useState(false);
   /** The editor's "more control" panels, closed by default so the first look is short. */
   const [openAdvanced, setOpenAdvanced] = useState<{ bot: boolean; surfaces: boolean }>({
     bot: false,
@@ -645,17 +647,32 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
   return (
     <div className="space-y-4" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
       {!compact && (
-        <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-4 sm:p-5 space-y-3">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300">
-              <Crown className="w-3.5 h-3.5" />
+        <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 px-3 py-2">
+          {/* One line until it is asked for: the order matters, but it is not the thing an
+              admin comes to this screen to do. */}
+          <button
+            type="button"
+            data-testid="explainer-toggle"
+            aria-expanded={explainerOpen}
+            onClick={() => setExplainerOpen(!explainerOpen)}
+            className="flex w-full items-center gap-2 text-start cursor-pointer"
+          >
+            <div className="p-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300">
+              <Crown className="w-3 h-3" />
             </div>
-            <h2 className="text-[12px] font-bold text-white">
+            <span className="flex-1 text-[11px] font-bold text-neutral-200">
               {t(lang, 'How a package reaches a member', 'إزاي الباقة بتوصل للعضو')}
-            </h2>
-          </div>
+            </span>
+            <span className="text-[10px] text-neutral-500">
+              {explainerOpen ? t(lang, 'Hide', 'اخفي') : t(lang, 'The order, in four steps', 'الترتيب في أربع خطوات')}
+            </span>
+            <ChevronDown
+              className={`w-3.5 h-3.5 shrink-0 text-neutral-400 transition-transform ${explainerOpen ? 'rotate-180' : ''}`}
+            />
+          </button>
 
-          <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+          {explainerOpen && (
+          <div className="rounded-xl border border-white/10 bg-black/20 p-3 mt-2">
             <p className="text-[10px] font-bold text-neutral-300 mb-2">
               {t(lang, 'A member gets one answer, from the first line that applies:', 'العضو بياخد إجابة واحدة، من أول سطر ينطبق عليه:')}
             </p>
@@ -703,6 +720,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
               ))}
             </ol>
           </div>
+          )}
         </div>
       )}
 
