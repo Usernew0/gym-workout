@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { Dialog } from './Dialog';
 import { toneFor } from './packageTones';
+import { RowMenu } from './RowMenu';
 import { useEntitlementStore } from './entitlementStore';
 import { readableDate } from './formatDate';
 import {
@@ -853,19 +854,52 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                         </dd>
                       </div>
                     </dl>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button type="button" onClick={() => setEditingPackage(pkg.id)} data-testid={`edit-package-${pkg.id}`} className="rounded-lg border border-white/15 px-2 py-1 text-[10px] font-bold text-neutral-200 cursor-pointer">
-                        {t(lang, 'Edit', 'تعديل')}
-                      </button>
-                      <button type="button" data-testid={`toggle-active-${pkg.id}`} aria-pressed={offered} onClick={() => update({ packages: draft.packages.map((p) => (p.id === pkg.id ? { ...p, active: !offered } : p)) })} className="rounded-lg border border-white/10 px-2 py-1 text-[10px] font-semibold text-neutral-300 cursor-pointer">
-                        {offered ? t(lang, 'Turn off', 'وقّفها') : t(lang, 'Turn on', 'شغّلها')}
-                      </button>
-                      <button type="button" data-testid={`facts-toggle-${pkg.id}`} aria-expanded={open} onClick={() => setOpenFacts(open ? null : pkg.id)} className="rounded-lg border border-white/10 px-2 py-1 text-[10px] font-semibold text-neutral-300 cursor-pointer">
+                    {/* On a phone the row keeps one button and the rest live behind it:
+                        four controls in a 390-wide card were a strip that ran off the edge. */}
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        data-testid={`facts-toggle-${pkg.id}`}
+                        aria-expanded={open}
+                        onClick={() => setOpenFacts(open ? null : pkg.id)}
+                        className="rounded-lg border border-white/10 px-2 py-1 text-[10px] font-semibold text-neutral-300 cursor-pointer"
+                      >
                         {open ? t(lang, 'Hide', 'اخفي') : t(lang, 'What it gives', 'بتدي إيه')}
                       </button>
-                      <button type="button" onClick={() => setDeletingPackage(pkg.id)} className="p-1.5 rounded-lg text-neutral-500 hover:text-red-300 cursor-pointer" aria-label={t(lang, 'Delete package', 'احذف الباقة')}>
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <RowMenu
+                        lang={lang}
+                        testId={`package-${pkg.id}-menu`}
+                        actions={[
+                          {
+                            key: 'edit',
+                            label: t(lang, 'Edit', 'تعديل'),
+                            onSelect: () => setEditingPackage(pkg.id),
+                          },
+                          {
+                            key: 'toggle',
+                            label: offered ? t(lang, 'Turn off', 'وقّفها') : t(lang, 'Turn on', 'شغّلها'),
+                            onSelect: () =>
+                              update({
+                                packages: draft.packages.map((p) =>
+                                  p.id === pkg.id ? { ...p, active: !offered } : p
+                                ),
+                              }),
+                          },
+                          {
+                            key: 'facts',
+                            label: t(lang, 'What it gives', 'بتدي إيه'),
+                            onSelect: () => setOpenFacts(open ? null : pkg.id),
+                          },
+                          {
+                            key: 'delete',
+                            label: t(lang, 'Delete package', 'احذف الباقة'),
+                            icon: <Trash2 className="w-3.5 h-3.5" />,
+                            tone: 'danger' as const,
+                            // Same confirm as the desktop button: a dialog, not a delete.
+                            onSelect: () => setDeletingPackage(pkg.id),
+                          },
+                        ]}
+                      />
                     </div>
                     {open && <FactsGrid facts={facts} testId={`package-summary-${pkg.id}`} />}
                   </div>

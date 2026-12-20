@@ -3546,68 +3546,49 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </span>
                   );
                 }}
-                renderAccountActions={(member) => {
+                accountActions={(member) => {
                   const user = member as any;
-                  return (
-                    <>
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          handleOpen2FAModalForUser(user);
-                        }}
-                        className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
-                          user.twoFactorEnabled
-                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
-                            : 'border-white/10 text-neutral-400 hover:text-white hover:bg-white/5'
-                        }`}
-                        title={user.twoFactorEnabled ? t('admin.creds.manage2fa') : t('admin.creds.setup2faUser')}
-                      >
-                        <ShieldCheck className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          void handleSyncUser(user);
-                        }}
-                        disabled={isSyncing || syncingUserId === user.id}
-                        className="p-1.5 rounded-lg border border-sky-500/20 hover:bg-sky-500/10 text-sky-400 hover:text-sky-300 transition-all cursor-pointer"
-                        title={`Sync "${user.username}" to Firestore & Supabase`}
-                      >
-                        <RefreshCw className={`w-3.5 h-3.5 ${syncingUserId === user.id ? 'animate-spin text-sky-300' : ''}`} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setUserFormOpen(true);
-                          setEditingUser(user);
-                          setEditingUsername(user.username || '');
-                          setEditingDisplayName(user.displayName || user.username || '');
-                          setEditingPassword('');
-                          setEditingUserGender(user.gender || 'male');
-                          setEditingUserTelegram(user.telegramUsername || '');
-                          setUserErrorMsg(null);
-                        }}
-                        className="p-1.5 rounded-lg border border-white/10 hover:bg-white/5 text-neutral-400 hover:text-white transition-all cursor-pointer"
-                        title={t('adm.editAccountTip')}
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setUserToDelete(user);
-                        }}
-                        className="p-1.5 rounded-lg border border-rose-900/10 hover:bg-rose-950/20 text-neutral-500 hover:text-rose-400 transition-all cursor-pointer"
-                        title={t('adm.deleteAccountTip')}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </>
-                  );
+                  return [
+                    {
+                      key: '2fa',
+                      label: user.twoFactorEnabled
+                        ? t('admin.creds.manage2fa')
+                        : t('admin.creds.setup2faUser'),
+                      icon: <ShieldCheck className="w-3.5 h-3.5" />,
+                      tone: user.twoFactorEnabled ? ('success' as const) : undefined,
+                      onSelect: () => handleOpen2FAModalForUser(user),
+                    },
+                    {
+                      key: 'sync',
+                      label: lang === 'ar' ? 'زامن الحساب' : 'Sync this account',
+                      icon: <RefreshCw className={`w-3.5 h-3.5 ${syncingUserId === user.id ? 'animate-spin' : ''}`} />,
+                      disabled: isSyncing || syncingUserId === user.id,
+                      onSelect: () => void handleSyncUser(user),
+                    },
+                    {
+                      key: 'edit',
+                      label: t('adm.editAccountTip'),
+                      icon: <Edit3 className="w-3.5 h-3.5" />,
+                      onSelect: () => {
+                        setUserFormOpen(true);
+                        setEditingUser(user);
+                        setEditingUsername(user.username || '');
+                        setEditingDisplayName(user.displayName || user.username || '');
+                        setEditingPassword('');
+                        setEditingUserGender(user.gender || 'male');
+                        setEditingUserTelegram(user.telegramUsername || '');
+                        setUserErrorMsg(null);
+                      },
+                    },
+                    {
+                      key: 'delete',
+                      label: t('adm.deleteAccountTip'),
+                      icon: <Trash2 className="w-3.5 h-3.5" />,
+                      tone: 'danger' as const,
+                      // The same confirm dialog the card used: the menu never deletes.
+                      onSelect: () => setUserToDelete(user),
+                    },
+                  ];
                 }}
               />
             </div>

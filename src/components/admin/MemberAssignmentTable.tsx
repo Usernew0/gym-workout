@@ -27,6 +27,7 @@ import { toneFor } from './packageTones';
 import { readableDate } from './formatDate';
 import { Dialog } from './Dialog';
 import { StateBadge } from './StateBadge';
+import { RowMenu, RowMenuAction } from './RowMenu';
 import { useEnsureEntitlements } from './entitlementStore';
 import {
   CapInput,
@@ -54,8 +55,11 @@ interface MemberAssignmentTableProps {
   lang: EntitlementsLang;
   /** The account half of the row (password, 2FA state), drawn by the panel that owns it. */
   renderAccountCell?: (member: RosterMember) => React.ReactNode;
-  /** Edit, 2FA, sync and delete, as compact buttons in the actions column. */
-  renderAccountActions?: (member: RosterMember) => React.ReactNode;
+  /**
+   * The account half of the row as actions, not markup: a desktop draws them as compact
+   * buttons, a phone folds them into the same ⋮ menu as the rest.
+   */
+  accountActions?: (member: RosterMember) => RowMenuAction[];
   /** The roster is not loaded: the count is unknown, not zero. */
   rosterLoaded?: boolean;
 }
@@ -72,7 +76,7 @@ export const MemberAssignmentTable: React.FC<MemberAssignmentTableProps> = ({
   members,
   lang,
   renderAccountCell,
-  renderAccountActions,
+  accountActions,
   rosterLoaded = true,
 }) => {
   // This section needs the config as soon as it opens: it is the one that says who is on what.
@@ -448,7 +452,30 @@ export const MemberAssignmentTable: React.FC<MemberAssignmentTableProps> = ({
                       <td className="px-3 py-2 align-top">{datesCell(row)}</td>
                       <td className="px-3 py-2 align-top">{exceptionsCell(row)}</td>
                       <td className="px-3 py-2 align-top">
-                        <div className="flex items-center gap-1">{renderAccountActions?.(row.member)}</div>
+                        <div className="flex items-center gap-1">
+                          {(accountActions?.(row.member) || []).map((action) => (
+                            <button
+                              key={action.key}
+                              type="button"
+                              title={action.label}
+                              aria-label={action.label}
+                              disabled={action.disabled}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                action.onSelect();
+                              }}
+                              className={`p-1.5 rounded-lg border transition-all cursor-pointer disabled:opacity-40 ${
+                                action.tone === 'danger'
+                                  ? 'border-rose-900/20 text-neutral-500 hover:text-rose-300 hover:bg-rose-500/10'
+                                  : action.tone === 'success'
+                                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                                    : 'border-white/10 text-neutral-400 hover:text-white hover:bg-white/5'
+                              }`}
+                            >
+                              {action.icon}
+                            </button>
+                          ))}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -477,7 +504,42 @@ export const MemberAssignmentTable: React.FC<MemberAssignmentTableProps> = ({
                 {datesCell(row)}
                 <div className="flex items-center justify-between gap-2">
                   {exceptionsCell(row)}
-                  <div className="flex items-center gap-1">{renderAccountActions?.(row.member)}</div>
+                  <RowMenu
+                    lang={lang}
+                    testId={`member-${row.key}-menu`}
+                    actions={[
+                      ...(row.assignment
+                        ? [
+                            {
+                              key: 'renew',
+                              label: t(lang, 'Renew', 'تجديد'),
+                              icon: <RefreshCw className="w-3.5 h-3.5" />,
+                              onSelect: () => {
+                                setRenewMonths(1);
+                                setRenewFor(row.key);
+                              },
+                            },
+                            {
+                              key: 'stop',
+                              label: t(lang, 'Stop', 'إيقاف'),
+                              icon: <Ban className="w-3.5 h-3.5" />,
+                              tone: 'danger' as const,
+                              onSelect: () => {
+                                setStopReason('');
+                                setStopFor(row.key);
+                              },
+                            },
+                          ]
+                        : []),
+                      {
+                        key: 'exceptions',
+                        label: t(lang, 'Exceptions', 'استثناءات'),
+                        disabled: !row.assignment,
+                        onSelect: () => setExceptionsFor(row.key),
+                      },
+                      ...(accountActions?.(row.member) || []),
+                    ]}
+                  />
                 </div>
               </div>
             ))}
