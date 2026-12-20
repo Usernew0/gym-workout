@@ -45,6 +45,40 @@ export function cleanActivityLog(input: ActivityLogInput): Omit<ActivityLogEntry
  * Where the trail is stored. Firestore in production; the fixtures point it at memory so
  * a save's audit lines can be asserted without a database.
  */
+/**
+ * The same purge, on the Supabase mirror.
+ *
+ * The trail is written twice: the server writes Firestore, and the sync mirrors it into
+ * Supabase, which the security screen also reads. Purging only Firestore made the rows
+ * vanish from the list and come back on the next load, because the mirror still held
+ * them: exactly the bug an admin reported after pressing Clean up test rows.
+ */
+export async function purgeSupabaseActivityLogs(): Promise<number> {
+  const { getServerSupabaseClient } = await import('./supabaseProxy.js');
+  const { client, configured } = getServerSupabaseClient();
+  if (!configured || !client) return 0;
+  let removed = 0;
+  // The predicate is the same function Firestore uses, so "what the cleanup removes" is
+  // one definition and cannot drift between the two stores.
+  for (let pass = 0; pass < 10; pass += 1) {
+    const { data, error } = await client
+      .from('activity_logs')
+      .select('id, action, details')
+      .range(0, 999);
+    if (error || !Array.isArray(data) || data.length === 0) break;
+    const doomed = data
+      .filter((row: any) => isSeededOrMalformed({ action: row?.action, details: row?.details }))
+      .map((row: any) => row.id)
+      .filter(Boolean);
+    if (doomed.length === 0) break;
+    const { error: deleteError } = await client.from('activity_logs').delete().in('id', doomed);
+    if (deleteError) break;
+    removed += doomed.length;
+    if (data.length < 1000) break;
+  }
+  return removed;
+}
+
 export interface ActivityLogStore {
   write(entry: ActivityLogEntry): Promise<ActivityLogEntry>;
   /**
