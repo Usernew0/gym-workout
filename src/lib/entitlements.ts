@@ -150,6 +150,25 @@ export interface PackageDefinition extends PackageEntitlements {
   nameAr: string;
   /** Free text an admin sees in the panel; never shown to members. */
   note?: string;
+  /**
+   * What the package is sold for, in EGP, as the admin types it. Nothing charges it:
+   * the app has no checkout and the ledger is not an invoice. It is here so the list
+   * can be read as a price list, and it stays `null` when nobody has stated one.
+   */
+  price?: number | null;
+  /**
+   * The usual subscription length in months. A default for the assign/renew control,
+   * not a rule: an assignment carries its own dates, and a package can be sold for any
+   * length. `null` means "not stated", which is what every package saved before this
+   * field existed reads as.
+   */
+  durationMonths?: number | null;
+  /**
+   * Whether the package is offered. A package that is off stays on the members already
+   * on it (nothing is taken from them behind an admin's back); it just cannot be picked
+   * for a new assignment until it is turned back on.
+   */
+  active?: boolean;
 }
 
 /** Per-member exceptions. A key that is absent is not an override. */
@@ -428,6 +447,22 @@ function normalizeThemes(raw: any): PackageEntitlements['themes'] {
  * conservative value for that field, so a half-written document can never open a
  * feature the admin did not name.
  */
+/** A price as an admin types it: a non-negative amount, or null when unstated. */
+function normalizeMoney(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.round(n * 100) / 100;
+}
+
+/** A default subscription length in months: a whole number of months, or null. */
+function normalizeMonths(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Math.floor(Number(value));
+  if (!Number.isFinite(n) || n < 1 || n > 120) return null;
+  return n;
+}
+
 export function normalizePackage(raw: any): PackageDefinition | null {
   if (!raw || typeof raw !== 'object') return null;
   const id = String(raw.id || '').trim();
@@ -440,6 +475,12 @@ export function normalizePackage(raw: any): PackageDefinition | null {
     nameEn: String(raw.nameEn || raw.name || id).slice(0, 80),
     nameAr: String(raw.nameAr || raw.name || id).slice(0, 80),
     note: typeof raw.note === 'string' ? raw.note.slice(0, 400) : undefined,
+    // Absent is not zero: an unstated price and a stated 0 are different facts, and only
+    // the second one means "free".
+    price: normalizeMoney(raw.price),
+    durationMonths: normalizeMonths(raw.durationMonths),
+    // A package saved before this field existed is offered: that is what it was.
+    active: raw.active === undefined ? true : raw.active === true,
     charts: normalizeCharts(raw.charts),
     themes: normalizeThemes(raw.themes),
     bot: {

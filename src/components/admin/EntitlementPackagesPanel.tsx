@@ -462,7 +462,16 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
   /** The package a delete is waiting on. Deleting is irreversible once saved. */
   const [deletingPackage, setDeletingPackage] = useState<string | null>(null);
   /** The new package being named. Adding one writes too, so it is a dialog as well. */
-  const [adding, setAdding] = useState<{ nameEn: string; nameAr: string; template: string } | null>(null);
+  const [adding, setAdding] = useState<{
+    nameEn: string;
+    nameAr: string;
+    template: string;
+    price: string;
+    durationMonths: string;
+    active: boolean;
+  } | null>(null);
+  /** Which row has its resolved facts open. One at a time keeps the table short. */
+  const [openFacts, setOpenFacts] = useState<string | null>(null);
   /** The editor's "more control" panels, closed by default so the first look is short. */
   const [openAdvanced, setOpenAdvanced] = useState<{ bot: boolean; surfaces: boolean }>({
     bot: false,
@@ -514,6 +523,11 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
       id: starter.id,
       nameEn: adding.nameEn.trim() || starter.nameEn,
       nameAr: adding.nameAr.trim() || starter.nameAr,
+      // What the dialog asked for is what the package starts with. An empty price stays
+      // empty: unstated is not zero.
+      price: adding.price.trim() === '' ? null : Number(adding.price),
+      durationMonths: adding.durationMonths.trim() === '' ? null : Number(adding.durationMonths),
+      active: adding.active,
     };
     update({
       packages: [...draft.packages, next],
@@ -618,6 +632,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
    */
   const rosterLoaded = members.length > 0;
   const assignedCount = Object.keys(draft.assignments).length;
+  const offeredCount = draft.packages.filter((pkg) => pkg.active !== false).length;
   const unassignedCount = Math.max(0, members.length - assignedCount);
   const globalSet = new Set(draft.globalDisabled);
   const changes = dirty ? changeLines(config, draft, lang) : [];
@@ -691,8 +706,23 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
         </div>
       )}
 
-      {/* Packages */}
-      <div className="space-y-3">
+      {/* The summary: two lines of counts, no hero block. */}
+      <div className="rounded-2xl border border-white/10 bg-neutral-950/60 px-3 py-2" data-testid="packages-summary">
+        <p className="text-[11px] font-semibold text-neutral-100">
+          {t(lang, `${draft.packages.length} packages`, `${draft.packages.length} باقات`)} ·{' '}
+          {t(lang, `${offeredCount} offered`, `${offeredCount} شغالة`)} ·{' '}
+          {t(lang, `${assignedCount} subscriptions`, `${assignedCount} اشتراك`)}
+        </p>
+        <p className="text-[10px] text-neutral-500">
+          {t(lang, `Fallback: ${fallbackName}`, `الاحتياطية: ${fallbackName}`)}
+        </p>
+      </div>
+
+      {/* Packages: one row per package. The row is the catalogue entry and the editor
+          behind «تعديل» is the workbench, so the row carries only what you need to pick
+          one: what it is called, what it costs, how long it runs, and whether it is on.
+          The resolved facts stay one click away rather than in the row. */}
+      <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-[12px] font-bold text-neutral-200">
             {t(lang, 'Packages', 'الباقات')}{' '}
@@ -701,7 +731,7 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
           <button
             type="button"
             data-testid="add-package"
-            onClick={() => setAdding({ nameEn: '', nameAr: '', template: 'fallback' })}
+            onClick={() => setAdding({ nameEn: '', nameAr: '', template: 'fallback', price: '', durationMonths: '', active: true })}
             className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-semibold text-neutral-200 hover:bg-white/10 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -724,76 +754,178 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
           </div>
         )}
 
-        {draft.packages.map((pkg, index) => {
-          const tone = toneFor(index);
-          const isFallback = draft.defaultPackageId === pkg.id;
-          const onIt = memberCounts[pkg.id] || 0;
-          const facts = packageFacts(resolvePreview(draft, pkg.id), lang);
-          return (
-            <div
-              key={pkg.id}
-              data-testid={`package-${pkg.id}`}
-              className={`rounded-2xl border p-4 space-y-3 ${tone.card}`}
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`h-7 w-1.5 shrink-0 rounded-full ${tone.bar}`} aria-hidden="true" />
-                <span
-                  data-testid={`package-colour-${pkg.id}`}
-                  className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md border px-1 text-[10px] font-bold ${tone.chip}`}
-                >
-                  {index + 1}
-                </span>
-                <span className="flex-1 min-w-[120px] truncate text-[13px] font-bold text-white" dir="auto">
-                  {lang === 'ar' ? pkg.nameAr : pkg.nameEn}
-                </span>
-                <span
-                  title={t(lang, 'Members who get this package right now', 'الأعضاء اللي بياخدوا الباقة دي دلوقتي')}
-                  className="rounded-full border border-white/10 bg-black/30 px-2 py-0.5 text-[10px] text-neutral-300"
-                >
-                  {rosterLoaded ? `${onIt} ${t(lang, 'members', 'أعضاء')}` : '—'}
-                </span>
-                <button
-                  type="button"
-                  data-testid={`fallback-${pkg.id}`}
-                  aria-pressed={isFallback}
-                  onClick={() => update({ defaultPackageId: pkg.id })}
-                  title={t(
-                    lang,
-                    'Members with no package, or whose package has ended, get this one.',
-                    'الأعضاء اللي من غير باقة، أو باقة انتهت، بياخدوا الباقة دي.'
-                  )}
-                  className={`rounded-lg border px-2 py-1 text-[10px] font-semibold cursor-pointer ${
-                    isFallback
-                      ? 'border-amber-500/50 bg-amber-500/15 text-amber-200'
-                      : 'border-white/10 bg-white/5 text-neutral-400 hover:text-neutral-200'
-                  }`}
-                >
-                  {isFallback
-                    ? t(lang, 'Fallback package', 'الباقة الاحتياطية')
-                    : t(lang, 'Make fallback', 'خليها الاحتياطية')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditingPackage(pkg.id)}
-                  data-testid={`edit-package-${pkg.id}`}
-                  className="rounded-lg border border-white/15 px-2.5 py-1 text-[11px] font-bold text-neutral-200 hover:bg-white/5 cursor-pointer"
-                >
-                  {t(lang, 'Edit', 'تعديل')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDeletingPackage(pkg.id)}
-                  className="p-1.5 rounded-lg text-neutral-500 hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
-                  aria-label={t(lang, 'Delete package', 'احذف الباقة')}
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              <FactsGrid facts={facts} testId={`package-summary-${pkg.id}`} />
+        {draft.packages.length > 0 && (
+          <>
+            {/* Wide screens: the table. */}
+            <div className="hidden sm:block overflow-x-auto rounded-2xl border border-white/10">
+              <table className="w-full text-[11px]" data-testid="packages-table">
+                <thead className="bg-white/5 text-neutral-400">
+                  <tr>
+                    <th scope="col" className="px-3 py-2 text-start font-semibold">{t(lang, 'Package', 'الباقة')}</th>
+                    <th scope="col" className="px-3 py-2 text-start font-semibold">{t(lang, 'Price', 'السعر')}</th>
+                    <th scope="col" className="px-3 py-2 text-start font-semibold">{t(lang, 'Duration', 'المدة')}</th>
+                    <th scope="col" className="px-3 py-2 text-start font-semibold">{t(lang, 'Status', 'الحالة')}</th>
+                    <th scope="col" className="px-3 py-2 text-start font-semibold">{t(lang, 'Actions', 'إجراءات')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {draft.packages.map((pkg, index) => {
+                    const tone = toneFor(index);
+                    const isFallback = draft.defaultPackageId === pkg.id;
+                    const onIt = memberCounts[pkg.id] || 0;
+                    const offered = pkg.active !== false;
+                    const facts = packageFacts(resolvePreview(draft, pkg.id), lang);
+                    const open = openFacts === pkg.id;
+                    return (
+                      <React.Fragment key={pkg.id}>
+                        <tr className="border-t border-white/10" data-testid={`package-${pkg.id}`}>
+                          <td className="px-3 py-2">
+                            <div className="flex items-center gap-2">
+                              <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md border px-1 text-[10px] font-bold ${tone.chip}`} data-testid={`package-colour-${pkg.id}`}>
+                                {index + 1}
+                              </span>
+                              <span className="min-w-[90px] max-w-[220px] truncate text-[12px] font-bold text-white" dir="auto">
+                                {lang === 'ar' ? pkg.nameAr : pkg.nameEn}
+                              </span>
+                              {isFallback && (
+                                <span className="rounded-full border border-amber-500/50 bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-200">
+                                  {t(lang, 'Fallback', 'الاحتياطية')}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-3 py-2 font-mono text-neutral-200">
+                            {typeof pkg.price === 'number' ? `${pkg.price} ${t(lang, 'EGP', 'ج.م')}` : <span className="text-neutral-600">{t(lang, 'not set', 'مش محدد')}</span>}
+                          </td>
+                          <td className="px-3 py-2 font-mono text-neutral-200">
+                            {typeof pkg.durationMonths === 'number'
+                              ? t(lang, `${pkg.durationMonths} months`, `${pkg.durationMonths} شهر`)
+                              : <span className="text-neutral-600">{t(lang, 'not set', 'مش محدد')}</span>}
+                          </td>
+                          <td className="px-3 py-2">
+                            <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${offered ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200' : 'border-neutral-600/40 bg-white/5 text-neutral-400'}`}>
+                              {offered ? t(lang, 'Offered', 'شغالة') : t(lang, 'Off', 'موقوفة')}
+                            </span>
+                            <span className="ms-1.5 text-[10px] text-neutral-500">
+                              {rosterLoaded ? `${onIt} ${t(lang, 'members', 'أعضاء')}` : '—'}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2">
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setEditingPackage(pkg.id)}
+                                data-testid={`edit-package-${pkg.id}`}
+                                className="rounded-lg border border-white/15 px-2 py-1 text-[10px] font-bold text-neutral-200 hover:bg-white/5 cursor-pointer"
+                              >
+                                {t(lang, 'Edit', 'تعديل')}
+                              </button>
+                              <button
+                                type="button"
+                                data-testid={`toggle-active-${pkg.id}`}
+                                aria-pressed={offered}
+                                onClick={() => update({ packages: draft.packages.map((p) => (p.id === pkg.id ? { ...p, active: !offered } : p)) })}
+                                className="rounded-lg border border-white/10 px-2 py-1 text-[10px] font-semibold text-neutral-300 hover:bg-white/5 cursor-pointer"
+                                title={t(lang, 'A package that is off stays on the members already on it; it just cannot be picked for a new assignment.', 'الباقة الموقوفة بتفضل على الأعضاء اللي عليها؛ بس مش هتتقدر تختارها لعضو جديد.')}
+                              >
+                                {offered ? t(lang, 'Turn off', 'وقّفها') : t(lang, 'Turn on', 'شغّلها')}
+                              </button>
+                              <button
+                                type="button"
+                                data-testid={`facts-toggle-${pkg.id}`}
+                                aria-expanded={open}
+                                onClick={() => setOpenFacts(open ? null : pkg.id)}
+                                className="rounded-lg border border-white/10 px-2 py-1 text-[10px] font-semibold text-neutral-300 hover:bg-white/5 cursor-pointer"
+                              >
+                                {open ? t(lang, 'Hide', 'اخفي') : t(lang, 'What it gives', 'بتدي إيه')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeletingPackage(pkg.id)}
+                                className="p-1.5 rounded-lg text-neutral-500 hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
+                                aria-label={t(lang, 'Delete package', 'احذف الباقة')}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                        {open && (
+                          <tr className="border-t border-white/5 bg-black/20">
+                            <td colSpan={5} className="px-3 py-2">
+                              <FactsGrid facts={facts} testId={`package-summary-${pkg.id}`} />
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          );
-        })}
+
+            {/* Narrow screens: the same rows, stacked. A five-column table at 390px is a
+                sideways scroll, so each package becomes its own small block. */}
+            <div className="sm:hidden space-y-2">
+              {draft.packages.map((pkg, index) => {
+                const tone = toneFor(index);
+                const isFallback = draft.defaultPackageId === pkg.id;
+                const onIt = memberCounts[pkg.id] || 0;
+                const offered = pkg.active !== false;
+                const facts = packageFacts(resolvePreview(draft, pkg.id), lang);
+                const open = openFacts === pkg.id;
+                return (
+                  <div key={pkg.id} className={`rounded-2xl border p-3 space-y-2 ${tone.card}`} data-testid={`package-${pkg.id}`}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md border px-1 text-[10px] font-bold ${tone.chip}`} data-testid={`package-colour-${pkg.id}`}>
+                        {index + 1}
+                      </span>
+                      <span className="flex-1 min-w-[90px] truncate text-[12px] font-bold text-white" dir="auto">
+                        {lang === 'ar' ? pkg.nameAr : pkg.nameEn}
+                      </span>
+                      {isFallback && (
+                        <span className="rounded-full border border-amber-500/50 bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-200">
+                          {t(lang, 'Fallback', 'الاحتياطية')}
+                        </span>
+                      )}
+                    </div>
+                    <dl className="grid grid-cols-3 gap-1 text-[10px]">
+                      <div>
+                        <dt className="text-neutral-500">{t(lang, 'Price', 'السعر')}</dt>
+                        <dd className="font-mono text-neutral-200">{typeof pkg.price === 'number' ? `${pkg.price}` : '—'}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-neutral-500">{t(lang, 'Duration', 'المدة')}</dt>
+                        <dd className="font-mono text-neutral-200">{typeof pkg.durationMonths === 'number' ? `${pkg.durationMonths} ${t(lang, 'mo', 'شهر')}` : '—'}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-neutral-500">{t(lang, 'Status', 'الحالة')}</dt>
+                        <dd className={offered ? 'text-emerald-300' : 'text-neutral-400'}>
+                          {offered ? t(lang, 'Offered', 'شغالة') : t(lang, 'Off', 'موقوفة')} · {rosterLoaded ? onIt : '—'}
+                        </dd>
+                      </div>
+                    </dl>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button type="button" onClick={() => setEditingPackage(pkg.id)} data-testid={`edit-package-${pkg.id}`} className="rounded-lg border border-white/15 px-2 py-1 text-[10px] font-bold text-neutral-200 cursor-pointer">
+                        {t(lang, 'Edit', 'تعديل')}
+                      </button>
+                      <button type="button" data-testid={`toggle-active-${pkg.id}`} aria-pressed={offered} onClick={() => update({ packages: draft.packages.map((p) => (p.id === pkg.id ? { ...p, active: !offered } : p)) })} className="rounded-lg border border-white/10 px-2 py-1 text-[10px] font-semibold text-neutral-300 cursor-pointer">
+                        {offered ? t(lang, 'Turn off', 'وقّفها') : t(lang, 'Turn on', 'شغّلها')}
+                      </button>
+                      <button type="button" data-testid={`facts-toggle-${pkg.id}`} aria-expanded={open} onClick={() => setOpenFacts(open ? null : pkg.id)} className="rounded-lg border border-white/10 px-2 py-1 text-[10px] font-semibold text-neutral-300 cursor-pointer">
+                        {open ? t(lang, 'Hide', 'اخفي') : t(lang, 'What it gives', 'بتدي إيه')}
+                      </button>
+                      <button type="button" onClick={() => setDeletingPackage(pkg.id)} className="p-1.5 rounded-lg text-neutral-500 hover:text-red-300 cursor-pointer" aria-label={t(lang, 'Delete package', 'احذف الباقة')}>
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    {open && <FactsGrid facts={facts} testId={`package-summary-${pkg.id}`} />}
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
       </div>
 
       {/* The editor. It writes to the draft, so the package card is the catalogue entry
@@ -2048,6 +2180,61 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
               </button>
             ))}
           </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+            <label className="space-y-1 block">
+              <span className="text-[10px] font-bold text-neutral-400 block">
+                {t(lang, 'Price (EGP)', 'السعر (ج.م)')}
+              </span>
+              <input
+                value={adding.price}
+                data-testid="add-package-price"
+                inputMode="decimal"
+                onChange={(e) => setAdding({ ...adding, price: e.target.value })}
+                placeholder={t(lang, 'not set', 'مش محدد')}
+                className="w-full rounded-lg border border-white/10 bg-neutral-950/70 px-2.5 py-1.5 text-[12px] text-white outline-none focus:border-amber-500/50"
+                dir="ltr"
+              />
+            </label>
+            <label className="space-y-1 block">
+              <span className="text-[10px] font-bold text-neutral-400 block">
+                {t(lang, 'Duration (months)', 'المدة (شهور)')}
+              </span>
+              <input
+                value={adding.durationMonths}
+                data-testid="add-package-duration"
+                inputMode="numeric"
+                onChange={(e) => setAdding({ ...adding, durationMonths: e.target.value })}
+                placeholder={t(lang, 'not set', 'مش محدد')}
+                className="w-full rounded-lg border border-white/10 bg-neutral-950/70 px-2.5 py-1.5 text-[12px] text-white outline-none focus:border-amber-500/50"
+                dir="ltr"
+              />
+            </label>
+            <label className="space-y-1 block">
+              <span className="text-[10px] font-bold text-neutral-400 block">
+                {t(lang, 'Offered from the start', 'تتاح من الأول')}
+              </span>
+              <button
+                type="button"
+                data-testid="add-package-active"
+                aria-pressed={adding.active}
+                onClick={() => setAdding({ ...adding, active: !adding.active })}
+                className={`w-full rounded-lg border px-2.5 py-1.5 text-[11px] font-bold cursor-pointer ${
+                  adding.active
+                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
+                    : 'border-white/10 bg-neutral-950/70 text-neutral-400'
+                }`}
+              >
+                {adding.active ? t(lang, 'Offered', 'شغالة') : t(lang, 'Off', 'موقوفة')}
+              </button>
+            </label>
+          </div>
+          <p className="text-[10px] text-neutral-500 leading-relaxed">
+            {t(
+              lang,
+              'Price and duration are what the list says about the package. Nothing charges the price, and an assignment carries its own dates: the duration is only the number the renew control starts from.',
+              'السعر والمدة دول اللي القايمة بتقوله عن الباقة. مفيش حاجة بتتحصل بالسعر، والاشتراك ليه تواريخه: المدة مجرد رقم زرار التجديد بيبدأ منه.'
+            )}
+          </p>
         </Dialog>
       )}
 
