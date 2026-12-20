@@ -316,6 +316,12 @@ interface AdminPanelProps {
 /** Where the last auto-test report is kept, so the section opens with an answer. */
 const LAST_TEST_REPORT_KEY = 'gym_admin_last_test_report';
 
+/** The section a fresh load lands on: the hash when it names one, otherwise the accounts. */
+function initialSectionId(): string {
+  const fromHash = typeof window === 'undefined' ? '' : window.location.hash.replace('#', '');
+  return fromHash && /_section$/.test(fromHash) ? fromHash : 'users_section';
+}
+
 export const AdminPanel: React.FC<AdminPanelProps> = ({ 
   userAccounts, 
   adminSettings, 
@@ -1196,11 +1202,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   // Floating Section Index Navigation & Real-time Scroll Tracking State
-  const [activeSectionId, setActiveSectionId] = useState<string>(() => {
-    // A section is a page, so it has to survive a reload and a shared link.
-    const fromHash = typeof window === 'undefined' ? '' : window.location.hash.replace('#', '');
-    return fromHash && /_section$/.test(fromHash) ? fromHash : 'users_section';
-  });
+  const [activeSectionId, setActiveSectionId] = useState<string>(initialSectionId);
+
+  /**
+   * Only the section on screen is mounted, and a section stays mounted once it has been
+   * opened.
+   *
+   * Every section used to mount on first paint and hide with CSS, so all thirteen started
+   * their reads before the admin had looked at one of them: that is how a panel visit cost
+   * ~956 document reads and emptied a day's budget in an hour. Keeping a section mounted
+   * after its first visit means going back to it does not re-read what it already has.
+   */
+  const [mountedSections, setMountedSections] = useState<Set<string>>(
+    () => new Set([initialSectionId()])
+  );
 
   // The address bar follows the page, so a reload lands on the same section.
   useEffect(() => {
@@ -1208,6 +1223,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     if (window.location.hash.replace('#', '') !== activeSectionId) {
       window.history.replaceState(null, '', `#${activeSectionId}`);
     }
+  }, [activeSectionId]);
+
+  // Opening a section mounts it, and mounting brings it into view. The nav used to find
+  // the element and scroll to it; the element does not exist until this runs.
+  useEffect(() => {
+    setMountedSections((prev) => (prev.has(activeSectionId) ? prev : new Set([...prev, activeSectionId])));
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(activeSectionId)?.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [activeSectionId]);
 
   // SEO settings: stored in Firestore (seo_settings/site), served into the HTML shell.
@@ -1349,7 +1374,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         if (el) observer.unobserve(el);
       });
     };
-  }, []);
+    // Re-attached when a section mounts: the element does not exist before that, and an
+    // observer cannot watch what is not in the page.
+  }, [mountedSections]);
 
   // Section index list for floating navigation
   const SECTION_LIST = useMemo(() => [
@@ -2690,11 +2717,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             type="button"
                             onClick={() => {
                               setIsSectionMenuOpen(false);
-                              const el = document.getElementById(sec.id);
-                              if (el) {
-                                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                                setActiveSectionId(sec.id);
-                              }
+                              setActiveSectionId(sec.id);
                             }}
                             className={`w-full flex items-center justify-between p-2 rounded-xl text-xs transition-all text-left cursor-pointer group ${
                               isActive
@@ -2804,11 +2827,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         type="button"
                         onClick={() => {
                           setIsAdminMenuOpen(false);
-                          const el = document.getElementById(sec.id);
-                          if (el) {
-                            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                            setActiveSectionId(sec.id);
-                          }
+                          setActiveSectionId(sec.id);
                         }}
                         className={`w-full flex items-center gap-2 px-2 py-2 rounded-lg text-[11px] cursor-pointer ${
                           activeSectionId === sec.id
@@ -2988,6 +3007,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
         {/* WORKOUT PLANS & SHEET ASSIGNMENT (GYM) */}
         {/* SEO: the values the HTML shell is served with */}
+{mountedSections.has('db_copy_section') && (
         <div id="db_copy_section" className="w-full bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24">
           <div className="flex items-center gap-3 mb-2">
             <div className="p-2.5 bg-cyan-500/15 border border-cyan-500/25 rounded-2xl text-cyan-400 shadow-inner">
@@ -3000,7 +3020,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
           <DbCopyPanel showToast={showToast} />
         </div>
+)}
 
+{mountedSections.has('seo_section') && (
         <div id="seo_section" className="w-full bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24">
           <div className="flex items-center gap-3 mb-2">
             <div className="p-2.5 bg-emerald-500/15 border border-emerald-500/25 rounded-2xl text-emerald-400 shadow-inner">
@@ -3172,7 +3194,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </Dialog>
           )}
         </div>
+)}
 
+{mountedSections.has('workout_plans_section') && (
         <div id="workout_plans_section" className="w-full bg-neutral-900/60 border border-red-500/20 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-red-500/35 scroll-mt-24">
           <div className="flex items-center gap-3 mb-5">
             <div className="p-2.5 bg-red-500/15 border border-red-500/25 rounded-2xl text-red-400 shadow-inner">
@@ -3185,8 +3209,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
           <AdminWorkoutManager userAccounts={userAccounts} currentAdmin={adminUsername} />
         </div>
+)}
 
         {/* USER MANAGEMENT CARD */}
+{mountedSections.has('users_section') && (
         <div id="users_section" className="bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-2.5 bg-indigo-500/15 border border-indigo-500/25 rounded-2xl text-indigo-400 shadow-inner">
@@ -3633,8 +3659,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
 
           </div>
+)}
 
           {/* USER ACTIVITY LOGS PANEL */}
+{mountedSections.has('activity_logs_section') && (
           <div id="activity_logs_section" className="bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
               <div className="flex items-center gap-3">
@@ -3732,8 +3760,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <span>{t('diag.auditTitle')}</span>
             </div>
           </div>
+)}
 
           {/* SECURITY LOGS & THREAT INTELLIGENCE DASHBOARD */}
+{mountedSections.has('security_threats_section') && (
           <div id="security_threats_section" className="bg-neutral-900/60 border border-white/10 rounded-3xl p-5 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24">
             <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px] text-neutral-400">
               <span>
@@ -3784,71 +3814,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               onSimulateTestAlert={handleSimulateTestAlert}
             />
           </div>
+)}
 
 
           {/* DEFAULT MEMBER THEME */}
-          <div id="member_theme_section" className="bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="p-2.5 bg-indigo-500/15 border border-indigo-500/25 rounded-2xl text-indigo-400 shadow-inner">
-                <Palette className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="text-lg font-serif font-bold text-white tracking-wide">{t('theme.adminTitle')}</h2>
-                <p className="text-[11px] text-neutral-400 font-mono mt-0.5">{t('theme.adminSub')}</p>
-              </div>
-            </div>
-
-            <div role="radiogroup" aria-label={t('theme.adminTitle')} className="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-              {THEME_IDS.map((id) => {
-                const meta = THEME_META[id];
-                const selected = defaultMemberTheme === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => setDefaultMemberTheme(id)}
-                    className={`text-start rounded-2xl border p-2.5 cursor-pointer transition-all ${
-                      selected
-                        ? 'border-indigo-500/70 bg-indigo-500/10'
-                        : 'border-white/10 bg-neutral-950/60 hover:border-white/25'
-                    }`}
-                  >
-                    <span className="flex h-9 w-full overflow-hidden rounded-md border border-white/10" aria-hidden="true">
-                      <span className="flex-1" style={{ background: meta.swatch[0] }} />
-                      <span className="flex-1" style={{ background: meta.swatch[1] }} />
-                      <span className="flex-1" style={{ background: meta.swatch[2] }} />
-                      <span className="flex-1" style={{ background: meta.swatch[3] }} />
-                    </span>
-                    <span className="mt-1.5 flex items-center justify-between gap-1">
-                      <span className={`text-[11px] font-bold ${selected ? 'text-white' : 'text-neutral-300'}`}>
-                        {lang === 'ar' ? meta.ar : meta.en}
-                      </span>
-                      {selected && <Check className="w-3.5 h-3.5 text-indigo-400 shrink-0" />}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={handleSaveDefaultTheme}
-                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
-              >
-                {t('theme.adminTitle')}
-              </button>
-              {themeSavedMsg && (
-                <span className="text-[11px] font-mono text-emerald-300 inline-flex items-center gap-1">
-                  <CheckCircle className="w-3.5 h-3.5" /> {themeSavedMsg}
-                </span>
-              )}
-            </div>
-          </div>
 
           {/* SECURITY SETTINGS & WEBSITE FAVICON (SIDE-BY-SIDE GRID) */}
+{mountedSections.has('security_favicon_section') && (
           <div id="security_favicon_section" className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full scroll-mt-24">
             
             {/* SECURITY SETTINGS CARD */}
@@ -4152,22 +4124,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
 
           </div>
+)}
 
           {/* TELEGRAM BOT & REAL-TIME ALERTS SECTION */}
           {/* ========================================================= */}
           {/* UNIFIED TELEGRAM & SECURITY HUB                            */}
           {/* ========================================================= */}
           {/* PACKAGES & ENTITLEMENTS */}
+{mountedSections.has('exercise_mapping_section') && (
         <div id="exercise_mapping_section">
           <ExerciseMappingPanel decidedBy={adminUsername || 'admin'} />
         </div>
+)}
 
+{mountedSections.has('packages_section') && (
         <div id="packages_section">
           <AdminPackagesSection
             members={userAccounts.map((u) => ({ username: u.username, displayName: u.displayName }))}
           />
         </div>
+)}
 
+{mountedSections.has('telegram_alerts_section') && (
         <div id="telegram_alerts_section" className="bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24 space-y-6">
             
             {/* Header: Title, KPI Badges, Master Switch & Quick Diagnostic */}
@@ -5513,8 +5491,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             )}
 
           </div>
+)}
 
           {/* ALL ADMIN CREDENTIALS & ACCESS CONTROL CARD */}
+{mountedSections.has('credentials_section') && (
           <div id="credentials_section" className="bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 scroll-mt-24">
             <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
               <div className="flex items-center gap-3">
@@ -5730,8 +5710,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
 
           </div>
+)}
 
           {/* SUPABASE SCHEMA & TABLE DIAGNOSTICS CARD */}
+{mountedSections.has('db_diagnostics_section') && (
           <div id="db_diagnostics_section" className="w-full bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-7 relative shadow-xl backdrop-blur-xl transition-all hover:border-white/15 overflow-hidden scroll-mt-24">
             <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
               <div className="flex items-center gap-3">
@@ -6318,9 +6300,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </AnimatePresence>
             </div>
           </div>
+)}
 
 
         {/* AUTOMATED WEBSITE TEST REPORT SECTION */}
+{mountedSections.has('test_report_section') && (
         <div id="test_report_section" className="w-full bg-neutral-900/60 border border-white/10 rounded-3xl p-6 sm:p-8 relative shadow-2xl backdrop-blur-xl transition-all hover:border-white/15 overflow-hidden scroll-mt-24">
           
           {/* BACKGROUND AMBIENT GLOW */}
@@ -6675,6 +6659,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
           ) : null}
         </div>
+)}
 
       </main>
 
@@ -6730,11 +6715,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       type="button"
                       onClick={() => {
                         setIsMobileNavOpen(false);
-                        const el = document.getElementById(sec.id);
-                        if (el) {
-                          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                          setActiveSectionId(sec.id);
-                        }
+                        setActiveSectionId(sec.id);
                       }}
                       className={`w-full flex items-center justify-between p-3 rounded-2xl text-xs transition-all text-left cursor-pointer ${
                         isActive
