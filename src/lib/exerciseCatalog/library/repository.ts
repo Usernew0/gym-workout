@@ -297,24 +297,37 @@ export function apiRepository(
       throw new Error(`catalogue admin API unreachable: ${(error as Error).message}`);
     }
   };
-  const asRow = (raw: Record<string, unknown>): VideoRow => ({
-    key: String(raw.key ?? ''),
-    exerciseId: String(raw.exerciseId ?? ''),
-    url: String(raw.url ?? ''),
+  /**
+   * One row out of the API's own shape.
+   *
+   * The list nests each video under the exercise it belongs to and does not repeat the
+   * exercise id inside it, so a row read out of that nesting has to take the id from the
+   * exercise above it. Trusting only the nested field left every row with an empty id: the
+   * screen then counted 42 rows as "with a video" while no exercise matched any of them,
+   * and the «فيه فيديو» filter returned nothing.
+   */
+  const asRow = (raw: Record<string, unknown>, fallbackExerciseId = ''): VideoRow => {
+    const exerciseId = String(raw.exerciseId ?? '') || fallbackExerciseId;
+    const videoId = String(raw.videoId ?? '');
+    return {
+      key: String(raw.key ?? '') || (exerciseId ? videoKey(exerciseId, videoId) : ''),
+      exerciseId,
+      url: String(raw.url ?? ''),
     provider: (raw.provider as VideoRow['provider']) ?? 'youtube',
-    videoId: String(raw.videoId ?? ''),
-    title: String(raw.title ?? ''),
-    channel: String(raw.channel ?? ''),
-    status: (raw.status as VideoStatus) ?? 'proposed',
-    reviewedBy: String(raw.reviewedBy ?? ''),
-    checkedAt: String(raw.checkedAt ?? ''),
-    note: typeof raw.note === 'string' ? raw.note : undefined,
-    replaces: typeof raw.replaces === 'string' ? raw.replaces : undefined,
-    origin: (raw.origin as VideoRow['origin']) ?? 'admin',
-    match: (raw.match as VideoRow['match']) ?? 'exact',
-    matchNote: typeof raw.matchNote === 'string' ? raw.matchNote : undefined,
-    seq: typeof raw.seq === 'number' ? raw.seq : undefined,
-  });
+      videoId,
+      title: String(raw.title ?? ''),
+      channel: String(raw.channel ?? ''),
+      status: (raw.status as VideoStatus) ?? 'proposed',
+      reviewedBy: String(raw.reviewedBy ?? ''),
+      checkedAt: String(raw.checkedAt ?? ''),
+      note: typeof raw.note === 'string' ? raw.note : undefined,
+      replaces: typeof raw.replaces === 'string' ? raw.replaces : undefined,
+      origin: (raw.origin as VideoRow['origin']) ?? 'admin',
+      match: (raw.match as VideoRow['match']) ?? 'exact',
+      matchNote: typeof raw.matchNote === 'string' ? raw.matchNote : undefined,
+      seq: typeof raw.seq === 'number' ? raw.seq : undefined,
+    };
+  };
 
   return {
     effective: async () => {
@@ -327,7 +340,7 @@ export function apiRepository(
         const body = await response.json() as { exercises?: { video?: Record<string, unknown> | null }[]; cursor?: string };
         if (!response.ok) throw new Error(`catalogue admin API refused the list: ${response.status}`);
         for (const exercise of body.exercises ?? []) {
-          if (exercise.video) rows.push(asRow(exercise.video));
+          if (exercise.video) rows.push(asRow(exercise.video, String(exercise.id ?? '')));
         }
         if (!body.cursor) break;
         cursor = body.cursor;

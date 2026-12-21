@@ -18,7 +18,7 @@ import { apiTwoFactorSetup, authFetch } from '../lib/authClient';
 import { useLang } from '../lib/lang';
 import { DEFAULT_THEME, THEME_IDS, THEME_META, ThemeId, isThemeId } from '../lib/theme';
 import { formatDateTime } from '../lib/i18n';
-import { actionLabel, addressFrom, detailsText, isTestRow, rowTime } from '../lib/activityText';
+import { actionLabel, addressFrom, detailsText, isTestRow, matchesActivityQuery, rowTime } from '../lib/activityText';
 
 /** The tester's six categories, in the panel's language. */
 /** A test status, in the panel's language. The case id stays English; this is the label. */
@@ -2213,7 +2213,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
     const rawPass = newPassword.trim();
     if (!newUsername.trim() || !rawPass) {
-      const msg = 'Both username and password are required.';
+      /* Name what is missing. "Something is wrong" leaves him hunting the form. */
+      const missing = [
+        !newUsername.trim() ? t('usr.username') : '',
+        !rawPass ? t('usr.password') : '',
+      ].filter(Boolean);
+      const msg = t('usr.missingFields').replace('{f}', missing.join(' · '));
       setUserErrorMsg(msg);
       showToast('error', msg);
       return;
@@ -2411,9 +2416,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const currentAdmin = localStorage.getItem('love_app_username') || 'Admin';
       await logActivity(currentAdmin, 'user_synced', `Synchronized account "${user.username}" to ${targetDesc}.`);
       setUserSuccessMsg(t('admin.toast.userSynced').replace('{u}', user.username).replace('{d}', targetDesc));
+      /* The banner sits at the top of a long card, so a row deep in the list wrote a message
+         nobody could see. The toast is fixed on screen and says the same thing. */
+      showToast('success', t('admin.toast.userSynced').replace('{u}', user.username).replace('{d}', targetDesc));
       setTimeout(() => setUserSuccessMsg(null), 4000);
     } catch (err: any) {
       setUserErrorMsg(`${t('admin.toast.userSyncFailed').replace('{u}', user.username)} ${err?.message || String(err)}`);
+      showToast('error', `${t('admin.toast.userSyncFailed').replace('{u}', user.username)} ${err?.message || String(err)}`);
     } finally {
       setSyncingUserId(null);
       setIsSyncing(false);
@@ -2436,9 +2445,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const currentAdmin = localStorage.getItem('love_app_username') || 'Admin';
       await logActivity(currentAdmin, 'all_users_synced', `Synchronized all ${userAccounts.length} user accounts to ${targetDesc}.`);
       setUserSuccessMsg(t('admin.toast.allSynced').replace('{n}', String(userAccounts.length)).replace('{d}', targetDesc));
+      showToast('success', t('admin.toast.allSynced').replace('{n}', String(userAccounts.length)).replace('{d}', targetDesc));
       setTimeout(() => setUserSuccessMsg(null), 4000);
     } catch (err: any) {
       setUserErrorMsg(`${t('admin.toast.allSyncFailed')} ${err?.message || String(err)}`);
+      showToast('error', `${t('admin.toast.allSyncFailed')} ${err?.message || String(err)}`);
     } finally {
       setIsSyncing(false);
     }
@@ -2747,9 +2758,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       );
 
       setSecSuccessMsg('Security settings updated successfully!');
+      showToast('success', 'Security settings saved.');
       setTimeout(() => setSecSuccessMsg(null), 3000);
     } catch (err) {
       setSecErrorMsg('Failed to save security settings.');
+      showToast('error', 'Failed to save security settings.');
       setTimeout(() => setSecErrorMsg(null), 3000);
     } finally {
       setIsSyncing(false);
@@ -3595,7 +3608,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                 </form>
               ) : (
-                <form onSubmit={handleCreateUser} className="space-y-4">
+                <form onSubmit={handleCreateUser} noValidate className="space-y-4">
+                  {/* noValidate: the browser's own bubble for an empty required field lives outside
+                      the DOM, so an empty submit looked like a button that did nothing. The form's
+                      own check runs instead and names the field that is missing. */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-mono">{t('usr.username')}</label>
@@ -3830,15 +3846,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <div className="border border-white/10 rounded-2xl overflow-hidden bg-neutral-950/20">
               <div className="max-h-[450px] overflow-y-auto no-scrollbar divide-y divide-white/5">
                 {(() => {
-                  const filteredLogs = logs.filter(l => {
-                    const query = logSearchQuery.toLowerCase().trim();
-                    if (!query) return true;
-                    return (
-                      l.username.toLowerCase().includes(query) ||
-                      l.action.toLowerCase().includes(query) ||
-                      l.details.toLowerCase().includes(query)
-                    );
-                  });
+                  /* One predicate for the list and the count under it: it searches the user,
+                     the stored code, the label the panel prints and the sentence beside it. */
+                  const filteredLogs = logs.filter((l) => matchesActivityQuery(l, logSearchQuery, lang));
 
                   if (filteredLogs.length === 0) {
                     return (
@@ -3886,10 +3896,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <div className="mt-4 text-[10px] text-neutral-500 font-mono flex items-center justify-between gap-2 flex-wrap">
               <span data-testid="activity-log-count">
                 {(() => {
-                  const query = logSearchQuery.toLowerCase().trim();
-                  const shown = query
-                    ? logs.filter((l) => `${l.username} ${l.action} ${l.details}`.toLowerCase().includes(query)).length
-                    : logs.length;
+                  const shown = logs.filter((l) => matchesActivityQuery(l, logSearchQuery, lang)).length;
                   return lang === 'ar'
                     ? `بيعرض ${shown} من ${logs.length} حدث`
                     : `Showing ${shown} of ${logs.length} events`;

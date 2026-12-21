@@ -68,7 +68,7 @@ const freeSession: FreeSession = {
 };
 
 // ---- the counters
-const scan = scanDays(plan.exerciseLogs, CAIRO, 'kg');
+const scan = scanDays(plan.exerciseLogs, CAIRO, 'kg', [], plan);
 const planDays = scan.days.reduce((total, day) => total + day.sets, 0);
 const streak = streaks(scan.days, '2026-12-13');
 const month = monthReport(scan, '2026-12');
@@ -98,7 +98,7 @@ for (const row of rows) {
 }
 console.log('');
 console.log(`  the streak sees ${planDays} sets from the plan; the chart sees ${chart.totals.workingSets}; the tab sees ${tab.sets}`);
-console.log(`  the streak refuses the undated set; the chart and the tab place it by its week's session, which is why they are one set higher`);
+console.log(`  the streak, the chart and the tab all place the session-dated set the same way now: one rule, in src/lib/setDates.ts`);
 console.log(`  the warm-up is refused by all three, and named as left out by the chart and the day's list`);
 console.log(`  a drop set and a set to failure count everywhere: qualifiesForRecords says ${qualifiesForRecords({ weight: 60, reps: 12, setType: 'drop' })} and ${qualifiesForRecords({ weight: 85, reps: 5, setType: 'failure' })}`);
 

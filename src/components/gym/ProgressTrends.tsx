@@ -167,8 +167,9 @@ export default function ProgressTrends({
       offsetMinutes: localOffsetMinutes(),
       unit: displayUnit,
       countsForStreak: true,
+      plan,
     }),
-    [plan.exerciseLogs, displayUnit, freeSessions],
+    [plan, displayUnit, freeSessions],
   );
 
   const weeksWithSession = useMemo(

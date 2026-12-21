@@ -60,7 +60,7 @@ const plan: WorkoutPlan = {
 };
 
 // 1. the streak
-const scan = scanDays(plan.exerciseLogs, CAIRO, 'kg');
+const scan = scanDays(plan.exerciseLogs, CAIRO, 'kg', [], plan);
 const streakDays = scan.days.length;
 const streakSets = scan.days.reduce((total, day) => total + day.sets, 0);
 const streakVolume = Math.round(scan.days.reduce((total, day) => total + day.volumeKg, 0));
@@ -93,7 +93,7 @@ console.log('');
 console.log(`  the progress tab counts ${tab.sets} sets; the chart counts ${chartSets}; the streak counts ${streakSets}`);
 console.log(`  before this change the tab counted ${BEFORE.tabSets} sets and ${BEFORE.tabVolumeKg} kg; it counts ${tab.sets} and ${Math.round(tab.volumeKg)} kg now`);
 console.log(`  the warm-up that used to be counted is gone: ${BEFORE.tabVolumeKg - Math.round(tab.volumeKg)} kg of it`);
-console.log(`  the chart counts ${chartSets - streakSets} more than the streak, because a session-dated set is in its window and not in a streak date (intended)`);
+console.log(`  the chart and the streak differ by ${chartSets - streakSets}: one rule now places the session-dated set on both`);
 console.log(`  volume: the tab reports ${Math.round(tab.volumeKg)} kg, the streak reports ${streakVolume} kg over dated working sets only`);
 
 // The numbers, asserted, so a change in any counter shows up here rather than on a screen.
@@ -103,12 +103,12 @@ const eq = (label: string, actual: unknown, expected: unknown) => {
   if (JSON.stringify(actual) === JSON.stringify(expected)) { passed += 1; return; }
   failures.push(`${label} :: actual ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
 };
-eq('the streak counts only the dated working sets', streakSets, 2);
+eq('the streak counts the stamped set and the session-dated one', streakSets, 3);
 eq('the chart counts the session-dated set as well', chartSets, 3);
 eq('the progress tab no longer counts the warm-up', tab.sets, 3);
 eq('which is the chart\'s number, so the two agree about that set now', tab.sets - chartSets, 0);
 eq('the warm-up\'s volume left with it', [BEFORE.tabVolumeKg - Math.round(tab.volumeKg)], [400]);
-eq('the chart is still exactly one set above the streak, the session-dated one', chartSets - streakSets, 1);
+eq('the streak and the chart now agree on the session-dated set', chartSets - streakSets, 0);
 // A plan holding nothing but warm-ups has no work at all, which is the case the old rule got wrong.
 const warmupOnly: WorkoutPlan = {
   ...plan,
@@ -130,13 +130,13 @@ const orphanPlan: WorkoutPlan = {
 };
 eq('a set with no time and no session is not counted by the tab', planLoggedTotals(orphanPlan), { volumeKg: 0, sets: 0 });
 eq('and the streak and the chart both refuse it too',
-  [scanDays(orphanPlan.exerciseLogs, CAIRO, 'kg').days.length, aggregateMuscleFocus([orphanPlan], { now: NOW, windowDays: 30, index }).totals.workingSets],
+  [scanDays(orphanPlan.exerciseLogs, CAIRO, 'kg', [], orphanPlan).days.length, aggregateMuscleFocus([orphanPlan], { now: NOW, windowDays: 30, index }).totals.workingSets],
   [0, 0]);
 
 // The agreement this change was made for, pinned: the tab equals the chart, the gap is zero, and the
 // streak-to-chart difference is still exactly one set and still the intended one.
 eq('the tab and the chart agree on the same work', tab.sets - chartSets, 0);
-eq('the streak is still exactly one set behind the chart, the session-dated set', chartSets - streakSets, 1);
+eq('and they still agree after the orphan cases', chartSets - streakSets, 0);
 eq('the undated set that used to be counted in an orphan week is gone from the tab',
   BEFORE_UNDATED.tabSets - tab.sets, 0);
 // ---- the tab's weekly bars must add up to the tab's total

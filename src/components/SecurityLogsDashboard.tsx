@@ -10,7 +10,7 @@ import {
 import { UserActivityLog } from '../types';
 import { getClientIp } from '../utils/crypto';
 import { isAddressValue } from '../lib/activityText';
-import { addressFrom, classifySecurityRow, detailsText, isSessionExpiry, isTestRow } from '../lib/activityText';
+import { addressFrom, bandCaption, classifySecurityRow, detailsText, isSessionExpiry, isTestRow } from '../lib/activityText';
 
 interface SecurityLogsDashboardProps {
   activityLogs: UserActivityLog[];
@@ -634,7 +634,7 @@ export const SecurityLogsDashboard: React.FC<SecurityLogsDashboardProps> = ({
             <Clock className="w-4 h-4 text-purple-400" />
           </div>
           <div className="text-2xl font-bold font-mono text-purple-400">{stats.unusualTimes}</div>
-          <p className="text-[10px] text-neutral-500 font-mono mt-1">{t('sec.offHours')}</p>
+          <p className="text-[10px] text-neutral-500 font-mono mt-1" data-testid="unusual-band-caption">{bandCaption(band, lang)}</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-neutral-950/70 border border-white/10 shadow-sm relative overflow-hidden col-span-2 lg:col-span-1">

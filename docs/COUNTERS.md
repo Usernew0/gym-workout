@@ -12,7 +12,7 @@ does not know, and a workout recorded outside the plan.
 
 | Surface | What it shows | Rule | Same as the others? |
 | --- | --- | --- | --- |
-| Streak (`scanDays`) | training days and the run | a set counts when it has its own performed time; a warm-up never counts | reference rule, **one plan** |
+| Streak (`scanDays`) | training days and the run | a set counts on its own performed time, or on the date of the session that trained its week and day; a warm-up never counts | one rule (`setDates.ts`), **one plan** |
 | Month card (`monthReport`) | days, sets, volume for one month | the streak's scan, restricted to a month | same rule, narrower window, **one plan** |
 | Muscle chart (`aggregateMuscleFocus`) | sets per muscle in a 7 or 30 day window | working sets a session or a performed time can place, inside the window | **intended difference**: a session-dated set belongs in a chart window and not in a streak date; and it spans **every plan the member owns**, which the map now says on screen |
 | Progress tab (`planLoggedTotals`) | total sets and volume for the plan | working sets placed by their own time or by their week's session, all time | **intended difference**: all time, not a window, **one plan** |
@@ -31,11 +31,14 @@ does not know, and a workout recorded outside the plan.
   existed the two numbers read as one number disagreeing with itself, which is exactly how the
   defect was reported.
 
-- **Chart vs streak.** A streak day needs a set the member's own time can place. A chart window can
-  use a session association, because "this week" is a period a session can fill. The chart is
-  therefore one set higher than the streak on a plan whose only evidence for a set is its session,
-  and the chart says in its own words that a session link is an association rather than a verified
-  time.
+- **Chart vs streak: no longer a difference.** The streak used to need a set's own performed time
+  while the chart accepted a session association, so on one plan the chart read 302 imported sets and
+  the month card beside it read 312, and the card called session-dated sets "imported" although the
+  app knew the day they were done. The rule now lives once, in `src/lib/setDates.ts`: a set's date is
+  its own performed time, else the session that trained its week and day, else nothing. Both
+  surfaces ask that file, so for one plan they report the same imported count and the same days.
+  `scripts/audit-round2-proof.ts` pins the equality and `scripts/counter-reconciliation.ts` pins the
+  numbers.
 - **Tab vs chart.** The tab is all time and has no window; the chart is a window. For the same plan
   they agree on which sets are work, which is what `scripts/counter-reconciliation.ts` pins.
 - **Records vs everything.** A record is about the best set, not about a period. Excluding a set
@@ -48,7 +51,10 @@ does not know, and a workout recorded outside the plan.
 - A drop set and a set to failure are work. `qualifiesForRecords` is the single answer to "does this
   set count", and the tab and the chart follow it.
 - A set that no time and no session can place belongs to no period, and every counter that reports a
-  period refuses it.
+  period refuses it. It is also the only thing any surface may call "imported": a set a session can
+  place is work on a real day, whatever the sheet did with it.
+- A row with nothing in it is not a set. A bare count in the sets column counts as its number when a
+  session places it, and as imported history when nothing does.
 
 ## What this map is for
 

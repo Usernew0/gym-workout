@@ -188,6 +188,13 @@ export const DbCopyPanel: React.FC<Props> = ({ showToast }) => {
     try {
       const json = await call('dbcopy-dry-run', target ? { targetId: target.id } : {});
       setDryRun(json);
+      /* The result block is at the bottom of a long panel, so a dry run pressed near the top
+         wrote nothing the eye could reach. The toast carries the one line that matters. */
+      const totals = json?.totals || {};
+      showToast(
+        'success',
+        `Dry run: would create ${totals.wouldCreate ?? 0}, replace ${totals.wouldOverwrite ?? 0}, skip ${totals.wouldSkip ?? 0}, wrote ${totals.wrote ?? 0}`,
+      );
     } catch (err: any) {
       setError(trErr(String(err?.message || err)));
     } finally {

@@ -24,6 +24,10 @@ interface PlanExportControlProps {
  */
 export function PlanExportControl({ plan, ownerName, t, lang = 'en' }: PlanExportControlProps) {
   const [open, setOpen] = useState(false);
+  /* What the export did, said where the button is. The dialog used to close on the press, so a
+     download that took a second looked exactly like a click that did nothing. */
+  const [status, setStatus] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const [busy, setBusy] = useState<'excel' | 'pdf' | null>(null);
 
   const weeks = Math.max(1, Number(plan.weeks) || 1);
   const exercises = plan.exercises || [];
@@ -152,27 +156,54 @@ export function PlanExportControl({ plan, ownerName, t, lang = 'en' }: PlanExpor
             <div className="flex flex-wrap gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => {
-                  void exportWorkoutPlanToExcel(plan, { ownerName });
-                  setOpen(false);
+                disabled={busy !== null}
+                onClick={async () => {
+                  setBusy('excel');
+                  setStatus(null);
+                  try {
+                    const filename = await exportWorkoutPlanToExcel(plan, { ownerName });
+                    setStatus({ tone: 'ok', text: t('plan.exportDone').replace('{f}', filename) });
+                  } catch (error) {
+                    setStatus({ tone: 'error', text: `${t('plan.exportFailed')} ${(error as Error)?.message || ''}`.trim() });
+                  } finally {
+                    setBusy(null);
+                  }
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-bold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-bold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40 cursor-pointer disabled:opacity-50"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5" />
-                {t('plan.exportExcel')}
+                {busy === 'excel' ? t('plan.exportWorking') : t('plan.exportExcel')}
               </button>
               <button
                 type="button"
+                disabled={busy !== null}
                 onClick={() => {
-                  exportWorkoutPlanToPdf(plan, { ownerName });
-                  setOpen(false);
+                  setBusy('pdf');
+                  setStatus(null);
+                  try {
+                    const filename = exportWorkoutPlanToPdf(plan, { ownerName });
+                    setStatus({ tone: 'ok', text: t('plan.exportDone').replace('{f}', filename) });
+                  } catch (error) {
+                    setStatus({ tone: 'error', text: `${t('plan.exportFailed')} ${(error as Error)?.message || ''}`.trim() });
+                  } finally {
+                    setBusy(null);
+                  }
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-bold bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-500/40 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-bold bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-500/40 cursor-pointer disabled:opacity-50"
               >
                 <FileText className="w-3.5 h-3.5" />
-                {t('plan.exportPdf')}
+                {busy === 'pdf' ? t('plan.exportWorking') : t('plan.exportPdf')}
               </button>
             </div>
+            {status && (
+              <p
+                data-testid="plan-export-status"
+                role="status"
+                className={`text-[11px] font-semibold ${status.tone === 'ok' ? 'text-emerald-300' : 'text-rose-300'}`}
+              >
+                {status.text}
+              </p>
+            )}
           </div>
         </div>
       )}

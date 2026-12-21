@@ -35,13 +35,13 @@
  */
 import type { ExerciseLogEntry, WorkoutPlan } from '../../types.js';
 import { parseSetsCount } from '../sheetParser.js';
+import { DAY_MS, planAnchor, resolveEntryDate, parseIso, type EditDatePolicy, type SetDateSource } from '../setDates.js';
 import { matchExercise } from './catalog.js';
 import { MUSCLE_BY_ID, MUSCLES, REGIONS } from './taxonomy.js';
 import type { BodyView, MuscleId, RegionId } from './taxonomy.js';
 import type { FreeSession } from '../freeSession.js';
 import type { CatalogIndex } from './types.js';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** An assisting muscle is credited with this share of a set by default. */
 export const DEFAULT_SECONDARY_WEIGHT = 0.5;
 /** Below this many mapped, dated sets the map says so instead of colouring. */
@@ -133,21 +133,6 @@ export interface UnmappedExerciseRow {
   plans: string[];
 }
 
-/** How a set got its date. Reported so a screen never implies more than it knows. */
-export type SetDateSource =
-  | 'performed'
-  | 'session'
-  | 'session-late'
-  | 'contradicted-session'
-  | 'plan-week'
-  | 'edit-bounded'
-  | 'ambiguous-sessions'
-  | 'no-date'
-  | 'no-anchor';
-
-/** A log written this long after the session it is filed under is a late log, not proof
- *  it was performed then. Kept as a separate counter so the link can be audited. */
-export const LATE_LOG_HOURS = 36;
 
 export type Confidence = 'none' | 'low' | 'medium' | 'high';
 
@@ -249,7 +234,6 @@ export interface MuscleFocusSummary {
  *   - `trust`: take the edit time as the workout time. Only for a caller that knows
  *     edits happen at the gym, and it will misdate back-edited weeks.
  */
-export type EditDatePolicy = 'sequence-bound' | 'calendar-clamp' | 'exclude' | 'trust';
 
 /**
  * What a window's counts are allowed to be dated by.
@@ -292,127 +276,6 @@ export interface AggregateOptions {
 }
 
 const isoOf = (value: string | Date): string => (value instanceof Date ? value.toISOString() : new Date(value).toISOString());
-
-const parseIso = (value?: string): number | null => {
-  if (!value) return null;
-  const ms = Date.parse(value);
-  return Number.isFinite(ms) ? ms : null;
-};
-
-/** `w3` -> 2. Anything else has no week position and cannot be bounded. */
-const weekIndex = (weekKey: string): number | null => {
-  const match = /^w(\d+)$/i.exec((weekKey || '').trim());
-  if (!match) return null;
-  const index = parseInt(match[1], 10) - 1;
-  return index >= 0 ? index : null;
-};
-
-/**
- * Where the plan's week 1 sits: the earliest session the member started, else the day
- * the plan was created. Without one of those there is nothing to bound an edit time
- * against, and edit-dated sets stay undated.
- */
-const planAnchor = (plan: WorkoutPlan): number | null => {
-  const sessionDates = (plan.sessions || [])
-    .map((session) => parseIso(session.startedAt))
-    .filter((value): value is number => value !== null);
-  if (sessionDates.length > 0) return Math.min(...sessionDates);
-  return parseIso(plan.createdAt);
-};
-
-/** End of the plan week a set is filed under, measured from the plan anchor. */
-const weekEnd = (plan: WorkoutPlan, weekKey: string, anchor: number | null): number | null => {
-  if (anchor === null) return null;
-  const index = weekIndex(weekKey);
-  if (index === null) return null;
-  return anchor + (index + 1) * 7 * DAY_MS;
-};
-
-/**
- * The first edit recorded in any week after `weekKey`. This is the honest upper bound
- * for that week: once the member moved on to a later week, a later edit is a
- * correction, not a workout.
- */
-function laterWeekBound(plan: WorkoutPlan, weekKey: string): number | null {
-  const target = weekIndex(weekKey);
-  if (target === null) return null;
-  let bound: number | null = null;
-  for (const [otherKey, logs] of Object.entries(plan.exerciseLogs || {})) {
-    const otherIndex = weekIndex(otherKey);
-    if (otherIndex === null || otherIndex <= target) continue;
-    for (const entry of Object.values(logs || {})) {
-      const edited = parseIso(entry?.updatedAt);
-      if (edited === null) continue;
-      if (bound === null || edited < bound) bound = edited;
-    }
-  }
-  return bound;
-}
-
-interface ResolvedDate {
-  at: number | null;
-  source: SetDateSource;
-  clamped: boolean;
-}
-
-/**
- * The date one week's log entry belongs to, or null when the app cannot tell.
- * A single matching session is accepted; several sessions on that plan day are
- * ambiguous, so the entry stays undated rather than borrowing the wrong one.
- */
-function resolveEntryDate(
-  plan: WorkoutPlan,
-  day: string | undefined,
-  weekKey: string,
-  entry: ExerciseLogEntry,
-  policy: EditDatePolicy,
-  anchor: number | null,
-): ResolvedDate {
-  const wanted = (day || '').trim().toLowerCase();
-  // A session records the plan week and the plan day it trained, so the week's session
-  // for this day is a real activity date rather than an inference. An exercise with no
-  // day falls back to "the one session in that week".
-  const sessionDates = (plan.sessions || [])
-    .filter((session) => (session.weekKey || '').trim() === (weekKey || '').trim())
-    .filter((session) => !wanted || (session.day || '').trim().toLowerCase() === wanted)
-    .map((session) => parseIso(session.startedAt))
-    .filter((value): value is number => value !== null);
-  let contradicted = false;
-  if (sessionDates.length === 1) {
-    const startedAt = sessionDates[0];
-    const edited = parseIso(entry.updatedAt);
-    // A log written before the session started cannot be the record of that session: a later
-    // edit of an older week looks exactly like this. It is still a log with a date of its own,
-    // so it falls through to the plan-week path below rather than being thrown away — dropping
-    // it made a whole week vanish the moment a session was started in that week.
-    if (edited !== null && edited < startedAt - 60_000) {
-      contradicted = true;
-    } else {
-    const endedAt = (plan.sessions || [])
-      .filter((session) => (session.weekKey || '').trim() === (weekKey || '').trim())
-      .map((session) => parseIso(session.endedAt))
-      .find((value): value is number => value !== null);
-    const lateAfter = (endedAt ?? startedAt) + LATE_LOG_HOURS * 60 * 60 * 1000;
-    if (edited !== null && edited > lateAfter) {
-      return { at: startedAt, source: 'session-late', clamped: false };
-    }
-    return { at: startedAt, source: 'session', clamped: false };
-    }
-  }
-  if (sessionDates.length > 1) return { at: null, source: 'ambiguous-sessions', clamped: false };
-
-  const edited = parseIso(entry.updatedAt);
-  if (edited === null) return { at: null, source: 'no-date', clamped: false };
-  if (policy === 'exclude') return { at: null, source: 'no-anchor', clamped: false };
-  const editSource: SetDateSource = contradicted ? 'contradicted-session' : 'plan-week';
-  if (policy === 'trust') return { at: edited, source: editSource, clamped: false };
-
-  const bound = policy === 'calendar-clamp' ? weekEnd(plan, weekKey, anchor) : laterWeekBound(plan, weekKey);
-  if (policy === 'calendar-clamp' && bound === null) return { at: null, source: 'no-anchor', clamped: false };
-  if (bound === null) return { at: edited, source: editSource, clamped: false };
-  const at = Math.min(edited, bound);
-  return { at, source: editSource, clamped: at !== edited };
-}
 
 /** A set's own recorded performance time, when it has one that is a real, past date. */
 const performedAtOf = (set: { performedAt?: string }): number | null => {
@@ -525,7 +388,10 @@ export function aggregateMuscleFocus(plans: WorkoutPlan[], options: AggregateOpt
         const workingSets = sets.filter((set) => set.setType !== 'warmup');
 
         if (sets.length === 0) {
-          const legacyCount = parseSetsCount(entry.sets);
+          /* A row with nothing in it is not a set: `parseSetsCount('')` answers 1. */
+          const rawCount = (entry.sets || '').trim();
+          if (!rawCount) continue;
+          const legacyCount = parseSetsCount(rawCount);
           const legacyDated = resolved.source === 'performed' || resolved.source === 'session';
           if (legacyCount <= 0) continue;
           if (sessionOnly && !legacyDated) {

@@ -153,17 +153,4 @@ export async function getClientIp(): Promise<string | null> {
   return cachedClientIp;
 }
 
-/**
- * Checks if a given timestamp represents an unusual access time (e.g. late night between 1:00 AM and 5:00 AM)
- */
-export function isUnusualAccessHour(date: Date = new Date()): { isUnusual: boolean; hour: number; label: string } {
-  const hour = date.getHours();
-  // Off-hours / graveyard window: 1:00 AM - 4:59 AM
-  const isUnusual = hour >= 1 && hour < 5;
-  return {
-    isUnusual,
-    hour,
-    label: isUnusual ? `Late-night / Unusual Hour (${hour.toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')})` : `Normal Access Hour (${hour.toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')})`
-  };
-}
 

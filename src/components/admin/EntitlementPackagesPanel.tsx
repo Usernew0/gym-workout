@@ -1518,6 +1518,14 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
         if (!pkg) return null;
         const onIt = memberCounts[pkg.id] || 0;
         const isFallback = draft.defaultPackageId === pkg.id;
+        /* Where they actually go. Deleting the fallback used to promise "they move to the
+           fallback (this one)": the sentence named the package being deleted. The panel's own
+           rule is that the first remaining package becomes the fallback, so that is what the
+           confirm has to name. */
+        const nextFallback = draft.packages.find((candidate) => candidate.id !== pkg.id);
+        const nextFallbackName = nextFallback
+          ? (lang === 'ar' ? nextFallback.nameAr : nextFallback.nameEn)
+          : t(lang, 'Full access (built in)', 'وصول كامل (المدمجة)');
         return (
           <Dialog
             title={`${t(lang, 'Delete package', 'حذف الباقة')} · ${lang === 'ar' ? pkg.nameAr : pkg.nameEn}`}
@@ -1546,11 +1554,17 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
             <ul className="space-y-1.5 text-[11px] text-neutral-300 leading-relaxed">
               <li>
                 {onIt > 0
-                  ? t(
-                      lang,
-                      `${onIt} members are on it and will move to the fallback package (${fallbackName}).`,
-                      `${onIt} عضو عليها وهيرجعوا للباقة الاحتياطية (${fallbackName}).`
-                    )
+                  ? (isFallback
+                      ? t(
+                          lang,
+                          `${onIt} members are on it and will move to ${nextFallbackName}, which becomes the fallback.`,
+                          `${onIt} عضو عليها وهيرجعوا لـ ${nextFallbackName}، وهي اللي هتبقى الاحتياطية.`
+                        )
+                      : t(
+                          lang,
+                          `${onIt} members are on it and will move to the fallback package (${fallbackName}).`,
+                          `${onIt} عضو عليها وهيرجعوا للباقة الاحتياطية (${fallbackName}).`
+                        ))
                   : t(lang, 'No member is on it.', 'مفيش عضو عليها.')}
               </li>
               {isFallback && (

@@ -383,6 +383,9 @@ export interface AdminExerciseView {
   reviewedBy: string | null;
   checkedAt: string | null;
   video: {
+    /** The exercise this video belongs to. The list nests it, and a client that reads the
+     *  row out of the nesting must still know which exercise it came from. */
+    exerciseId: string;
     key: string;
     url: string;
     title: string;
@@ -457,6 +460,7 @@ export function listAdminExercises(rows: CatalogueAdminRows, query: AdminExercis
       checkedAt: decided?.checkedAt ?? entry.review.reviewedAt ?? null,
       video: video
         ? {
+            exerciseId: entry.id,
             key: video.key,
             url: video.url,
             title: video.title,

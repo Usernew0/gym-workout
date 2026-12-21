@@ -9,7 +9,7 @@
 import { scanDays, type DayScan, type TrainedDay } from './streak.js';
 import { summariseSession, type FreeSession } from './freeSession.js';
 import type { FreeSessionWriter } from './freeSessionWriter.js';
-import type { ExerciseLogEntry, WeightUnit } from '../types.js';
+import type { ExerciseLogEntry, WeightUnit, WorkoutPlan } from '../types.js';
 
 export interface FreeSessionMountInput {
   planLogs: Record<string, Record<string, ExerciseLogEntry>> | undefined;
@@ -17,6 +17,12 @@ export interface FreeSessionMountInput {
   unit: WeightUnit;
   /** Whether work outside the plan counts for the streak. The current answer is yes. */
   countsForStreak: boolean;
+  /**
+   * The plan those logs belong to. Optional so a caller with only logs still works, but a member
+   * surface should pass it: without it a set that only a session can date is counted as imported,
+   * which is the disagreement the audit found between the month card and the chart.
+   */
+  plan?: WorkoutPlan;
 }
 
 export interface FreeSessionMountProps {
@@ -25,8 +31,8 @@ export interface FreeSessionMountProps {
 }
 
 /** The plan's own days, from the same scanner the streak card uses. */
-export function planDayScan(input: Pick<FreeSessionMountInput, 'planLogs' | 'offsetMinutes' | 'unit'>): DayScan {
-  return scanDays(input.planLogs, input.offsetMinutes, input.unit);
+export function planDayScan(input: Pick<FreeSessionMountInput, 'planLogs' | 'offsetMinutes' | 'unit' | 'plan'>): DayScan {
+  return scanDays(input.planLogs, input.offsetMinutes, input.unit, [], input.plan);
 }
 
 /**
@@ -51,7 +57,13 @@ export function trainedDaysFromSessions(sessions: FreeSession[], unit: WeightUni
  * is a day it does not.
  */
 export function freeDayScan(sessions: FreeSession[], input: FreeSessionMountInput): DayScan {
-  return scanDays(input.planLogs, input.offsetMinutes, input.unit, trainedDaysFromSessions(sessions, input.unit));
+  return scanDays(
+    input.planLogs,
+    input.offsetMinutes,
+    input.unit,
+    trainedDaysFromSessions(sessions, input.unit),
+    input.plan,
+  );
 }
 
 /**

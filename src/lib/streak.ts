@@ -14,7 +14,9 @@
  * 4. A month is the member's calendar month, and the report names the first and last day it
  *    actually saw work, so an empty month cannot look like a busy one.
  */
-import type { ExerciseLogEntry, SetLogEntry, WeightUnit } from '../types.js';
+import type { ExerciseLogEntry, SetLogEntry, WeightUnit, WorkoutPlan } from '../types.js';
+import { parseSetsCount } from './sheetParser.js';
+import { planAnchor, resolveEntryDate } from './setDates.js';
 
 /** Minutes to add to UTC to get the member's local time, e.g. Cairo is 120. */
 export type OffsetMinutes = number;
@@ -30,11 +32,36 @@ export interface TrainedDay {
   exercises: number;
 }
 
+/**
+ * The local day a session places an entry on, or null when no session does.
+ *
+ * Only a real session counts. `resolveEntryDate` also knows how to fall back to a sheet week's
+ * edit time; that fallback is imported history here, never a training day, so it is refused by
+ * name rather than by accident.
+ */
+function sessionDateFor(
+  plan: WorkoutPlan,
+  exerciseId: string,
+  week: string,
+  entry: ExerciseLogEntry,
+  offsetMinutes: OffsetMinutes,
+): string | null {
+  const day = (plan.exercises || []).find((exercise) => exercise.id === exerciseId)?.day;
+  const resolved = resolveEntryDate(plan, day, week, entry, 'sequence-bound', planAnchor(plan));
+  if (resolved.source !== 'session' && resolved.source !== 'session-late') return null;
+  if (resolved.at === null) return null;
+  return dayKeyOf(new Date(resolved.at).toISOString(), offsetMinutes);
+}
+
 export interface DayScan {
   days: TrainedDay[];
   /** Sets with a stamp that were counted, warm-ups excluded. */
   countedSets: number;
-  /** Working sets with no stamp: imported or legacy rows, never assigned to a day. */
+  /**
+   * Working sets the app cannot place on a day: no stamp of their own and no session behind
+   * them. This is imported history, and it is the same number the muscle chart reports as
+   * imported, for the same plan, by the same rule (setDates.ts).
+   */
   undatedSets: number;
   /** Warm-up sets seen, counted here only so the report can say they were left out. */
   warmupSets: number;
@@ -87,18 +114,66 @@ export function scanDays(
   fallbackUnit: WeightUnit = 'kg',
   /** Days from work that is not on a plan, such as a free session. Omitted means plan work only. */
   extraDays: TrainedDay[] = [],
+  /**
+   * The plan those logs belong to, when the caller has it.
+   *
+   * It is what lets a set with no stamp of its own be dated by the session that trained its week
+   * and day. Without it this scanner can only see the stamp, which is why the month card used to
+   * call a session-dated set "imported" while the chart beside it counted that set as work on a
+   * real day. Passing the plan is the fix: one rule, the one in setDates.ts.
+   */
+  plan?: WorkoutPlan,
 ): DayScan {
   const byDay = new Map<string, { sets: number; volumeKg: number; exercises: Set<string> }>();
   let countedSets = 0;
   let undatedSets = 0;
   let warmupSets = 0;
 
+  const place = (date: string, sets: number, volumeKg: number, exerciseId: string) => {
+    const bucket = byDay.get(date) || { sets: 0, volumeKg: 0, exercises: new Set<string>() };
+    bucket.sets += sets;
+    bucket.volumeKg += volumeKg;
+    bucket.exercises.add(exerciseId);
+    byDay.set(date, bucket);
+  };
+
   for (const week of Object.keys(logs || {})) {
     const byExercise = logs?.[week] || {};
     for (const exerciseId of Object.keys(byExercise)) {
-      for (const set of byExercise[exerciseId]?.setEntries || []) {
+      const entry = byExercise[exerciseId];
+      const sets = entry?.setEntries || [];
+      /* An entry with no per-set rows is a sheet's own count ("3" in the sets column). It is one
+         row, so it can only be placed by a session: otherwise it is imported history. */
+      if (sets.length === 0) {
+        /* A row with nothing in it is not a set: `parseSetsCount('')` answers 1, which would
+           invent a set for every notes-only row. */
+        const rawCount = (entry?.sets || '').trim();
+        if (!rawCount) continue;
+        const legacy = parseSetsCount(rawCount);
+        if (legacy <= 0) continue;
+        const date = plan ? sessionDateFor(plan, exerciseId, week, entry, offsetMinutes) : null;
+        if (date === null) { undatedSets += legacy; continue; }
+        countedSets += legacy;
+        place(date, legacy, 0, exerciseId);
+        continue;
+      }
+      /* The entry's own date, resolved once. Only a session places it: a sheet week's edit time
+         is not a workout time, so an entry whose only date is that one stays imported. */
+      let entryDate: string | null | undefined;
+      const dateForEntry = (): string | null => {
+        if (entryDate !== undefined) return entryDate;
+        entryDate = plan ? sessionDateFor(plan, exerciseId, week, entry, offsetMinutes) : null;
+        return entryDate;
+      };
+      for (const set of sets) {
         if (!isWorkingSet(set)) { warmupSets += 1; continue; }
-        if (!set.performedAt) { undatedSets += 1; continue; }
+        if (!set.performedAt) {
+          const date = dateForEntry();
+          if (date === null) { undatedSets += 1; continue; }
+          countedSets += 1;
+          place(date, 1, setVolumeKg(set, fallbackUnit), exerciseId);
+          continue;
+        }
         // A set that carries the offset it was performed at is placed with that, not with the
         // reader's current one, so travel and daylight-saving changes cannot move it.
         const date = dayKeyOf(
@@ -107,11 +182,7 @@ export function scanDays(
         );
         if (!date) { undatedSets += 1; continue; }
         countedSets += 1;
-        const bucket = byDay.get(date) || { sets: 0, volumeKg: 0, exercises: new Set<string>() };
-        bucket.sets += 1;
-        bucket.volumeKg += setVolumeKg(set, fallbackUnit);
-        bucket.exercises.add(exerciseId);
-        byDay.set(date, bucket);
+        place(date, 1, setVolumeKg(set, fallbackUnit), exerciseId);
       }
     }
   }
@@ -203,7 +274,7 @@ export interface MonthReport {
   /** The first and last day of the month that saw work, or null for an empty month. */
   firstDay: string | null;
   lastDay: string | null;
-  /** Undated sets in the whole record, which the report cannot place in any month. */
+  /** Imported sets in the whole record: no stamp and no session, so no month can hold them. */
   undatedSets: number;
   warmupSets: number;
 }

@@ -242,6 +242,55 @@ export function rowTime(timestamp: string, lang: Lang): string {
   return `${readableDate(timestamp, lang)} · ${hour12}:${minutes} ${suffix}`;
 }
 
+/**
+ * The band in words, for the card that counts it.
+ *
+ * The card under «أوقات غير معتادة» printed a fixed "1:00 AM – 5:00 AM off-hours" string, so
+ * moving the selects changed the count and nothing else: the sentence beside it kept naming
+ * the old window. The band the screen holds is the only source for both.
+ */
+export function bandCaption(band: { from: number; to: number }, lang: Lang): string {
+  const clock = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
+  return lang === 'ar'
+    ? `من ${clock(band.from)} إلى ${clock(band.to)} خارج ساعات العمل`
+    : `${clock(band.from)} to ${clock(band.to)} off-hours`;
+}
+
+/**
+ * Searching the trail, in the words the panel shows.
+ *
+ * The filter compared the query with the stored action code, so «مزامنة» and «دخول» found
+ * nothing while those rows sat on screen under those exact labels. One predicate, used by
+ * both the list and the count under it, searches what a reader can see: the user, the code,
+ * the label and the sentence.
+ */
+const fold = (value: string): string =>
+  value
+    .toLowerCase()
+    // Arabic is written with and without these, and a member types what he reads.
+    .replace(/[\u064B-\u0652\u0670]/g, '')
+    .replace(/[\u0622\u0623\u0625\u0671]/g, '\u0627')
+    .replace(/\u0649/g, '\u064A')
+    .replace(/\u0629/g, '\u0647')
+    .replace(/\u0640/g, '');
+
+export function matchesActivityQuery(
+  row: { username?: string; action: string; details?: string },
+  query: string,
+  lang: Lang,
+): boolean {
+  const needle = fold(query.trim());
+  if (!needle) return true;
+  const haystack = fold([
+    row.username || '',
+    row.action || '',
+    actionLabel(row.action || '', lang),
+    detailsText(row.action || '', row.details || '', lang),
+    row.details || '',
+  ].join(' '));
+  return haystack.includes(needle);
+}
+
 /** What one row is, from its action code, its own words, and the hour it happened. */
 export interface SecurityClass {
   category: 'lockout' | 'failed_login' | 'unusual_time' | 'tamper' | 'auto_logout' | 'auth_change' | 'two_factor';

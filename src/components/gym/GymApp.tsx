@@ -7214,7 +7214,16 @@ export const GymApp: React.FC<GymAppProps> = ({
           )}
           <span>{`${dayScoped.length} ${t('dash.exShort')}`}</span>
           <span aria-hidden> · </span>
-          <span>{`${dayDone} ${t('dash.done')}`}</span>
+          <span data-testid="dash-done-count">{`${dayDone} ${t('dash.done')}`}</span>
+          {/* Firestore answers from its local copy first and from the server a moment later, so
+              the first paint of these numbers can be one write behind. Saying so is the honest
+              fix: a number that changes by itself reads as a bug, and hiding it offline is worse. */}
+          {planSyncState.fromCache && (
+            <span data-testid="dash-counts-cached" title={t('dash.cachedHint')}>
+              <span aria-hidden> · </span>
+              {t('dash.cached')}
+            </span>
+          )}
           {openSession && (
             <>
               <span aria-hidden> · </span>
@@ -7889,13 +7898,36 @@ export const GymApp: React.FC<GymAppProps> = ({
     );
   };
 
+  /**
+   * Has he already trained in the app?
+   *
+   * The three-question card is the first-run prompt: it opens with "before we start". A member
+   * who has already logged five weeks of work is not before anything, so the card stops being
+   * the first thing he sees. Its answers stay reachable from «عدّل إجاباتك» on the overview.
+   */
+  const memberHasHistory = useMemo(() => {
+    if (myPlans.some((plan) => planLoggedTotals(plan).sets > 0)) return true;
+    return (freeSessions || []).some((session) =>
+      (session.exercises || []).some((exercise) =>
+        (exercise.sets || []).some((set) => {
+          const reps = parseFloat(String(set.reps || '').replace(',', '.'));
+          return Number.isFinite(reps) && reps > 0;
+        }),
+      ),
+    );
+  }, [myPlans, freeSessions]);
+
   const renderProgress = () => (
     <div className="space-y-4">
-      {/* A member only: an admin account has no member record to write the answers to. */}
+      {/* A member only: an admin account has no member record to write the answers to.
+          And only before he has started: the card says "three questions before we start", so a
+          member with five weeks of logged work is not before anything. He keeps the answers
+          button on the progress overview, and this card reopens from it. */}
       {(!trainingSetupDismissed || trainingSetupEditing)
         && Boolean(matchedAccount)
         && matchedAccount?.username?.toLowerCase().trim() !== 'admin'
-        && (trainingSetupEditing || !isTrainingProfileAnswered(trainingProfile)) && (
+        && (trainingSetupEditing
+          || (!isTrainingProfileAnswered(trainingProfile) && !memberHasHistory)) && (
         <TrainingSetupCard
           profile={trainingProfile}
           defaultUnit={matchedAccount?.weightUnitPreference || 'kg'}

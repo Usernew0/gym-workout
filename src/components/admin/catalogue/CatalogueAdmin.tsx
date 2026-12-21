@@ -134,14 +134,22 @@ export default function CatalogueAdmin({
 
   const effective = rows;
   const videoFor = (exerciseId: string) => effective.find((row) => row.exerciseId === exerciseId);
+  /**
+   * The one answer to "does this exercise have a video", and every number on the screen comes
+   * from it. The header used to count video rows instead, so it claimed 42 exercises had a
+   * video while the list and the «فيه فيديو» filter — which ask this question — found none.
+   */
+  const hasVideo = (exerciseId: string) => {
+    const video = videoFor(exerciseId);
+    return Boolean(video) && video!.status !== 'rejected';
+  };
   const list = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return exercises.filter((exercise) => {
-      const video = videoFor(exercise.id);
       if (muscle !== 'all' && exercise.primary.muscle !== muscle) return false;
       if (needle && !`${exercise.name.en} ${exercise.name.ar} ${exercise.id}`.toLowerCase().includes(needle)) return false;
-      if (filter === 'needsVideo') return !video || video.status === 'rejected';
-      if (filter === 'hasVideo') return Boolean(video) && video!.status !== 'rejected';
+      if (filter === 'needsVideo') return !hasVideo(exercise.id);
+      if (filter === 'hasVideo') return hasVideo(exercise.id);
       if (filter === 'draft') return exercise.review.status === 'draft';
       return true;
     });
@@ -152,8 +160,10 @@ export default function CatalogueAdmin({
     [effective],
   );
   const selectedRows = undecidedRows.filter((row) => selected.includes(row.exerciseId));
-  const approvedCount = effective.filter((row) => row.status === 'approved').length;
-  const missingCount = exercises.filter((exercise) => !videoFor(exercise.id)).length;
+  /** The header's four numbers, all counted over exercises, never over rows. */
+  const withVideoCount = exercises.filter((exercise) => hasVideo(exercise.id)).length;
+  const approvedCount = exercises.filter((exercise) => videoFor(exercise.id)?.status === 'approved').length;
+  const missingCount = exercises.length - withVideoCount;
 
   const refresh = useCallback(async () => {
     try {
@@ -234,7 +244,7 @@ export default function CatalogueAdmin({
         </h2>
         <p className="text-[11px] text-neutral-400">{copy(COPY.sub)}</p>
         <p className="text-[10px] text-neutral-500" data-testid="admin-counts">
-          {COPY.counts[lang](exercises.length, effective.length, approvedCount, missingCount)}
+          {COPY.counts[lang](exercises.length, withVideoCount, approvedCount, missingCount)}
         </p>
       </header>
 
@@ -258,6 +268,8 @@ export default function CatalogueAdmin({
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            /* A placeholder is not a name: the accessibility tree showed a bare textbox. */
+            aria-label={copy(COPY.search)}
             placeholder={copy(COPY.search)}
             className="w-32 bg-transparent text-[11px] text-neutral-200 outline-none placeholder:text-neutral-600"
           />
