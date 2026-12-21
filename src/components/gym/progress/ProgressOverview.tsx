@@ -251,6 +251,9 @@ export default function ProgressOverview({
           <div className="min-w-0">
             <h3 className="text-[13px] font-bold text-white">{t('progress.mapTitle')}</h3>
             <p className="text-[10px] text-neutral-400 mt-0.5">{t('progress.mapSub')}</p>
+            {/* One plan, or all of them: the month card beside this screen counts the plan
+                it is showing, so the map says which question it answers. */}
+            <p className="text-[10px] text-neutral-500 mt-0.5" data-testid="progress-map-scope">{t('progress.scopeAllPlans')}</p>
           </div>
           <span className="shrink-0 text-[10px] text-neutral-500 gym-num">
             <bdi dir="ltr">{grouped(current.sets)}</bdi> {t('anatomy.sets')}

@@ -48,6 +48,10 @@ const StreakMonthCard: React.FC<StreakMonthCardProps> = ({ scan, todayISO, month
           <bdi>{month}</bdi>
         </span>
       </div>
+      {/* The card counts one plan: the one this screen is showing. Said here because the
+          progress tab's map counts every plan the member owns, and without this line the
+          two read as the same number disagreeing with itself. */}
+      <p className="text-[10px] text-neutral-500" data-testid="month-card-scope">{t('streak.scopePlan')}</p>
 
       <div className="flex items-end gap-3">
         <div>

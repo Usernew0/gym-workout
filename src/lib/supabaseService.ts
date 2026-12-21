@@ -722,6 +722,27 @@ function notifyActivityLogListeners(logs: UserActivityLog[]) {
  */
 const activityLogRowSinks: Array<(row: UserActivityLog) => void> = [];
 
+/**
+ * One list out of the three sources a subscription holds.
+ *
+ * Exported and pure so a proof can hold the rule still: rows are keyed by id, the newest
+ * row wins, and a row that is only on this device is never dropped because a server read
+ * came back without it.
+ */
+export function mergeActivityLogs(
+  firestoreLogs: UserActivityLog[],
+  supabaseLogs: UserActivityLog[],
+  freshRows: Map<string, UserActivityLog> = new Map(),
+): UserActivityLog[] {
+  const map = new Map<string, UserActivityLog>();
+  firestoreLogs.forEach(l => { if (l && l.id) map.set(l.id, l); });
+  supabaseLogs.forEach(l => { if (l && l.id) map.set(l.id, l); });
+  freshRows.forEach(l => { if (l && l.id) map.set(l.id, l); });
+  return Array.from(map.values()).sort((a, b) =>
+    new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+  );
+}
+
 export function subscribeToActivityLogs(callback: (data: UserActivityLog[]) => void) {
   let firestoreLogs: UserActivityLog[] = [];
   let supabaseLogs: UserActivityLog[] = [];
@@ -729,16 +750,7 @@ export function subscribeToActivityLogs(callback: (data: UserActivityLog[]) => v
   const freshRows = new Map<string, UserActivityLog>();
 
   const emitCombinedLogs = () => {
-    const map = new Map<string, UserActivityLog>();
-    firestoreLogs.forEach(l => { if (l && l.id) map.set(l.id, l); });
-    supabaseLogs.forEach(l => { if (l && l.id) map.set(l.id, l); });
-    freshRows.forEach(l => { if (l && l.id) map.set(l.id, l); });
-
-    const merged = Array.from(map.values()).sort((a, b) =>
-      new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-    );
-
-    notifyActivityLogListeners(merged);
+    notifyActivityLogListeners(mergeActivityLogs(firestoreLogs, supabaseLogs, freshRows));
   };
 
   /* No empty emit here. This used to call `callback([])` on subscribe, which blanked a panel
