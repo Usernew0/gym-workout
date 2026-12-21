@@ -22,6 +22,9 @@ import MuscleSetChart from '../../src/components/gym/MuscleSetChart';
 import MuscleSetsSection from '../../src/components/gym/MuscleSetsSection';
 import MuscleFocusCard from '../../src/components/gym/anatomy/MuscleFocusCard';
 import ProgressTrends from '../../src/components/gym/ProgressTrends';
+import ProgressOverview from '../../src/components/gym/progress/ProgressOverview';
+import SessionList from '../../src/components/gym/SessionList';
+import SessionFinishControl from '../../src/components/gym/SessionFinishControl';
 import MeasurementsSection from '../../src/components/gym/MeasurementsSection';
 import StreakMonthCard from '../../src/components/gym/StreakMonthCard';
 import FreeSessionCard from '../../src/components/gym/FreeSessionCard';
@@ -614,6 +617,12 @@ const FullHarness = () => (
     <Card title="Progress tab · the weekly bars, with a warm-up and a set with no place in time">
       <ProgressTrends plan={tabPlan} />
     </Card>
+    <Card title="Progress overview · the map says which plans it counts">
+      <ProgressOverviewCard />
+    </Card>
+    <Card title="Sessions · a forgotten session is capped, and ending one asks first">
+      <SessionsCard />
+    </Card>
     <Card title="Progress section · window picker and chart">
       <MuscleSetsSection plans={[chartPlan]} now={new Date(NOW)} />
     </Card>
@@ -681,6 +690,48 @@ const App = () => (BODY_MAP_ONLY ? <BodyMapOnly /> : <FullHarness />);
 const EnsureConfig: React.FC = () => {
   useEnsureEntitlements();
   return null;
+};
+
+const ProgressOverviewCard: React.FC = () => {
+  const [period, setPeriod] = React.useState<7 | 30>(7);
+  const week = aggregateMuscleFocus([chartPlan], { now: new Date(NOW), windowDays: 7, index });
+  const month = aggregateMuscleFocus([chartPlan], { now: new Date(NOW), windowDays: 30, index });
+  return (
+    <ProgressOverview
+      summary={period === 7 ? week : month}
+      period={period}
+      onPeriodChange={setPeriod}
+      loggedWeeks={2}
+    />
+  );
+};
+
+/** A session left open since 19 Dec, and one that was finished properly. */
+const SESSIONS_PLAN = {
+  ...tabPlan,
+  sessions: [
+    { id: 'sess-open', weekKey: 'week-1', startedAt: '2026-12-19T09:00:00.000Z', day: 'Day 1 - Torso A' },
+    { id: 'sess-done', weekKey: 'week-1', startedAt: '2026-12-18T17:00:00.000Z', endedAt: '2026-12-18T18:05:00.000Z', day: 'Day 1 - Torso A' },
+  ],
+} as unknown as WorkoutPlan;
+
+const SessionsCard: React.FC = () => {
+  const [armed, setArmed] = React.useState(true);
+  const open = SESSIONS_PLAN.sessions![0];
+  return (
+    <div className="space-y-3">
+      <SessionFinishControl
+        session={open}
+        now={Date.now()}
+        armed={armed}
+        onArm={() => setArmed(true)}
+        onCancel={() => setArmed(false)}
+        onConfirm={() => setArmed(false)}
+        buttonClass="inline-flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-500 px-3 py-2 text-xs font-bold text-white cursor-pointer"
+      />
+      <SessionList plan={SESSIONS_PLAN} />
+    </div>
+  );
 };
 
 const PackagesCard: React.FC = () => {

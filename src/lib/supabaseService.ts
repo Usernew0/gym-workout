@@ -1,4 +1,5 @@
 import { authFetch } from './authClient.js';
+import { mergeActivityLogs } from './activityLogMerge.js';
 import {
   supabase,
   isSupabaseConfigured,
@@ -722,26 +723,7 @@ function notifyActivityLogListeners(logs: UserActivityLog[]) {
  */
 const activityLogRowSinks: Array<(row: UserActivityLog) => void> = [];
 
-/**
- * One list out of the three sources a subscription holds.
- *
- * Exported and pure so a proof can hold the rule still: rows are keyed by id, the newest
- * row wins, and a row that is only on this device is never dropped because a server read
- * came back without it.
- */
-export function mergeActivityLogs(
-  firestoreLogs: UserActivityLog[],
-  supabaseLogs: UserActivityLog[],
-  freshRows: Map<string, UserActivityLog> = new Map(),
-): UserActivityLog[] {
-  const map = new Map<string, UserActivityLog>();
-  firestoreLogs.forEach(l => { if (l && l.id) map.set(l.id, l); });
-  supabaseLogs.forEach(l => { if (l && l.id) map.set(l.id, l); });
-  freshRows.forEach(l => { if (l && l.id) map.set(l.id, l); });
-  return Array.from(map.values()).sort((a, b) =>
-    new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-  );
-}
+export { mergeActivityLogs };
 
 export function subscribeToActivityLogs(callback: (data: UserActivityLog[]) => void) {
   let firestoreLogs: UserActivityLog[] = [];

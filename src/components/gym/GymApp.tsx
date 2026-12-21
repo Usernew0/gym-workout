@@ -25,6 +25,7 @@ import { useMemberCatalogIndex } from '../../lib/exerciseCatalog/memberIndex';
 import { matchExercise } from '../../lib/exerciseCatalog/catalog';
 import { buildRecords, detectSavedRecord, type RecordEvent } from '../../lib/exerciseCatalog/records';
 import SessionList from './SessionList';
+import SessionFinishControl from './SessionFinishControl';
 import { SESSION_MAX_MINUTES, sessionMinutes } from '../../lib/sessionMinutes';
 import { useLang } from '../../lib/lang';
 import { fill } from '../../lib/i18n';
@@ -1753,70 +1754,6 @@ export const GymApp: React.FC<GymAppProps> = ({
     } catch {
       /* as above */
     }
-  };
-
-  /**
-   * The finish control, in one place.
-   *
-   * Both places that offer to end a session render this, so the confirm cannot exist in one
-   * and be missing in the other, and the sentence always names the session it is about.
-   */
-  const renderFinishSession = (buttonClass: string) => {
-    if (!openSession) return null;
-    const startedLabel = new Date(openSession.startedAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-    if (!finishArmed) {
-      return (
-        <button
-          type="button"
-          onClick={() => setFinishArmed(true)}
-          data-testid="finish-session"
-          className={buttonClass}
-        >
-          <Check className="w-3.5 h-3.5" />
-          {t('session.finish')}
-          <span className="font-mono font-bold tabular-nums">
-            <bdi dir="ltr">{openSessionShownMinutes}</bdi> {t('session.min')}
-          </span>
-        </button>
-      );
-    }
-    return (
-      <div
-        role="alertdialog"
-        aria-label={t('session.finishTitle')}
-        data-testid="finish-session-confirm"
-        className="w-full rounded-xl border border-amber-500/40 bg-amber-500/10 p-2.5 space-y-2"
-      >
-        <p className="text-[11px] font-semibold text-amber-100 leading-snug">
-          {openSessionCapped
-            ? fill(t('session.finishCapped'), { started: startedLabel, cap: SESSION_MAX_MINUTES / 60 })
-            : fill(t('session.finishAsk'), { started: startedLabel, minutes: openSessionShownMinutes })}
-        </p>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void finishSession()}
-            data-testid="finish-session-confirm-yes"
-            className="rounded-lg bg-rose-600 hover:bg-rose-500 px-2.5 py-1.5 text-[11px] font-bold text-white cursor-pointer"
-          >
-            {t('session.finishYes')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setFinishArmed(false)}
-            data-testid="finish-session-cancel"
-            className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-semibold text-neutral-200 cursor-pointer"
-          >
-            {t('session.finishNo')}
-          </button>
-        </div>
-      </div>
-    );
   };
 
   const globalExerciseSearchResults = useMemo(() => {
@@ -5112,7 +5049,15 @@ export const GymApp: React.FC<GymAppProps> = ({
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {openSession ? (
-              renderFinishSession('inline-flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-500 px-3 py-2 text-xs font-bold text-white cursor-pointer')
+              <SessionFinishControl
+                session={openSession}
+                now={sessionClock}
+                armed={finishArmed}
+                onArm={() => setFinishArmed(true)}
+                onCancel={() => setFinishArmed(false)}
+                onConfirm={() => void finishSession()}
+                buttonClass="inline-flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-500 px-3 py-2 text-xs font-bold text-white cursor-pointer"
+              />
             ) : (
               <button
                 type="button"
@@ -7318,9 +7263,15 @@ export const GymApp: React.FC<GymAppProps> = ({
             <ChevronDown className="w-4 h-4" />
           </button>
           {openSession && (
-            <>
-              {renderFinishSession('rd-btn rd-btn-o')}
-            </>
+            <SessionFinishControl
+              session={openSession}
+              now={sessionClock}
+              armed={finishArmed}
+              onArm={() => setFinishArmed(true)}
+              onCancel={() => setFinishArmed(false)}
+              onConfirm={() => void finishSession()}
+              buttonClass="rd-btn rd-btn-o"
+            />
           )}
         </div>
         {dashboardDayPicker && (
