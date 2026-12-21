@@ -11,7 +11,8 @@ import {
   CheckCircle2, XCircle, AlertTriangle, Bug, Terminal, Copy, FileCheck, ChevronDown, ChevronUp,
   Crown, Plus, Shield, DollarSign, Layers, Ticket, Tag, Percent,
   Compass, Navigation, ChevronRight, Wrench, Code, Cake, Timer, SlidersHorizontal, Send,
-  Music, Headphones, Volume2, VolumeX, Pause, ExternalLink, Dumbbell, Globe, Palette, Library
+  Music, Headphones, Volume2, VolumeX, Pause, ExternalLink, Dumbbell, Globe, Palette, Library,
+  GripVertical, RotateCcw
 } from 'lucide-react';
 import { apiTwoFactorSetup, authFetch } from '../lib/authClient';
 import { useLang } from '../lib/lang';
@@ -71,6 +72,13 @@ import { SecurityLogsDashboard } from './SecurityLogsDashboard';
 import { AdminWorkoutManager } from './gym/AdminWorkoutManager';
 import { AdminPackagesSection } from './admin/AdminPackagesSection';
 import { MemberAssignmentTable } from './admin/MemberAssignmentTable';
+import {
+  readStoredNavOrder,
+  storeNavOrder,
+  clearStoredNavOrder,
+  orderSections,
+  moveSection,
+} from './admin/navOrder';
 import { EntitlementStoreProvider } from './admin/entitlementStore';
 import { TwoFactorSetupModal } from './TwoFactorSetupModal';
 import { saveUserAccountDoc, 
@@ -1401,6 +1409,130 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     { id: 'seo_section', label: t('admin.sec.seo'), icon: Globe, badge: t('admin.badge.meta') },
     { id: 'db_copy_section', label: t('admin.sec.copy'), icon: Database, badge: t('admin.badge.copy') },
   ], [userAccounts.length, t]);
+
+  /*
+   * The order of the section nav is the admin's own, and it is kept in this browser per
+   * admin (see ./admin/navOrder for why it is not in the shared settings document). What
+   * follows only rearranges the same sections: the ids, the labels, the icons and every
+   * section's contents are untouched, and an admin who has never dragged anything reads
+   * the original order.
+   */
+  const adminIdentity = useMemo(
+    () => ((typeof window === 'undefined' ? '' : localStorage.getItem('love_app_username')) || 'admin'),
+    [],
+  );
+  const defaultNavOrder = useMemo(() => SECTION_LIST.map((section) => section.id), [SECTION_LIST]);
+  const [navOrder, setNavOrder] = useState<string[]>(
+    () => readStoredNavOrder(adminIdentity, defaultNavOrder) ?? defaultNavOrder,
+  );
+  const orderedSectionList = useMemo(() => orderSections(SECTION_LIST, navOrder), [SECTION_LIST, navOrder]);
+  /** The section being dragged, so the row can show it is in hand. */
+  const [draggingSectionId, setDraggingSectionId] = useState<string | null>(null);
+  /** Spoken feedback for the keyboard move, and for a restore. */
+  const [navAnnouncement, setNavAnnouncement] = useState('');
+  /** The pointer gesture in progress: a click still opens the section, a drag reorders. */
+  const navDragRef = useRef<{ id: string; startX: number; startY: number; moved: boolean } | null>(null);
+  /** Set when a drag ends, so the release that follows does not also open a section. */
+  const navDragJustEndedRef = useRef(false);
+
+  const saveNavOrder = useCallback(
+    (order: string[], announcement?: string) => {
+      setNavOrder(order);
+      storeNavOrder(adminIdentity, order);
+      if (announcement) setNavAnnouncement(announcement);
+    },
+    [adminIdentity],
+  );
+
+  /** Move one section to a position and save it. Used by the keyboard handle. */
+  const moveSectionTo = useCallback(
+    (id: string, toIndex: number) => {
+      const next = moveSection(navOrder, id, toIndex);
+      if (next === navOrder) return;
+      const label = SECTION_LIST.find((section) => section.id === id)?.label || '';
+      saveNavOrder(next, `${label}: ${t('admin.nav.movedTo')} ${toIndex + 1} / ${next.length}`);
+    },
+    [navOrder, saveNavOrder, SECTION_LIST, t],
+  );
+
+  /** Put the original order back and forget the saved one. */
+  const restoreNavOrder = useCallback(() => {
+    clearStoredNavOrder(adminIdentity);
+    setNavOrder(defaultNavOrder);
+    setNavAnnouncement(t('admin.nav.restored'));
+  }, [adminIdentity, defaultNavOrder, t]);
+
+  const onNavPointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>, id: string) => {
+    if (event.button !== 0) return;
+    // A finger or a pen picks a row up only by its grip: a scroll gesture over a row must
+    // never reorder the panel. A mouse can pick the row up anywhere, which is what makes
+    // dragging in the desktop column feel like dragging anything else.
+    const fromGrip = Boolean((event.target as HTMLElement | null)?.closest?.('[data-nav-grip]'));
+    if (event.pointerType !== 'mouse' && !fromGrip) return;
+    navDragJustEndedRef.current = false;
+    // No pointer capture here on purpose: capturing would retarget the click that follows a
+    // plain press, and clicking a section has to keep working. Every row listens, and they
+    // share this ref, so the moves keep arriving over whichever row the pointer is on.
+    navDragRef.current = { id, startX: event.clientX, startY: event.clientY, moved: false };
+  }, []);
+
+  const onNavPointerMove = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      const drag = navDragRef.current;
+      if (!drag) return;
+      if (!drag.moved) {
+        // A few pixels of slack, so a slightly unsteady click still opens the section.
+        if (Math.abs(event.clientY - drag.startY) < 4 && Math.abs(event.clientX - drag.startX) < 4) return;
+        drag.moved = true;
+        setDraggingSectionId(drag.id);
+      }
+      const row = (document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null)
+        ?.closest('[data-nav-section-id]') as HTMLElement | null;
+      const overId = row?.dataset.navSectionId;
+      if (!overId || overId === drag.id) return;
+      const target = navOrder.indexOf(overId);
+      const next = moveSection(navOrder, drag.id, target);
+      if (next !== navOrder) setNavOrder(next); // shown live; saved when the drag ends
+    },
+    [navOrder],
+  );
+
+  const endNavDrag = useCallback(() => {
+    const drag = navDragRef.current;
+    navDragRef.current = null;
+    setDraggingSectionId(null);
+    if (!drag || !drag.moved) return;
+    navDragJustEndedRef.current = true;
+    // Clear it shortly after, so a later tap is never swallowed by an older drag; a click
+    // that lands right after the release is still the drag's own click and stays suppressed.
+    window.setTimeout(() => { navDragJustEndedRef.current = false; }, 250);
+    const label = SECTION_LIST.find((section) => section.id === drag.id)?.label || '';
+    saveNavOrder(navOrder, `${label}: ${t('admin.nav.movedTo')} ${navOrder.indexOf(drag.id) + 1} / ${navOrder.length}`);
+  }, [navOrder, saveNavOrder, SECTION_LIST, t]);
+
+  // A finger that has picked a row up must not scroll the list underneath it: Chrome cancels
+  // the pointer stream the moment it decides the gesture is a scroll, which is what turned a
+  // grip drag into a dead gesture on a phone. The grip already says touch-action: none; this
+  // stops the scroll for the duration of the drag as well.
+  useEffect(() => {
+    const keepTheGesture = (event: TouchEvent) => {
+      if (navDragRef.current) event.preventDefault();
+    };
+    window.addEventListener('touchmove', keepTheGesture, { passive: false });
+    return () => window.removeEventListener('touchmove', keepTheGesture);
+  }, []);
+
+  // A drag that ends outside the nav still ends: the order on screen is the one that is saved.
+  useEffect(() => {
+    if (!draggingSectionId) return;
+    const stop = () => endNavDrag();
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+    return () => {
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+    };
+  }, [draggingSectionId, endNavDrag]);
 
   // Admin credentials state (Multi-admin portal support)
   const [adminAccountsList, setAdminAccountsList] = useState<AdminAccount[]>([]);
@@ -2743,10 +2875,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     >
                       <div className="px-2 py-1.5 mb-1 border-b border-white/10 flex items-center justify-between">
                         <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">{t('admin.nav.jumpToSection')}</span>
-                        <span className="text-[9px] font-mono text-indigo-400 font-bold">{SECTION_LIST.length} {t('admin.sectionsCount')}</span>
+                        <span className="text-[9px] font-mono text-indigo-400 font-bold">{orderedSectionList.length} {t('admin.sectionsCount')}</span>
                       </div>
                       
-                      {SECTION_LIST.map((sec, idx) => {
+                      {orderedSectionList.map((sec, idx) => {
                         const SecIcon = sec.icon;
                         const isActive = activeSectionId === sec.id;
                         return (
@@ -2857,7 +2989,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   {t('admin.sectionIndex')}
                 </p>
                 <div className="max-h-52 overflow-y-auto space-y-0.5 scrollbar-thin scrollbar-thumb-white/10">
-                  {SECTION_LIST.map((sec, idx) => {
+                  {orderedSectionList.map((sec, idx) => {
                     const SecIcon = sec.icon;
                     return (
                       <button
@@ -2939,6 +3071,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       <style>{`[data-admin-paged] [id$="_section"]{display:none} [data-admin-paged] #${activeSectionId}{display:block}`}</style>
       <nav
         aria-label={t('admin.sectionIndex')}
+        data-nav-surface="column"
         className="hidden lg:flex fixed top-0 bottom-0 start-0 z-40 w-[272px] flex-col gap-1 overflow-y-auto border-e border-white/10 bg-neutral-950/95 px-3 py-4 backdrop-blur-xl"
       >
         <div className="px-2 pb-3">
@@ -2949,28 +3082,85 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {t('admin.badge.admin')}
           </p>
         </div>
-        {SECTION_LIST.map((sec) => {
+        {/* The order of these rows belongs to this admin: drag one, or focus the grip and
+            use the arrow keys. The restore control sits above the list, not behind a menu. */}
+        <div className="mb-1 flex items-center justify-between gap-2 px-1">
+          <span className="text-[10px] font-mono uppercase tracking-widest text-neutral-500">
+            {t('admin.nav.order')}
+          </span>
+          <button
+            type="button"
+            data-testid="admin-nav-restore-order"
+            onClick={restoreNavOrder}
+            title={t('admin.nav.restoreTip')}
+            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[10px] font-semibold text-neutral-300 hover:border-indigo-400/40 hover:bg-indigo-500/10 hover:text-white cursor-pointer"
+          >
+            <RotateCcw className="h-3 w-3 shrink-0" />
+            <span className="truncate">{t('admin.nav.restoreOrder')}</span>
+          </button>
+        </div>
+        <p aria-live="polite" className="sr-only" data-testid="admin-nav-announce">
+          {navAnnouncement}
+        </p>
+        {orderedSectionList.map((sec) => {
           const Icon = sec.icon;
           const active = sec.id === activeSectionId;
+          const dragging = draggingSectionId === sec.id;
           return (
-            <button
+            <div
               key={sec.id}
-              type="button"
-              onClick={() => {
-                setActiveSectionId(sec.id);
-                window.scrollTo({ top: 0 });
-              }}
-              aria-current={active ? 'page' : undefined}
-              data-testid={`admin-nav-${sec.id}`}
-              className={`flex items-center gap-2.5 rounded-xl border px-2.5 py-2 text-start text-[12px] font-semibold transition-colors cursor-pointer ${
-                active
-                  ? 'border-indigo-500/30 bg-indigo-500/15 text-white'
-                  : 'border-transparent text-neutral-400 hover:bg-white/5 hover:text-white'
+              data-nav-section-id={sec.id}
+              onPointerDown={(event) => onNavPointerDown(event, sec.id)}
+              onPointerMove={onNavPointerMove}
+              onPointerUp={endNavDrag}
+              onPointerCancel={endNavDrag}
+              className={`flex items-center gap-0.5 rounded-xl border transition-colors ${
+                dragging ? 'border-indigo-400/60 bg-indigo-500/10' : 'border-transparent'
               }`}
             >
-              {Icon ? <Icon className="h-4 w-4 shrink-0" /> : null}
-              <span className="min-w-0 flex-1 truncate">{sec.label}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  // The release at the end of a drag must not also open a section.
+                  if (navDragJustEndedRef.current) {
+                    navDragJustEndedRef.current = false;
+                    return;
+                  }
+                  setActiveSectionId(sec.id);
+                  window.scrollTo({ top: 0 });
+                }}
+                aria-current={active ? 'page' : undefined}
+                data-testid={`admin-nav-${sec.id}`}
+                className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border px-2.5 py-2 text-start text-[12px] font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? 'border-indigo-500/30 bg-indigo-500/15 text-white'
+                    : 'border-transparent text-neutral-400 hover:bg-white/5 hover:text-white'
+                }`}
+              >
+                {Icon ? <Icon className="h-4 w-4 shrink-0" /> : null}
+                <span className="min-w-0 flex-1 truncate">{sec.label}</span>
+              </button>
+              <button
+                type="button"
+                data-nav-grip
+                data-testid={`admin-nav-handle-${sec.id}`}
+                aria-label={`${t('admin.nav.reorder')} ${sec.label}`}
+                title={t('admin.nav.reorderTip')}
+                onKeyDown={(event) => {
+                  const at = navOrder.indexOf(sec.id);
+                  if (event.key === 'ArrowUp' && at > 0) {
+                    event.preventDefault();
+                    moveSectionTo(sec.id, at - 1);
+                  } else if (event.key === 'ArrowDown' && at >= 0 && at < navOrder.length - 1) {
+                    event.preventDefault();
+                    moveSectionTo(sec.id, at + 1);
+                  }
+                }}
+                className="touch-none shrink-0 cursor-grab rounded-lg p-1.5 text-neutral-500 hover:bg-white/10 hover:text-white active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-400"
+              >
+                <GripVertical className="h-3.5 w-3.5" />
+              </button>
+            </div>
           );
         })}
       </nav>
@@ -6651,6 +6841,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       {/* MOBILE FLOATING ACTION BUTTON (Section Index for Mobile Views) */}
       <div className="lg:hidden fixed bottom-6 right-6 z-50">
         <motion.button
+          data-testid="open-section-drawer"
           whileTap={{ scale: 0.95 }}
           onClick={() => setIsMobileNavOpen(true)}
           className="flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-4 py-3 rounded-full shadow-2xl border border-white/20 backdrop-blur-xl cursor-pointer text-xs font-bold"
@@ -6690,19 +6881,53 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </button>
               </div>
 
-              <div className="space-y-1.5 overflow-y-auto flex-1 pr-1">
-                {SECTION_LIST.map((sec, idx) => {
+              <div className="space-y-1.5 overflow-y-auto flex-1 pr-1" data-nav-surface="drawer">
+                {/* The same order as the column, with the same control to undo it: at 390 the
+                    drawer is the whole nav, so restore has to live here too. */}
+                <div className="flex items-center justify-between gap-2 pb-1">
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-neutral-500">
+                    {t('admin.nav.order')}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="mobile-nav-restore-order"
+                    onClick={restoreNavOrder}
+                    title={t('admin.nav.restoreTip')}
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[10px] font-semibold text-neutral-300 hover:border-indigo-400/40 hover:text-white cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3 shrink-0" />
+                    <span>{t('admin.nav.restoreOrder')}</span>
+                  </button>
+                </div>
+                {orderedSectionList.map((sec, idx) => {
                   const SecIcon = sec.icon;
                   const isActive = activeSectionId === sec.id;
+                  const dragging = draggingSectionId === sec.id;
                   return (
-                    <button
+                    <div
                       key={`mobile-drawer-sec-${sec.id}-${idx}`}
+                      data-nav-section-id={sec.id}
+                      onPointerDown={(event) => onNavPointerDown(event, sec.id)}
+                      onPointerMove={onNavPointerMove}
+                      onPointerUp={endNavDrag}
+                      onPointerCancel={endNavDrag}
+                      className={`flex items-center gap-1 rounded-2xl border transition-all ${
+                        dragging ? 'border-indigo-400/60 bg-indigo-500/15' : 'border-transparent'
+                      }`}
+                    >
+                    <button
                       type="button"
+                      data-testid={`mobile-nav-${sec.id}`}
                       onClick={() => {
+                        // A drag that ended here must not also open a section.
+                        if (navDragJustEndedRef.current) {
+                          navDragJustEndedRef.current = false;
+                          return;
+                        }
                         setIsMobileNavOpen(false);
                         setActiveSectionId(sec.id);
                       }}
-                      className={`w-full flex items-center justify-between p-3 rounded-2xl text-xs transition-all text-left cursor-pointer ${
+                      className={`flex-1 flex items-center justify-between p-3 rounded-2xl text-xs transition-all text-left cursor-pointer ${
                         isActive
                           ? 'bg-gradient-to-r from-indigo-600/30 to-purple-600/20 border border-indigo-500/50 text-white font-bold'
                           : 'bg-neutral-950/40 text-neutral-300 hover:text-white border border-white/5'
@@ -6725,6 +6950,27 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <ChevronRight className="w-4 h-4 text-neutral-500" />
                       </div>
                     </button>
+                    <button
+                      type="button"
+                      data-nav-grip
+                      data-testid={`mobile-nav-handle-${sec.id}`}
+                      aria-label={`${t('admin.nav.reorder')} ${sec.label}`}
+                      title={t('admin.nav.reorderTip')}
+                      onKeyDown={(event) => {
+                        const at = navOrder.indexOf(sec.id);
+                        if (event.key === 'ArrowUp' && at > 0) {
+                          event.preventDefault();
+                          moveSectionTo(sec.id, at - 1);
+                        } else if (event.key === 'ArrowDown' && at >= 0 && at < navOrder.length - 1) {
+                          event.preventDefault();
+                          moveSectionTo(sec.id, at + 1);
+                        }
+                      }}
+                      className="touch-none shrink-0 cursor-grab rounded-xl p-2.5 text-neutral-500 hover:bg-white/10 hover:text-white active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-400"
+                    >
+                      <GripVertical className="w-4 h-4" />
+                    </button>
+                    </div>
                   );
                 })}
               </div>
