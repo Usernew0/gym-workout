@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Check, Pencil, Timer, Trash2, X } from 'lucide-react';
 import { WorkoutPlan, WorkoutSession } from '../../types';
 import { useLang } from '../../lib/lang';
-import { formatDateParts } from '../../lib/i18n';
+import { formatDateParts, fill } from '../../lib/i18n';
 import { patchWorkoutPlanFields } from '../../lib/gymService';
+import { SESSION_MAX_MINUTES, sessionMinutes } from '../../lib/sessionMinutes';
 
 /** How many sessions the list shows before the member asks for the rest. */
 const SESSIONS_SHOWN = 5;
@@ -20,7 +21,6 @@ const minutesBetween = (from: string, to: string | number): number => {
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 0;
   return Math.max(1, Math.round((end - start) / 60000));
 };
-
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 /** The local calendar day of an instant, as the value a date input expects. */
@@ -95,13 +95,17 @@ export default function SessionList({ plan }: { plan: WorkoutPlan }) {
         .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime())
         .map((s) => {
           const running = !s.endedAt;
+          /* The same cap the hero uses: a session left open since 19 Dec must not read as
+             2,615 minutes here either. `capped` also covers a session that was finished past
+             the cap, which carries the marker so the row explains its own duration. */
+          const meter = sessionMinutes(s.startedAt, s.endedAt, now);
           return {
             id: s.id,
             startedAt: s.startedAt,
             date: formatDateParts(lang, s.startedAt),
             running,
-            minutes: running ? minutesBetween(s.startedAt, now) : minutesBetween(s.startedAt, s.endedAt as string),
-            week: weekNoOf(s.weekKey),
+            minutes: running || meter.capped ? meter.minutes : minutesBetween(s.startedAt, s.endedAt as string),
+            capped: meter.capped || Boolean(s.cappedAtMinutes),            week: weekNoOf(s.weekKey),
             day: s.day === undefined ? null : s.day,
           };
         }),
@@ -237,6 +241,11 @@ export default function SessionList({ plan }: { plan: WorkoutPlan }) {
                       >
                         {row.running ? t('sessions.inProgress') : t('sessions.finished')}
                       </p>
+                      {row.capped && (
+                        <p className="text-[10px] font-semibold text-amber-300" data-testid="session-capped">
+                          {fill(t('session.capped'), { cap: SESSION_MAX_MINUTES / 60 })}
+                        </p>
+                      )}
                     </div>
                     <div className="flex flex-col gap-1">
                       <button

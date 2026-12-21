@@ -25,6 +25,7 @@ import { useMemberCatalogIndex } from '../../lib/exerciseCatalog/memberIndex';
 import { matchExercise } from '../../lib/exerciseCatalog/catalog';
 import { buildRecords, detectSavedRecord, type RecordEvent } from '../../lib/exerciseCatalog/records';
 import SessionList from './SessionList';
+import { SESSION_MAX_MINUTES, sessionMinutes } from '../../lib/sessionMinutes';
 import { useLang } from '../../lib/lang';
 import { fill } from '../../lib/i18n';
 import { THEME_IDS, THEME_META, useMemberTheme } from '../../lib/theme';
@@ -1672,14 +1673,29 @@ export const GymApp: React.FC<GymAppProps> = ({
   const openSession = activePlan ? (activePlan.sessions || []).find((s) => !s.endedAt) : undefined;
   const lastMinutes = lastSessionMinutes(activePlan);
   const [sessionClock, setSessionClock] = useState(() => Date.now());
+  /** The first press on "finish session" asks; the second one writes. */
+  const [finishArmed, setFinishArmed] = useState(false);
   useEffect(() => {
     if (!openSession) return;
     const timer = window.setInterval(() => setSessionClock(Date.now()), 30000);
     return () => window.clearInterval(timer);
   }, [openSession?.id]);
-  const openSessionMinutes = openSession
-    ? Math.max(0, Math.round((sessionClock - new Date(openSession.startedAt).getTime()) / 60000))
-    : 0;
+  // A different session (or none) is a different question: an armed confirm never carries over.
+  useEffect(() => {
+    setFinishArmed(false);
+  }, [openSession?.id]);
+  /*
+   * The longest a session may claim to have run, and the minutes to show for it, live in
+   * src/lib/sessionMinutes.ts: the session list shows the same number, so it cannot be
+   * two numbers. Past the cap the clock stops claiming more, and finishing records the cap
+   * with a marker on the row (see finishSession).
+   */
+  const openSessionMeter = openSession
+    ? sessionMinutes(openSession.startedAt, undefined, sessionClock)
+    : { minutes: 0, capped: false };
+  const openSessionRawMinutes = openSessionMeter.minutes;
+  const openSessionCapped = openSessionMeter.capped;
+  const openSessionShownMinutes = openSessionMeter.minutes;
   /* weekOverride/dayOverride let the dashboard start the session for the day and week
      it is showing, which can be a day or a week ahead of the tab's own selection.
      The day goes onto the session so the Progress list can say which day was trained:
@@ -1711,14 +1727,96 @@ export const GymApp: React.FC<GymAppProps> = ({
   };
   const finishSession = async () => {
     if (!activePlan || !openSession) return;
+    /*
+     * Two steps, because ending a session is not undoable: the first press says what will be
+     * recorded and the second one writes it. A session that ran past the cap records the cap
+     * and carries a marker saying so, so the history explains itself instead of holding a
+     * two-day "session" nobody believes.
+     */
+    if (!finishArmed) {
+      setFinishArmed(true);
+      return;
+    }
+    setFinishArmed(false);
+    const startedAt = new Date(openSession.startedAt).getTime();
+    const now = Date.now();
+    const meter = sessionMinutes(openSession.startedAt, undefined, now);
+    const capped = meter.capped;
+    const endedAt = new Date(capped ? startedAt + SESSION_MAX_MINUTES * 60000 : now).toISOString();
     const next = (activePlan.sessions || []).map((s) =>
-      s.id === openSession.id ? { ...s, endedAt: new Date().toISOString() } : s
+      s.id === openSession.id
+        ? { ...s, endedAt, ...(capped ? { cappedAtMinutes: SESSION_MAX_MINUTES } : {}) }
+        : s
     );
     try {
       await patchWorkoutPlanFields(activePlan.id, { sessions: next });
     } catch {
       /* as above */
     }
+  };
+
+  /**
+   * The finish control, in one place.
+   *
+   * Both places that offer to end a session render this, so the confirm cannot exist in one
+   * and be missing in the other, and the sentence always names the session it is about.
+   */
+  const renderFinishSession = (buttonClass: string) => {
+    if (!openSession) return null;
+    const startedLabel = new Date(openSession.startedAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    if (!finishArmed) {
+      return (
+        <button
+          type="button"
+          onClick={() => setFinishArmed(true)}
+          data-testid="finish-session"
+          className={buttonClass}
+        >
+          <Check className="w-3.5 h-3.5" />
+          {t('session.finish')}
+          <span className="font-mono font-bold tabular-nums">
+            <bdi dir="ltr">{openSessionShownMinutes}</bdi> {t('session.min')}
+          </span>
+        </button>
+      );
+    }
+    return (
+      <div
+        role="alertdialog"
+        aria-label={t('session.finishTitle')}
+        data-testid="finish-session-confirm"
+        className="w-full rounded-xl border border-amber-500/40 bg-amber-500/10 p-2.5 space-y-2"
+      >
+        <p className="text-[11px] font-semibold text-amber-100 leading-snug">
+          {openSessionCapped
+            ? fill(t('session.finishCapped'), { started: startedLabel, cap: SESSION_MAX_MINUTES / 60 })
+            : fill(t('session.finishAsk'), { started: startedLabel, minutes: openSessionShownMinutes })}
+        </p>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void finishSession()}
+            data-testid="finish-session-confirm-yes"
+            className="rounded-lg bg-rose-600 hover:bg-rose-500 px-2.5 py-1.5 text-[11px] font-bold text-white cursor-pointer"
+          >
+            {t('session.finishYes')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFinishArmed(false)}
+            data-testid="finish-session-cancel"
+            className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-semibold text-neutral-200 cursor-pointer"
+          >
+            {t('session.finishNo')}
+          </button>
+        </div>
+      </div>
+    );
   };
 
   const globalExerciseSearchResults = useMemo(() => {
@@ -5014,17 +5112,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {openSession ? (
-              <button
-                type="button"
-                onClick={finishSession}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-500 px-3 py-2 text-xs font-bold text-white cursor-pointer"
-              >
-                <Check className="w-3.5 h-3.5" />
-                {t('session.finish')}
-                <span className="font-mono font-bold tabular-nums">
-                  <bdi dir="ltr">{openSessionMinutes}</bdi> {t('session.min')}
-                </span>
-              </button>
+              renderFinishSession('inline-flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-500 px-3 py-2 text-xs font-bold text-white cursor-pointer')
             ) : (
               <button
                 type="button"
@@ -7185,7 +7273,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           {openSession && (
             <>
               <span aria-hidden> · </span>
-              <span>{`${openSessionMinutes} ${t('session.min')}`}</span>
+              <span>{`${openSessionShownMinutes} ${t('session.min')}`}</span>
             </>
           )}
         </p>
@@ -7230,10 +7318,9 @@ export const GymApp: React.FC<GymAppProps> = ({
             <ChevronDown className="w-4 h-4" />
           </button>
           {openSession && (
-            <button type="button" className="rd-btn rd-btn-o" onClick={() => void finishSession()}>
-              <Check className="w-4 h-4" />
-              {t('session.finish')}
-            </button>
+            <>
+              {renderFinishSession('rd-btn rd-btn-o')}
+            </>
           )}
         </div>
         {dashboardDayPicker && (

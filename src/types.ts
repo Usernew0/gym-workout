@@ -312,6 +312,14 @@ export interface WorkoutSession {
   weekKey: string;
   startedAt: string;   // ISO, written when the member starts the session
   endedAt?: string;    // ISO, written when the member finishes it
+  /*
+   * Set when the session was finished after it had been open longer than a session may
+   * claim (see SESSION_MAX_MINUTES in GymApp). The value is the cap that was applied, so
+   * the row says why its duration is what it is instead of quietly holding a two-day
+   * "session". Absent on every session that was finished inside the cap, and on every
+   * session written before this existed.
+   */
+  cappedAtMinutes?: number;
   /* The plan day the session trained, e.g. "Day 1 - Torso A". An empty string means
      the member started it with All Days selected; sessions written before the app
      recorded days have no day at all, so their day is unknown, not All Days. */

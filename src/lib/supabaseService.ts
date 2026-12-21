@@ -712,14 +712,27 @@ function notifyActivityLogListeners(logs: UserActivityLog[]) {
   });
 }
 
+/**
+ * A row that has just been written, handed to each open subscription so it can merge it in.
+ *
+ * `logActivity` used to broadcast the new row as if it were the whole trail, and every
+ * subscriber replaced its list with it: one simulated test row blanked the security panel
+ * to zero events until someone pressed refresh. A subscription owns its own list, so a
+ * single row is merged into that list instead of standing in for it.
+ */
+const activityLogRowSinks: Array<(row: UserActivityLog) => void> = [];
+
 export function subscribeToActivityLogs(callback: (data: UserActivityLog[]) => void) {
   let firestoreLogs: UserActivityLog[] = [];
   let supabaseLogs: UserActivityLog[] = [];
+  /** Rows written on this device since the last server read, so they are never lost. */
+  const freshRows = new Map<string, UserActivityLog>();
 
   const emitCombinedLogs = () => {
     const map = new Map<string, UserActivityLog>();
     firestoreLogs.forEach(l => { if (l && l.id) map.set(l.id, l); });
     supabaseLogs.forEach(l => { if (l && l.id) map.set(l.id, l); });
+    freshRows.forEach(l => { if (l && l.id) map.set(l.id, l); });
 
     const merged = Array.from(map.values()).sort((a, b) =>
       new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
@@ -728,8 +741,18 @@ export function subscribeToActivityLogs(callback: (data: UserActivityLog[]) => v
     notifyActivityLogListeners(merged);
   };
 
-  callback([]);
+  /* No empty emit here. This used to call `callback([])` on subscribe, which blanked a panel
+     that already had rows on screen every time the section was re-opened, and it is the
+     second half of the "0 events" bug. The first real answer comes from the server read
+     below, and a trail that really is empty still arrives as an empty list from there. */
   activityLogListeners.push(callback);
+
+  const sink = (row: UserActivityLog) => {
+    if (!row || !row.id) return;
+    freshRows.set(row.id, row);
+    emitCombinedLogs();
+  };
+  activityLogRowSinks.push(sink);
 
   // The trail is read from the server (admin token), not from a Firestore listener:
   // the browser has no Firestore session, so the listener only errored.
@@ -796,6 +819,8 @@ export function subscribeToActivityLogs(callback: (data: UserActivityLog[]) => v
   return () => {
     const idx = activityLogListeners.indexOf(callback);
     if (idx !== -1) activityLogListeners.splice(idx, 1);
+    const sinkIdx = activityLogRowSinks.indexOf(sink);
+    if (sinkIdx !== -1) activityLogRowSinks.splice(sinkIdx, 1);
     if (typeof unsubscribeFirestore === 'function') unsubscribeFirestore();
     if (typeof unsubscribeSupabase === 'function') unsubscribeSupabase();
   };
@@ -814,7 +839,13 @@ export async function logActivity(username: string, action: string, details: str
   // insert into Supabase directly, which the row-level rules refuse (and it showed
   // up as "logActivity Supabase insert: Unauthorized" in the console); the server
   // holds the service key, so the entry actually persists.
-  notifyActivityLogListeners([newLog]);
+  //
+  // Each open subscription merges this one row into the list it already has. Passing
+  // `[newLog]` to the subscribers as a whole list is what made one simulated test row
+  // replace the entire trail on the security panel.
+  activityLogRowSinks.forEach((sink) => {
+    try { sink(newLog); } catch (e) { console.warn('Log sink error:', e); }
+  });
   await saveActivityLogDoc(newLog).catch(() => false);
 }
 

@@ -149,6 +149,18 @@ export const strings: Record<string, Entry> = {
   'dash.seeAll': { en: 'See all exercises', ar: 'شوف كل التمارين' },
   'session.start': { en: 'Start session', ar: 'بدء الجلسة' },
   'session.finish': { en: 'Finish session', ar: 'إنهاء الجلسة' },
+  'session.finishTitle': { en: 'End this session', ar: 'إنهاء الجلسة' },
+  'session.finishAsk': {
+    en: 'End the session that started {started}? It will be recorded as {minutes} minutes.',
+    ar: 'تنهي الجلسة اللي بدأت {started}؟ هتتسجل {minutes} دقيقة.',
+  },
+  'session.finishCapped': {
+    en: 'This session has been open since {started}, longer than the {cap} hours a session can count. Ending it records {cap} hours and marks the session as capped.',
+    ar: 'الجلسة دي مفتوحة من {started}، وده أطول من {cap} ساعات، وهو أقصى مدة تتحسب لجلسة. لو أنهيتها هتتسجل {cap} ساعات والجلسة هتتعلم إنها محددة بأقصى مدة.',
+  },
+  'session.finishYes': { en: 'End the session', ar: 'أنهي الجلسة' },
+  'session.finishNo': { en: 'Keep it running', ar: 'سيبها مفتوحة' },
+  'session.capped': { en: 'capped at {cap} h', ar: 'محددة بأقصى {cap} ساعة' },
   'session.min': { en: 'min', ar: 'دقيقة' },
   // Progress: the list of timed sessions
   'sessions.title': { en: 'Workout sessions', ar: 'جلسات التمرين' },
@@ -866,6 +878,9 @@ export const strings: Record<string, Entry> = {
   'usr.loading': { en: 'Loading user accounts...', ar: 'بيتم تحميل حسابات الأعضاء...' },
   'usr.username': { en: 'Username', ar: 'اسم المستخدم' },
   'usr.password': { en: 'Password:', ar: 'كلمة المرور:' },
+  'usr.passwordSet': { en: 'set', ar: 'متعيّنة' },
+  'usr.noPassword': { en: 'not set', ar: 'مش متعيّنة' },
+  'usr.resetPasswordTip': { en: 'Set a new password for this member', ar: 'حدّد كلمة مرور جديدة للعضو ده' },
   'usr.displayName': { en: 'Display Name', ar: 'الاسم الظاهر' },
   'usr.gender': { en: 'Gender', ar: 'النوع' },
   'usr.male': { en: 'Male', ar: 'ذكر' },

@@ -1928,9 +1928,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   // User password visibility states
-  const [showAllUserPasswords, setShowAllUserPasswords] = useState(false);
-  const [visiblePasswordIds, setVisiblePasswordIds] = useState<Record<string, boolean>>({});
-  const [showNewUserPassword, setShowNewUserPassword] = useState(false);
+  /* The member password cell used to keep two pieces of state to flip between eight dots
+     and the password. There is no password to show - the server strips it and what it strips
+     is a one-way hash - so both went with the control. The admin's own credentials list below
+     still has its own reveal, which reads a value the admin settings document really carries. */  const [showNewUserPassword, setShowNewUserPassword] = useState(false);
   const [showEditUserPassword, setShowEditUserPassword] = useState(false);
 
   // Default member theme ("appTheme" settings doc). Volt until the gym changes it.
@@ -3703,27 +3704,39 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 lang={lang}
                 rosterLoaded={userAccounts.length > 0}
                 renderAccountCell={(member) => {
-                  const visible = showAllUserPasswords || !!visiblePasswordIds[(member as any).id || ''];
-                  const raw = (member as any).password as string | undefined;
+                  /* There is nothing here to reveal, and the panel used to pretend otherwise: the
+                     server deletes `password` from every account before it reaches the browser
+                     (`/api/seo?action=account-list`), and what it deletes is a one-way hash
+                     anyway - `scrypt$...` for current accounts, `sha256_v1:...` for older ones.
+                     So the cell states whether a password exists and offers the reset that does
+                     exist, the edit dialog's password field, instead of a button that flips to
+                     "hide" over a value nobody can ever see. */
+                  const hasPassword = Boolean((member as any).hasLegacyPassword);
+                  const openReset = () => {
+                    setUserFormOpen(true);
+                    setEditingUser(member as any);
+                    setEditingUsername(member.username || '');
+                    setEditingDisplayName(member.displayName || member.username || '');
+                    setEditingPassword('');
+                    setEditingUserGender(member.gender || 'male');
+                    setEditingUserTelegram(member.telegramUsername || '');
+                    setUserErrorMsg(null);
+                  };
                   return (
                     <span className="flex items-center gap-1 whitespace-nowrap text-[10px] font-mono text-neutral-500">
                       <span>{t('usr.password')}</span>
-                      <span className="text-indigo-300">
-                        {visible
-                          ? raw?.startsWith('sha256_v1:')
-                            ? '🔒 [SHA-256]'
-                            : raw || '••••••••'
-                          : '••••••••'}
+                      <span className={hasPassword ? 'text-indigo-300' : 'text-neutral-500'}>
+                        {hasPassword ? t('usr.passwordSet') : t('usr.noPassword')}
                       </span>
                       <button
                         type="button"
                         onClick={(event) => {
                           event.stopPropagation();
-                          const id = (member as any).id || '';
-                          setVisiblePasswordIds((prev) => ({ ...prev, [id]: !prev[id] }));
+                          openReset();
                         }}
                         className="rounded p-0.5 text-neutral-500 hover:text-white cursor-pointer"
-                        title={visible ? t('adm.hidePassword') : t('adm.showPassword')}
+                        title={t('usr.resetPasswordTip')}
+                        data-testid={`reset-password-${(member as any).id || ''}`}
                       >
                         <KeyRound className="w-3 h-3" />
                       </button>
