@@ -91,13 +91,69 @@ service cloud.firestore {
     }
 
     // Training plans: a member reads and writes only their own.
+    //
+    // A plan carries the member's whole training history, so the member's own writes are
+    // fenced: ownerUsername and createdBy are pinned on update (a member cannot hand their
+    // plan to someone else or take one over), only the fields the app actually writes may
+    // appear, and the arrays that grow are capped so a document cannot be pushed toward the
+    // 1 MiB limit. The admin keeps the write it needs: the username-rename cascade rewrites
+    // ownerUsername and createdBy on the member's plans, and the exercise-mapping decision
+    // rewrites exercises.
     match /workoutPlans/{planId} {
-      allow read: if signedIn()
-        && (resource.data.ownerUsername.lower() == myUsername().lower() || isAdmin());
+      function memberOwns() {
+        return signedIn()
+          && resource.data.ownerUsername is string
+          && resource.data.ownerUsername.lower() == myUsername().lower();
+      }
+      // Every field a plan document can carry: the plan shape in src/types.ts plus the
+      // qaScratch marker the server writes on its throwaway test plan.
+      function planFields() {
+        return request.resource.data.keys().hasOnly([
+          'id', 'ownerUsername', 'title', 'description', 'instructions', 'sheetName',
+          'defaultWeightUnit', 'weeks', 'hasRpeColumn', 'hasRirColumn', 'warmupExercises',
+          'warmupLogs', 'exercises', 'sourceFileName', 'createdBy', 'assignedByAdmin',
+          'progress', 'sessions', 'exerciseLogs', 'previousLogs', 'createdAt', 'updatedAt',
+          'qaScratch'
+        ]);
+      }
+      function withinCaps() {
+        return request.resource.data.keys().hasAll(['ownerUsername', 'exercises'])
+          && request.resource.data.ownerUsername.size() <= 64
+          && request.resource.data.exercises.size() <= 400
+          && (!('title' in request.resource.data) || request.resource.data.title.size() <= 200)
+          && (!('description' in request.resource.data) || request.resource.data.description.size() <= 4000)
+          && (!('instructions' in request.resource.data) || request.resource.data.instructions.size() <= 40000)
+          && (!('sheetName' in request.resource.data) || request.resource.data.sheetName.size() <= 200)
+          && (!('sourceFileName' in request.resource.data) || request.resource.data.sourceFileName.size() <= 300)
+          && (!('createdBy' in request.resource.data) || request.resource.data.createdBy.size() <= 64)
+          && (!('warmupExercises' in request.resource.data) || request.resource.data.warmupExercises.size() <= 100)
+          && (!('sessions' in request.resource.data) || request.resource.data.sessions.size() <= 5000)
+          && (!('progress' in request.resource.data) || request.resource.data.progress.keys().size() <= 120)
+          && (!('exerciseLogs' in request.resource.data) || request.resource.data.exerciseLogs.keys().size() <= 120)
+          && (!('warmupLogs' in request.resource.data) || request.resource.data.warmupLogs.keys().size() <= 120)
+          && (!('previousLogs' in request.resource.data) || request.resource.data.previousLogs.keys().size() <= 400);
+      }
+      allow read: if signedIn() && (memberOwns() || isAdmin());
       allow create: if signedIn()
-        && request.resource.data.ownerUsername.lower() == myUsername().lower();
-      allow update, delete: if signedIn()
-        && (resource.data.ownerUsername.lower() == myUsername().lower() || isAdmin());
+        && request.resource.data.ownerUsername is string
+        && request.resource.data.ownerUsername.lower() == myUsername().lower()
+        && planFields()
+        && withinCaps();
+      // The pins only apply where the field exists: a plan saved before createdBy was written
+      // must still be saveable by its owner, or the rule would lock a member out of their own plan.
+      function ownerPinned() {
+        return request.resource.data.ownerUsername == resource.data.ownerUsername
+          && (!('createdBy' in resource.data) || request.resource.data.createdBy == resource.data.createdBy);
+      }
+      allow update: if signedIn()
+        && (
+          (memberOwns()
+            && planFields()
+            && withinCaps()
+            && ownerPinned())
+          || isAdmin()
+        );
+      allow delete: if signedIn() && (memberOwns() || isAdmin());
     }
 
     // Free sessions: a workout logged outside any plan. One document per session, keyed by
