@@ -586,52 +586,12 @@ export async function saveFirestoreAdminSettingDoc(setting: AdminSetting) {
 // ==========================================
 
 /**
- * The only adminSettings fields a member's screen needs, and none of them are secret.
- * Everything else in that document (bot token, admin accounts, 2FA secrets, password)
- * must stay admin-only once the rules are tightened.
+ * The member-readable mirror `publicSettings/app` is written in exactly one place: the
+ * server, in api/seo.ts `buildPublicSettings`, which owns the list of mirrored keys.
+ * The copy that used to live here was never called and only gave the same fact a second
+ * definition to drift from. The favicon is not mirrored at all: it has its own document
+ * and its own reader, so it never rides inside a settings document.
  */
-export const PUBLIC_SETTING_KEYS = [
-  'favicon',
-  'imageUrl',
-  'dimPercent',
-  'autoLogoutEnabled',
-  'autoLogoutMinutes',
-  'loginLockoutSeconds',
-  'loginMaxAttempts',
-  // The gym's default member theme. A member cannot read the adminSettings document
-  // that holds it, so the mirror is how the admin's pick reaches a member's shell.
-  'defaultTheme',
-] as const;
-
-export function buildPublicSettings(setting: AdminSetting): Record<string, any> {
-  const out: Record<string, any> = { updatedAt: new Date().toISOString() };
-  for (const key of PUBLIC_SETTING_KEYS) {
-    const value = (setting as any)[key];
-    if (value !== undefined) out[key] = value;
-  }
-  // Only the document that carries the bot config may speak for it: a theme or SEO save
-  // must not reset these flags in the mirror.
-  if ((setting as any).telegramConfig && typeof (setting as any).telegramConfig === 'object') {
-    const tg: any = (setting as any).telegramConfig;
-    out.telegramBotConfigured = Boolean(String(tg.botToken || '').trim());
-    out.telegramEnabled = Boolean(tg.enabled);
-    out.telegramNotifyWater = tg.notifyWater !== false;
-  }
-  return out;
-}
-
-/** Mirrors the member-safe subset into publicSettings/app. Never throws: the admin save must succeed regardless. */
-export async function saveFirestorePublicSettings(setting: AdminSetting): Promise<void> {
-  try {
-    await setDoc(
-      doc(db, 'publicSettings', 'app'),
-      sanitizeForFirestore(buildPublicSettings(setting) as any),
-      { merge: true }
-    );
-  } catch (err) {
-    console.warn('Firestore savePublicSettings error:', err);
-  }
-}
 
 export function subscribeToFirestorePublicSettings(callback: (data: Record<string, any> | null) => void) {
   return onSnapshot(

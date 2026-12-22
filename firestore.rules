@@ -76,10 +76,18 @@ service cloud.firestore {
     }
 
     // Member-readable subset of the settings (favicon, image, dim, auto-logout,
-    // login lockout). No secrets live here. The admin panel writes it on every save.
+    // login lockout, default theme, the Telegram flags). No secrets live here.
+    // One writer: the server, in api/seo.ts. The panel used to write this mirror too,
+    // which gave the same facts two authors and two places to drift from.
     match /publicSettings/{docId} {
       allow read: if signedIn();
-      allow write: if isAdmin();
+      allow write: if false;
+    }
+
+    // The SEO settings: one owner, api/seo.ts, server-side only. Listed here so the
+    // collection is stated rather than left to the default deny.
+    match /seo_settings/{docId} {
+      allow read, write: if false;
     }
 
     // Training plans: a member reads and writes only their own.
