@@ -134,11 +134,14 @@ service cloud.firestore {
           && (!('previousLogs' in request.resource.data) || request.resource.data.previousLogs.keys().size() <= 400);
       }
       allow read: if signedIn() && (memberOwns() || isAdmin());
+      // Create: a member may only create a plan of their own. The admin may create one for a
+      // member (that is how the panel assigns a plan), and the admin branch is the only way to
+      // name someone else's ownerUsername, so this is not a hole a member can climb through.
       allow create: if signedIn()
         && request.resource.data.ownerUsername is string
-        && request.resource.data.ownerUsername.lower() == myUsername().lower()
         && planFields()
-        && withinCaps();
+        && withinCaps()
+        && (request.resource.data.ownerUsername.lower() == myUsername().lower() || isAdmin());
       // The pins only apply where the field exists: a plan saved before createdBy was written
       // must still be saveable by its owner, or the rule would lock a member out of their own plan.
       function ownerPinned() {

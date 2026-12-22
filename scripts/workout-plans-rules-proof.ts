@@ -196,6 +196,15 @@ async function main() {
 
   console.log('\nThe admin paths the panel uses');
   await allowed("reads any member's plan", () => getDoc(doc(admin, 'workoutPlans', 'plan-ebrahim')));
+  await allowed('creates a plan for a member (the panel assigns one)', () =>
+    setDoc(doc(admin, 'workoutPlans', 'plan-assigned'), planDoc('ebrahim', { id: 'plan-assigned', assignedByAdmin: true, createdBy: 'admin' }))
+  );
+  await allowed('reassigns a plan to another member', () =>
+    updateDoc(doc(admin, 'workoutPlans', 'plan-assigned'), { ownerUsername: 'instinct', updatedAt: '2026-12-21T11:02:00.000Z' })
+  );
+  await allowed('edits any plan field', () =>
+    updateDoc(doc(admin, 'workoutPlans', 'plan-instinct'), { title: 'Renamed by the admin', weeks: 12 })
+  );
   await allowed('rewrites exercises (the mapping decision)', () =>
     updateDoc(doc(admin, 'workoutPlans', 'plan-instinct'), {
       exercises: [{ id: 'ex1', day: 'DAY 1', name: 'Barbell Bench Press', sets: '4', reps: '6-8', notes: '', videoUrl: '' }],
@@ -212,10 +221,13 @@ async function main() {
   await allowed('deletes a plan', () => deleteDoc(doc(admin, 'workoutPlans', 'plan-qa')));
 
   console.log('\nUnchanged behaviour worth stating');
-  // Not a regression: this was refused before the change too, because create requires the
-  // creator to be the owner. The panel assigns a plan to a member through the server.
-  await refused('an admin still cannot create a plan for another member from the browser', () =>
-    setDoc(doc(admin, 'workoutPlans', 'plan-assigned'), planDoc('ebrahim', { id: 'plan-assigned', assignedByAdmin: true }))
+  // The admin branch on create is admin-only: a member naming someone else's ownerUsername is
+  // still refused, and a member still cannot take over a plan by rewriting its owner.
+  await refused('a member still cannot create a plan for another member', () =>
+    setDoc(doc(other, 'workoutPlans', 'plan-other-assign'), planDoc('ebrahim', { id: 'plan-other-assign', assignedByAdmin: true }))
+  );
+  await refused('a member still cannot reassign a plan to themselves', () =>
+    updateDoc(doc(other, 'workoutPlans', 'plan-ebrahim'), { ownerUsername: 'instinct' })
   );
 
   await env.cleanup();
