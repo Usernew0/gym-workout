@@ -95,6 +95,47 @@ section('1. One rule for the imported-set count (finding 4, second half)');
   check('a training day the chart counts is a day the streak counts too', scanWithPlan.days.length === 1, scanWithPlan.days);
   check('a warm-up is still not a day or a set', scanDays({ w1: { e: { setEntries: [{ weight: '40', reps: '10', setType: 'warmup', performedAt: '2026-12-18T18:00:00+02:00' }] } } }, CAIRO).days.length === 0);
   check('a notes-only row is not a set', scanDays({ w1: { e: { sets: '', setEntries: [] } } }, CAIRO).undatedSets === 0);
+
+  /* The live gap: 309 on the month card against 302 on the map. A set row with a weight and no
+     reps is not a completed set - the chart never counted it, the scanner did, and every empty
+     row in an imported week landed in the card's "imported" figure. */
+  const halfFilled: WorkoutPlan = {
+    ...plan,
+    sessions: [],
+    exerciseLogs: {
+      w2: {
+        'ex.one': {
+          sets: '4',
+          updatedAt: '2026-11-20T10:00:00+02:00',
+          setEntries: [
+            { weight: '60', reps: '' },
+            { weight: '60', reps: '' },
+            { weight: '60', reps: '0' },
+            { weight: '60', reps: '8' },
+          ],
+        },
+      },
+    },
+  } as unknown as WorkoutPlan;
+  const halfScan = scanDays(halfFilled.exerciseLogs as Record<string, Record<string, ExerciseLogEntry>>, CAIRO, 'kg', [], halfFilled);
+  const halfChart = aggregateMuscleFocus([halfFilled], { now: NOW, windowDays: 30, index });
+  check('a set row with no reps is not a completed set', halfScan.undatedSets === 1, halfScan.undatedSets);
+  check('and the chart agrees, so the card cannot print a larger number', halfScan.undatedSets === halfChart.imported.sets, {
+    scan: halfScan.undatedSets,
+    chart: halfChart.imported.sets,
+  });
+
+  /* The live member read 309 on the month card against 302 on the map: two implementations of
+     one number. The card now prints the aggregation's own imported count, so it cannot exceed
+     the chart for the same plan whatever the scanner dropped. */
+  const trends = read('src/components/gym/ProgressTrends.tsx');
+  const card = read('src/components/gym/StreakMonthCard.tsx');
+  check('the month card takes the imported count from the caller', card.includes('importedSets?: number'));
+  check('and prints that number, not the scanner own drop count', card.includes('const undatedSets = importedSets ?? report.undatedSets;'));
+  check('the progress tab computes it with the same aggregation the map uses', trends.includes('aggregateMuscleFocus([plan]') && trends.includes('.imported.sets'));
+  check('and passes it to the card', trends.includes('importedSets={importedSets}'));
+  check('the card sentence says what the number means', Boolean(strings['streak.importedSets']?.ar?.includes('مفيش جلسة')));
+  check('the chart and the scanner agree on the fixture, so the card has nothing to reconcile', scanWithPlan.undatedSets === chart.imported.sets);
 }
 
 /* ------------------------------------------------------------------ */
@@ -185,8 +226,11 @@ section('6. The first-run card is for a member who has not started (finding 9)')
 section('7. The cached first paint says it is cached (finding 10)');
 {
   const app = read('src/components/gym/GymApp.tsx');
-  check('the dashboard reads the sync state', app.includes('planSyncState.fromCache &&'));
-  check('the count is marked when it is the saved copy', app.includes('data-testid="dash-counts-cached"'));
+  check('the dashboard reads the sync state', app.includes('planSyncState.fromCache &&') || app.includes('fromCache={planSyncState.fromCache}'));
+  check('the note is its own component, so the branch can be rendered on its own', fs.existsSync(path.join(root, 'src/components/gym/CachedCountsNote.tsx')));
+  check('and the dashboard uses it rather than an inline copy', app.includes('<CachedCountsNote fromCache={planSyncState.fromCache} />'));
+  check('the component renders nothing when the answer is fresh', read('src/components/gym/CachedCountsNote.tsx').includes('if (!fromCache) return null;'));
+  check('the count is marked when it is the saved copy', read('src/components/gym/CachedCountsNote.tsx').includes('data-testid="dash-counts-cached"'));
   check('the marker has words in both languages', Boolean(strings['dash.cached']?.ar) && Boolean(strings['dash.cached']?.en));
   check('and a hint that explains what it means', Boolean(strings['dash.cachedHint']?.ar) && Boolean(strings['dash.cachedHint']?.en));
 }

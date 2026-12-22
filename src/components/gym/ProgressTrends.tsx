@@ -10,6 +10,8 @@ import MuscleSetsSection from './MuscleSetsSection';
 import StreakMonthCard from './StreakMonthCard';
 import { localDateKey, localOffsetMinutes, monthOf } from '../../lib/streak';
 import { freeDayScan } from '../../lib/freeSessionMount';
+import { useMemberCatalogIndex } from '../../lib/exerciseCatalog/memberIndex';
+import { aggregateMuscleFocus } from '../../lib/exerciseCatalog/index.js';
 import type { FreeSession } from '../../lib/freeSession';
 
 const weekKey = (weekIdx: number) => `w${weekIdx + 1}`;
@@ -172,6 +174,14 @@ export default function ProgressTrends({
     [plan, displayUnit, freeSessions],
   );
 
+  /* The imported count, from the same aggregation the body map reads: one computation, so the
+     month card cannot print a larger number than the chart for the same plan. */
+  const catalogIndex = useMemberCatalogIndex();
+  const importedSets = useMemo(
+    () => aggregateMuscleFocus([plan], { now: new Date(), windowDays: 30, index: catalogIndex }).imported.sets,
+    [plan, catalogIndex],
+  );
+
   const weeksWithSession = useMemo(
     () => new Set((plan.sessions || []).map((session) => session.weekKey)),
     [plan.sessions],
@@ -265,8 +275,15 @@ export default function ProgressTrends({
       {/* Sets per muscle: the aggregation the body map already uses, on the plan in view. */}
       <MuscleSetsSection plans={[plan]} />
 
-      {/* The run and the month, from the same plan. */}
-      <StreakMonthCard scan={streakScan} todayISO={todayISO} month={monthOf(todayISO)} unit={displayUnit} />
+      {/* The run and the month, from the same plan. The imported count comes from the same
+          aggregation the body map uses, so the card can never print more than the chart. */}
+      <StreakMonthCard
+        scan={streakScan}
+        todayISO={todayISO}
+        month={monthOf(todayISO)}
+        unit={displayUnit}
+        importedSets={importedSets}
+      />
 
       {shows('volume') && (
       <div data-chart="volume" className="gym-card rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">

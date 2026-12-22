@@ -66,12 +66,21 @@ are the same member's figures before and after the rule moved into `setDates.ts`
 | Month card: training days / sets / volume | 1 day · 1 set · 609 kg | 2 days · 3 sets · 2,589 kg |
 | 7-day card: training days / sets / volume | 2 days · 3 sets · 2,589 kg | unchanged |
 | Imported sets: muscle chart | 302 | 302 |
-| Imported sets: month card | 312 | 302 |
+| Imported sets: month card | 312 | 302 in the fix, and 309 on the live plan - the card now prints the map own count |
 
 The month card was the wrong side. Its scanner refused the session that dated two of those sets, so
 it dropped them from its days and volume and then called them "imported, no date" - while the app
 knew the day they were done, and the chart beside it counted them as work. Nothing was moved to make
 the numbers agree: one rule now decides the date, and both cards ask it.
+
+That fixed the days and the volume but not the imported count: on the live member the card still read
+309 against the map 302. The seven were set rows with a weight and no reps - a row the member opened
+and left empty. The chart only ever counted a completed set (`reps > 0`); the scanner counted every
+row that was not a warm-up, so each empty row in an imported week became "imported history" in the
+card and did not exist for the map. The scanner now applies the same completion rule, so an empty
+row is neither work nor history, and the two numbers are one number. The card also prints the map's
+own count, computed by the same aggregation, so it cannot print a larger figure even if a rule drifts
+again.
 
 ## What this map is for
 

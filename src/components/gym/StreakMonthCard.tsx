@@ -21,6 +21,15 @@ export interface StreakMonthCardProps {
   month: string;
   /** The unit the volume is shown in. The scan itself is always in kilograms. */
   unit?: WeightUnit;
+  /**
+   * The imported-set count from the same aggregation the body map reads, when the caller has it.
+   *
+   * The card used to print the scanner's own "sets I could not place", which is a different
+   * question from the map's "sets with no date and no session": on the live member the two read
+   * 309 and 302 for the same plan, and a card beside a chart must never print a larger number
+   * for the same fact. One computation, passed in, so the two cannot disagree again.
+   */
+  importedSets?: number;
 }
 
 const LB_PER_KG = 2.2046226218;
@@ -31,10 +40,11 @@ const fill = (template: string, values: Record<string, string | number>): string
 const fmtNumber = (value: number): string =>
   Math.abs(value) >= 1000 ? Math.round(value).toLocaleString('en-US') : String(Math.round(value * 10) / 10);
 
-const StreakMonthCard: React.FC<StreakMonthCardProps> = ({ scan, todayISO, month, unit = 'kg' }) => {
+const StreakMonthCard: React.FC<StreakMonthCardProps> = ({ scan, todayISO, month, unit = 'kg', importedSets }) => {
   const { t, lang } = useLang();
   const run = streaks(scan.days, todayISO);
   const report = monthReport(scan, month);
+  const undatedSets = importedSets ?? report.undatedSets;
   const volume = unit === 'lbs' ? report.volumeKg * LB_PER_KG : report.volumeKg;
 
   return (
@@ -107,11 +117,11 @@ const StreakMonthCard: React.FC<StreakMonthCardProps> = ({ scan, todayISO, month
         <p className="text-[10px] text-neutral-500">{t('streak.monthEmpty')}</p>
       )}
 
-      {(report.undatedSets > 0 || report.warmupSets > 0) && (
+      {(undatedSets > 0 || report.warmupSets > 0) && (
         <div className="space-y-0.5">
-          {report.undatedSets > 0 && (
-            <p className="text-[10px] text-amber-300/80" data-streak-undated={report.undatedSets}>
-              {fill(t('streak.undated'), { value: phraseForCount(lang, 'set', report.undatedSets) })}
+          {undatedSets > 0 && (
+            <p className="text-[10px] text-amber-300/80" data-streak-undated={undatedSets}>
+              {fill(t('streak.importedSets'), { value: phraseForCount(lang, 'set', undatedSets) })}
             </p>
           )}
           {report.warmupSets > 0 && (

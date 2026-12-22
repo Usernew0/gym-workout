@@ -386,6 +386,13 @@ export interface AdminExerciseView {
     /** The exercise this video belongs to. The list nests it, and a client that reads the
      *  row out of the nesting must still know which exercise it came from. */
     exerciseId: string;
+    /**
+     * What the row IS, not what it says: a seed row or an admin decision, and which decision.
+     * A write has to name the row it replaces, and the name is built from these two, so a
+     * list that left them out made every decision look superseded before it was sent.
+     */
+    origin: string;
+    seq?: number;
     key: string;
     url: string;
     title: string;
@@ -461,6 +468,8 @@ export function listAdminExercises(rows: CatalogueAdminRows, query: AdminExercis
       video: video
         ? {
             exerciseId: entry.id,
+            origin: video.origin,
+            ...(typeof video.seq === 'number' ? { seq: video.seq } : {}),
             key: video.key,
             url: video.url,
             title: video.title,

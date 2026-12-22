@@ -1582,6 +1582,8 @@ export const strings: Record<string, Entry> = {
   'streak.monthSpan': { en: 'Work on {first} through {last}.', ar: 'شغل من {first} لـ {last}.' },
   'streak.monthEmpty': { en: 'No sets logged in this month.', ar: 'مفيش مجموعات متسجلة في الشهر ده.' },
   'streak.undated': { en: 'Not counted here: {value} imported without a date.', ar: 'مش محسوبة هنا: {value} مستوردة من غير تاريخ.' },
+  /* The same number the body map calls imported: no date of its own and no session behind it. */
+  'streak.importedSets': { en: 'Not counted here: {value} imported sets, meaning no date of their own and no session behind them.', ar: 'مش محسوبة هنا: {value} مجموعة مستوردة، يعني ملهاش تاريخ خاص بيها ومفيش جلسة تحدّدها.' },
   'streak.warmupsLeftOut': { en: 'Not counted here: {value} of warm-up work.', ar: 'مش محسوبة هنا: {value} إحماء.' },
   'admin.sec.mapping': { en: 'Exercise names', ar: 'أسماء التمارين' },
   'admin.sec.catalogue': { en: 'Exercise catalogue', ar: 'كتالوج التمارين' },

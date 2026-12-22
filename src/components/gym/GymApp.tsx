@@ -2,6 +2,7 @@ import { apiChangePassword, apiTwoFactorSetup, authFetch } from '../../lib/authC
 import ProgressTrends, { planLoggedTotals } from './ProgressTrends';
 import AnatomyScreen from './anatomy/AnatomyScreen';
 import TrainingSetupCard from './TrainingSetupCard';
+import CachedCountsNote from './CachedCountsNote';
 import { isTrainingProfileAnswered } from '../../lib/trainingProfile';
 import type { TrainingProfile } from '../../lib/trainingProfile';
 import ExerciseRecordsCard from './ExerciseRecords';
@@ -7218,12 +7219,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           {/* Firestore answers from its local copy first and from the server a moment later, so
               the first paint of these numbers can be one write behind. Saying so is the honest
               fix: a number that changes by itself reads as a bug, and hiding it offline is worse. */}
-          {planSyncState.fromCache && (
-            <span data-testid="dash-counts-cached" title={t('dash.cachedHint')}>
-              <span aria-hidden> · </span>
-              {t('dash.cached')}
-            </span>
-          )}
+          <CachedCountsNote fromCache={planSyncState.fromCache} />
           {openSession && (
             <>
               <span aria-hidden> · </span>

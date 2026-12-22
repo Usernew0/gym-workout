@@ -167,6 +167,11 @@ export function scanDays(
       };
       for (const set of sets) {
         if (!isWorkingSet(set)) { warmupSets += 1; continue; }
+        /* A row with no reps is not a completed set. The chart already refuses it; this scanner
+           counted it as imported, which is why the month card could print 309 while the map
+           beside it read 302 for the same plan. A row the member opened and left empty is not
+           work, and it is not history either. */
+        if (parseNumber(set.reps) <= 0) continue;
         if (!set.performedAt) {
           const date = dateForEntry();
           if (date === null) { undatedSets += 1; continue; }
