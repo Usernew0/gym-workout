@@ -131,6 +131,18 @@ export const EntitlementStoreProvider: React.FC<{ children: React.ReactNode }> =
     setDraft(config);
   }, [config]);
 
+  // An unsaved edit is lost by a refresh, and the two screens that edit the config are not
+  // always the one with the save button on screen. The browser asks before throwing it away.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
   const save = useCallback(() => {
     setSaving(true);
     setStatus(null);

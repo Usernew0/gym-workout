@@ -29,6 +29,7 @@ import { Dialog } from './Dialog';
 import { StateBadge } from './StateBadge';
 import { RowMenu, RowMenuAction } from './RowMenu';
 import { useEnsureEntitlements } from './entitlementStore';
+import { changeLines } from './EntitlementPackagesPanel';
 import {
   CapInput,
   CHART_LABELS,
@@ -81,7 +82,10 @@ export const MemberAssignmentTable: React.FC<MemberAssignmentTableProps> = ({
 }) => {
   // This section needs the config as soon as it opens: it is the one that says who is on what.
   const store = useEnsureEntitlements();
-  const { draft, setDraft, saving, runSubscription, busyUser } = store;
+  // The package and the dates are written into the same draft the Packages screen saves, so
+  // this screen has to be able to save it too: a table that only edits the draft loses every
+  // edit on the next refresh, with nothing on screen saying so.
+  const { draft, setDraft, config, dirty, saving, save, discard, status, runSubscription, busyUser } = store;
 
   const [search, setSearch] = useState('');
   const [packageFilter, setPackageFilter] = useState<string>('all');
@@ -142,6 +146,11 @@ export const MemberAssignmentTable: React.FC<MemberAssignmentTableProps> = ({
       };
     });
   };
+
+  const pendingLines = useMemo(
+    () => (dirty ? changeLines(config, draft, lang) : []),
+    [dirty, config, draft, lang]
+  );
 
   const rows = useMemo(() => {
     const unique = new Map<string, RosterMember>();
@@ -417,6 +426,57 @@ export const MemberAssignmentTable: React.FC<MemberAssignmentTableProps> = ({
           ))}
         </select>
       </div>
+
+      {/* What a refresh would throw away, and the one control that keeps it. */}
+      {dirty && (
+        <div
+          data-testid="members-save-bar"
+          className="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 space-y-1.5"
+        >
+          <p className="text-[11px] font-semibold text-amber-100">
+            {t(lang, 'Not saved yet', 'لسه متحفظش')}
+            {pendingLines.length > 0 ? ` · ${pendingLines.join(' · ')}` : ''}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="save-members"
+              disabled={saving}
+              onClick={() => save()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-1.5 text-[11px] font-bold text-black hover:bg-amber-400 disabled:opacity-40 cursor-pointer"
+            >
+              {saving
+                ? t(lang, 'Saving…', 'بيتحفظ…')
+                : t(lang, 'Save changes', 'احفظ التعديلات')}
+            </button>
+            <button
+              type="button"
+              data-testid="discard-member-changes"
+              disabled={saving}
+              onClick={() => discard()}
+              className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-semibold text-neutral-200 disabled:opacity-40 cursor-pointer"
+            >
+              {t(lang, 'Discard', 'الغي التعديلات')}
+            </button>
+            <span className="text-[10px] text-amber-100/80">
+              {t(
+                lang,
+                'A refresh throws these away until they are saved.',
+                'الريفريش بيرمي التعديلات دي لحد ما تتحفظ.'
+              )}
+            </span>
+          </div>
+          {status && (
+            <p
+              className={`text-[10px] font-semibold ${
+                status.kind === 'ok' ? 'text-emerald-300' : 'text-red-300'
+              }`}
+            >
+              {status.text}
+            </p>
+          )}
+        </div>
+      )}
 
       {rows.length === 0 ? (
         emptyState
