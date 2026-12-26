@@ -1219,3 +1219,37 @@ export async function createSnapshot(body: any): Promise<Result> {
  * profile actions stay on one line. Contrast re-audited per theme with a
  * real reload per theme. Screenshots: themes-v5 set.
  */
+
+/**
+ * BodyMap muscle masks (2026-12-26): each muscle is
+ * segmented out of the plate artwork itself by scripts/segment-muscles.py
+ * (seeded gradient-cost flood; borders settle on the drawn boundary lines),
+ * producing one mask per muscle per view, embedded as PNG data URIs in
+ * src/components/gym/anatomy/muscleMasks.ts (text-only for connector pushes), at
+ * exact plate pixel coordinates, plus traced outlines in muscleShapes.ts for
+ * the selection ring and hit testing. BodyMap places each mask at the plate's
+ * exact x/y/width/height and the panel box keeps the viewBox aspect ratio at
+ * every screen size (the height cap shrinks width with it), so colour cannot
+ * drift off a muscle on mobile or desktop. Proof harness:
+ * scripts/body-map-preview/ renders each muscle coloured+selected alone plus
+ * a clickable combined map; shoot.mjs screenshots mobile/desktop and clicks
+ * every region. Screenshots: body-map-v2 set.
+ */
+
+/**
+ * BodyMap primary vs synergist (2026-12-26, local, not pushed): a muscle with
+ * direct sets is a primary target (strong blue, solid boundary edge); a muscle
+ * credited only as assisting is a synergist that works automatically with the
+ * angles and needs no dedicated exercise (pale desaturated wash, dashed edge,
+ * legend + role chip + note in MuscleFocusCard and ProgressOverview, ar/en).
+ * Role is read from the summary's direct/assisted counts, never guessed.
+ * Screenshots: body-map-v3 set.
+ */
+
+/**
+ * BodyMap delineation completion (2026-12-26, local, not pushed): re-seeded
+ * scripts/segment-muscles.py so the lower chest (incl. serratus digitations),
+ * both front calf heads, symmetric adductors, outer glutes/hamstrings and
+ * lower back are fully delineated on the artwork boundaries; primary vs
+ * synergist display unchanged. Screenshots: body-map-v4 set.
+ */

@@ -269,6 +269,16 @@ export default function ProgressOverview({
           />
           <span>{t('progress.legend.high')}</span>
         </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-neutral-400">
+          <span className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-[3px] border border-[#1f548c]/60" style={{ background: 'linear-gradient(160deg,#8fbde4,#2f6aa8)' }} />
+            {t('anatomy.legend.primary')}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-[3px] border border-dashed border-[#5a82a5]/70" style={{ background: 'linear-gradient(160deg,#d7e5f2,#a9c4de)' }} />
+            {t('anatomy.legend.synergist')}
+          </span>
+        </div>
 
         <BodyMap
           summary={summary}
@@ -283,15 +293,23 @@ export default function ProgressOverview({
         {selectedRow && (
           <div className="rounded-xl border border-white/10 bg-black/30 p-2.5" data-testid="progress-selected">
             <div className="flex items-center justify-between">
-              <p className="text-[11px] font-bold text-white">{selectedRow.label[lang]}</p>
+              <p className="text-[11px] font-bold text-white flex items-center gap-1.5">
+                {selectedRow.label[lang]}
+                <span className={`px-1.5 py-0.5 rounded-full border text-[9px] font-semibold ${selectedRow.direct > 0 ? 'border-sky-400/40 bg-sky-400/10 text-sky-300' : 'border-dashed border-sky-200/30 bg-sky-200/5 text-sky-200/80'}`}>
+                  {t(selectedRow.direct > 0 ? 'anatomy.role.primary' : 'anatomy.role.synergist')}
+                </span>
+              </p>
               <p className="text-[10px] text-neutral-400">
-                <span className="gym-num text-emerald-300 font-bold">{selectedRow.estimated}</span>{' '}
-                {t('anatomy.sets')}
+                <span className="gym-num text-emerald-300 font-bold">{selectedRow.direct}</span>{' '}
+                {t('anatomy.direct')}
                 {selectedRow.assisted > 0 && (
                   <span className="text-neutral-500"> · {t('anatomy.assistsAt')} {selectedRow.assisted}</span>
                 )}
               </p>
             </div>
+            {selectedRow.direct === 0 && selectedRow.assisted > 0 && (
+              <p className="text-[10px] text-sky-200/70 mt-1">{t('anatomy.synergistNote')}</p>
+            )}
             {selectedRegions.length > 0 && (
               <ul className="mt-1.5 space-y-1">
                 {selectedRegions.map((region) => (

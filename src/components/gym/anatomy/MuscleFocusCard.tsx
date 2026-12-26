@@ -174,15 +174,23 @@ export default function MuscleFocusCard({
 
       {selectedRow && (
         <div className="rounded-xl border border-white/10 bg-black/30 p-2.5">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-white">{selectedRow.label[lang]}</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-bold text-white flex items-center gap-1.5">
+              {selectedRow.label[lang]}
+              <span className={`px-1.5 py-0.5 rounded-full border text-[9px] font-semibold ${selectedRow.direct > 0 ? 'border-sky-400/40 bg-sky-400/10 text-sky-300' : 'border-dashed border-sky-200/30 bg-sky-200/5 text-sky-200/80'}`}>
+                {t(selectedRow.direct > 0 ? 'anatomy.role.primary' : 'anatomy.role.synergist')}
+              </span>
+            </p>
             <p className="text-[11px] text-neutral-400">
-              <span className="gym-num text-emerald-300 font-bold">{selectedRow.estimated}</span> {t('anatomy.sets')}
+              <span className="gym-num text-emerald-300 font-bold">{selectedRow.direct}</span> {t('anatomy.direct')}
               {selectedRow.assisted > 0 && (
                 <span className="text-neutral-500"> · {t('anatomy.assistsAt')} {selectedRow.assisted}</span>
               )}
             </p>
           </div>
+          {selectedRow.direct === 0 && selectedRow.assisted > 0 && (
+            <p className="text-[11px] text-sky-200/70 mt-1">{t('anatomy.synergistNote')}</p>
+          )}
           {selectedRegions.length > 0 ? (
             <ul className="mt-1.5 space-y-1">
               {selectedRegions.map((region) => (
@@ -220,8 +228,11 @@ export default function MuscleFocusCard({
                 className="w-full flex items-center gap-2 text-[11px] text-neutral-300"
               >
                 <span className="w-24 truncate text-start">{row.label[lang]}</span>
+                {row.direct === 0 && row.assisted > 0 && (
+                  <span className="shrink-0 px-1 py-px rounded-full border border-dashed border-sky-200/30 text-[9px] text-sky-200/80">{t('anatomy.role.synergist')}</span>
+                )}
                 <span className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">
-                  <span className="block h-full bg-emerald-400/70" style={{ width: `${max > 0 ? Math.round((row.estimated / max) * 100) : 0}%` }} />
+                  <span className={`block h-full ${row.direct > 0 ? 'bg-emerald-400/70' : 'bg-sky-200/40'}`} style={{ width: `${max > 0 ? Math.round((row.estimated / max) * 100) : 0}%` }} />
                 </span>
                 <span className="gym-num w-9 text-end text-neutral-400">{row.estimated}</span>
               </button>
