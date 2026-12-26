@@ -325,6 +325,8 @@ interface AdminPanelProps {
   adminSettings: AdminSetting[];
   onLogout: () => void;
   onUsernameChanged?: (newUsername: string) => Promise<void> | void;
+  /** The roster is read from the server, so a create or a delete has to ask for it again. */
+  onRosterChanged?: () => Promise<void> | void;
 }
 
 /** Where the last auto-test report is kept, so the section opens with an answer. */
@@ -340,7 +342,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   userAccounts, 
   adminSettings, 
   onLogout,
-  onUsernameChanged
+  onUsernameChanged,
+  onRosterChanged
 }) => {
   const { t, lang, toggleLang } = useLang();
   const [newUsername, setNewUsername] = useState('');
@@ -2283,6 +2286,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       const okMsg = `User account "${newUser.username}" created successfully (Password Cryptographically Hashed)!`;
       setUserSuccessMsg(okMsg);
       showToast('success', okMsg);
+      // The list above the form is the server's, not this form's: without asking again, the
+      // account just created is missing until the page is reloaded.
+      void onRosterChanged?.();
 
       setTimeout(() => setUserSuccessMsg(null), 4000);
     } catch (err: any) {
@@ -2386,6 +2392,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       showToast('success', okMsg);
       setUserFormOpen(false);
       setEditingUser(null);
+      // A renamed or edited account is still the old row until the roster is re-read.
+      void onRosterChanged?.();
       setEditingUsername('');
       setEditingDisplayName('');
       setEditingPassword('');
@@ -2463,6 +2471,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       await deleteUserAccountDoc(user.id);
       setUserSuccessMsg(t('admin.toast.userDeleted').replace('{u}', user.username));
       setUserToDelete(null);
+      // Same reason as the create: the deleted row stays on screen until the roster is re-read.
+      void onRosterChanged?.();
       setTimeout(() => setUserSuccessMsg(null), 4000);
     } catch (err: any) {
       setUserErrorMsg(`${t('admin.toast.userDeleteFailed')} ${err?.message || String(err)}`);

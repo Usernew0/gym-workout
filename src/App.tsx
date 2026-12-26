@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
 
 // Initial unauthenticated login shell (eager)
 import { Login } from './components/Login';
@@ -204,6 +204,23 @@ export default function App() {
     return () => window.removeEventListener('auth:expired', onExpired);
   }, []);
 
+  /**
+   * The admin roster comes from the server, not from a subscription, so a write the panel makes
+   * has to ask for it again: creating or deleting an account used to leave the old list on
+   * screen until a full page reload.
+   */
+  const refreshUserAccounts = useCallback(async () => {
+    try {
+      const res = await authFetch('/api/admin/account-list');
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && Array.isArray(data.accounts)) {
+        setUserAccounts(data.accounts as UserAccount[]);
+      }
+    } catch {
+      // keep whatever is already loaded
+    }
+  }, []);
+
   // Live data subscriptions. They restart after login so they run with the signed-in Firebase session.
   useEffect(() => {
     let unsubUserAccounts = () => {};
@@ -223,17 +240,7 @@ export default function App() {
         // panel cannot build the member list from a collection subscription. The server
         // returns the full list after checking the admin claim.
         unsubAdminSettings = subscribeToAdminSettings((data) => setAdminSettings(data));
-        void (async () => {
-          try {
-            const res = await authFetch('/api/admin/account-list');
-            const data = await res.json().catch(() => null);
-            if (res.ok && data?.success && Array.isArray(data.accounts)) {
-              setUserAccounts(data.accounts as UserAccount[]);
-            }
-          } catch {
-            // keep whatever is already loaded
-          }
-        })();
+        void refreshUserAccounts();
         return;
       }
       // Members: their own account document, and the public settings mirror. Neither
@@ -256,7 +263,7 @@ export default function App() {
       unsubUserAccounts();
       unsubAdminSettings();
     };
-  }, [authEpoch, isLoggedIn, userRole, userDocId]);
+  }, [authEpoch, isLoggedIn, userRole, userDocId, refreshUserAccounts]);
 
   const handleLoginSuccess = async (username: string, session?: LoginResponse) => {
     setLogoutMessage(null);
@@ -395,6 +402,7 @@ export default function App() {
               adminSettings={adminSettings}
               onLogout={handleLogout}
               onUsernameChanged={handleUsernameChanged}
+              onRosterChanged={refreshUserAccounts}
             />
           </Suspense>
         </ErrorBoundary>
