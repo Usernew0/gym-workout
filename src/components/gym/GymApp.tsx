@@ -645,11 +645,12 @@ function readStoredWaterCount(username: string): { count: number; updatedAt: num
   }
 }
 
+const NEGATIVE_VALUE = /^\s*[-\u2212]\s*\d/;
 function sanitizeNonNegative(value?: string): string {
   const v = (value || '').trim();
-  if (!v) return '';
-  const n = Number(v.replace(',', '.'));
-  return Number.isFinite(n) && n >= 0 ? v : '';
+  if (!v || NEGATIVE_VALUE.test(v)) return '';
+  // Preserve legitimate non-numeric entries: BW, BW+15, rep ranges (8-10), AMRAP.
+  return v;
 }
 
 function planCompletion(plan: WorkoutPlan): { done: number; total: number; pct: number } {
@@ -1990,7 +1991,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     field: 'weight' | 'reps' | 'rpe' | 'rir' | 'unit',
     value: string
   ) => {
-    if ((field === 'weight' || field === 'reps' || field === 'rpe' || field === 'rir') && value.includes('-')) return;
+    if ((field === 'weight' || field === 'reps' || field === 'rpe' || field === 'rir') && NEGATIVE_VALUE.test(value)) return;
     const dKey = draftKey(plan.id, wk, ex.id);
     if (field === 'weight' || field === 'reps') {
       manuallyUncheckedRef.current.delete(dKey);
@@ -2953,7 +2954,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     field: 'weight' | 'reps' | 'rpe' | 'unit',
     value: string
   ) => {
-    if ((field === 'weight' || field === 'reps' || field === 'rpe') && value.includes('-')) return;
+    if ((field === 'weight' || field === 'reps' || field === 'rpe') && NEGATIVE_VALUE.test(value)) return;
     const key = warmupDraftKey(plan.id, wk, wu.id);
     const current = getWarmupSetEntries(plan, wk, wu);
     const updated = current.map((s, idx) =>
@@ -3182,7 +3183,8 @@ export const GymApp: React.FC<GymAppProps> = ({
     const cleanDate = bodyWeightDateInput.trim() || getTodayDateKey();
     const rounded = Math.round(numeric * 10) / 10;
     const cleanNote = bodyWeightNoteInput.trim();
-    const existingIdx = bodyWeightEntries.findIndex(item => item.date === cleanDate);
+    const editingIdx = editingBodyWeightId ? bodyWeightEntries.findIndex(item => item.id === editingBodyWeightId) : -1;
+    const existingIdx = editingIdx >= 0 ? editingIdx : bodyWeightEntries.findIndex(item => item.date === cleanDate);
     const nextEntry: BodyWeightEntry = {
       id: existingIdx >= 0 ? bodyWeightEntries[existingIdx].id : `bw_${cleanDate}_${Date.now().toString(36)}`,
       date: cleanDate,
@@ -8892,7 +8894,7 @@ export const GymApp: React.FC<GymAppProps> = ({
       </header>
 
       {/* Content */}
-        <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]">
+        <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]">
           <div className="max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-8">
           {(saveFailure || !isOnline || planSyncState.pendingWrites) && (
             <div className="mb-3">
