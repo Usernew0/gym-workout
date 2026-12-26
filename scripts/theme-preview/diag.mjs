@@ -8,7 +8,7 @@ const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless
 const p=await b.newPage();
 await p.setViewport({width:390,height:844,deviceScaleFactor:1});
 await p.goto('http://127.0.0.1:5199/scripts/theme-preview/index.html',{waitUntil:'networkidle0'});
-await p.evaluate(()=>{localStorage.setItem('gym_theme_v1:instinct','poster');localStorage.setItem('love_app_lang','ar');});
+await p.evaluate(()=>{localStorage.setItem('gym_theme_v1:instinct','volt');localStorage.setItem('love_app_lang','ar');});
 await p.reload({waitUntil:'networkidle0'});
 await new Promise(r=>setTimeout(r,700));
 const out = await p.evaluate(() => {

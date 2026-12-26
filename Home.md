@@ -1154,3 +1154,17 @@ export async function createSnapshot(body: any): Promise<Result> {
  * body-weight edit shows Update/Cancel; finishing a session warns about
  * exercises not marked done; spacing/heading/helper-text polish.
  */
+
+/**
+ * Member themes (preprodtest, 2026-12-26): Poster theme removed everywhere
+ * (theme ids, entitlements allowlists, admin labels, themed blocks, CSS);
+ * a stored 'poster' choice now falls back to the gym default. Five themes
+ * remain: Volt (training arena: olive-black + lime, big start action, arena
+ * tiles), Calm (recovery: pale sage + deep-green ink, soft white cards,
+ * floating pill nav), Scoreboard (match sheet: warm paper, ink rules,
+ * orange live number, black header bar), Classic (current, unchanged) and
+ * Cards (unchanged). Volt/Calm/Scoreboard styling is scoped to their
+ * data-theme selectors across hero, cards, tiles, chips, fields, header,
+ * nav and charts, responsive on mobile and desktop; Classic and Cards rules
+ * were not touched.
+ */

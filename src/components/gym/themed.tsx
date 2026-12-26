@@ -3,7 +3,7 @@
  *
  * A screen calls a block once with its data. The block returns the markup its
  * theme's mockup calls for, so the data layer and the page composition stay
- * single-source: one call site, five shapes.
+ * single-source: one call site, one shape per theme.
  */
 import { Minus, Plus, RotateCcw } from 'lucide-react';
 import type { ThemeId } from '../../lib/theme';
@@ -21,21 +21,8 @@ export type StatItem = {
  * volt       compact rows, one per stat, value right-aligned in the accent
  * calm       large soft cards, two per row, number over label
  * scoreboard boxed cells on a hard-ruled 2x2 grid, mono numerals
- * poster     a single flat ink strip, label over poster-scale number
  */
 export function StatGrid({ items, theme }: { items: StatItem[]; theme: ThemeId }) {
-  if (theme === 'poster') {
-    return (
-      <div className="th-strip">
-        {items.map((s) => (
-          <div key={s.label} className="th-strip-cell">
-            <span className="th-strip-label">{s.label}</span>
-            <span className="gym-num th-strip-value">{s.value}</span>
-          </div>
-        ))}
-      </div>
-    );
-  }
 
   if (theme === 'scoreboard') {
     return (
@@ -96,11 +83,10 @@ export function StatGrid({ items, theme }: { items: StatItem[]; theme: ThemeId }
  * The bar above the dashboard hero.
  *
  * current, volt and calm render nothing here: their hero is one card. Scoreboard
- * gets the mockup's black header bar; poster gets a band label.
+ * gets the mockup's black header bar.
  */
 export function TodayBar({ theme, label }: { theme: ThemeId; label: string }) {
   if (theme === 'scoreboard') return <div className="th-today-bar">{label}</div>;
-  if (theme === 'poster') return <div className="th-band-label">{label}</div>;
   return null;
   // current, volt and calm have no bar: their hero carries the label itself.
 }
@@ -119,7 +105,6 @@ export type NavItem = {
  * calm       a real floating pill: the bar sits inside a padded rail with the
  *            items on one rounded surface
  * scoreboard ruled cells, one per tab, separated by 2px ink rules
- * poster     a flat band strip, the active tab a solid ink block
  */
 export function ThemedNav({
   items,
@@ -172,23 +157,6 @@ export function ThemedNav({
     );
   }
 
-  if (theme === 'poster') {
-    return (
-      <nav className={className}>
-        <div className="th-nav-band">
-          {items.map((tab) => {
-            const on = active === tab.id;
-            return (
-              <button key={tab.id} type="button" onClick={() => onSelect(tab.id)} className={`th-nav-block ${on ? 'is-on' : ''}`}>
-                <tab.icon className="th-nav-icon" />
-                <span className="th-nav-label">{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
-    );
-  }
 
   if (theme === 'cards') {
     return (
@@ -263,7 +231,6 @@ export function ThemedNav({
  * volt       compact rows, swatch on the strip
  * calm       large rounded pills, swatch across the top
  * scoreboard ruled cells with a mono name and a boxed check
- * poster     flat swatch blocks on the band, ink labels, active one outlined
  */
 export function ThemePicker({
   options,
@@ -288,19 +255,6 @@ export function ThemePicker({
     </span>
   );
 
-  if (theme === 'poster') {
-    return (
-      <div role="radiogroup" className="th-pick th-pick-poster">
-        {options.map((o) => (
-          <button key={o.id} type="button" role="radio" aria-checked={selected === o.id} onClick={() => onSelect(o.id)} className={`th-pick-block ${selected === o.id ? 'is-on' : ''}`}>
-            {swatch(o)}
-            <span className="th-pick-name">{o.name}</span>
-            {adminDefault === o.id && <span className="th-pick-note">{labels.gymDefault}</span>}
-          </button>
-        ))}
-      </div>
-    );
-  }
 
   if (theme === 'scoreboard') {
     return (
@@ -416,19 +370,6 @@ export function WaterCounter({
     </button>
   );
 
-  if (theme === 'poster') {
-    return (
-      <div className="th-water th-water-poster">
-        <button type="button" onClick={onDecrease} disabled={!canDecrease} aria-label={labels.decrease} className="th-water-key">-</button>
-        <span className="th-water-poster-count">
-          <span className="gym-num">{count}</span>
-          <span className="th-water-unit">{unitLabel}</span>
-        </span>
-        <button type="button" onClick={onIncrease} disabled={!canIncrease} aria-label={labels.increase} className="th-water-key th-water-key-ink">+</button>
-        {reset}
-      </div>
-    );
-  }
 
   if (theme === 'scoreboard') {
     return (

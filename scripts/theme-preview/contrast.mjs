@@ -25,7 +25,7 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(5202, '127.0.0.1', r));
 
 const LANGS = (process.argv[2] || 'ar,en').split(',');
-const THEMES = ['current', 'volt', 'calm', 'scoreboard', 'poster'];
+const THEMES = ['current', 'volt', 'calm', 'scoreboard', 'cards'];
 const TABS = { dashboard: ['الرئيسية', 'Dashboard'], workouts: ['تماريني', 'My Workouts'], upload: ['رفع شيت', 'Upload Sheet'], profile: ['الملف الشخصي', 'Profile'] };
 const SCREENS = [
   { name: 'dashboard', tab: 'dashboard' },

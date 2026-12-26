@@ -32,7 +32,7 @@ const memory = new Map<string, string>();
   clear: () => memory.clear(),
 };
 
-const THEMES = ['volt', 'calm', 'scoreboard', 'poster', 'current'];
+const THEMES = ['volt', 'calm', 'scoreboard', 'current', 'cards'];
 
 function cappedAnswer() {
   return {

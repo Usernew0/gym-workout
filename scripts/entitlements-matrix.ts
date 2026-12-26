@@ -436,7 +436,7 @@ function preparedFeatureChecks() {
           id: 'p',
           nameEn: 'P',
           charts: { mode: 'all', allowed: ['volume', 'topSet'], max: null },
-          themes: { mode: 'list', allowed: ['poster', 'volt', 'calm'], max: 2 },
+          themes: { mode: 'list', allowed: ['cards', 'volt', 'calm'], max: 2 },
           bot: { enabled: true, commands: ['workout'], dailyMessages: null, dataScope: 'full' },
         },
       ],
@@ -449,7 +449,7 @@ function preparedFeatureChecks() {
     const uncapped = resolveEntitlements(
       normalizeEntitlementConfig({
         ...config,
-        packages: [{ ...config.packages[0], themes: { mode: 'list', allowed: ['poster', 'volt', 'calm'], max: null } }],
+        packages: [{ ...config.packages[0], themes: { mode: 'list', allowed: ['cards', 'volt', 'calm'], max: null } }],
       }),
       'x'
     );
@@ -457,7 +457,7 @@ function preparedFeatureChecks() {
     const zero = resolveEntitlements(
       normalizeEntitlementConfig({
         ...config,
-        packages: [{ ...config.packages[0], themes: { mode: 'list', allowed: ['poster', 'volt'], max: 0 } }],
+        packages: [{ ...config.packages[0], themes: { mode: 'list', allowed: ['cards', 'volt'], max: 0 } }],
       }),
       'x'
     );
@@ -996,11 +996,11 @@ function memberWriteChecks() {
     });
     const member = resolveEntitlements(config, 'hassan');
     check('an allowed theme is accepted', isThemeAllowedForMember(member, 'volt') === true);
-    check('a theme outside the package is refused', isThemeAllowedForMember(member, 'poster') === false);
+    check('a theme outside the package is refused', isThemeAllowedForMember(member, 'cards') === false);
     check('an unknown theme is refused', isThemeAllowedForMember(member, 'neon') === false);
     check('an empty theme is refused', isThemeAllowedForMember(member, '') === false);
     const legacy = resolveEntitlements(emptyEntitlementConfig(), 'someone_new');
-    check('an unassigned member may still store any known theme', isThemeAllowedForMember(legacy, 'poster') === true);
+    check('an unassigned member may still store any known theme', isThemeAllowedForMember(legacy, 'cards') === true);
     const vetoed = resolveEntitlements(normalizeEntitlementConfig({ ...config, globalDisabled: ['themes'] }), 'hassan');
     check('a global theme veto refuses every theme', isThemeAllowedForMember(vetoed, 'volt') === false);
   }

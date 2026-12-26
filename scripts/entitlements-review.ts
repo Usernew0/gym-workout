@@ -100,7 +100,7 @@ const pro = {
   nameEn: 'Pro',
   nameAr: 'برو',
   charts: { mode: 'all', allowed: ['volume', 'topSet'], max: null },
-  themes: { mode: 'all', allowed: ['volt', 'calm', 'scoreboard', 'poster', 'current'], max: null },
+  themes: { mode: 'all', allowed: ['volt', 'calm', 'scoreboard', 'current', 'cards'], max: null },
   anatomy: { enabled: true, maxRegions: null },
   reference: { enabled: true, maxRegions: null, maxExercisesPerMuscle: null, maxVideosPerExercise: 2 },
 };

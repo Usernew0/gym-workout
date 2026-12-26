@@ -52,10 +52,10 @@ checks.push({
 });
 
 // The admin's theme save is what has to reach the mirror.
-const themeMirror = buildPublicSettings({ id: 'appTheme', defaultTheme: 'poster' } as any);
+const themeMirror = buildPublicSettings({ id: 'appTheme', defaultTheme: 'calm' } as any);
 checks.push({
   name: 'saving appTheme mirrors defaultTheme to members',
-  ok: themeMirror.defaultTheme === 'poster',
+  ok: themeMirror.defaultTheme === 'calm',
   detail: JSON.stringify(themeMirror),
 });
 

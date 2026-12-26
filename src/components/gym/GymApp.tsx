@@ -8106,7 +8106,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     const is2FAEnabled = !!matchedAccount?.twoFactorEnabled;
 
     return (
-      <div className={`space-y-5 ${theme === 'poster' ? 'gym-band gym-band-screen' : ''}`} data-band={theme === 'poster' ? 'pink' : undefined}>
+      <div className="space-y-5">
         {/* Profile Header Card */}
         <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -8924,7 +8924,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           )}
           {activeTab === 'dashboard' && renderDashboard()}
           {activeTab === 'workouts' && (
-            <div className={theme === 'poster' ? 'gym-band gym-band-screen' : ''} data-band={theme === 'poster' ? 'blue' : undefined}>
+            <div>
               <div className="mb-3 space-y-2">
                 {!freeSessionOpen ? (
                   <button
@@ -9003,7 +9003,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           )}
           {activeTab === 'weight' && renderBodyWeight()}
           {activeTab === 'upload' && (
-            <div className={`space-y-4 ${theme === 'poster' ? 'gym-band gym-band-screen' : ''}`} data-band={theme === 'poster' ? 'blue' : undefined}>
+            <div className="space-y-4">
               <div>
                 <h2 className="text-lg font-black text-white">{t('plan.uploadSheet')}</h2>
                 <p className="text-[13px] text-neutral-400 mt-0.5">
