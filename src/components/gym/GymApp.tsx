@@ -4887,7 +4887,41 @@ export const GymApp: React.FC<GymAppProps> = ({
     const listedExercises = previewLimit ? visibleExercises.slice(0, previewLimit) : visibleExercises;
 
     return (
-      <div className="space-y-4">
+      <div className={`space-y-4 tv-workouts tv-workouts-${theme}`}>
+        {(theme === 'volt' || theme === 'calm' || theme === 'scoreboard') && (
+          <section className={`tv-plan-band tv-plan-band-${theme}`} aria-label={plan.title}>
+            <div className="tv-plan-band-copy">
+              <span className="tv-plan-band-lbl">{t('sheet.weekN')} <bdi dir="ltr">{selectedWeek}</bdi></span>
+              <strong>{plan.title}</strong>
+            </div>
+            {theme === 'volt' && (
+              <>
+                <div className="tv-charge" aria-hidden>
+                  {Array.from({ length: 12 }).map((_, i) => (
+                    <i key={i} className={weekPct >= ((i + 1) / 12) * 100 ? 'is-full' : ''} />
+                  ))}
+                </div>
+                <div className="tv-arena-pct" dir="ltr">{weekPct}<small>%</small></div>
+              </>
+            )}
+            {theme === 'calm' && (
+              <div className="tv-ring tv-ring-sm" aria-hidden>
+                <svg viewBox="0 0 84 84">
+                  <circle className="tv-ring-track" cx="42" cy="42" r="34" />
+                  <circle className="tv-ring-fill" cx="42" cy="42" r="34"
+                    strokeDasharray={2 * Math.PI * 34}
+                    strokeDashoffset={2 * Math.PI * 34 - (weekPct / 100) * 2 * Math.PI * 34} />
+                </svg>
+                <span dir="ltr">{weekPct}%</span>
+              </div>
+            )}
+            {theme === 'scoreboard' && (
+              <div className="tv-score-fig" dir="ltr">
+                <strong>{weekDone}</strong><span>/</span><strong>{plan.exercises.length}</strong>
+              </div>
+            )}
+          </section>
+        )}
         {/* CHOOSE WORKOUT TITLE PICKER */}
         <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-3 sm:p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
@@ -6402,6 +6436,9 @@ export const GymApp: React.FC<GymAppProps> = ({
                 data-ex-key={exDKey}
                 className={`rd-ex-card rounded-2xl border p-3 sm:p-4 transition-all ${cardClasses}`}
               >
+                {(theme === 'volt' || theme === 'scoreboard') && (
+                  <span className="tv-ex-num" dir="ltr">{String(idx + 1).padStart(2, '0')}</span>
+                )}
                 <div className="flex flex-col sm:flex-row items-start gap-4">
                   {/* Left: Checkbox + Details + Editable Target + Sets */}
                   <div className="flex items-start gap-3 flex-1 min-w-0 w-full">
@@ -7246,10 +7283,10 @@ export const GymApp: React.FC<GymAppProps> = ({
     const logged = activePlan ? planLoggedTotals(activePlan) : { sets: 0, volumeKg: 0 };
     const latestWeight = [...bodyWeightEntries].sort((a, b) => a.date.localeCompare(b.date)).slice(-1)[0];
 
-    return (
-    <div className="rd-dash">
-      {/* The day, its progress, and the one action that starts it. */}
-      <div className="rd-hero">
+    /* Structural themes: the dashboard is composed from the same live blocks
+       below, but Volt, Calm and Scoreboard each arrange different components
+       around them. Classic and Cards keep the original composition exactly. */
+    const heroHead = (
         <div className="rd-hero-head">
           <span className="rd-lbl">{heroWeekLabel}</span>
           {activePlan && (
@@ -7263,7 +7300,8 @@ export const GymApp: React.FC<GymAppProps> = ({
             </div>
           )}
         </div>
-        <h1 className="rd-hero-title">{heroTitle}</h1>
+    );
+    const heroMeta = (
         <p className="rd-hero-meta">
           {/* Each count and its noun are one string: in Arabic the number has to
               sit inside the same run, or the bidi reorder puts it on the wrong
@@ -7294,6 +7332,8 @@ export const GymApp: React.FC<GymAppProps> = ({
             </>
           )}
         </p>
+    );
+    const heroProgress = (
         <div
           className="rd-prog rd-hero-prog"
           role="progressbar"
@@ -7304,6 +7344,8 @@ export const GymApp: React.FC<GymAppProps> = ({
         >
           <i style={{ width: `${Math.min(100, Math.max(0, dayPct))}%` }} />
         </div>
+    );
+    const heroActions = (
         <div className="rd-hero-actions">
           <button
             type="button"
@@ -7347,7 +7389,8 @@ export const GymApp: React.FC<GymAppProps> = ({
             />
           )}
         </div>
-        {dashboardDayPicker && (
+    );
+    const dayChips = dashboardDayPicker ? (
           <div className="rd-chips">
             <button
               type="button"
@@ -7369,24 +7412,35 @@ export const GymApp: React.FC<GymAppProps> = ({
               </button>
             ))}
           </div>
-        )}
+    ) : null;
+    const hero = (
+      <div className="rd-hero">
+        {heroHead}
+        <h1 className="rd-hero-title">{heroTitle}</h1>
+        {heroMeta}
+        {heroProgress}
+        {heroActions}
+        {dayChips}
       </div>
-
+    );
+    const tileData = [
+      { label: t('admin.col.planDone'), value: `${stats.pct}%` },
+      { label: t('dash.setsLogged'), value: logged.sets.toLocaleString() },
+      { label: t('dash.weeks'), value: `${selectedWeek} / ${Math.max(1, activePlan?.weeks || 1)}` },
+      { label: t('ui.latestWeight'), value: latestWeight ? `${latestWeight.weight} ${latestWeight.unit}` : '—' },
+    ];
+    const tiles = (
       <div className="rd-tiles">
-        {[
-          { label: t('admin.col.planDone'), value: `${stats.pct}%` },
-          { label: t('dash.setsLogged'), value: logged.sets.toLocaleString() },
-          { label: t('dash.weeks'), value: `${selectedWeek} / ${Math.max(1, activePlan?.weeks || 1)}` },
-          { label: t('ui.latestWeight'), value: latestWeight ? `${latestWeight.weight} ${latestWeight.unit}` : '—' },
-        ].map((tile) => (
+        {tileData.map((tile) => (
           <div key={tile.label} className="rd-tile">
             <span className="rd-tile-label">{tile.label}</span>
             <span className="rd-tile-value" dir="ltr">{tile.value}</span>
           </div>
         ))}
       </div>
+    );
       {/* WORKOUT HYDRATION / WATER INTAKE TRACKER + BODY-WEIGHT LITERS CALCULATION */}
-      {(() => {
+    const water = (() => {
         const targetGlasses = waterGoalSummary.targetGlasses;
         const targetLiters = waterGoalSummary.targetLiters;
         const consumedLiters = Number((waterGlasses * 0.25).toFixed(2));
@@ -7408,6 +7462,20 @@ export const GymApp: React.FC<GymAppProps> = ({
         >
           <i style={{ width: `${pct}%`, backgroundColor: waterGlasses >= targetGlasses ? 'var(--ok)' : 'var(--water)' }} />
         </div>
+        {theme === 'calm' && (
+          <div className="tv-drops" aria-hidden>
+            {Array.from({ length: Math.min(16, Math.max(1, targetGlasses)) }).map((_, i) => (
+              <i key={i} className={i < waterGlasses ? 'is-full' : ''} />
+            ))}
+          </div>
+        )}
+        {theme === 'volt' && (
+          <div className="tv-fuel" aria-hidden>
+            {Array.from({ length: 10 }).map((_, i) => (
+              <i key={i} className={pct >= (i + 1) * 10 ? 'is-full' : ''} />
+            ))}
+          </div>
+        )}
         <div className="rd-water-row">
           <button
             type="button"
@@ -7588,16 +7656,15 @@ export const GymApp: React.FC<GymAppProps> = ({
         )}
       </div>
         );
-      })()}
-
-      {activePlan && (
+      })();
+    const todayList = activePlan ? (
         <div className="rd-card">
           <div className="rd-card-head">
             <h2 className="rd-card-title">{t('dash.todayList')}</h2>
             <span className="rd-fig" dir="ltr">{dayDone} / {dayScoped.length}</span>
           </div>
           <ul className="rd-list">
-            {dayScoped.slice(0, 6).map((ex) => {
+            {dayScoped.slice(0, 6).map((ex, exIndex) => {
               const done = weekDoneIds.includes(ex.id);
               return (
                 <li key={ex.id}>
@@ -7607,12 +7674,18 @@ export const GymApp: React.FC<GymAppProps> = ({
                     aria-pressed={done}
                     className="rd-row"
                   >
+                    {(theme === 'volt' || theme === 'scoreboard') && (
+                      <span className="tv-row-num" dir="ltr">{String(exIndex + 1).padStart(2, '0')}</span>
+                    )}
                     <span className={`rd-check${done ? ' is-done' : ''}`} aria-hidden>
                       {done && <Check className="w-4 h-4" />}
                     </span>
                     <span className={`rd-name${done ? ' is-done' : ''}`}>{ex.name}</span>
                     {ex.sets && ex.reps && (
                       <span className="rd-tag" dir="ltr">{`${ex.sets}×${ex.reps}`}</span>
+                    )}
+                    {theme === 'scoreboard' && (
+                      <span className={`tv-row-status${done ? ' is-done' : ''}`}>{done ? t('dash.done') : '—'}</span>
                     )}
                   </button>
                 </li>
@@ -7626,9 +7699,8 @@ export const GymApp: React.FC<GymAppProps> = ({
             </button>
           )}
         </div>
-      )}
-
-      {theme === 'scoreboard' && activePlan && (() => {
+    ) : null;
+    const scoreWeek = theme === 'scoreboard' && activePlan ? (() => {
         /* The week card closes the sheet: the same logged sets and volume the
            progress screen reports, the last session's minutes, and the fill bar. */
         const logged = planLoggedTotals(activePlan);
@@ -7660,8 +7732,114 @@ export const GymApp: React.FC<GymAppProps> = ({
             </div>
           </div>
         );
-      })()}
-    </div>
+      })() : null;
+
+    if (theme === 'volt') {
+      /* Arena: a start band with segmented charge, then the lineup, a stat
+         ticker, and fuel (water) last. */
+      return (
+        <div className="rd-dash tv-dash tv-volt">
+          <section className="tv-arena">
+            {heroHead}
+            <div className="tv-arena-main">
+              <div className="tv-arena-copy">
+                <h1 className="rd-hero-title">{heroTitle}</h1>
+                {heroMeta}
+              </div>
+              <div className="tv-arena-pct" dir="ltr">{dayPct}<small>%</small></div>
+            </div>
+            <div className="tv-charge" role="progressbar" aria-valuenow={dayPct} aria-valuemin={0} aria-valuemax={100} aria-label={t('dash.planProgress')}>
+              {Array.from({ length: 12 }).map((_, i) => (
+                <i key={i} className={dayPct >= ((i + 1) / 12) * 100 ? 'is-full' : ''} />
+              ))}
+            </div>
+            {heroActions}
+            {dayChips}
+          </section>
+          {todayList}
+          <div className="tv-ticker">{tiles}</div>
+          {water}
+        </div>
+      );
+    }
+    if (theme === 'calm') {
+      /* Recovery: a progress ring beside the day, hydration first, then the
+         gentle checklist, and the stats settled at the bottom. */
+      const ringR = 34;
+      const ringC = 2 * Math.PI * ringR;
+      return (
+        <div className="rd-dash tv-dash tv-calm">
+          <section className="tv-calm-head">
+            {heroHead}
+            <div className="tv-calm-main">
+              <div className="tv-ring" role="progressbar" aria-valuenow={dayPct} aria-valuemin={0} aria-valuemax={100} aria-label={t('dash.planProgress')}>
+                <svg viewBox="0 0 84 84" aria-hidden>
+                  <circle className="tv-ring-track" cx="42" cy="42" r={ringR} />
+                  <circle
+                    className="tv-ring-fill"
+                    cx="42" cy="42" r={ringR}
+                    strokeDasharray={ringC}
+                    strokeDashoffset={ringC - (Math.min(100, Math.max(0, dayPct)) / 100) * ringC}
+                  />
+                </svg>
+                <span dir="ltr">{dayPct}%</span>
+              </div>
+              <div className="tv-calm-copy">
+                <h1 className="rd-hero-title">{heroTitle}</h1>
+                {heroMeta}
+              </div>
+            </div>
+            {heroActions}
+            {dayChips}
+          </section>
+          {water}
+          {todayList}
+          {tiles}
+        </div>
+      );
+    }
+    if (theme === 'scoreboard') {
+      /* Score sheet: a black score strip, stats as ruled table rows, the
+         fixture list, water as a score row, then the week card. */
+      return (
+        <div className="rd-dash tv-dash tv-score">
+          <section className="tv-score-strip">
+            {heroHead}
+            <div className="tv-score-main">
+              <div className="tv-score-copy">
+                <h1 className="rd-hero-title">{heroTitle}</h1>
+                {heroMeta}
+              </div>
+              <div className="tv-score-fig" dir="ltr">
+                <strong>{dayDone}</strong><span>/</span><strong>{dayScoped.length}</strong>
+              </div>
+            </div>
+            {heroProgress}
+            {heroActions}
+            {dayChips}
+          </section>
+          <div className="tv-table" role="table" aria-label={t('dash.planProgress')}>
+            {tileData.map((tile) => (
+              <div key={tile.label} className="tv-table-row" role="row">
+                <span role="cell">{tile.label}</span>
+                <strong role="cell" dir="ltr">{tile.value}</strong>
+              </div>
+            ))}
+          </div>
+          {todayList}
+          {water}
+          {scoreWeek}
+        </div>
+      );
+    }
+    return (
+      <div className="rd-dash">
+        {hero}
+        {tiles}
+        {water}
+        {todayList}
+        {scoreWeek}
+      </div>
     );
   };
 
@@ -8102,11 +8280,12 @@ export const GymApp: React.FC<GymAppProps> = ({
   );
 
   const renderProfile = () => {
+    const profileThemeClass = theme === 'volt' || theme === 'calm' || theme === 'scoreboard' ? ` tv-profile tv-profile-${theme}` : '';
     const isBotTokenReady = !!activeTelegramConfig.botToken?.trim();
     const is2FAEnabled = !!matchedAccount?.twoFactorEnabled;
 
     return (
-      <div className={`space-y-5 ${theme === 'poster' ? 'gym-band gym-band-screen' : ''}`} data-band={theme === 'poster' ? 'pink' : undefined}>
+      <div className={`space-y-5${profileThemeClass}`}>
         {/* Profile Header Card */}
         <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -8924,7 +9103,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           )}
           {activeTab === 'dashboard' && renderDashboard()}
           {activeTab === 'workouts' && (
-            <div className={theme === 'poster' ? 'gym-band gym-band-screen' : ''} data-band={theme === 'poster' ? 'blue' : undefined}>
+            <div>
               <div className="mb-3 space-y-2">
                 {!freeSessionOpen ? (
                   <button
@@ -9003,7 +9182,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           )}
           {activeTab === 'weight' && renderBodyWeight()}
           {activeTab === 'upload' && (
-            <div className={`space-y-4 ${theme === 'poster' ? 'gym-band gym-band-screen' : ''}`} data-band={theme === 'poster' ? 'blue' : undefined}>
+            <div className="space-y-4">
               <div>
                 <h2 className="text-lg font-black text-white">{t('plan.uploadSheet')}</h2>
                 <p className="text-[13px] text-neutral-400 mt-0.5">

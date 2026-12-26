@@ -74,21 +74,21 @@ const account = (extra = {}) => ({
 
 const scenarios = [
   {
-    // A member with no saved theme, and the admin has picked Poster. This is the case
+    // A member with no saved theme, and the admin has picked Cards. This is the case
     // the question is about: what does a fresh member actually get?
-    name: 'admin-default-poster',
-    why: 'member mirror carries the admin default poster, member has no theme of their own',
-    scenario: { accounts: [account()], settings: [{ id: 'app', ...mirrorWithDefault('poster') }] },
+    name: 'admin-default-cards',
+    why: 'member mirror carries the admin default cards, member has no theme of their own',
+    scenario: { accounts: [account()], settings: [{ id: 'app', ...mirrorWithDefault('cards') }] },
     clearLocal: true,
-    expect: 'poster',
+    expect: 'cards',
   },
   {
     // The member picked Calm on another device; the account document holds it.
     name: 'own-theme-calm',
-    why: 'account document says calm, admin default is poster',
+    why: 'account document says calm, admin default is cards',
     scenario: {
       accounts: [account({ theme: 'calm' })],
-      settings: [{ id: 'app', ...mirrorWithDefault('poster') }],
+      settings: [{ id: 'app', ...mirrorWithDefault('cards') }],
     },
     clearLocal: true,
     expect: 'calm',
@@ -96,10 +96,10 @@ const scenarios = [
   {
     // This device already has a pick: it wins over both remote sources.
     name: 'device-theme-scoreboard',
-    why: 'this device saved scoreboard, account says calm, admin default poster',
+    why: 'this device saved scoreboard, account says calm, admin default cards',
     scenario: {
       accounts: [account({ theme: 'calm' })],
-      settings: [{ id: 'app', ...mirrorWithDefault('poster') }],
+      settings: [{ id: 'app', ...mirrorWithDefault('cards') }],
     },
     localTheme: 'scoreboard',
     expect: 'scoreboard',
@@ -108,7 +108,7 @@ const scenarios = [
     // The admin's pick, before the mirror carried it: what members get when the value
     // sits only in the adminSettings document a member cannot read.
     name: 'mirror-without-theme',
-    why: 'mirror is the old shape (no defaultTheme) while the admin picked poster',
+    why: 'mirror is the old shape (no defaultTheme) while the admin picked cards',
     scenario: { accounts: [account()], settings: [{ id: 'app', ...mirrorToday }] },
     clearLocal: true,
     expect: 'volt',
@@ -116,19 +116,19 @@ const scenarios = [
   {
     // Picking a theme must reach the member's own account document, not adminSettings.
     name: 'pick-writes-account',
-    why: 'member picks Poster in the picker',
+    why: 'member picks Cards in the picker',
     scenario: { accounts: [account()], settings: [{ id: 'app', ...mirrorWithDefault('volt') }] },
     clearLocal: true,
-    pick: 'poster',
-    expect: 'poster',
-    expectSave: { theme: 'poster' },
+    pick: 'cards',
+    expect: 'cards',
+    expectSave: { theme: 'cards' },
     expectCopy: 'Saved to your account',
   },
   {
     // A pick that only ever lived on this device reaches the account on the next load.
     name: 'device-pick-backfills-account',
     why: 'this device saved scoreboard, the account has no theme yet',
-    scenario: { accounts: [account()], settings: [{ id: 'app', ...mirrorWithDefault('poster') }] },
+    scenario: { accounts: [account()], settings: [{ id: 'app', ...mirrorWithDefault('cards') }] },
     localTheme: 'scoreboard',
     expect: 'scoreboard',
     expectSave: { theme: 'scoreboard' },
@@ -136,12 +136,12 @@ const scenarios = [
   {
     // When the account write fails the copy must not claim it was saved there.
     name: 'pick-save-fails',
-    why: 'member picks Poster but the account write is refused',
+    why: 'member picks Cards but the account write is refused',
     scenario: { accounts: [account()], settings: [{ id: 'app', ...mirrorWithDefault('volt') }] },
     clearLocal: true,
-    pick: 'poster',
+    pick: 'cards',
     failAccountSave: true,
-    expect: 'poster',
+    expect: 'cards',
     expectCopy: 'this device only',
   },
 ];
@@ -184,7 +184,7 @@ for (const s of scenarios) {
     pickClicked = await page.evaluate((id) => {
       const btn = [...document.querySelectorAll('button[role="radio"], button')].find((b) => {
         const label = (b.textContent || '').toLowerCase();
-        const wanted = { poster: ['poster', 'بوستر'], volt: ['volt', 'فولت'] }[id] || [id];
+        const wanted = { cards: ['cards', 'الكروت'], volt: ['volt', 'فولت'] }[id] || [id];
         return wanted.some((w) => label.includes(w)) && b.closest('[role="radiogroup"]');
       });
       if (!btn) return false;

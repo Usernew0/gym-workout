@@ -2,7 +2,7 @@
 
 /* Self-hosted webfonts (Arabic + Latin woff2, OFL). No Google Fonts at runtime. */
 @import "./styles/fonts.css";
-/* The five member themes: tokens, shape and the structural hooks. */
+/* The member themes: tokens, shape and the structural hooks. */
 @import "./styles/themes.css";
 /* Redesign v2 shared components (dashboard, pills, tiles). */
 @import "./styles/redesign.css";

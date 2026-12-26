@@ -2,8 +2,8 @@
    Redesign v2: shared components.
    Every value here reads the semantic tokens declared in themes.css, so the
    theme picker changes the accent, the surfaces and the radii without any
-   component knowing which theme is on. Poster and Scoreboard set their own
-   radii to 0 and keep their flat paper look; the hero gradient is the one
+   component knowing which theme is on. Scoreboard sets its own
+   radii to 0 and keeps its flat paper look; the hero gradient is the one
    place a mix of the accent into a card is allowed.
    ========================================================================== */
 
@@ -46,8 +46,7 @@
 
 /* The full-art themes stay flat paper; a wash of their accent would read as a
    gradient the design does not use. */
-[data-theme="scoreboard"] .rd-hero,
-[data-theme="poster"] .rd-hero {
+[data-theme="scoreboard"] .rd-hero {
   background-image: none;
 }
 

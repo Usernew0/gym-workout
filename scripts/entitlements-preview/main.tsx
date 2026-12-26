@@ -58,7 +58,7 @@ const reviewConfig = normalizeEntitlementConfig({
       nameEn: 'Pro',
       nameAr: 'برو',
       charts: { mode: 'all', allowed: ['volume', 'topSet'], max: null },
-      themes: { mode: 'all', allowed: ['volt', 'calm', 'scoreboard', 'poster', 'current'] },
+      themes: { mode: 'all', allowed: ['volt', 'calm', 'scoreboard', 'current', 'cards'] },
       bot: {
         enabled: true,
         commands: ['workout', 'progress', 'pdf', 'excel', 'water'],
@@ -165,7 +165,7 @@ const sampleConfig = normalizeEntitlementConfig({
       nameEn: 'Pro',
       nameAr: 'برو',
       charts: { mode: 'all', allowed: ['volume', 'topSet'], max: null },
-      themes: { mode: 'all', allowed: ['volt', 'calm', 'scoreboard', 'poster', 'current'] },
+      themes: { mode: 'all', allowed: ['volt', 'calm', 'scoreboard', 'current', 'cards'] },
       bot: {
         enabled: true,
         commands: ['workout', 'progress', 'pdf', 'excel', 'water'],

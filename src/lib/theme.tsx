@@ -25,9 +25,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminSetting, UserAccount } from '../types.js';
 import { saveUserAccountDoc } from './syncService.js';
 
-export type ThemeId = 'current' | 'volt' | 'calm' | 'scoreboard' | 'poster' | 'cards';
+export type ThemeId = 'current' | 'volt' | 'calm' | 'scoreboard' | 'cards';
 
-export const THEME_IDS: ThemeId[] = ['volt', 'calm', 'scoreboard', 'poster', 'current', 'cards'];
+export const THEME_IDS: ThemeId[] = ['volt', 'calm', 'scoreboard', 'current', 'cards'];
 
 /** Volt is the default for everyone until the gym picks something else. */
 export const DEFAULT_THEME: ThemeId = 'volt';
@@ -42,10 +42,9 @@ export const THEME_META: Record<ThemeId, {
   radius: number;
   dark: boolean;
 }> = {
-  volt: { en: 'Volt', ar: 'فولت', swatch: ['#12100E', '#1C1917', '#D98A4B', '#F3EFE9'], radius: 14, dark: true },
-  calm: { en: 'Calm', ar: 'هدوء', swatch: ['#eaf0fa', '#ffffff', '#5b4be8', '#1b2340'], radius: 22, dark: false },
-  scoreboard: { en: 'Scoreboard', ar: 'سكوربورد', swatch: ['#ffffff', '#ffffff', '#ff3d00', '#111111'], radius: 0, dark: false },
-  poster: { en: 'Poster', ar: 'بوستر', swatch: ['#ffce00', '#ff2e7e', '#1b2be0', '#111111'], radius: 0, dark: false },
+  volt: { en: 'Volt', ar: 'فولت', swatch: ['#0d100b', '#1a2013', '#b7e62e', '#f2f5ea'], radius: 18, dark: true },
+  calm: { en: 'Calm', ar: 'هدوء', swatch: ['#eef3ec', '#ffffff', '#7fa98c', '#21352a'], radius: 26, dark: false },
+  scoreboard: { en: 'Scoreboard', ar: 'سكوربورد', swatch: ['#f7f5f0', '#ffffff', '#ff3d00', '#111111'], radius: 0, dark: false },
   current: { en: 'Classic', ar: 'الحالي', swatch: ['#0a0a0a', '#171717', '#dc2626', '#ffffff'], radius: 16, dark: true },
   cards: { en: 'Cards', ar: 'الكروت', swatch: ['#e9ecf2', '#ffffff', '#4f46e5', '#15150f'], radius: 20, dark: false },
 };

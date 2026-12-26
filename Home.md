@@ -1154,3 +1154,36 @@ export async function createSnapshot(body: any): Promise<Result> {
  * body-weight edit shows Update/Cancel; finishing a session warns about
  * exercises not marked done; spacing/heading/helper-text polish.
  */
+
+/**
+ * Member themes (preprodtest, 2026-12-26): Poster theme removed everywhere
+ * (theme ids, entitlements allowlists, admin labels, themed blocks, CSS);
+ * a stored 'poster' choice now falls back to the gym default. Five themes
+ * remain: Volt (training arena: olive-black + lime, big start action, arena
+ * tiles), Calm (recovery: pale sage + deep-green ink, soft white cards,
+ * floating pill nav), Scoreboard (match sheet: warm paper, ink rules,
+ * orange live number, black header bar), Classic (current, unchanged) and
+ * Cards (unchanged). Volt/Calm/Scoreboard styling is scoped to their
+ * data-theme selectors across hero, cards, tiles, chips, fields, header,
+ * nav and charts, responsive on mobile and desktop; Classic and Cards rules
+ * were not touched.
+ */
+
+/**
+ * Structural theme components (preprodtest, 2026-12-26): Volt, Calm and
+ * Scoreboard now compose different components, not only colours. The
+ * dashboard is built from shared live blocks (hero head/meta/actions, stat
+ * tiles, water, today's list) arranged per theme in renderDashboard:
+ * Volt = arena start band with segmented charge + giant percent, numbered
+ * lineup, stat ticker, fuel-segment water; Calm = progress ring header,
+ * hydration droplets first, gentle checklist, stats last; Scoreboard =
+ * black score strip (done/total), ruled stat table rows, numbered fixture
+ * rows with status, week card. Workouts get a per-theme plan band (charge /
+ * ring / score figure), numbered exercise cards (Volt/Scoreboard), a
+ * two-column exercise grid on desktop (Volt), a centred single column
+ * (Calm) and ruled sheet rows (Scoreboard). Profile layout differs per
+ * theme (Volt two-column grid on desktop, Calm centred column, Scoreboard
+ * squared sheet cards). Classic (current) and Cards keep the original
+ * composition and are pixel-identical before/after. Styles live in the
+ * "themes v3 structure" section of src/styles/themes.css (tv-* classes).
+ */

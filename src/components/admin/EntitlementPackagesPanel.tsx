@@ -75,7 +75,6 @@ const THEME_LABELS: Record<ThemeId, { en: string; ar: string }> = {
   volt: { en: 'Volt', ar: 'فولت' },
   calm: { en: 'Calm', ar: 'هدوء' },
   scoreboard: { en: 'Scoreboard', ar: 'سكوربورد' },
-  poster: { en: 'Poster', ar: 'بوستر' },
   current: { en: 'Classic', ar: 'الحالي' },
   cards: { en: 'Cards', ar: 'الكروت' },
 };

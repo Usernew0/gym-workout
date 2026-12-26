@@ -96,7 +96,7 @@ const pro = {
   nameEn: 'Pro',
   nameAr: 'برو',
   charts: { mode: 'all', allowed: ['volume', 'topSet'], max: null },
-  themes: { mode: 'all', allowed: ['volt', 'calm', 'scoreboard', 'poster', 'current'], max: null },
+  themes: { mode: 'all', allowed: ['volt', 'calm', 'scoreboard', 'current', 'cards'], max: null },
 };
 
 const baseConfig = (assignments: any = {}): EntitlementConfig =>

@@ -46,10 +46,10 @@
       "url": "/scripts/theme-preview/index.html",
       "lang": "ar",
       "w": 390,
-      "storedTheme": "poster",
+      "storedTheme": "cards",
       "scenario": {
         "username": "instinct",
-        "accounts": [{ "id": "user_instinct", "username": "instinct", "displayName": "instinct", "role": "member", "theme": "poster" }],
+        "accounts": [{ "id": "user_instinct", "username": "instinct", "displayName": "instinct", "role": "member", "theme": "cards" }],
         "entitlementsConfig": {
           "version": 1,
           "defaultPackageId": "starter",
