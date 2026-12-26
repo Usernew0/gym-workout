@@ -269,8 +269,9 @@ function computeWaterGoalFromBodyWeightEntries(entries: BodyWeightEntry[]): {
     const weightKgRaw = latest.unit === 'lbs' ? latest.weight * 0.45359237 : latest.weight;
     const weightKg = Math.round(weightKgRaw * 10) / 10;
     if (Number.isFinite(weightKg) && weightKg > 0) {
-      const targetLiters = Math.min(6.0, Math.max(1.2, Math.round(weightKg * 0.035 * 10) / 10));
-      const targetGlasses = Math.max(4, Math.round(targetLiters / GLASS_LITERS));
+      const rawLiters = Math.min(6.0, Math.max(1.2, weightKg * 0.035));
+      const targetGlasses = Math.max(4, Math.round(rawLiters / GLASS_LITERS));
+      const targetLiters = Number((targetGlasses * GLASS_LITERS).toFixed(2));
       return {
         hasWeight: true,
         weightDisplay: `${latest.weight} ${latest.unit}`,
@@ -644,6 +645,13 @@ function readStoredWaterCount(username: string): { count: number; updatedAt: num
   }
 }
 
+function sanitizeNonNegative(value?: string): string {
+  const v = (value || '').trim();
+  if (!v) return '';
+  const n = Number(v.replace(',', '.'));
+  return Number.isFinite(n) && n >= 0 ? v : '';
+}
+
 function planCompletion(plan: WorkoutPlan): { done: number; total: number; pct: number } {
   const total = (plan.exercises?.length || 0) * Math.max(1, plan.weeks || 1);
   let done = 0;
@@ -651,7 +659,7 @@ function planCompletion(plan: WorkoutPlan): { done: number; total: number; pct: 
   for (let w = 0; w < Math.max(1, plan.weeks || 1); w++) {
     done += (progress[weekKey(w)] || []).length;
   }
-  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  const pct = total > 0 ? Math.round((done / total) * 1000) / 10 : 0;
   return { done, total, pct };
 }
 
@@ -994,7 +1002,27 @@ export const GymApp: React.FC<GymAppProps> = ({
   onLogout,
   onUsernameChanged,
 }) => {
-  const [activeTab, setActiveTab] = useState<GymTab>('dashboard');
+  const [activeTab, setActiveTab] = useState<GymTab>(() => {
+    try {
+      const fromHash = window.location.hash.replace('#', '') as GymTab;
+      return GYM_TABS.some((tab) => tab.id === fromHash) ? fromHash : 'dashboard';
+    } catch { return 'dashboard'; }
+  });
+  useEffect(() => {
+    const onHash = () => {
+      const fromHash = window.location.hash.replace('#', '') as GymTab;
+      if (GYM_TABS.some((tab) => tab.id === fromHash)) setActiveTab(fromHash);
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  useEffect(() => {
+    try {
+      if (window.location.hash.replace('#', '') !== activeTab) {
+        window.history.pushState(null, '', `#${activeTab}`);
+      }
+    } catch { /* non-browser */ }
+  }, [activeTab]);
   const [plans, setPlans] = useState<WorkoutPlan[]>([]);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const { t, lang, toggleLang } = useLang();
@@ -1006,6 +1034,7 @@ export const GymApp: React.FC<GymAppProps> = ({
   const [exerciseSearchQuery, setExerciseSearchQuery] = useState('');
   const [highlightedExerciseKey, setHighlightedExerciseKey] = useState<string | null>(null);
   const highlightClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingJumpPlanRef = useRef<string | null>(null);
   // Collapsed by default: a long instruction block pushed the first exercise off the
   // screen on a phone.
   const [showInstructions, setShowInstructions] = useState(false);
@@ -1206,6 +1235,8 @@ export const GymApp: React.FC<GymAppProps> = ({
   const [bodyWeightDateInput, setBodyWeightDateInput] = useState<string>(() => getTodayDateKey());
   const [bodyWeightValueInput, setBodyWeightValueInput] = useState<string>('');
   const [bodyWeightUnitInput, setBodyWeightUnitInput] = useState<WeightUnit>(() => matchedAccount?.weightUnitPreference || 'kg');
+  const [editingBodyWeightId, setEditingBodyWeightId] = useState<string | null>(null);
+  const [armedDeleteBodyWeightId, setArmedDeleteBodyWeightId] = useState<string | null>(null);
   const [bodyWeightChartUnit, setBodyWeightChartUnit] = useState<WeightUnit>(() => matchedAccount?.weightUnitPreference || 'kg');
   const [bodyWeightNoteInput, setBodyWeightNoteInput] = useState<string>('');
   const [bodyWeightNotice, setBodyWeightNotice] = useState<string | null>(null);
@@ -1644,6 +1675,7 @@ export const GymApp: React.FC<GymAppProps> = ({
      nobody has logged anything in yet. */
   useEffect(() => {
     if (!activePlan) return;
+    if (pendingJumpPlanRef.current === activePlan.id) { pendingJumpPlanRef.current = null; return; }
     const week = lastUsedWeekOf(activePlan) || 1;
     const next = nextDayOf(activePlan, week);
     setSelectedWeek(next?.week || week);
@@ -1666,7 +1698,7 @@ export const GymApp: React.FC<GymAppProps> = ({
       totalWeeks,
       done,
       total,
-      pct: total > 0 ? Math.round((done / total) * 100) : 0,
+      pct: total > 0 ? Math.round((done / total) * 1000) / 10 : 0,
     };
   }, [myPlans]);
 
@@ -1704,7 +1736,7 @@ export const GymApp: React.FC<GymAppProps> = ({
      a picked day as-is, an empty string when the member started it on All Days, and
      nothing at all on sessions written before days were recorded. */
   const startSession = async (weekOverride?: number, dayOverride?: string) => {
-    if (!activePlan || openSession) return;
+    if (!activePlan || openSession || (activePlan.exercises?.length || 0) === 0) return;
     const sessionWeek = Math.max(1, Math.round(weekOverride ?? selectedWeek));
     const sessionDay = (dayOverride !== undefined
       ? dayOverride
@@ -1958,6 +1990,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     field: 'weight' | 'reps' | 'rpe' | 'rir' | 'unit',
     value: string
   ) => {
+    if ((field === 'weight' || field === 'reps' || field === 'rpe' || field === 'rir') && value.includes('-')) return;
     const dKey = draftKey(plan.id, wk, ex.id);
     if (field === 'weight' || field === 'reps') {
       manuallyUncheckedRef.current.delete(dKey);
@@ -2043,11 +2076,11 @@ export const GymApp: React.FC<GymAppProps> = ({
     const cleanedEntries: SetLogEntry[] = rawEntries.map((s, idx) => ({
       setNumber: idx + 1,
       ...(s.setType && s.setType !== 'working' ? { setType: s.setType } : {}),
-      weight: (s.weight || '').trim(),
+      weight: sanitizeNonNegative(s.weight),
       unit: s.unit || planUnit,
-      reps: (s.reps || '').trim(),
-      rpe: (s.rpe || '').trim(),
-      rir: (s.rir || '').trim(),
+      reps: sanitizeNonNegative(s.reps),
+      rpe: sanitizeNonNegative(s.rpe),
+      rir: sanitizeNonNegative(s.rir),
     }));
 
     const prevLogged = plan.exerciseLogs?.[wKey]?.[ex.id];
@@ -2870,10 +2903,10 @@ export const GymApp: React.FC<GymAppProps> = ({
     const rawEntries = overrideEntries || getWarmupSetEntries(plan, wk, wu);
     const cleanedEntries: SetLogEntry[] = rawEntries.map((s, idx) => ({
       setNumber: idx + 1,
-      weight: (s.weight || '').trim(),
+      weight: sanitizeNonNegative(s.weight),
       unit: s.unit || planUnit,
-      reps: (s.reps || '').trim(),
-      rpe: (s.rpe || '').trim(),
+      reps: sanitizeNonNegative(s.reps),
+      rpe: sanitizeNonNegative(s.rpe),
     }));
     const existing: WarmupLogEntry = plan.warmupLogs?.[wKey]?.[wu.id] || {};
     const prevNormalized = JSON.stringify(
@@ -2920,6 +2953,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     field: 'weight' | 'reps' | 'rpe' | 'unit',
     value: string
   ) => {
+    if ((field === 'weight' || field === 'reps' || field === 'rpe') && value.includes('-')) return;
     const key = warmupDraftKey(plan.id, wk, wu.id);
     const current = getWarmupSetEntries(plan, wk, wu);
     const updated = current.map((s, idx) =>
@@ -3167,6 +3201,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     saveStoredBodyWeight(currentUser, nextList);
     setBodyWeightValueInput('');
     setBodyWeightNoteInput('');
+    setEditingBodyWeightId(null);
     setBodyWeightNotice(existingIdx >= 0 ? `Updated ${cleanDate} (${rounded} ${bodyWeightUnitInput})` : `Saved ${rounded} ${bodyWeightUnitInput} for ${cleanDate}`);
     setTimeout(() => setBodyWeightNotice(null), 3500);
 
@@ -3199,6 +3234,22 @@ export const GymApp: React.FC<GymAppProps> = ({
   };
 
   const handleDeleteBodyWeight = (entryId: string) => {
+    const target = bodyWeightEntries.find(item => item.id === entryId);
+    if (armedDeleteBodyWeightId !== entryId) {
+      setArmedDeleteBodyWeightId(entryId);
+      setBodyWeightNotice(target ? `Tap delete again to remove ${target.date} (${target.weight} ${target.unit})` : 'Tap delete again to confirm');
+      setTimeout(() => { setArmedDeleteBodyWeightId(null); setBodyWeightNotice(null); }, 4000);
+      return;
+    }
+    setArmedDeleteBodyWeightId(null);
+    if (target && bodyWeightDateInput === target.date) {
+      setBodyWeightValueInput('');
+      setBodyWeightNoteInput('');
+      setBodyWeightDateInput(getTodayDateKey());
+      setEditingBodyWeightId(null);
+    }
+    setBodyWeightNotice(target ? `Deleted ${target.date}` : 'Deleted');
+    setTimeout(() => setBodyWeightNotice(null), 3500);
     const nextList = bodyWeightEntries.filter(item => item.id !== entryId);
     setBodyWeightEntries(nextList);
     saveStoredBodyWeight(currentUser, nextList);
@@ -3265,6 +3316,7 @@ export const GymApp: React.FC<GymAppProps> = ({
       date: today,
       weight: rounded,
       unit: quickWaterWeightUnit,
+      ...(existingIdx >= 0 && bodyWeightEntries[existingIdx].note ? { note: bodyWeightEntries[existingIdx].note } : {}),
       updatedAt: new Date().toISOString(),
     };
     const nextList = (
@@ -4707,6 +4759,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     if (!targetPlan) return;
     const switchingPlan = activePlan?.id !== targetPlanId;
     if (switchingPlan) {
+      pendingJumpPlanRef.current = targetPlanId;
       openPlan(targetPlanId);
     } else {
       setEditingExerciseId(null);
@@ -4724,6 +4777,11 @@ export const GymApp: React.FC<GymAppProps> = ({
     }
 
     setExerciseSearchQuery('');
+    setOpenExerciseIds(prev => {
+      const next = prev.includes(ex.id) ? prev : [...prev, ex.id];
+      try { sessionStorage.setItem(openExStorageKey(), JSON.stringify(next)); } catch { /* private mode */ }
+      return next;
+    });
     const hKey = `${targetPlanId}__${ex.id}`;
     if (highlightClearTimerRef.current) {
       clearTimeout(highlightClearTimerRef.current);
@@ -4733,12 +4791,18 @@ export const GymApp: React.FC<GymAppProps> = ({
       setHighlightedExerciseKey(prev => (prev === hKey ? null : prev));
     }, 2800);
 
-    setTimeout(() => {
+    // Scroll after the target day/plan has actually rendered; retry a few
+    // frames instead of trusting one fixed timeout.
+    let attempts = 0;
+    const scrollToTarget = () => {
       const el = document.getElementById(`exercise-card-${targetPlanId}-${ex.id}`);
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else if (attempts++ < 20) {
+        requestAnimationFrame(scrollToTarget);
       }
-    }, switchingPlan ? 120 : 60);
+    };
+    requestAnimationFrame(scrollToTarget);
   };
 
   /* A workout that is not on any plan. It is kept on the device until a save lands, and the writer
@@ -4964,7 +5028,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               {plan.description && <p className="text-[13px] text-neutral-400 mt-1">{plan.description}</p>}
               <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-neutral-500">
                 <span className="inline-flex items-center gap-1"><Dumbbell className="w-3.5 h-3.5 text-neutral-500" /> <bdi dir="ltr">{plan.exercises.length}</bdi> {t('sheet.exercises')}</span>
-                <span className="inline-flex items-center gap-1"><CalendarDays className="w-3.5 h-3.5 text-neutral-500" /> {rtl ? <><bdi dir="ltr">{weeks}</bdi> {t('sheet.weeks')}</> : <>{weeks} week{weeks === 1 ? '' : 's'}</>}</span>
+                <span className="inline-flex items-center gap-1"><CalendarDays className="w-3.5 h-3.5 text-neutral-500" /> {rtl ? <><bdi dir="ltr">{weeks}</bdi>{' '}{t('sheet.weeks')}</> : <>{`${weeks} week${weeks === 1 ? '' : 's'}`}</>}</span>
                 {plan.exercises.some(e => e.isSuperset) && (
                   <span className="inline-flex items-center gap-1 text-fuchsia-300 bg-fuchsia-500/15 border border-fuchsia-400/30 rounded-full px-2 py-0.5 font-semibold text-xs">
                     <Zap className="w-3 h-3" /> {t('sheet.supersets')}
@@ -5057,6 +5121,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 onArm={() => setFinishArmed(true)}
                 onCancel={() => setFinishArmed(false)}
                 onConfirm={() => void finishSession()}
+                remainingCount={Math.max(0, (activePlan?.exercises?.length || 0) - ((activePlan?.progress?.[weekKey(selectedWeek - 1)] || []).length))}
                 buttonClass="inline-flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-500 px-3 py-2 text-xs font-bold text-white cursor-pointer"
               />
             ) : (
@@ -5071,7 +5136,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             )}
             {lastMinutes !== null && (
               <span className="text-[11px] font-semibold text-neutral-400">
-                {t('dash.duration')}: <bdi dir="ltr">{lastMinutes}</bdi> {t('session.min')}
+                {`${t('dash.duration')}: `}<bdi dir="ltr">{lastMinutes}</bdi>{' '}{t('session.min')}
               </span>
             )}
           </div>
@@ -5145,7 +5210,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   min={1}
                   max={52}
                   value={worksheetDraft.weeks}
-                  onChange={(e) => setWorksheetDraft({ ...worksheetDraft, weeks: Math.max(1, parseInt(e.target.value, 10) || 1) })}
+                  onChange={(e) => setWorksheetDraft({ ...worksheetDraft, weeks: Math.min(52, Math.max(1, parseInt(e.target.value.replace(/[^0-9]/g, ''), 10) || 1)) })}
                   className="bg-neutral-900 border border-white/15 focus:border-emerald-500/60 rounded-xl px-3 py-2 text-xs text-white outline-none"
                 />
               </label>
@@ -6128,7 +6193,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                   type="number"
                   min={10}
                   max={600}
-                  step={5}
+                  step={1}
                   value={customRestInput}
                   onChange={(e) => {
                     const raw = e.target.value;
@@ -6374,7 +6439,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                         {isSuperset && (
                           <span className="text-xs font-bold uppercase tracking-wider text-fuchsia-200 bg-fuchsia-500/25 border border-fuchsia-400/50 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
                             <Zap className="w-3 h-3 text-fuchsia-300" />
-                            {t('sheet.superset')}{ex.supersetGroup && ex.supersetGroup.toUpperCase() !== 'SUPERSET' ? ` · ${ex.supersetGroup}` : ''}
+                            {t('sheet.superset')}{ex.supersetGroup && !/^superset\b/i.test(ex.supersetGroup.trim()) ? ` · ${ex.supersetGroup}` : ''}
                           </span>
                         )}
                         {ex.day && selectedDayFilter === 'ALL' && (
@@ -7039,7 +7104,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               onClick={() => setActiveTab('workouts')}
               className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/15 py-2.5 text-[12px] font-bold cursor-pointer"
             >
-              {t('dash.seeAll')}
+              {`${t('dash.seeAll')} (${previewLimit} / ${visibleExercises.length})`}
               <span aria-hidden className="leading-none">{rtl ? '\u2190' : '\u2192'}</span>
             </button>
           )}
@@ -7169,7 +7234,7 @@ export const GymApp: React.FC<GymAppProps> = ({
     const dayPct = dayScoped.length > 0 ? Math.round((dayDone / dayScoped.length) * 100) : stats.pct;
     const heroTitle = heroDay
       ? dayNameOnly(heroDay)
-      : (activePlan ? activePlan.title : resolvedDisplayName);
+      : (activePlan ? t('sheet.allDays') : resolvedDisplayName);
     const heroDayIndex = heroDay ? planDays.indexOf(heroDay) + 1 : 0;
     const heroWeekLabel = lastUsed === 0
       ? `${t('dash.todayWeek')} ${selectedWeek}`
@@ -7275,6 +7340,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               onArm={() => setFinishArmed(true)}
               onCancel={() => setFinishArmed(false)}
               onConfirm={() => void finishSession()}
+              remainingCount={Math.max(0, (activePlan?.exercises?.length || 0) - ((activePlan?.progress?.[weekKey(selectedWeek - 1)] || []).length))}
               buttonClass="rd-btn rd-btn-o"
             />
           )}
@@ -7283,6 +7349,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           <div className="rd-chips">
             <button
               type="button"
+              aria-pressed={selectedDayFilter === 'ALL'}
               className={`rd-chip${selectedDayFilter === 'ALL' ? ' is-on' : ''}`}
               onClick={() => setSelectedDayFilter('ALL')}
             >
@@ -7292,6 +7359,7 @@ export const GymApp: React.FC<GymAppProps> = ({
               <button
                 key={day}
                 type="button"
+                aria-pressed={selectedDayFilter === day}
                 className={`rd-chip${selectedDayFilter === day ? ' is-on' : ''}`}
                 onClick={() => setSelectedDayFilter(day)}
               >
@@ -7638,7 +7706,16 @@ export const GymApp: React.FC<GymAppProps> = ({
               <button
                 key={u}
                 type="button"
-                onClick={() => setBodyWeightChartUnit(u)}
+                onClick={() => {
+                    if (u === bodyWeightChartUnit) return;
+                    setBodyWeightChartUnit(u);
+                    setBodyWeightUnitInput(u);
+                    const typed = parseFloat(bodyWeightValueInput.replace(',', '.'));
+                    if (Number.isFinite(typed) && typed > 0) {
+                      const converted = u === 'lbs' ? typed * 2.20462 : typed / 2.20462;
+                      setBodyWeightValueInput(String(Math.round(converted * 10) / 10));
+                    }
+                  }}
                 className={`px-3 py-1 rounded-lg text-xs font-bold uppercase cursor-pointer ${
                   bodyWeightChartUnit === u ? 'bg-white/12 text-white' : 'text-neutral-500 hover:text-white'
                 }`}
@@ -7679,7 +7756,7 @@ export const GymApp: React.FC<GymAppProps> = ({
             <div dir="ltr" className="text-sm font-bold text-white font-mono tabular-nums mt-1.5">
               {minVal !== null && maxVal !== null ? `${minVal}–${maxVal} ${bodyWeightChartUnit}` : 'No entries'}
             </div>
-            <div className="text-[10px] text-neutral-500 mt-0.5">{chartData.length} {t('bw.checkIns')}</div>
+            <div className="text-[11px] text-neutral-400 mt-0.5">{`${chartData.length} ${t('bw.checkIns')}`}</div>
           </div>
         </div>
 
@@ -7764,13 +7841,20 @@ export const GymApp: React.FC<GymAppProps> = ({
               />
             </label>
 
+            {editingBodyWeightId && (
+              <div className="flex items-end sm:col-span-2">
+                <button type="button" onClick={() => { setEditingBodyWeightId(null); setBodyWeightValueInput(''); setBodyWeightNoteInput(''); setBodyWeightDateInput(getTodayDateKey()); }} className="w-full h-10 px-4 rounded-xl border border-white/15 text-neutral-200 text-xs font-bold cursor-pointer">
+                  {rtl ? 'إلغاء التعديل' : 'Cancel edit'}
+                </button>
+              </div>
+            )}
             <div className="flex items-end sm:col-span-2">
               <button
                 type="submit"
                 data-primary="true"
                 className="w-full h-10 px-4 rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-lg shadow-red-950/40 cursor-pointer"
               >
-                <Plus className="w-4 h-4" /> {t('bw.logWeight')}
+                <Plus className="w-4 h-4" /> {editingBodyWeightId ? (rtl ? 'تحديث الوزن' : 'Update Weight') : t('bw.logWeight')}
               </button>
             </div>
           </div>
@@ -7851,11 +7935,11 @@ export const GymApp: React.FC<GymAppProps> = ({
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
                       <span className="text-xs font-mono text-neutral-400">{entry.date}</span>
                       <span className="text-sm font-black text-white font-mono tabular-nums">
-                        {entry.weight} {entry.unit}
+                        {toDisplayWeight(entry.weight, entry.unit)} {bodyWeightChartUnit}
                       </span>
                       {entry.unit !== bodyWeightChartUnit && (
                         <span className="text-[11px] font-mono text-neutral-500">
-                          ({toDisplayWeight(entry.weight, entry.unit)} {bodyWeightChartUnit})
+                          ({entry.weight} {entry.unit})
                         </span>
                       )}
                       {entry.note && <span className="text-xs text-neutral-400 truncate" dir="auto">{entry.note}</span>}
@@ -7868,6 +7952,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                           setBodyWeightValueInput(String(entry.weight));
                           setBodyWeightUnitInput(entry.unit);
                           setBodyWeightNoteInput(entry.note || '');
+                          setEditingBodyWeightId(entry.id);
                         }}
                         aria-label={`${t('bw.editEntry')} ${entry.date}`}
                         className="p-1.5 text-neutral-400 hover:text-amber-300 rounded-lg hover:bg-white/5 cursor-pointer"
@@ -7879,10 +7964,10 @@ export const GymApp: React.FC<GymAppProps> = ({
                         type="button"
                         onClick={() => handleDeleteBodyWeight(entry.id)}
                         aria-label={`${t('bw.deleteEntry')} ${entry.date}`}
-                        className="p-1.5 text-neutral-500 hover:text-red-400 rounded-lg hover:bg-red-500/10 cursor-pointer"
+                        className={armedDeleteBodyWeightId === entry.id ? 'px-2 py-1 text-[11px] font-bold text-white bg-red-600 rounded-lg cursor-pointer' : 'p-1.5 text-neutral-500 hover:text-red-400 rounded-lg hover:bg-red-500/10 cursor-pointer'}
                         title={t('ex.deleteEntry')}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        {armedDeleteBodyWeightId === entry.id ? (rtl ? 'متأكد؟' : 'Sure?') : <Trash2 className="w-3.5 h-3.5" />}
                       </button>
                     </div>
                   </div>

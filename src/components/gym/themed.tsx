@@ -350,10 +350,10 @@ export function ThemePicker({
       {options.map((o) => {
         const on = selected === o.id;
         return (
-          <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => onSelect(o.id)} className={`text-start rounded-xl border p-2.5 cursor-pointer transition-colors ${on ? 'border-red-500/70 bg-red-500/10' : 'border-white/10 bg-neutral-950/60 hover:border-white/25'}`}>
+          <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => onSelect(o.id)} className={`min-w-0 text-start rounded-xl border p-2.5 cursor-pointer transition-colors ${on ? 'border-red-500/70 bg-red-500/10' : 'border-white/10 bg-neutral-950/60 hover:border-white/25'}`}>
             {swatch(o)}
             <span className="mt-1.5 flex items-center justify-between gap-1">
-              <span className={`text-[11px] font-bold ${on ? 'text-white' : 'text-neutral-300'}`}>{o.name}</span>
+              <span className={`th-pick-name min-w-0 break-words ${on ? 'text-white' : 'text-neutral-300'}`}>{o.name}</span>
               {on && <span className="text-[11px] text-red-400">✓</span>}
             </span>
             {adminDefault === o.id && <span className="mt-0.5 block text-[10px] text-neutral-500">{labels.gymDefault}</span>}

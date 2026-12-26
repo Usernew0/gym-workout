@@ -163,11 +163,31 @@ function View({
   const selectedEntry = selected ? muscles.find((entry) => entry.muscle === selected) : undefined;
 
   return (
+    <div
+      className="relative overflow-hidden rounded-xl"
+      style={{ background: 'linear-gradient(180deg,#ffffff,#f2f3f5)' }}
+    >
+      {/* Base plate as a plain <img>: the body stays visible even if the SVG
+          mask/filter tint layer fails to paint in a given browser. */}
+      <img
+        src={plate.src}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className="pointer-events-none absolute inset-0 h-full w-full select-none object-contain"
+        onError={(e) => {
+          const img = e.currentTarget;
+          if (!img.dataset.retried) {
+            img.dataset.retried = '1';
+            img.src = `${plate.src}${plate.src.includes('?') ? '&' : '?'}retry=1`;
+          }
+        }}
+      />
     <svg
       viewBox={VIEWBOX}
       role="img"
       aria-label={label}
-      className={wide ? 'w-full h-auto max-h-[600px]' : 'w-full h-auto max-h-[380px]'}
+      className={wide ? 'relative block w-full h-auto max-h-[600px]' : 'relative block w-full h-auto max-h-[380px]'}
     >
       <defs>
         <linearGradient id={panelId} x1="0" y1="0" x2="0.35" y2="1">
@@ -188,7 +208,7 @@ function View({
         </filter>
         {/* Colour may only land on the body itself, never on the white plate. */}
         <mask id={bodyId} maskUnits="userSpaceOnUse" x="0" y="0" width="535" height="1000">
-          <image href={plate.mask} x={plate.x} y={plate.y} width={plate.w} height={plate.h} />
+          <image href={plate.mask} x={plate.x} y={plate.y} width={plate.w} height={plate.h} preserveAspectRatio="xMidYMid meet" />
         </mask>
         {/* Which muscles take colour, and how strongly. */}
         <mask id={tintId} maskUnits="userSpaceOnUse" x="0" y="0" width="535" height="1000">
@@ -220,16 +240,7 @@ function View({
         )}
       </defs>
 
-      <rect x="0.5" y="0.5" width="534" height="999" rx="12" fill={`url(#${panelId})`} />
-      <image
-        href={plate.src}
-        x={plate.x}
-        y={plate.y}
-        width={plate.w}
-        height={plate.h}
-        style={{ mixBlendMode: 'multiply' }}
-        preserveAspectRatio="xMidYMid meet"
-      />
+      <rect x="0.5" y="0.5" width="534" height="999" rx="12" fill="none" />
       {/* One ring around the whole muscle. */}
       {selectedEntry && shapes[selectedEntry.muscle] && (
         <g mask={`url(#${bodyId})`} pointerEvents="none">
@@ -281,6 +292,7 @@ function View({
         })}
       </g>
     </svg>
+    </div>
   );
 }
 

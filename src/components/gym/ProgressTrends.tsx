@@ -87,7 +87,7 @@ export function buildWeeklyRows(
       volume: Math.round(fromKg(volumeKg, displayUnit)),
       sets,
       topSet: Math.round(fromKg(topKg, displayUnit) * 10) / 10,
-      completion: plan.exercises.length ? Math.round((done / plan.exercises.length) * 100) : 0,
+      completion: plan.exercises.length ? (done / plan.exercises.length) * 100 : 0,
     };
   });
 }
@@ -195,7 +195,7 @@ export default function ProgressTrends({
   const totalVolume = weekly.reduce((sum, w) => sum + w.volume, 0);
   const totalSets = weekly.reduce((sum, w) => sum + w.sets, 0);
   const bestWeek = weekly.reduce((best, w) => (w.volume > best.volume ? w : best), weekly[0]);
-  const avgCompletion = Math.round(weekly.reduce((sum, w) => sum + w.completion, 0) / weeks);
+  const avgCompletion = Math.round((weekly.reduce((sum, w) => sum + w.completion, 0) / weeks) * 10) / 10;
 
   const exerciseOptions = useMemo(() => {
     const logged = new Set<string>();

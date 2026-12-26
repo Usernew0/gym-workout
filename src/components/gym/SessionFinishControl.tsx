@@ -26,6 +26,7 @@ export interface SessionFinishControlProps {
   onConfirm: () => void;
   /** The class for the button before it is armed, so each screen keeps its own styling. */
   buttonClass: string;
+  remainingCount?: number;
 }
 
 export default function SessionFinishControl({
@@ -36,6 +37,7 @@ export default function SessionFinishControl({
   onCancel,
   onConfirm,
   buttonClass,
+  remainingCount = 0,
 }: SessionFinishControlProps) {
   const { t, lang } = useLang();
   const meter = sessionMinutes(session.startedAt, undefined, now);
@@ -70,6 +72,11 @@ export default function SessionFinishControl({
           ? fill(t('session.finishCapped'), { started: startedLabel, cap: SESSION_MAX_MINUTES / 60 })
           : fill(t('session.finishAsk'), { started: startedLabel, minutes: meter.minutes })}
       </p>
+      {remainingCount > 0 && (
+        <p className="text-[11px] font-bold text-amber-200 leading-snug">
+          {lang === 'ar' ? `لسه فيه ${remainingCount} تمرين ما اتعلمش عليهم Done. لو قفلت دلوقتي الجلسة هتتسجل كده.` : `${remainingCount} exercise${remainingCount === 1 ? '' : 's'} not marked done yet. Finishing now records the session as-is.`}
+        </p>
+      )}
       <div className="flex items-center gap-2">
         <button
           type="button"

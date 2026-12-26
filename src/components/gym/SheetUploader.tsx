@@ -261,7 +261,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
   const [assignTo, setAssignTo] = useState(initialAssignTo);
   const [targetPlanIdToUpdate, setTargetPlanIdToUpdate] = useState(initialTargetPlanId);
   const [uploadTargetMode, setUploadTargetMode] = useState<UploadTargetMode>(
-    initialTargetPlanId ? 'update_current' : 'smart'
+    initialTargetPlanId ? 'update_current' : 'create_new'
   );
   const [autoMatchReason, setAutoMatchReason] = useState<string | null>(null);
   const [importSheetData, setImportSheetData] = useState(true);
@@ -1079,8 +1079,9 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
     }
 
     // Manual row builder path
-    if (manualRows.length === 0) {
-      setError('Upload a sheet first (or add exercises manually).');
+    const namedManualRows = manualRows.filter(r => r.name && r.name.trim() !== '');
+    if (namedManualRows.length === 0) {
+      setError('Add at least one exercise with a name before saving. An empty plan cannot be saved.');
       return;
     }
     if (!manualTitle.trim()) {
@@ -1094,8 +1095,8 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
         ? candidateExistingPlans.find(p => p.id === targetPlanIdToUpdate)
         : undefined;
 
-      const manualHasRpe = Boolean(manualShowRpe || manualRows.some(r => Boolean(r.rpe?.trim())));
-      const manualHasRir = Boolean(manualShowRir || manualRows.some(r => Boolean(r.rir?.trim())));
+      const manualHasRpe = Boolean(manualShowRpe || namedManualRows.some(r => Boolean(r.rpe?.trim())));
+      const manualHasRir = Boolean(manualShowRir || namedManualRows.some(r => Boolean(r.rir?.trim())));
 
       const plan = existingMatch
         ? mergeUpdatedWorksheetIntoPlan(existingMatch, {
@@ -1106,7 +1107,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
             weeks,
             hasRpeColumn: manualHasRpe,
             hasRirColumn: manualHasRir,
-            exercises: manualRows,
+            exercises: namedManualRows,
             importSheetData,
             replaceExistingWeekLogs,
             sourceFileName: fileName || existingMatch.sourceFileName,
@@ -1120,7 +1121,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
             weeks,
             hasRpeColumn: manualHasRpe,
             hasRirColumn: manualHasRir,
-            exercises: manualRows,
+            exercises: namedManualRows,
             importSheetData,
             sourceFileName: fileName || undefined,
             createdBy: currentUser,
@@ -1152,7 +1153,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
   };
 
   const totalWorkoutsToSave = useMemo(() => {
-    if (!isMultiSheetMode) return manualRows.length > 0 ? 1 : 0;
+    if (!isMultiSheetMode) return manualRows.some(r => r.name && r.name.trim() !== '') ? 1 : 0;
     let count = 0;
     for (const s of sheets) {
       if (s.role !== 'workout' || s.exercises.length === 0) continue;
@@ -1598,7 +1599,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
               min={1}
               max={52}
               value={weeks}
-              onChange={(e) => setWeeks(Math.max(1, parseInt(e.target.value, 10) || 1))}
+              onChange={(e) => { const digits = e.target.value.replace(/[^0-9]/g, ''); setWeeks(Math.min(52, Math.max(1, parseInt(digits, 10) || 1))); }}
               className="w-24 bg-neutral-900 border border-white/10 focus:border-red-500/60 rounded-xl px-3 py-2 text-sm text-white outline-none"
             />
             <span className="text-[11px] text-neutral-500">{t('plan.weeklyLogs')}</span>
@@ -2072,7 +2073,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
             <span className="text-xs font-bold text-white flex items-center gap-2">
               <Dumbbell className="w-4 h-4 text-red-500" />
               {activeSheet ? `${activeSheet.name}: ` : ''}
-              {displayedRows.length} exercise{displayedRows.length === 1 ? '' : 's'} detected
+              {displayedRows.filter(r => r.name && r.name.trim() !== '').length} exercise{displayedRows.filter(r => r.name && r.name.trim() !== '').length === 1 ? '' : 's'} detected
             </span>
             <div className="flex items-center gap-2">
               {!isMultiSheetMode && (
@@ -2344,7 +2345,8 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
                             type="button"
                             onClick={() => removeRow(idx)}
                             className="p-1.5 text-neutral-500 hover:text-red-400 rounded-lg hover:bg-red-500/10 cursor-pointer"
-                            title={t('sheet.removeRow')}
+                            title={t('ex.removeRow')}
+                            aria-label={t('ex.removeRow')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

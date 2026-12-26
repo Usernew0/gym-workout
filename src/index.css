@@ -197,3 +197,8 @@ button, a, select { -webkit-tap-highlight-color: transparent; touch-action: mani
 [lang="ar"] [class*="tracking-"] {
   letter-spacing: 0;
 }
+
+/* QA fix: headings were clipped at the top in some themes (tight line-height),
+   and small grey helper text was hard to read on the dark cards. */
+h1, h2, h3 { line-height: 1.25; }
+.gym-card .text-neutral-500, .rd-card .text-neutral-500 { color: #a3a3a3; }

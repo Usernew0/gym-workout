@@ -1135,3 +1135,22 @@ export async function createSnapshot(body: any): Promise<Result> {
     json: { success: true, snapshotId, documents, perTable, createdAt: now, expiresAt, collection: SNAPSHOT_COLLECTION, ttlDays: SNAPSHOT_TTL_DAYS, extraCollections: SNAPSHOT_EXTRA_COLLECTIONS },
   };
 }
+
+
+/**
+ * QA fixes (preprodtest, 2026-12-26): negative set/warm-up values rejected and
+ * sanitised on save; empty manual plans cannot be saved or started; weeks
+ * inputs clamp to 1-52; BodyMap base plate renders as an <img> under the SVG
+ * tint so the body is visible even if SVG mask/filter painting fails; search
+ * jump keeps the target day, opens the exercise and scrolls after render;
+ * body-weight delete needs a confirming second tap and clears the form;
+ * KG/LBS toggle converts the typed value and history shows the chosen unit;
+ * water goal litres derive from glasses (10 x 250ml = 2.5L) and the quick
+ * weight save is labelled as saving today's weight; tab state syncs with the
+ * URL hash (refresh/Back); completion percentages keep one decimal; All Days
+ * hero/chips are labelled with aria-pressed and preview counts; sheet upload
+ * defaults to create-new, empty rows are not counted, remove-row label fixed;
+ * background-dim slider step matches its label; theme names no longer clip;
+ * body-weight edit shows Update/Cancel; finishing a session warns about
+ * exercises not marked done; spacing/heading/helper-text polish.
+ */

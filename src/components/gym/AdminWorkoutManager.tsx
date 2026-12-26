@@ -699,7 +699,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
                           min={1}
                           max={52}
                           value={worksheetDraft.weeks}
-                          onChange={(e) => setWorksheetDraft({ ...worksheetDraft, weeks: Math.max(1, parseInt(e.target.value, 10) || 1) })}
+                          onChange={(e) => setWorksheetDraft({ ...worksheetDraft, weeks: Math.min(52, Math.max(1, parseInt(e.target.value.replace(/[^0-9]/g, ''), 10) || 1)) })}
                           className="bg-neutral-900 border border-white/15 focus:border-emerald-500/60 rounded-xl px-3 py-2 text-xs text-white outline-none"
                         />
                       </label>
