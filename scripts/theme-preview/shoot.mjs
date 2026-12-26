@@ -22,7 +22,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--font-render-hinting=none', '--hide-scrollbars'],
 });
 const page = await browser.newPage();
-const TABS = { dashboard: ['الرئيسية','Dashboard'], workouts: ['تماريني','My Workouts'], weight: ['وزن الجسم','Body Weight'], upload: ['رفع شيت','Upload Sheet'], progress: ['التقدم','Progress'], profile: ['الملف الشخصي','Profile'] };
+const TABS = { dashboard: ['الرئيسية','Dashboard'], workouts: ['تماريني','My Workouts'], weight: ['وزن الجسم','Body Weight'], upload: ['رفع شيت','Upload Sheet'], progress: ['التقدم','Progress'], profile: ['حسابي','Profile'] };
 for (const shot of spec) {
   await page.setViewport({ width: shot.w, height: shot.h, deviceScaleFactor: 2 });
   await page.goto('http://127.0.0.1:5199/scripts/theme-preview/index.html', { waitUntil: 'networkidle0' });

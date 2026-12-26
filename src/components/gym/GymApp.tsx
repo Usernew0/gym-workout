@@ -6434,11 +6434,8 @@ export const GymApp: React.FC<GymAppProps> = ({
                 key={ex.id}
                 id={`exercise-card-${plan.id}-${ex.id}`}
                 data-ex-key={exDKey}
-                className={`rd-ex-card rounded-2xl border p-3 sm:p-4 transition-all ${cardClasses}`}
+                className={`rd-ex-card${isExerciseOpen(ex.id) ? ' is-open' : ''} rounded-2xl border p-3 transition-all ${cardClasses}`}
               >
-                {(theme === 'volt' || theme === 'scoreboard') && (
-                  <span className="tv-ex-num" dir="ltr">{String(idx + 1).padStart(2, '0')}</span>
-                )}
                 <div className="flex flex-col sm:flex-row items-start gap-4">
                   {/* Left: Checkbox + Details + Editable Target + Sets */}
                   <div className="flex items-start gap-3 flex-1 min-w-0 w-full">
@@ -6467,9 +6464,11 @@ export const GymApp: React.FC<GymAppProps> = ({
                     </button>
 
                     <div className="min-w-0 flex-1 space-y-2">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <div className="rd-ex-head flex items-start gap-2"><div className="flex flex-wrap items-center gap-x-2 gap-y-1 flex-1 min-w-0">
                         <span className="inline-flex min-w-0 items-center gap-1.5">
-                          <span className="text-xs font-mono text-neutral-500 shrink-0">#{idx + 1}</span>
+                          {(theme === 'volt' || theme === 'scoreboard')
+                            ? <span className="tv-ex-num" dir="ltr">{String(idx + 1).padStart(2, '0')}</span>
+                            : <span className="text-xs font-mono text-neutral-500 shrink-0">#{idx + 1}</span>}
                           <span className={`font-bold text-[15px] ${checked ? 'line-through opacity-75' : ''} ${isSuperset ? 'text-fuchsia-100' : 'text-white'}`}>
                             {ex.name}
                           </span>
@@ -6534,12 +6533,13 @@ export const GymApp: React.FC<GymAppProps> = ({
                             <CloudOff className="w-3 h-3" /> Saved on device
                           </span>
                         )}
+                        </div>
                         <button
                           type="button"
                           onClick={() => toggleExerciseOpen(ex.id)}
                           aria-expanded={isExerciseOpen(ex.id)}
                           aria-label={isExerciseOpen(ex.id) ? `${t('gym.collapseExercise')} ${ex.name}` : `${t('gym.expandExercise')} ${ex.name}`}
-                          className="ml-auto text-neutral-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2 py-0.5 inline-flex items-center gap-1 cursor-pointer"
+                          className="rd-ex-chevron shrink-0 text-neutral-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2 py-0.5 inline-flex items-center gap-1 cursor-pointer"
                         >
                           {isExerciseOpen(ex.id) ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                         </button>
@@ -6800,10 +6800,10 @@ export const GymApp: React.FC<GymAppProps> = ({
                                      has to clip its own value. */
                                   const rowGridClasses =
                                     showRpe && hasSheetRirDisplay
-                                      ? 'grid-cols-[20px_minmax(0,1fr)_44px_40px_40px_auto] sm:grid-cols-[60px_140px_100px_84px_76px_auto]'
+                                      ? 'grid-cols-[20px_minmax(0,1fr)_44px_40px_40px_auto] sm:grid-cols-[64px_minmax(0,1.4fr)_minmax(0,1fr)_96px_88px_auto]'
                                       : showRpe || hasSheetRirDisplay
-                                      ? 'grid-cols-[20px_minmax(0,1fr)_46px_42px_auto] sm:grid-cols-[64px_150px_115px_88px_auto]'
-                                      : 'grid-cols-[20px_minmax(0,1fr)_52px_auto] sm:grid-cols-[64px_165px_125px_auto]';
+                                      ? 'grid-cols-[20px_minmax(0,1fr)_46px_42px_auto] sm:grid-cols-[64px_minmax(0,1.4fr)_minmax(0,1fr)_96px_auto]'
+                                      : 'grid-cols-[20px_minmax(0,1fr)_52px_auto] sm:grid-cols-[64px_minmax(0,1.4fr)_minmax(0,1fr)_auto]';
 
                             return <SetEntryRow
                               key={sIdx}
@@ -8442,7 +8442,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="rd-profile-grid grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* 1. Profile Name & Preferences */}
           <form onSubmit={handleSaveProfileDetails} className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-5 space-y-4">
             <div className="flex items-center gap-2.5 border-b border-white/10 pb-3">
@@ -9000,7 +9000,7 @@ export const GymApp: React.FC<GymAppProps> = ({
       )}
       {/* Header */}
         <header data-kb-occluder="top" className="gym-header relative z-40 border-b border-red-500/20 bg-black/80 backdrop-blur-xl sticky top-0 shrink-0 pt-[env(safe-area-inset-top)]">
-        <div className="max-w-5xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+        <div className="max-w-6xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
           <button onClick={() => setActiveTab('dashboard')} className="flex items-center gap-2.5 group cursor-pointer min-w-0">
             <div className="p-2 rounded-xl bg-gradient-to-tr from-red-700 to-red-500 text-white shadow-lg shadow-red-950/50 shrink-0">
               <Dumbbell className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -9074,7 +9074,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
       {/* Content */}
         <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]">
-          <div className="max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-8">
+          <div className="max-w-6xl mx-auto px-3 sm:px-4 py-4 sm:py-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-8">
           {(saveFailure || !isOnline || planSyncState.pendingWrites) && (
             <div className="mb-3">
               {saveFailure ? (

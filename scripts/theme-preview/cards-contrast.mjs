@@ -26,7 +26,7 @@ await new Promise((r) => server.listen(5203, '127.0.0.1', r));
 
 const LANGS = (process.argv[2] || 'ar').split(',');
 const THEMES = ['cards', 'volt'];
-const TABS = { dashboard: ['الرئيسية', 'Dashboard'], workouts: ['تماريني', 'My Workouts'], upload: ['رفع شيت', 'Upload Sheet'], progress: ['التقدم', 'Progress'], profile: ['الملف الشخصي', 'Profile'] };
+const TABS = { dashboard: ['الرئيسية', 'Dashboard'], workouts: ['تماريني', 'My Workouts'], upload: ['رفع شيت', 'Upload Sheet'], progress: ['التقدم', 'Progress'], profile: ['حسابي', 'Profile'] };
 const SCREENS = [
   { name: 'dashboard', tab: 'dashboard' },
   { name: 'workout', tab: 'workouts', expandRow: 'Cable Crunches' },

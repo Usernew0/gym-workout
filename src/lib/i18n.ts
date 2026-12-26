@@ -28,7 +28,7 @@ export const strings: Record<string, Entry> = {
   'nav.weight': { en: 'Body Weight', ar: 'وزن الجسم' },
   'nav.upload': { en: 'Upload Sheet', ar: 'رفع شيت' },
   'nav.progress': { en: 'Progress', ar: 'التقدم' },
-  'nav.profile': { en: 'Profile', ar: 'الملف الشخصي' },
+  'nav.profile': { en: 'Profile', ar: 'حسابي' },
   // Member package (what the account's package opens)
   'pkg.title': { en: 'Your package', ar: 'باقتك' },
   'pkg.sub': { en: 'What your account opens. Your coach sets this.', ar: 'اللي حسابك بياخده. الكوتش هو اللي بيحدده.' },

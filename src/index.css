@@ -201,5 +201,7 @@ button, a, select { -webkit-tap-highlight-color: transparent; touch-action: mani
 /* QA fix: headings were clipped at the top in some themes (tight line-height),
    and small grey helper text was hard to read on the dark cards. */
 h1, h2, h3 { line-height: 1.25; }
-.gym-card .text-neutral-500, .rd-card .text-neutral-500 { color: #a3a3a3; }
+/* The muted tone is a per-theme token: a fixed #a3a3a3 read at 2.5:1 on the
+   light themes' white cards. Each theme's neutral-500 clears AA on its cards. */
+.gym-card .text-neutral-500, .rd-card .text-neutral-500 { color: var(--color-neutral-500); }
 [dir='ltr'] .gym-shell { word-spacing: 0.06em; }

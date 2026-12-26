@@ -1187,3 +1187,35 @@ export async function createSnapshot(body: any): Promise<Result> {
  * composition and are pixel-identical before/after. Styles live in the
  * "themes v3 structure" section of src/styles/themes.css (tv-* classes).
  */
+
+/**
+ * UI fix pass v4 (2026-12-26, local branch ui-fix-v4, not pushed): user-style
+ * review of all five themes on dashboard/workouts/weight/upload/progress/
+ * profile, measured with a computed-contrast audit. Fixes: the global
+ * .text-neutral-500 override now reads the per-theme token (was fixed #a3a3a3
+ * at 2.5:1 on light cards); Classic neutral-600 captions and red gradient
+ * labels deepened to AA; Cards export gradient label is white (was ink at
+ * 2.9:1) and its field placeholder darkened; Calm accent fills/hero gradient
+ * deepened so white labels clear AA, neutral-600 and nav labels darkened;
+ * Scoreboard primary orange deepened #ff3d00 -> #d92e00 (white label
+ * 3.55:1 -> 4.84:1), small accent text #c62a00; Volt inactive nav lifted.
+ * All themes: 44px touch-target floor, one-line bottom-nav labels (Arabic
+ * profile tab shortened to «حسابي»), visible focus outline in theme accent,
+ * progress period-switch colours defined per theme. Re-audit: zero contrast
+ * failures across all themes/tabs. Screenshots: themes-v4 set.
+ */
+
+/**
+ * Layout fix pass v5 (2026-12-26, local branch ui-fix-v4, not pushed): user
+ * screencast review showed structural layout defects (tall empty exercise
+ * cards, chevron dropped below the title, an opened card squeezing its
+ * neighbour, profile forms crammed into narrow columns with half the screen
+ * empty). One shared grid now serves every theme: exercise list is a
+ * two-column minmax(0,1fr) grid on desktop, an open exercise spans the full
+ * row, the number sits in the title row and the chevron is pinned beside the
+ * title; set rows use fluid columns. Content width unified at max-w-6xl on
+ * every page; profile forms grid spans full width in Volt and Calm drops its
+ * narrow column, password placeholders clear the eye toggle (RTL-safe), and
+ * profile actions stay on one line. Contrast re-audited per theme with a
+ * real reload per theme. Screenshots: themes-v5 set.
+ */

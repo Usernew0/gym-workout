@@ -80,6 +80,14 @@
   /* Secondary text was #a3a3a3 (neutral-400) on #0a0a0a = 7.4:1; one step up. */
   --color-neutral-400: #b0b0b0;
   --color-neutral-500: #8f8f8f;
+  /* neutral-600 captions sat at the stock #525252 = 2.5:1 on the dark ground. */
+  --color-neutral-600: #9a9a9a;
+  /* White labels on the red gradient: the stock red-500 end read 3.8:1. */
+  --color-red-500: #d81e26;
+  --color-red-400: #e0242e;
+  --period-on: #d81e26;
+  --period-on-tx: #ffffff;
+  --period-off-tx: #b0b0b0;
 }
 
 [data-theme='current'] .gym-card {
@@ -192,6 +200,9 @@
 
   --accent: #b7e62e;
   --on-accent: #0d100b;
+  --period-on: #b7e62e;
+  --period-on-tx: #0d100b;
+  --period-off-tx: #a7b39c;
 }
 
 [data-theme='volt'] .gym-shell {
@@ -256,12 +267,13 @@
 }
 
 [data-theme='calm'] .bg-amber-400 {
-  background-color: #5d8a6c !important;
+  background-color: #4e7a5e !important;
   color: #ffffff !important;
 }
 
 [data-theme='calm'] .calm-hero {
-  background-image: linear-gradient(135deg, #5d8a6c 0%, #7fa98c 58%, #9dbfa6 100%);
+  /* White hero text needs every stop at AA: the pale #9dbfa6 end read 2:1. */
+  background-image: linear-gradient(135deg, #385c46 0%, #436b52 58%, #4e7a5e 100%);
   color: #ffffff;
   box-shadow: 0 18px 40px -18px rgba(78, 122, 94, 0.55);
 }
@@ -271,16 +283,16 @@
 }
 
 [data-theme='calm'] .calm-eyebrow {
-  color: rgba(255, 255, 255, 0.82);
+  color: #ffffff;
 }
 
 [data-theme='calm'] .calm-meta {
-  color: rgba(255, 255, 255, 0.9);
+  color: #ffffff;
 }
 
 [data-theme='calm'] .calm-cta {
   background-color: #ffffff;
-  color: #4e7a5e;
+  color: #385c46;
 }
 
 [data-theme='calm'] .calm-ring-num {
@@ -371,16 +383,18 @@
   --color-neutral-900: #ffffff;
   --color-neutral-800: #dbe7da;
   --color-neutral-700: #c4d8c6;
-  --color-neutral-600: #71806f;
+  /* 600 captions: #71806f read 4.2:1 on white, under AA for 10px text. */
+  --color-neutral-600: #5d6f5b;
   --color-neutral-500: #55685a;
   --color-neutral-400: #526557;
   --color-neutral-300: #33473a;
   --color-neutral-200: #2a3d31;
   --color-neutral-100: #21352a;
 
-  --color-red-600: #4e7a5e;
-  --color-red-500: #5d8a6c;
-  --color-red-400: #7fa98c;
+  /* White labels need the deep end: #5d8a6c read 3.95:1, #7fa98c 2.6:1. */
+  --color-red-600: #436b52;
+  --color-red-500: #4e7a5e;
+  --color-red-400: #4e7a5e;
   --color-red-300: #4e7a5e;
   --color-red-200: #cfe0d2;
   --color-red-100: #e7f0e8;
@@ -388,16 +402,16 @@
   --color-red-900: #d9e7da;
 
   --color-sky-600: #0a7d5c;
-  --color-sky-500: #2dd4a7;
-  --color-sky-400: #10a87e;
+  --color-sky-500: #0a7d5c;
+  --color-sky-400: #0a7d5c;
   --color-sky-300: #0e8f6b;
   --color-sky-200: #a7f3dc;
   --color-sky-100: #d9faf0;
   --color-sky-950: #e6fbf4;
 
   --color-emerald-600: #0a7d5c;
-  --color-emerald-500: #2dd4a7;
-  --color-emerald-400: #10a87e;
+  --color-emerald-500: #0a7d5c;
+  --color-emerald-400: #0a7d5c;
   --color-emerald-300: #0e8f6b;
   --color-emerald-200: #a7f3dc;
   --color-emerald-100: #d9faf0;
@@ -418,17 +432,17 @@
   --color-rose-100: #ffe9ef;
   --color-rose-950: #fdeef2;
 
-  --color-fuchsia-600: #4e7a5e;
-  --color-fuchsia-500: #5d8a6c;
-  --color-fuchsia-400: #7fa98c;
+  --color-fuchsia-600: #436b52;
+  --color-fuchsia-500: #4e7a5e;
+  --color-fuchsia-400: #4e7a5e;
   --color-fuchsia-300: #4e7a5e;
   --color-fuchsia-200: #cfe0d2;
   --color-fuchsia-100: #e7f0e8;
   --color-fuchsia-950: #eaf2ea;
 
-  --color-indigo-600: #4e7a5e;
-  --color-indigo-500: #5d8a6c;
-  --color-indigo-400: #7fa98c;
+  --color-indigo-600: #436b52;
+  --color-indigo-500: #4e7a5e;
+  --color-indigo-400: #4e7a5e;
   --color-indigo-300: #4e7a5e;
   --color-indigo-200: #cfe0d2;
   --color-indigo-100: #e7f0e8;
@@ -446,6 +460,9 @@
 
   --accent: #4e7a5e;
   --on-accent: #ffffff;
+  --period-on: #385c46;
+  --period-on-tx: #ffffff;
+  --period-off-tx: #526557;
 }
 
 [data-theme='calm'] .gym-shell {
@@ -541,8 +558,9 @@
   --color-neutral-200: #1a1a1a;
   --color-neutral-100: #111111;
 
-  --color-red-600: #ff3d00;
-  --color-red-500: #ff3d00;
+  /* #ff3d00 with a white label read 3.55:1; one step deeper clears AA. */
+  --color-red-600: #d92e00;
+  --color-red-500: #d92e00;
   --color-red-400: #111111;
   --color-red-300: #111111;
   --color-red-200: #111111;
@@ -609,8 +627,11 @@
   --font-num: 'Roboto Mono', ui-monospace, monospace;
   --font-body-stack: 'Noto Sans Arabic', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
 
-  --accent: #ff3d00;
-  --on-accent: #111111;
+  --accent: #d92e00;
+  --on-accent: #ffffff;
+  --period-on: #111111;
+  --period-on-tx: #ffffff;
+  --period-off-tx: #555555;
 }
 
 [data-theme='scoreboard'] .gym-shell {
@@ -1257,7 +1278,7 @@
 [data-theme='volt'] .th-nav-compact { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: #0f120c; }
 [data-theme='volt'] .th-nav-compact-item {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 8px 2px 7px; border: 0; background: transparent; color: #8b9683;
+  padding: 8px 2px 7px; border: 0; background: transparent; color: #a7b39c;
 }
 [data-theme='volt'] .th-nav-compact-item.is-on { color: #f2f5ea; }
 [data-theme='volt'] .th-nav-mark { position: absolute; top: 0; height: 2px; width: 58%; border-radius: 2px; background: transparent; }
@@ -1289,7 +1310,7 @@
   border: 0; border-inline-end: 2px solid #111111; border-bottom: 2px solid #111111; text-align: start; color: #111111;
 }
 [data-theme='scoreboard'] .th-pick-cell:nth-child(2n) { border-inline-end: 0; }
-[data-theme='scoreboard'] .th-pick-mark { height: 14px; font-size: 12px; font-weight: 800; color: #ff3d00; }
+[data-theme='scoreboard'] .th-pick-mark { height: 14px; font-size: 12px; font-weight: 800; color: #c62a00; }
 
 [data-theme='calm'] .th-pick-calm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 [data-theme='calm'] .th-pick-pill {
@@ -1472,7 +1493,7 @@
 /* Scoreboard: the primary action is the theme's orange with an ink label, and a
    disabled one is paper with the ink rule, at full opacity so it stays legible. */
 [data-theme='scoreboard'] [data-primary='true'] {
-  background-color: #ff3d00;
+  background-color: #d92e00;
   background-image: none;
   border: 2px solid #111111;
   color: #111111;
@@ -2288,7 +2309,7 @@
 }
 [data-theme='scoreboard'] .rd-btn,
 [data-theme='scoreboard'] [data-primary='true'] {
-  background-color: #ff3d00 !important;
+  background-color: #d92e00 !important;
   background-image: none !important;
   border: 2px solid #111111 !important;
   color: #ffffff !important;
@@ -2691,7 +2712,7 @@
      the three values it reads. Selected segment: ink, as in the mockup. */
   --period-on: #15150f;
   --period-on-tx: #ffffff;
-  --period-off-tx: #6b7280;
+  --period-off-tx: #5f6673;
 }
 
 [data-theme='cards'] .th-nav-cards {
@@ -2772,7 +2793,7 @@
 }
 
 [data-theme='cards'] .rd-field::placeholder {
-  color: #8a8f9c;
+  color: #5f6673;
 }
 
 [data-theme='cards'] .rd-field:focus {
@@ -2894,3 +2915,133 @@
 }
 
 .tv-score-strip .rd-prog { width: 100%; margin-top: 14px; }
+
+/* ==================================================== UI fix pass v4 =======
+   User review pass: every theme measured as a user sees it. Contrast AA for
+   normal text, 44px touch targets, one-line nav labels. Identity unchanged. */
+
+/* Nav labels: six tabs at phone width wrapped «الملف الشخصي» onto two lines
+   and made the bar uneven. One line, sized to the cell, in every theme. */
+.gym-nav .th-nav-label {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-size: clamp(8px, 2.4vw, 10px);
+  line-height: 1.2;
+}
+[data-theme='scoreboard'] .gym-nav .th-nav-label { font-size: clamp(8px, 2.4vw, 10px); letter-spacing: 0; }
+[data-theme='cards'] .gym-nav .th-nav-label { font-size: clamp(8.5px, 2.4vw, 10px); }
+
+/* Touch targets: Classic and Cards get the same 44px floor the redesigned
+   themes already had; icon-only controls get a 40px width floor too. */
+@media (max-width: 639px) {
+  :is([data-theme='current'], [data-theme='cards']) .gym-shell :is(button, a) {
+    min-height: 44px;
+  }
+}
+.gym-shell :is(button, a)[aria-label] { min-width: 40px; }
+
+/* Cards: the export gradient button kept the ink --color-white token as its
+   label colour (2.9:1 on indigo). Filled accent surfaces take white text. */
+[data-theme='cards'] :is(button, a)[class*='from-red-'],
+[data-theme='cards'] :is(button, a)[class*='from-red-'] :is(span, svg, bdi) {
+  color: #ffffff;
+}
+
+/* Classic: helper text at white/80 on the red upload card read 4.2:1. */
+[data-theme='current'] .text-white\/80 { color: #ffffff; }
+
+/* Scoreboard small accent text deepens one step (3.55:1 -> 5.6:1 on paper);
+   the bright orange stays for large figures, fills and rules. */
+[data-theme='scoreboard'] .rd-lbl { color: #c62a00; }
+[data-theme='scoreboard'] { --ac: #d92e00; --water: #d92e00; --on: #ffffff; --on-water: #ffffff; }
+
+/* Volt inactive nav was the faintest label in the app; lift it and keep the
+   active tab clearly ahead of it. */
+[data-theme='volt'] .th-nav-compact-item { color: #a7b39c; }
+[data-theme='volt'] .th-nav-compact-item.is-on { color: #f2f5ea; }
+
+/* Visible keyboard focus in every theme, in the theme's own accent. */
+.gym-shell :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent, #b7e62e);
+  outline-offset: 2px;
+}
+[data-theme='current'] { --accent: #e0242e; }
+[data-theme='cards'] { --accent: #4f46e5; }
+
+/* v4 follow-ups from the measured re-audit. */
+[data-theme='calm'] .th-nav-pill-item { color: #526557; }
+[data-theme='calm'] .th-nav-pill-item.is-on { color: #385c46; }
+[data-theme='current'] .text-red-400 { color: #ff8a8a; }
+[data-theme='scoreboard'] .tv-score-strip .rd-lbl { color: #f08c2e; }
+:is([data-theme='current'], [data-theme='cards']) .gym-shell :is(button, a) { min-height: 44px; }
+@media (max-width: 639px) {
+  .gym-shell :is(button, a) { min-width: 44px; }
+}
+
+/* Hero meta wraps its last word under the ring/figure at phone width. */
+@media (max-width: 639px) {
+  .rd-hero-meta { font-size: 13.5px; }
+}
+
+/* ==================================================== layout fix pass v5 ====
+   User review of v4 (screencast + photo, Volt desktop): exercise cards were
+   tall and empty with the chevron dropped below the title, opening one card
+   squeezed its neighbour, and the profile forms were crammed into narrow
+   columns with half the screen empty. These were structural, not Volt-only,
+   so one grid now serves every theme and page. Identity/contrast untouched. */
+
+/* Exercise list: one grid for all themes. Cards size to content, columns can
+   never be pushed wider by an expanded card (minmax(0,1fr)), and an open
+   exercise takes the full row instead of squeezing its neighbour. */
+.rd-ex-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; }
+.rd-ex-list > * { margin-top: 0 !important; min-width: 0; }
+@media (min-width: 900px) {
+  .rd-ex-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rd-ex-list > .rd-ex-card.is-open { grid-column: 1 / -1; }
+}
+/* Calm/Scoreboard list containers from v3 give way to the shared grid. */
+.tv-workouts-calm .rd-ex-list { max-width: none; margin-inline: 0; }
+.tv-workouts-scoreboard .rd-ex-list { border: 0; border-radius: 0; overflow: visible; }
+.tv-workouts-scoreboard .rd-ex-list > .rd-ex-card { border-radius: 6px !important; border-inline-width: 2px !important; border-top-width: 2px !important; }
+
+/* Compact card head: number sits in the title row, chevron pinned beside the
+   title (never wraps below), tags on one tidy line under long names. */
+.tv-ex-num { margin-bottom: 0; }
+.rd-ex-head { min-height: 44px; }
+.rd-ex-chevron { min-width: 44px; min-height: 44px; justify-content: center; }
+.rd-ex-card .rd-tag { font-size: 12.5px; padding: 2px 9px; }
+
+/* Workouts page rhythm: sections closer, less dead air between bands. */
+.tv-workouts > * + * { margin-top: 12px; }
+
+/* Profile: one unified grid. In Volt the forms grid spans the full width
+   instead of nesting inside a half column; Calm drops its narrow column. */
+@media (min-width: 900px) {
+  .tv-profile-volt > .rd-profile-grid { grid-column: 1 / -1; }
+}
+.tv-profile-calm { max-width: none; margin-inline: 0; }
+.rd-profile-grid > * { min-width: 0; }
+.rd-profile-grid :is(input, select, textarea) { min-width: 0; }
+/* Password fields: room for the eye toggle at the inline end (RTL-safe), so
+   placeholders are never clipped by it. */
+.rd-profile-grid input[type='password'],
+.rd-profile-grid input[id^='change-'] { padding-inline-end: 52px; padding-inline-start: 14px; }
+.rd-profile-grid .relative > button[aria-label] {
+  inset-inline-end: 2px; inset-inline-start: auto; right: auto;
+  min-width: 44px; min-height: 44px; display: inline-flex;
+  align-items: center; justify-content: center;
+}
+/* Profile actions stay on one line. */
+.rd-profile-grid button[type='submit'] { white-space: nowrap; }
+
+/* Every page: cards and grids may shrink instead of overflowing. */
+.gym-shell :is(.gym-card, .rd-ex-card) { min-width: 0; }
+
+/* v5 follow-ups from the first screenshot read. */
+.rd-profile-grid .relative > button[aria-label] { right: 2px; }
+[dir='rtl'] .rd-profile-grid .relative > button[aria-label] { right: auto; left: 2px; }
+.rd-profile-grid :is(button, a) { max-width: 100%; }
+.tv-workouts .gym-card { padding: 14px; }
+.tv-workouts .gym-card > * + * { margin-top: 10px; }
+.tv-workouts-calm .rd-ex-list, .tv-workouts-scoreboard .rd-ex-list { display: grid; }
+.rd-profile-grid button:not([type='submit']) { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }

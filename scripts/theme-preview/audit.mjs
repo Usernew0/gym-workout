@@ -30,7 +30,7 @@ const LANGS = (process.argv[2] || 'ar,en').split(',');
 const THEMES = ['current', 'volt', 'calm', 'scoreboard', 'cards'];
 const WIDTHS = [320, 360, 390, 430, 768, 1024, 1440];
 const HEIGHTS = { 320: 640, 360: 740, 390: 844, 430: 932, 768: 1024, 1024: 768, 1440: 900 };
-const TABS = { dashboard: ['الرئيسية', 'Dashboard'], workouts: ['تماريني', 'My Workouts'], upload: ['رفع شيت', 'Upload Sheet'], profile: ['الملف الشخصي', 'Profile'] };
+const TABS = { dashboard: ['الرئيسية', 'Dashboard'], workouts: ['تماريني', 'My Workouts'], upload: ['رفع شيت', 'Upload Sheet'], profile: ['حسابي', 'Profile'] };
 const SCREENS = [
   { name: 'dashboard', tab: 'dashboard' },
   { name: 'workout', tab: 'workouts', expandRow: 'Cable Crunches' },
