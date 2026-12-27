@@ -51,7 +51,7 @@ const SetTypeButton: React.FC<SetTypeButtonProps> = ({
       title={`${typeLabel} — ${hint}`}
       aria-label={`${setLabel} ${setNumber}: ${typeLabel}`}
       data-set-type={type}
-      className={`rd-set-type h-11 sm:h-auto flex items-center justify-center gap-0.5 text-xs font-mono font-bold border rounded-lg sm:py-1.5 cursor-pointer ${tone}`}
+      className={`rd-set-type h-11 sm:h-auto w-full px-2.5 sm:px-3 whitespace-nowrap flex items-center justify-center gap-0.5 text-xs font-mono font-bold border rounded-lg sm:py-1.5 cursor-pointer ${tone}`}
     >
       <span className="sm:hidden">{setNumber}</span>
       <span className="hidden sm:inline">{setLabel} <bdi dir="ltr">{setNumber}</bdi></span>

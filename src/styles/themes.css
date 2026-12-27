@@ -28,6 +28,32 @@
   background-attachment: fixed;
 }
 
+/* Set-entry fields (weight / reps / RPE): the placeholder is last session's
+   value, not data entered today, so it must never read as a typed value.
+   Empty field = dashed border + faint italic placeholder; entered value =
+   solid border + semibold text (font-semibold on the input). currentColor
+   keeps the fade relative to each theme's ink, amber RPE included. */
+.rd-set-input:placeholder-shown {
+  border-style: dashed;
+}
+.rd-set-input::placeholder {
+  color: color-mix(in srgb, currentColor 40%, transparent);
+  font-style: italic;
+  font-weight: 400;
+  opacity: 1;
+}
+/* The kg/lbs toggle inside the weight field sizes to its label; the global
+   touch-target floors would make it cover the value on a narrow phone. */
+.gym-shell button.rd-unit-btn[aria-label] {
+  min-width: 0;
+  min-height: 0;
+}
+/* The set-number button is as wide as its number (plus padding); its height
+   keeps the touch target. */
+.gym-shell button.rd-set-type[aria-label] {
+  min-width: 0;
+}
+
 /* Numeric text: tabular figures everywhere so counters do not jitter, in the
    face the active theme uses for numbers. */
 .gym-num {

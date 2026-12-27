@@ -6013,29 +6013,28 @@ export const GymApp: React.FC<GymAppProps> = ({
                                 </div>
                               </div>
 
+                              {/* Auto-fit like the working sets: one fluid template
+                                  on the wrapper, labels and rows share it via subgrid. */}
                               <div
                                 className={`grid ${
                                   showRpe
-                                    ? 'grid-cols-[30px_minmax(0,1.35fr)_minmax(0,0.85fr)_minmax(0,0.75fr)]'
-                                    : 'grid-cols-[34px_minmax(0,1.4fr)_minmax(0,1fr)]'
-                                } gap-1.5 sm:hidden text-xs uppercase tracking-wider text-neutral-500 font-mono px-0.5`}
+                                    ? 'grid-cols-[auto_minmax(0,1.5fr)_minmax(4ch,0.8fr)_minmax(4ch,0.7fr)]'
+                                    : 'grid-cols-[auto_minmax(0,1.5fr)_minmax(4ch,0.9fr)]'
+                                } gap-x-1.5 gap-y-1.5 sm:gap-x-2`}
                               >
+                              <div className="grid grid-cols-subgrid col-span-full sm:hidden text-xs uppercase tracking-wider text-neutral-500 font-mono px-0.5">
                                 <span className="text-center">{t('ex.set')}</span><span>{t('ex.weight')}</span><span>{t('ex.reps')}</span>{showRpe && <span>RPE</span>}
                               </div>
 
-                              <div className="space-y-1.5">
+                              <>
                                 {wuSetEntries.map((sRow, sIdx) => {
                                   const sUnit: WeightUnit = sRow.unit || planUnit;
                                   return (
                                     <div
                                       key={sIdx}
-                                      className={`grid ${
-                                        showRpe
-                                          ? 'grid-cols-[30px_minmax(0,1.35fr)_minmax(0,0.85fr)_minmax(0,0.75fr)] sm:grid-cols-[60px_145px_110px_92px]'
-                                          : 'grid-cols-[34px_minmax(0,1.4fr)_minmax(0,1fr)] sm:grid-cols-[60px_155px_125px]'
-                                      } items-center gap-1.5 sm:gap-2`}
+                                      className="grid grid-cols-subgrid col-span-full items-center"
                                     >
-                                      <span className="h-10 sm:h-auto flex items-center justify-center text-xs font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg sm:py-1">
+                                      <span className="h-10 sm:h-auto px-2.5 sm:px-3 whitespace-nowrap flex items-center justify-center text-xs font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg sm:py-1">
                                         <span className="sm:hidden">W{sIdx + 1}</span>
                                         <span className="hidden sm:inline">{t('sheet.set')} <bdi dir="ltr">{sIdx + 1}</bdi></span>
                                       </span>
@@ -6049,13 +6048,13 @@ export const GymApp: React.FC<GymAppProps> = ({
                                           onBlur={() => saveWarmupSets(plan, selectedWeek, wu)}
                                           placeholder="0"
                                           aria-label={`${t('gym.warmup')} ${wu.name} ${t('gym.set')} ${sIdx + 1} ${t('gym.weight')} (${sUnit})`}
-                                          className="w-full min-w-0 h-10 sm:h-auto bg-neutral-900 border border-white/15 focus:border-amber-500/60 rounded-lg pl-2.5 pr-10 sm:pl-7 sm:pr-10 sm:py-1 text-sm sm:text-xs text-white font-mono outline-none"
+                                          className="w-full min-w-0 h-10 sm:h-auto bg-neutral-900 border border-white/15 focus:border-amber-500/60 rounded-lg pl-2.5 pr-10 sm:pl-7 sm:pr-10 sm:py-1 text-sm sm:text-xs text-white font-mono font-semibold outline-none rd-set-input"
                                         />
                                         <button
                                           type="button"
                                           onClick={() => updateWarmupSetField(plan, selectedWeek, wu, sIdx, 'unit', sUnit === 'kg' ? 'lbs' : 'kg')}
                                           aria-label={t('ar.warmupUnit')}
-                                          className="absolute right-1 h-7 sm:h-auto px-1 sm:py-0.5 rounded bg-white/10 text-xs font-bold uppercase text-neutral-200 cursor-pointer"
+                                          className="rd-unit-btn absolute right-1 h-7 sm:h-auto px-1 sm:py-0.5 rounded bg-white/10 text-xs font-bold uppercase text-neutral-200 cursor-pointer"
                                         >
                                           {sUnit}
                                         </button>
@@ -6070,7 +6069,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                           onBlur={() => saveWarmupSets(plan, selectedWeek, wu)}
                                           placeholder="0"
                                           aria-label={`${t('gym.warmup')} ${wu.name} ${t('gym.set')} ${sIdx + 1} ${t('gym.reps')}`}
-                                          className="w-full min-w-0 h-10 sm:h-auto bg-neutral-900 border border-white/15 focus:border-amber-500/60 rounded-lg px-2.5 sm:pl-9 sm:pr-2 sm:py-1 text-sm sm:text-xs text-white font-mono outline-none"
+                                          className="w-full min-w-0 h-10 sm:h-auto bg-neutral-900 border border-white/15 focus:border-amber-500/60 rounded-lg px-2.5 sm:pl-9 sm:pr-2 sm:py-1 text-sm sm:text-xs text-white font-mono font-semibold outline-none rd-set-input"
                                         />
                                       </label>
                                       {showRpe && (
@@ -6084,13 +6083,14 @@ export const GymApp: React.FC<GymAppProps> = ({
                                             onBlur={() => saveWarmupSets(plan, selectedWeek, wu)}
                                             placeholder="-"
                                             aria-label={`${t('gym.warmup')} ${wu.name} ${t('gym.set')} ${sIdx + 1} RPE`}
-                                            className="w-full min-w-0 h-10 sm:h-auto bg-neutral-900 border border-white/15 focus:border-amber-500/60 rounded-lg px-2.5 sm:pl-8 sm:pr-2 sm:py-1 text-sm sm:text-xs text-white font-mono outline-none"
+                                            className="w-full min-w-0 h-10 sm:h-auto bg-neutral-900 border border-white/15 focus:border-amber-500/60 rounded-lg px-2.5 sm:pl-8 sm:pr-2 sm:py-1 text-sm sm:text-xs text-white font-mono font-semibold outline-none rd-set-input"
                                           />
                                         </label>
                                       )}
                                     </div>
                                   );
                                 })}
+                              </>
                               </div>
                             </div>
                           </div>
@@ -6772,17 +6772,26 @@ export const GymApp: React.FC<GymAppProps> = ({
                              in the card head already says it, and the column used
                              to squeeze the weight and reps fields on a phone. */
                           const hasSheetRirDisplay = setEntries.some(s => (s.rir || '').trim() !== '');
+                          /* Auto-fit columns, no fixed pixel widths: the set number,
+                             RIR reading and rest timer size to their own content
+                             (auto), reps/RPE keep a character-based floor and then
+                             share the leftover space, and the weight field takes the
+                             largest share. One template on the wrapper, shared by the
+                             labels and every row through subgrid, so an auto column
+                             is as wide as its widest cell and labels stay aligned. */
+                          const setGridClasses =
+                            showRpe && hasSheetRirDisplay
+                              ? 'grid-cols-[auto_minmax(0,1.8fr)_minmax(3.25ch,0.5fr)_minmax(4.25ch,0.55fr)_auto_auto] sm:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)_auto_auto]'
+                              : showRpe
+                              ? 'grid-cols-[auto_minmax(0,1.6fr)_minmax(4ch,0.6fr)_minmax(4ch,0.55fr)_auto] sm:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)_auto]'
+                              : hasSheetRirDisplay
+                              ? 'grid-cols-[auto_minmax(0,1.6fr)_minmax(4ch,0.6fr)_auto_auto] sm:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_auto_auto]'
+                              : 'grid-cols-[auto_minmax(0,1.6fr)_minmax(4ch,0.6fr)_auto] sm:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_auto]';
                           return (
-                            <>
+                            <div className={`grid ${setGridClasses} gap-x-1 max-[22rem]:gap-x-0.5 gap-y-1.5 sm:gap-x-2`}>
                               {/* column labels, phones only */}
                               <div
-                                className={`grid ${
-                                  showRpe && hasSheetRirDisplay
-                                    ? 'grid-cols-[20px_minmax(0,1fr)_44px_40px_40px_auto]'
-                                    : showRpe || hasSheetRirDisplay
-                                    ? 'grid-cols-[20px_minmax(0,1fr)_46px_42px_auto]'
-                                    : 'grid-cols-[20px_minmax(0,1fr)_52px_auto]'
-                                } gap-1 sm:hidden text-[10px] text-neutral-500 font-mono px-0.5 ${rtl ? '' : 'uppercase tracking-wider'}`}
+                                className={`grid grid-cols-subgrid col-span-full sm:hidden text-[10px] text-neutral-500 font-mono px-0.5 ${rtl ? '' : 'uppercase tracking-wider'}`}
                               >
                                 <span className="text-center">{'#'}</span>
                                 <span className="ps-1 truncate">{t('sheet.weight')}</span>
@@ -6792,7 +6801,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                 <span className="text-center truncate">{t('sheet.rest')}</span>
                               </div>
 
-                              <div className="space-y-1.5">
+                              <>
                                 {setEntries.map((setRow, sIdx) => {
                                   const prevForThisSet = prevWeekData?.setEntries[sIdx];
                                   const setUnit: WeightUnit = setRow.unit || planUnit;
@@ -6802,16 +6811,8 @@ export const GymApp: React.FC<GymAppProps> = ({
                                   const isTimerDone = isThisTimer && !!setRestTimer?.finished;
                                   const sheetRirDisplay = (setRow.rir || '').trim() || (ex.targetRir || '').trim();
 
-                                  /* Phone columns are sized to their content (a set
-                                     number, two or three characters of RIR) and the
-                                     weight field takes whatever is left, so no cell
-                                     has to clip its own value. */
-                                  const rowGridClasses =
-                                    showRpe && hasSheetRirDisplay
-                                      ? 'grid-cols-[20px_minmax(0,1fr)_44px_40px_40px_auto] sm:grid-cols-[64px_minmax(0,1.4fr)_minmax(0,1fr)_96px_88px_auto]'
-                                      : showRpe || hasSheetRirDisplay
-                                      ? 'grid-cols-[20px_minmax(0,1fr)_46px_42px_auto] sm:grid-cols-[64px_minmax(0,1.4fr)_minmax(0,1fr)_96px_auto]'
-                                      : 'grid-cols-[20px_minmax(0,1fr)_52px_auto] sm:grid-cols-[64px_minmax(0,1.4fr)_minmax(0,1fr)_auto]';
+                                  /* The row inherits the wrapper's auto-fit template. */
+                                  const rowGridClasses = 'grid-cols-subgrid col-span-full';
 
                             return <SetEntryRow
                               key={sIdx}
@@ -6836,8 +6837,8 @@ export const GymApp: React.FC<GymAppProps> = ({
                               onTimerStop={stopSetRestTimer}
                             />
                           })}
-                        </div>
-                            </>
+                              </>
+                            </div>
                           );
                         })()}
                       </div>
