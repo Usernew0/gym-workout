@@ -87,6 +87,7 @@ import {
   normalizeExerciseMatchKey,
   parseRestSeconds,
   ParsedWeekData,
+  ParsedSheetSession,
 } from '../../lib/sheetParser';
 import { exportWorkoutPlanToPdf, exportWorkoutPlanToPdfBuffer, exportAllWorkoutPlansToPdf } from '../../lib/workoutPdfExport';
 import { exportWorkoutPlanToExcel, exportWorkoutPlanToExcelBuffer, exportAllWorkoutPlansToExcel } from '../../lib/workoutExcelExport';
@@ -1539,6 +1540,8 @@ export const GymApp: React.FC<GymAppProps> = ({
     hasRpeColumn?: boolean;
     hasRirColumn?: boolean;
     replaceExistingWeekLogs?: boolean;
+    sessions?: ParsedSheetSession[];
+    sessionWarnings?: string[];
     exercises: Array<{
       id?: string;
       day: string;
@@ -4666,13 +4669,17 @@ export const GymApp: React.FC<GymAppProps> = ({
               hasRpeColumn: consolidated.hasRpeColumn,
               hasRirColumn: consolidated.hasRirColumn,
               replaceExistingWeekLogs: prefilledCount > 0 ? true : Boolean(prev.replaceExistingWeekLogs),
+              sessions: detected.flatMap(tab => tab.sessions || []),
+              sessionWarnings: detected.flatMap(tab => tab.sessionWarnings || []),
               instructions: infoText || prev.instructions,
               exercises: mappedExercises,
             }
           : prev
       );
+      const sheetSessions = detected.flatMap(tab => tab.sessions || []);
+      const sheetSessionWarnings = detected.flatMap(tab => tab.sessionWarnings || []);
       setWorksheetImportNotice(
-        `Loaded ${mappedExercises.length} exercises from "${file.name}" (${usedExistingIds.size} matched${prefilledCount > 0 ? `, ${prefilledCount} rows with training data${weekSummaryList ? ` across ${weekSummaryList}` : ''}` : ''}). Click Save Worksheet to apply.`
+        `Loaded ${mappedExercises.length} exercises from "${file.name}" (${usedExistingIds.size} matched${prefilledCount > 0 ? `, ${prefilledCount} rows with training data${weekSummaryList ? ` across ${weekSummaryList}` : ''}` : ''})${sheetSessions.length > 0 ? `, ${sheetSessions.length} session duration row(s) will be restored on save` : ''}. Click Save Worksheet to apply.${sheetSessionWarnings.length > 0 ? ` ${sheetSessionWarnings.join(' ')}` : ''}`
       );
     } catch (err: any) {
       setWorksheetImportNotice(`Failed to read file: ${err?.message || String(err)}`);
@@ -4695,6 +4702,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         hasRpeColumn: worksheetDraft.hasRpeColumn,
         hasRirColumn: worksheetDraft.hasRirColumn,
         replaceExistingWeekLogs: Boolean(worksheetDraft.replaceExistingWeekLogs),
+        sessions: worksheetDraft.sessions,
         exercises: worksheetDraft.exercises.map(row => {
           const split = splitSetsAndReps(row.sets, false);
           return {
@@ -4887,7 +4895,41 @@ export const GymApp: React.FC<GymAppProps> = ({
     const listedExercises = previewLimit ? visibleExercises.slice(0, previewLimit) : visibleExercises;
 
     return (
-      <div className="space-y-4">
+      <div className={`space-y-4 tv-workouts tv-workouts-${theme}`}>
+        {(theme === 'volt' || theme === 'calm' || theme === 'scoreboard') && (
+          <section className={`tv-plan-band tv-plan-band-${theme}`} aria-label={plan.title}>
+            <div className="tv-plan-band-copy">
+              <span className="tv-plan-band-lbl">{t('sheet.weekN')} <bdi dir="ltr">{selectedWeek}</bdi></span>
+              <strong>{plan.title}</strong>
+            </div>
+            {theme === 'volt' && (
+              <>
+                <div className="tv-charge" aria-hidden>
+                  {Array.from({ length: 12 }).map((_, i) => (
+                    <i key={i} className={weekPct >= ((i + 1) / 12) * 100 ? 'is-full' : ''} />
+                  ))}
+                </div>
+                <div className="tv-arena-pct" dir="ltr">{weekPct}<small>%</small></div>
+              </>
+            )}
+            {theme === 'calm' && (
+              <div className="tv-ring tv-ring-sm" aria-hidden>
+                <svg viewBox="0 0 84 84">
+                  <circle className="tv-ring-track" cx="42" cy="42" r="34" />
+                  <circle className="tv-ring-fill" cx="42" cy="42" r="34"
+                    strokeDasharray={2 * Math.PI * 34}
+                    strokeDashoffset={2 * Math.PI * 34 - (weekPct / 100) * 2 * Math.PI * 34} />
+                </svg>
+                <span dir="ltr">{weekPct}%</span>
+              </div>
+            )}
+            {theme === 'scoreboard' && (
+              <div className="tv-score-fig" dir="ltr">
+                <strong>{weekDone}</strong><span>/</span><strong>{plan.exercises.length}</strong>
+              </div>
+            )}
+          </section>
+        )}
         {/* CHOOSE WORKOUT TITLE PICKER */}
         <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-3 sm:p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
@@ -5971,17 +6013,22 @@ export const GymApp: React.FC<GymAppProps> = ({
                                 </div>
                               </div>
 
+                              {/* Auto-fit like the working sets: labels and every row
+                                  carry the same fluid template themselves. No subgrid:
+                                  browsers without it drop the template entirely and
+                                  the row stacks vertically (seen live 2026-12-28). */}
+                              <div className="flex flex-col gap-y-1.5">
                               <div
                                 className={`grid ${
                                   showRpe
-                                    ? 'grid-cols-[30px_minmax(0,1.35fr)_minmax(0,0.85fr)_minmax(0,0.75fr)]'
-                                    : 'grid-cols-[34px_minmax(0,1.4fr)_minmax(0,1fr)]'
-                                } gap-1.5 sm:hidden text-xs uppercase tracking-wider text-neutral-500 font-mono px-0.5`}
+                                    ? 'grid-cols-[auto_minmax(0,1.5fr)_minmax(4ch,0.8fr)_minmax(4ch,0.7fr)]'
+                                    : 'grid-cols-[auto_minmax(0,1.5fr)_minmax(4ch,0.9fr)]'
+                                } gap-x-1.5 sm:gap-x-2 sm:hidden text-xs uppercase tracking-wider text-neutral-500 font-mono px-0.5`}
                               >
                                 <span className="text-center">{t('ex.set')}</span><span>{t('ex.weight')}</span><span>{t('ex.reps')}</span>{showRpe && <span>RPE</span>}
                               </div>
 
-                              <div className="space-y-1.5">
+                              <>
                                 {wuSetEntries.map((sRow, sIdx) => {
                                   const sUnit: WeightUnit = sRow.unit || planUnit;
                                   return (
@@ -5989,11 +6036,11 @@ export const GymApp: React.FC<GymAppProps> = ({
                                       key={sIdx}
                                       className={`grid ${
                                         showRpe
-                                          ? 'grid-cols-[30px_minmax(0,1.35fr)_minmax(0,0.85fr)_minmax(0,0.75fr)] sm:grid-cols-[60px_145px_110px_92px]'
-                                          : 'grid-cols-[34px_minmax(0,1.4fr)_minmax(0,1fr)] sm:grid-cols-[60px_155px_125px]'
-                                      } items-center gap-1.5 sm:gap-2`}
+                                          ? 'grid-cols-[auto_minmax(0,1.5fr)_minmax(4ch,0.8fr)_minmax(4ch,0.7fr)]'
+                                          : 'grid-cols-[auto_minmax(0,1.5fr)_minmax(4ch,0.9fr)]'
+                                      } gap-x-1.5 sm:gap-x-2 items-center`}
                                     >
-                                      <span className="h-10 sm:h-auto flex items-center justify-center text-xs font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg sm:py-1">
+                                      <span className="h-10 sm:h-auto px-2.5 sm:px-3 whitespace-nowrap flex items-center justify-center text-xs font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg sm:py-1">
                                         <span className="sm:hidden">W{sIdx + 1}</span>
                                         <span className="hidden sm:inline">{t('sheet.set')} <bdi dir="ltr">{sIdx + 1}</bdi></span>
                                       </span>
@@ -6007,13 +6054,13 @@ export const GymApp: React.FC<GymAppProps> = ({
                                           onBlur={() => saveWarmupSets(plan, selectedWeek, wu)}
                                           placeholder="0"
                                           aria-label={`${t('gym.warmup')} ${wu.name} ${t('gym.set')} ${sIdx + 1} ${t('gym.weight')} (${sUnit})`}
-                                          className="w-full min-w-0 h-10 sm:h-auto bg-neutral-900 border border-white/15 focus:border-amber-500/60 rounded-lg pl-2.5 pr-10 sm:pl-7 sm:pr-10 sm:py-1 text-sm sm:text-xs text-white font-mono outline-none"
+                                          className="w-full min-w-0 h-10 sm:h-auto bg-neutral-900 border border-white/15 focus:border-amber-500/60 rounded-lg pl-2.5 pr-10 sm:pl-7 sm:pr-10 sm:py-1 text-sm sm:text-xs text-white font-mono font-semibold outline-none rd-set-input"
                                         />
                                         <button
                                           type="button"
                                           onClick={() => updateWarmupSetField(plan, selectedWeek, wu, sIdx, 'unit', sUnit === 'kg' ? 'lbs' : 'kg')}
                                           aria-label={t('ar.warmupUnit')}
-                                          className="absolute right-1 h-7 sm:h-auto px-1 sm:py-0.5 rounded bg-white/10 text-xs font-bold uppercase text-neutral-200 cursor-pointer"
+                                          className="rd-unit-btn absolute right-1 h-7 sm:h-auto px-1 sm:py-0.5 rounded bg-white/10 text-xs font-bold uppercase text-neutral-200 cursor-pointer"
                                         >
                                           {sUnit}
                                         </button>
@@ -6028,7 +6075,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                           onBlur={() => saveWarmupSets(plan, selectedWeek, wu)}
                                           placeholder="0"
                                           aria-label={`${t('gym.warmup')} ${wu.name} ${t('gym.set')} ${sIdx + 1} ${t('gym.reps')}`}
-                                          className="w-full min-w-0 h-10 sm:h-auto bg-neutral-900 border border-white/15 focus:border-amber-500/60 rounded-lg px-2.5 sm:pl-9 sm:pr-2 sm:py-1 text-sm sm:text-xs text-white font-mono outline-none"
+                                          className="w-full min-w-0 h-10 sm:h-auto bg-neutral-900 border border-white/15 focus:border-amber-500/60 rounded-lg px-2.5 sm:pl-9 sm:pr-2 sm:py-1 text-sm sm:text-xs text-white font-mono font-semibold outline-none rd-set-input"
                                         />
                                       </label>
                                       {showRpe && (
@@ -6042,13 +6089,14 @@ export const GymApp: React.FC<GymAppProps> = ({
                                             onBlur={() => saveWarmupSets(plan, selectedWeek, wu)}
                                             placeholder="-"
                                             aria-label={`${t('gym.warmup')} ${wu.name} ${t('gym.set')} ${sIdx + 1} RPE`}
-                                            className="w-full min-w-0 h-10 sm:h-auto bg-neutral-900 border border-white/15 focus:border-amber-500/60 rounded-lg px-2.5 sm:pl-8 sm:pr-2 sm:py-1 text-sm sm:text-xs text-white font-mono outline-none"
+                                            className="w-full min-w-0 h-10 sm:h-auto bg-neutral-900 border border-white/15 focus:border-amber-500/60 rounded-lg px-2.5 sm:pl-8 sm:pr-2 sm:py-1 text-sm sm:text-xs text-white font-mono font-semibold outline-none rd-set-input"
                                           />
                                         </label>
                                       )}
                                     </div>
                                   );
                                 })}
+                              </>
                               </div>
                             </div>
                           </div>
@@ -6400,7 +6448,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                 key={ex.id}
                 id={`exercise-card-${plan.id}-${ex.id}`}
                 data-ex-key={exDKey}
-                className={`rd-ex-card rounded-2xl border p-3 sm:p-4 transition-all ${cardClasses}`}
+                className={`rd-ex-card${isExerciseOpen(ex.id) ? ' is-open' : ''} rounded-2xl border p-3 transition-all ${cardClasses}`}
               >
                 <div className="flex flex-col sm:flex-row items-start gap-4">
                   {/* Left: Checkbox + Details + Editable Target + Sets */}
@@ -6430,9 +6478,11 @@ export const GymApp: React.FC<GymAppProps> = ({
                     </button>
 
                     <div className="min-w-0 flex-1 space-y-2">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <div className="rd-ex-head flex items-start gap-2"><div className="flex flex-wrap items-center gap-x-2 gap-y-1 flex-1 min-w-0">
                         <span className="inline-flex min-w-0 items-center gap-1.5">
-                          <span className="text-xs font-mono text-neutral-500 shrink-0">#{idx + 1}</span>
+                          {(theme === 'volt' || theme === 'scoreboard')
+                            ? <span className="tv-ex-num" dir="ltr">{String(idx + 1).padStart(2, '0')}</span>
+                            : <span className="text-xs font-mono text-neutral-500 shrink-0">#{idx + 1}</span>}
                           <span className={`font-bold text-[15px] ${checked ? 'line-through opacity-75' : ''} ${isSuperset ? 'text-fuchsia-100' : 'text-white'}`}>
                             {ex.name}
                           </span>
@@ -6497,12 +6547,13 @@ export const GymApp: React.FC<GymAppProps> = ({
                             <CloudOff className="w-3 h-3" /> Saved on device
                           </span>
                         )}
+                        </div>
                         <button
                           type="button"
                           onClick={() => toggleExerciseOpen(ex.id)}
                           aria-expanded={isExerciseOpen(ex.id)}
                           aria-label={isExerciseOpen(ex.id) ? `${t('gym.collapseExercise')} ${ex.name}` : `${t('gym.expandExercise')} ${ex.name}`}
-                          className="ml-auto text-neutral-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2 py-0.5 inline-flex items-center gap-1 cursor-pointer"
+                          className="rd-ex-chevron shrink-0 text-neutral-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2 py-0.5 inline-flex items-center gap-1 cursor-pointer"
                         >
                           {isExerciseOpen(ex.id) ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                         </button>
@@ -6727,17 +6778,27 @@ export const GymApp: React.FC<GymAppProps> = ({
                              in the card head already says it, and the column used
                              to squeeze the weight and reps fields on a phone. */
                           const hasSheetRirDisplay = setEntries.some(s => (s.rir || '').trim() !== '');
+                          /* Auto-fit columns, no fixed pixel widths: the set number,
+                             RIR reading and rest timer size to their own content
+                             (auto), reps/RPE keep a character-based floor and then
+                             share the leftover space, and the weight field takes the
+                             largest share. Labels and every row carry the same
+                             template themselves — no subgrid, which browsers
+                             without support drop entirely, stacking the row
+                             vertically (seen live on Ebrahim's phone 2026-12-28). */
+                          const setGridClasses =
+                            showRpe && hasSheetRirDisplay
+                              ? 'grid-cols-[auto_minmax(0,1.8fr)_minmax(3.25ch,0.5fr)_minmax(4.25ch,0.55fr)_auto_auto] sm:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)_auto_auto]'
+                              : showRpe
+                              ? 'grid-cols-[auto_minmax(0,1.6fr)_minmax(4ch,0.6fr)_minmax(4ch,0.55fr)_auto] sm:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)_auto]'
+                              : hasSheetRirDisplay
+                              ? 'grid-cols-[auto_minmax(0,1.6fr)_minmax(4ch,0.6fr)_auto_auto] sm:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_auto_auto]'
+                              : 'grid-cols-[auto_minmax(0,1.6fr)_minmax(4ch,0.6fr)_auto] sm:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_auto]';
                           return (
-                            <>
+                            <div className="flex flex-col gap-y-1.5">
                               {/* column labels, phones only */}
                               <div
-                                className={`grid ${
-                                  showRpe && hasSheetRirDisplay
-                                    ? 'grid-cols-[20px_minmax(0,1fr)_44px_40px_40px_auto]'
-                                    : showRpe || hasSheetRirDisplay
-                                    ? 'grid-cols-[20px_minmax(0,1fr)_46px_42px_auto]'
-                                    : 'grid-cols-[20px_minmax(0,1fr)_52px_auto]'
-                                } gap-1 sm:hidden text-[10px] text-neutral-500 font-mono px-0.5 ${rtl ? '' : 'uppercase tracking-wider'}`}
+                                className={`grid ${setGridClasses} gap-x-1 max-[22rem]:gap-x-0.5 sm:gap-x-2 sm:hidden text-[10px] text-neutral-500 font-mono px-0.5 ${rtl ? '' : 'uppercase tracking-wider'}`}
                               >
                                 <span className="text-center">{'#'}</span>
                                 <span className="ps-1 truncate">{t('sheet.weight')}</span>
@@ -6747,7 +6808,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                                 <span className="text-center truncate">{t('sheet.rest')}</span>
                               </div>
 
-                              <div className="space-y-1.5">
+                              <>
                                 {setEntries.map((setRow, sIdx) => {
                                   const prevForThisSet = prevWeekData?.setEntries[sIdx];
                                   const setUnit: WeightUnit = setRow.unit || planUnit;
@@ -6757,16 +6818,8 @@ export const GymApp: React.FC<GymAppProps> = ({
                                   const isTimerDone = isThisTimer && !!setRestTimer?.finished;
                                   const sheetRirDisplay = (setRow.rir || '').trim() || (ex.targetRir || '').trim();
 
-                                  /* Phone columns are sized to their content (a set
-                                     number, two or three characters of RIR) and the
-                                     weight field takes whatever is left, so no cell
-                                     has to clip its own value. */
-                                  const rowGridClasses =
-                                    showRpe && hasSheetRirDisplay
-                                      ? 'grid-cols-[20px_minmax(0,1fr)_44px_40px_40px_auto] sm:grid-cols-[60px_140px_100px_84px_76px_auto]'
-                                      : showRpe || hasSheetRirDisplay
-                                      ? 'grid-cols-[20px_minmax(0,1fr)_46px_42px_auto] sm:grid-cols-[64px_150px_115px_88px_auto]'
-                                      : 'grid-cols-[20px_minmax(0,1fr)_52px_auto] sm:grid-cols-[64px_165px_125px_auto]';
+                                  /* The row carries the same auto-fit template as the labels. */
+                                  const rowGridClasses = `${setGridClasses} gap-x-1 max-[22rem]:gap-x-0.5 sm:gap-x-2`;
 
                             return <SetEntryRow
                               key={sIdx}
@@ -6791,8 +6844,8 @@ export const GymApp: React.FC<GymAppProps> = ({
                               onTimerStop={stopSetRestTimer}
                             />
                           })}
-                        </div>
-                            </>
+                              </>
+                            </div>
                           );
                         })()}
                       </div>
@@ -7246,10 +7299,10 @@ export const GymApp: React.FC<GymAppProps> = ({
     const logged = activePlan ? planLoggedTotals(activePlan) : { sets: 0, volumeKg: 0 };
     const latestWeight = [...bodyWeightEntries].sort((a, b) => a.date.localeCompare(b.date)).slice(-1)[0];
 
-    return (
-    <div className="rd-dash">
-      {/* The day, its progress, and the one action that starts it. */}
-      <div className="rd-hero">
+    /* Structural themes: the dashboard is composed from the same live blocks
+       below, but Volt, Calm and Scoreboard each arrange different components
+       around them. Classic and Cards keep the original composition exactly. */
+    const heroHead = (
         <div className="rd-hero-head">
           <span className="rd-lbl">{heroWeekLabel}</span>
           {activePlan && (
@@ -7263,7 +7316,8 @@ export const GymApp: React.FC<GymAppProps> = ({
             </div>
           )}
         </div>
-        <h1 className="rd-hero-title">{heroTitle}</h1>
+    );
+    const heroMeta = (
         <p className="rd-hero-meta">
           {/* Each count and its noun are one string: in Arabic the number has to
               sit inside the same run, or the bidi reorder puts it on the wrong
@@ -7294,6 +7348,8 @@ export const GymApp: React.FC<GymAppProps> = ({
             </>
           )}
         </p>
+    );
+    const heroProgress = (
         <div
           className="rd-prog rd-hero-prog"
           role="progressbar"
@@ -7304,6 +7360,8 @@ export const GymApp: React.FC<GymAppProps> = ({
         >
           <i style={{ width: `${Math.min(100, Math.max(0, dayPct))}%` }} />
         </div>
+    );
+    const heroActions = (
         <div className="rd-hero-actions">
           <button
             type="button"
@@ -7347,7 +7405,8 @@ export const GymApp: React.FC<GymAppProps> = ({
             />
           )}
         </div>
-        {dashboardDayPicker && (
+    );
+    const dayChips = dashboardDayPicker ? (
           <div className="rd-chips">
             <button
               type="button"
@@ -7369,24 +7428,35 @@ export const GymApp: React.FC<GymAppProps> = ({
               </button>
             ))}
           </div>
-        )}
+    ) : null;
+    const hero = (
+      <div className="rd-hero">
+        {heroHead}
+        <h1 className="rd-hero-title">{heroTitle}</h1>
+        {heroMeta}
+        {heroProgress}
+        {heroActions}
+        {dayChips}
       </div>
-
+    );
+    const tileData = [
+      { label: t('admin.col.planDone'), value: `${stats.pct}%` },
+      { label: t('dash.setsLogged'), value: logged.sets.toLocaleString() },
+      { label: t('dash.weeks'), value: `${selectedWeek} / ${Math.max(1, activePlan?.weeks || 1)}` },
+      { label: t('ui.latestWeight'), value: latestWeight ? `${latestWeight.weight} ${latestWeight.unit}` : '—' },
+    ];
+    const tiles = (
       <div className="rd-tiles">
-        {[
-          { label: t('admin.col.planDone'), value: `${stats.pct}%` },
-          { label: t('dash.setsLogged'), value: logged.sets.toLocaleString() },
-          { label: t('dash.weeks'), value: `${selectedWeek} / ${Math.max(1, activePlan?.weeks || 1)}` },
-          { label: t('ui.latestWeight'), value: latestWeight ? `${latestWeight.weight} ${latestWeight.unit}` : '—' },
-        ].map((tile) => (
+        {tileData.map((tile) => (
           <div key={tile.label} className="rd-tile">
             <span className="rd-tile-label">{tile.label}</span>
             <span className="rd-tile-value" dir="ltr">{tile.value}</span>
           </div>
         ))}
       </div>
+    );
       {/* WORKOUT HYDRATION / WATER INTAKE TRACKER + BODY-WEIGHT LITERS CALCULATION */}
-      {(() => {
+    const water = (() => {
         const targetGlasses = waterGoalSummary.targetGlasses;
         const targetLiters = waterGoalSummary.targetLiters;
         const consumedLiters = Number((waterGlasses * 0.25).toFixed(2));
@@ -7408,6 +7478,20 @@ export const GymApp: React.FC<GymAppProps> = ({
         >
           <i style={{ width: `${pct}%`, backgroundColor: waterGlasses >= targetGlasses ? 'var(--ok)' : 'var(--water)' }} />
         </div>
+        {theme === 'calm' && (
+          <div className="tv-drops" aria-hidden>
+            {Array.from({ length: Math.min(16, Math.max(1, targetGlasses)) }).map((_, i) => (
+              <i key={i} className={i < waterGlasses ? 'is-full' : ''} />
+            ))}
+          </div>
+        )}
+        {theme === 'volt' && (
+          <div className="tv-fuel" aria-hidden>
+            {Array.from({ length: 10 }).map((_, i) => (
+              <i key={i} className={pct >= (i + 1) * 10 ? 'is-full' : ''} />
+            ))}
+          </div>
+        )}
         <div className="rd-water-row">
           <button
             type="button"
@@ -7588,16 +7672,15 @@ export const GymApp: React.FC<GymAppProps> = ({
         )}
       </div>
         );
-      })()}
-
-      {activePlan && (
+      })();
+    const todayList = activePlan ? (
         <div className="rd-card">
           <div className="rd-card-head">
             <h2 className="rd-card-title">{t('dash.todayList')}</h2>
             <span className="rd-fig" dir="ltr">{dayDone} / {dayScoped.length}</span>
           </div>
           <ul className="rd-list">
-            {dayScoped.slice(0, 6).map((ex) => {
+            {dayScoped.slice(0, 6).map((ex, exIndex) => {
               const done = weekDoneIds.includes(ex.id);
               return (
                 <li key={ex.id}>
@@ -7607,12 +7690,18 @@ export const GymApp: React.FC<GymAppProps> = ({
                     aria-pressed={done}
                     className="rd-row"
                   >
+                    {(theme === 'volt' || theme === 'scoreboard') && (
+                      <span className="tv-row-num" dir="ltr">{String(exIndex + 1).padStart(2, '0')}</span>
+                    )}
                     <span className={`rd-check${done ? ' is-done' : ''}`} aria-hidden>
                       {done && <Check className="w-4 h-4" />}
                     </span>
                     <span className={`rd-name${done ? ' is-done' : ''}`}>{ex.name}</span>
                     {ex.sets && ex.reps && (
                       <span className="rd-tag" dir="ltr">{`${ex.sets}×${ex.reps}`}</span>
+                    )}
+                    {theme === 'scoreboard' && (
+                      <span className={`tv-row-status${done ? ' is-done' : ''}`}>{done ? t('dash.done') : '—'}</span>
                     )}
                   </button>
                 </li>
@@ -7626,9 +7715,8 @@ export const GymApp: React.FC<GymAppProps> = ({
             </button>
           )}
         </div>
-      )}
-
-      {theme === 'scoreboard' && activePlan && (() => {
+    ) : null;
+    const scoreWeek = theme === 'scoreboard' && activePlan ? (() => {
         /* The week card closes the sheet: the same logged sets and volume the
            progress screen reports, the last session's minutes, and the fill bar. */
         const logged = planLoggedTotals(activePlan);
@@ -7660,8 +7748,114 @@ export const GymApp: React.FC<GymAppProps> = ({
             </div>
           </div>
         );
-      })()}
-    </div>
+      })() : null;
+
+    if (theme === 'volt') {
+      /* Arena: a start band with segmented charge, then the lineup, a stat
+         ticker, and fuel (water) last. */
+      return (
+        <div className="rd-dash tv-dash tv-volt">
+          <section className="tv-arena">
+            {heroHead}
+            <div className="tv-arena-main">
+              <div className="tv-arena-copy">
+                <h1 className="rd-hero-title">{heroTitle}</h1>
+                {heroMeta}
+              </div>
+              <div className="tv-arena-pct" dir="ltr">{dayPct}<small>%</small></div>
+            </div>
+            <div className="tv-charge" role="progressbar" aria-valuenow={dayPct} aria-valuemin={0} aria-valuemax={100} aria-label={t('dash.planProgress')}>
+              {Array.from({ length: 12 }).map((_, i) => (
+                <i key={i} className={dayPct >= ((i + 1) / 12) * 100 ? 'is-full' : ''} />
+              ))}
+            </div>
+            {heroActions}
+            {dayChips}
+          </section>
+          {todayList}
+          <div className="tv-ticker">{tiles}</div>
+          {water}
+        </div>
+      );
+    }
+    if (theme === 'calm') {
+      /* Recovery: a progress ring beside the day, hydration first, then the
+         gentle checklist, and the stats settled at the bottom. */
+      const ringR = 34;
+      const ringC = 2 * Math.PI * ringR;
+      return (
+        <div className="rd-dash tv-dash tv-calm">
+          <section className="tv-calm-head">
+            {heroHead}
+            <div className="tv-calm-main">
+              <div className="tv-ring" role="progressbar" aria-valuenow={dayPct} aria-valuemin={0} aria-valuemax={100} aria-label={t('dash.planProgress')}>
+                <svg viewBox="0 0 84 84" aria-hidden>
+                  <circle className="tv-ring-track" cx="42" cy="42" r={ringR} />
+                  <circle
+                    className="tv-ring-fill"
+                    cx="42" cy="42" r={ringR}
+                    strokeDasharray={ringC}
+                    strokeDashoffset={ringC - (Math.min(100, Math.max(0, dayPct)) / 100) * ringC}
+                  />
+                </svg>
+                <span dir="ltr">{dayPct}%</span>
+              </div>
+              <div className="tv-calm-copy">
+                <h1 className="rd-hero-title">{heroTitle}</h1>
+                {heroMeta}
+              </div>
+            </div>
+            {heroActions}
+            {dayChips}
+          </section>
+          {water}
+          {todayList}
+          {tiles}
+        </div>
+      );
+    }
+    if (theme === 'scoreboard') {
+      /* Score sheet: a black score strip, stats as ruled table rows, the
+         fixture list, water as a score row, then the week card. */
+      return (
+        <div className="rd-dash tv-dash tv-score">
+          <section className="tv-score-strip">
+            {heroHead}
+            <div className="tv-score-main">
+              <div className="tv-score-copy">
+                <h1 className="rd-hero-title">{heroTitle}</h1>
+                {heroMeta}
+              </div>
+              <div className="tv-score-fig" dir="ltr">
+                <strong>{dayDone}</strong><span>/</span><strong>{dayScoped.length}</strong>
+              </div>
+            </div>
+            {heroProgress}
+            {heroActions}
+            {dayChips}
+          </section>
+          <div className="tv-table" role="table" aria-label={t('dash.planProgress')}>
+            {tileData.map((tile) => (
+              <div key={tile.label} className="tv-table-row" role="row">
+                <span role="cell">{tile.label}</span>
+                <strong role="cell" dir="ltr">{tile.value}</strong>
+              </div>
+            ))}
+          </div>
+          {todayList}
+          {water}
+          {scoreWeek}
+        </div>
+      );
+    }
+    return (
+      <div className="rd-dash">
+        {hero}
+        {tiles}
+        {water}
+        {todayList}
+        {scoreWeek}
+      </div>
     );
   };
 
@@ -8102,11 +8296,12 @@ export const GymApp: React.FC<GymAppProps> = ({
   );
 
   const renderProfile = () => {
+    const profileThemeClass = theme === 'volt' || theme === 'calm' || theme === 'scoreboard' ? ` tv-profile tv-profile-${theme}` : '';
     const isBotTokenReady = !!activeTelegramConfig.botToken?.trim();
     const is2FAEnabled = !!matchedAccount?.twoFactorEnabled;
 
     return (
-      <div className="space-y-5">
+      <div className={`space-y-5${profileThemeClass}`}>
         {/* Profile Header Card */}
         <div className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -8263,7 +8458,7 @@ export const GymApp: React.FC<GymAppProps> = ({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="rd-profile-grid grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* 1. Profile Name & Preferences */}
           <form onSubmit={handleSaveProfileDetails} className="gym-card rounded-2xl border border-white/10 bg-neutral-900/70 p-5 space-y-4">
             <div className="flex items-center gap-2.5 border-b border-white/10 pb-3">
@@ -8821,7 +9016,7 @@ export const GymApp: React.FC<GymAppProps> = ({
       )}
       {/* Header */}
         <header data-kb-occluder="top" className="gym-header relative z-40 border-b border-red-500/20 bg-black/80 backdrop-blur-xl sticky top-0 shrink-0 pt-[env(safe-area-inset-top)]">
-        <div className="max-w-5xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+        <div className="max-w-6xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
           <button onClick={() => setActiveTab('dashboard')} className="flex items-center gap-2.5 group cursor-pointer min-w-0">
             <div className="p-2 rounded-xl bg-gradient-to-tr from-red-700 to-red-500 text-white shadow-lg shadow-red-950/50 shrink-0">
               <Dumbbell className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -8895,7 +9090,7 @@ export const GymApp: React.FC<GymAppProps> = ({
 
       {/* Content */}
         <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]">
-          <div className="max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-8">
+          <div className="max-w-6xl mx-auto px-3 sm:px-4 py-4 sm:py-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-8">
           {(saveFailure || !isOnline || planSyncState.pendingWrites) && (
             <div className="mb-3">
               {saveFailure ? (

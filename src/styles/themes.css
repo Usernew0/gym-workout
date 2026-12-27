@@ -28,6 +28,32 @@
   background-attachment: fixed;
 }
 
+/* Set-entry fields (weight / reps / RPE): the placeholder is last session's
+   value, not data entered today, so it must never read as a typed value.
+   Empty field = dashed border + faint italic placeholder; entered value =
+   solid border + semibold text (font-semibold on the input). currentColor
+   keeps the fade relative to each theme's ink, amber RPE included. */
+.rd-set-input:placeholder-shown {
+  border-style: dashed;
+}
+.rd-set-input::placeholder {
+  color: color-mix(in srgb, currentColor 40%, transparent);
+  font-style: italic;
+  font-weight: 400;
+  opacity: 1;
+}
+/* The kg/lbs toggle inside the weight field sizes to its label; the global
+   touch-target floors would make it cover the value on a narrow phone. */
+.gym-shell button.rd-unit-btn[aria-label] {
+  min-width: 0;
+  min-height: 0;
+}
+/* The set-number button is as wide as its number (plus padding); its height
+   keeps the touch target. */
+.gym-shell button.rd-set-type[aria-label] {
+  min-width: 0;
+}
+
 /* Numeric text: tabular figures everywhere so counters do not jitter, in the
    face the active theme uses for numbers. */
 .gym-num {
@@ -80,6 +106,14 @@
   /* Secondary text was #a3a3a3 (neutral-400) on #0a0a0a = 7.4:1; one step up. */
   --color-neutral-400: #b0b0b0;
   --color-neutral-500: #8f8f8f;
+  /* neutral-600 captions sat at the stock #525252 = 2.5:1 on the dark ground. */
+  --color-neutral-600: #9a9a9a;
+  /* White labels on the red gradient: the stock red-500 end read 3.8:1. */
+  --color-red-500: #d81e26;
+  --color-red-400: #e0242e;
+  --period-on: #d81e26;
+  --period-on-tx: #ffffff;
+  --period-off-tx: #b0b0b0;
 }
 
 [data-theme='current'] .gym-card {
@@ -192,6 +226,9 @@
 
   --accent: #b7e62e;
   --on-accent: #0d100b;
+  --period-on: #b7e62e;
+  --period-on-tx: #0d100b;
+  --period-off-tx: #a7b39c;
 }
 
 [data-theme='volt'] .gym-shell {
@@ -256,12 +293,13 @@
 }
 
 [data-theme='calm'] .bg-amber-400 {
-  background-color: #5d8a6c !important;
+  background-color: #4e7a5e !important;
   color: #ffffff !important;
 }
 
 [data-theme='calm'] .calm-hero {
-  background-image: linear-gradient(135deg, #5d8a6c 0%, #7fa98c 58%, #9dbfa6 100%);
+  /* White hero text needs every stop at AA: the pale #9dbfa6 end read 2:1. */
+  background-image: linear-gradient(135deg, #385c46 0%, #436b52 58%, #4e7a5e 100%);
   color: #ffffff;
   box-shadow: 0 18px 40px -18px rgba(78, 122, 94, 0.55);
 }
@@ -271,16 +309,16 @@
 }
 
 [data-theme='calm'] .calm-eyebrow {
-  color: rgba(255, 255, 255, 0.82);
+  color: #ffffff;
 }
 
 [data-theme='calm'] .calm-meta {
-  color: rgba(255, 255, 255, 0.9);
+  color: #ffffff;
 }
 
 [data-theme='calm'] .calm-cta {
   background-color: #ffffff;
-  color: #4e7a5e;
+  color: #385c46;
 }
 
 [data-theme='calm'] .calm-ring-num {
@@ -371,16 +409,18 @@
   --color-neutral-900: #ffffff;
   --color-neutral-800: #dbe7da;
   --color-neutral-700: #c4d8c6;
-  --color-neutral-600: #71806f;
+  /* 600 captions: #71806f read 4.2:1 on white, under AA for 10px text. */
+  --color-neutral-600: #5d6f5b;
   --color-neutral-500: #55685a;
   --color-neutral-400: #526557;
   --color-neutral-300: #33473a;
   --color-neutral-200: #2a3d31;
   --color-neutral-100: #21352a;
 
-  --color-red-600: #4e7a5e;
-  --color-red-500: #5d8a6c;
-  --color-red-400: #7fa98c;
+  /* White labels need the deep end: #5d8a6c read 3.95:1, #7fa98c 2.6:1. */
+  --color-red-600: #436b52;
+  --color-red-500: #4e7a5e;
+  --color-red-400: #4e7a5e;
   --color-red-300: #4e7a5e;
   --color-red-200: #cfe0d2;
   --color-red-100: #e7f0e8;
@@ -388,16 +428,16 @@
   --color-red-900: #d9e7da;
 
   --color-sky-600: #0a7d5c;
-  --color-sky-500: #2dd4a7;
-  --color-sky-400: #10a87e;
+  --color-sky-500: #0a7d5c;
+  --color-sky-400: #0a7d5c;
   --color-sky-300: #0e8f6b;
   --color-sky-200: #a7f3dc;
   --color-sky-100: #d9faf0;
   --color-sky-950: #e6fbf4;
 
   --color-emerald-600: #0a7d5c;
-  --color-emerald-500: #2dd4a7;
-  --color-emerald-400: #10a87e;
+  --color-emerald-500: #0a7d5c;
+  --color-emerald-400: #0a7d5c;
   --color-emerald-300: #0e8f6b;
   --color-emerald-200: #a7f3dc;
   --color-emerald-100: #d9faf0;
@@ -418,17 +458,17 @@
   --color-rose-100: #ffe9ef;
   --color-rose-950: #fdeef2;
 
-  --color-fuchsia-600: #4e7a5e;
-  --color-fuchsia-500: #5d8a6c;
-  --color-fuchsia-400: #7fa98c;
+  --color-fuchsia-600: #436b52;
+  --color-fuchsia-500: #4e7a5e;
+  --color-fuchsia-400: #4e7a5e;
   --color-fuchsia-300: #4e7a5e;
   --color-fuchsia-200: #cfe0d2;
   --color-fuchsia-100: #e7f0e8;
   --color-fuchsia-950: #eaf2ea;
 
-  --color-indigo-600: #4e7a5e;
-  --color-indigo-500: #5d8a6c;
-  --color-indigo-400: #7fa98c;
+  --color-indigo-600: #436b52;
+  --color-indigo-500: #4e7a5e;
+  --color-indigo-400: #4e7a5e;
   --color-indigo-300: #4e7a5e;
   --color-indigo-200: #cfe0d2;
   --color-indigo-100: #e7f0e8;
@@ -446,6 +486,9 @@
 
   --accent: #4e7a5e;
   --on-accent: #ffffff;
+  --period-on: #385c46;
+  --period-on-tx: #ffffff;
+  --period-off-tx: #526557;
 }
 
 [data-theme='calm'] .gym-shell {
@@ -541,8 +584,9 @@
   --color-neutral-200: #1a1a1a;
   --color-neutral-100: #111111;
 
-  --color-red-600: #ff3d00;
-  --color-red-500: #ff3d00;
+  /* #ff3d00 with a white label read 3.55:1; one step deeper clears AA. */
+  --color-red-600: #d92e00;
+  --color-red-500: #d92e00;
   --color-red-400: #111111;
   --color-red-300: #111111;
   --color-red-200: #111111;
@@ -609,8 +653,11 @@
   --font-num: 'Roboto Mono', ui-monospace, monospace;
   --font-body-stack: 'Noto Sans Arabic', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
 
-  --accent: #ff3d00;
-  --on-accent: #111111;
+  --accent: #d92e00;
+  --on-accent: #ffffff;
+  --period-on: #111111;
+  --period-on-tx: #ffffff;
+  --period-off-tx: #555555;
 }
 
 [data-theme='scoreboard'] .gym-shell {
@@ -1257,7 +1304,7 @@
 [data-theme='volt'] .th-nav-compact { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: #0f120c; }
 [data-theme='volt'] .th-nav-compact-item {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 8px 2px 7px; border: 0; background: transparent; color: #8b9683;
+  padding: 8px 2px 7px; border: 0; background: transparent; color: #a7b39c;
 }
 [data-theme='volt'] .th-nav-compact-item.is-on { color: #f2f5ea; }
 [data-theme='volt'] .th-nav-mark { position: absolute; top: 0; height: 2px; width: 58%; border-radius: 2px; background: transparent; }
@@ -1289,7 +1336,7 @@
   border: 0; border-inline-end: 2px solid #111111; border-bottom: 2px solid #111111; text-align: start; color: #111111;
 }
 [data-theme='scoreboard'] .th-pick-cell:nth-child(2n) { border-inline-end: 0; }
-[data-theme='scoreboard'] .th-pick-mark { height: 14px; font-size: 12px; font-weight: 800; color: #ff3d00; }
+[data-theme='scoreboard'] .th-pick-mark { height: 14px; font-size: 12px; font-weight: 800; color: #c62a00; }
 
 [data-theme='calm'] .th-pick-calm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 [data-theme='calm'] .th-pick-pill {
@@ -1472,7 +1519,7 @@
 /* Scoreboard: the primary action is the theme's orange with an ink label, and a
    disabled one is paper with the ink rule, at full opacity so it stays legible. */
 [data-theme='scoreboard'] [data-primary='true'] {
-  background-color: #ff3d00;
+  background-color: #d92e00;
   background-image: none;
   border: 2px solid #111111;
   color: #111111;
@@ -2288,7 +2335,7 @@
 }
 [data-theme='scoreboard'] .rd-btn,
 [data-theme='scoreboard'] [data-primary='true'] {
-  background-color: #ff3d00 !important;
+  background-color: #d92e00 !important;
   background-image: none !important;
   border: 2px solid #111111 !important;
   color: #ffffff !important;
@@ -2691,7 +2738,7 @@
      the three values it reads. Selected segment: ink, as in the mockup. */
   --period-on: #15150f;
   --period-on-tx: #ffffff;
-  --period-off-tx: #6b7280;
+  --period-off-tx: #5f6673;
 }
 
 [data-theme='cards'] .th-nav-cards {
@@ -2772,7 +2819,7 @@
 }
 
 [data-theme='cards'] .rd-field::placeholder {
-  color: #8a8f9c;
+  color: #5f6673;
 }
 
 [data-theme='cards'] .rd-field:focus {
@@ -2790,3 +2837,237 @@
 [data-theme='cards'] .shrink-0.opacity-70 {
   opacity: 1;
 }
+
+/* ==================================================== themes v3 structure ====
+   Structural components per theme (not just colours): Volt gets an arena
+   start band with segmented charge, a numbered lineup and a stat ticker;
+   Calm gets a progress ring, hydration droplets and a settled order;
+   Scoreboard gets a score strip, ruled stat table rows and fixture rows.
+   Classic and Cards render none of these classes. */
+.tv-dash { display: flex; flex-direction: column; gap: 14px; }
+.tv-row-num { font-family: ui-monospace, monospace; font-weight: 800; font-size: 12px; opacity: .75; min-width: 26px; text-align: center; }
+.tv-row-status { font-size: 11px; font-weight: 700; opacity: .8; }
+.tv-ex-num { display: inline-block; font-family: ui-monospace, monospace; font-weight: 800; font-size: 12px; margin-bottom: 6px; opacity: .8; }
+
+/* ---- Volt arena ---- */
+.tv-arena { background: linear-gradient(150deg, rgba(183,230,46,.18), rgba(20,26,15,.25) 55%); background-color: #141a0f; border: 1px solid rgba(183,230,46,.28); border-radius: 24px; padding: 18px; }
+.tv-arena-main { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-top: 8px; }
+.tv-arena-copy { min-width: 0; }
+.tv-arena-pct { font-size: 56px; line-height: .95; font-weight: 900; color: #b7e62e; font-variant-numeric: tabular-nums; }
+.tv-arena-pct small { font-size: 22px; }
+.tv-charge { display: flex; gap: 4px; margin: 16px 0 14px; }
+.tv-charge i { flex: 1; height: 12px; border-radius: 3px; background: #2b3322; transform: skewX(-14deg); }
+.tv-charge i.is-full { background: #b7e62e; }
+.tv-volt .rd-hero-actions .rd-btn { flex: 1 1 100%; min-height: 58px; font-size: 17px; }
+.tv-volt .rd-hero-actions .rd-btn-o { background: transparent !important; border: 1px solid #2b3322 !important; color: #f2f5ea !important; }
+.tv-volt .rd-hero-actions .rd-btn-o :is(span, svg) { color: #f2f5ea !important; }
+.tv-ticker .rd-tiles { display: flex; overflow-x: auto; gap: 0; border: 1px solid #2b3322; border-radius: 16px; background: #10140c; padding: 4px 0; scrollbar-width: none; }
+.tv-ticker .rd-tile { flex: 1 0 118px; border: 0; border-inline-end: 1px solid #2b3322; border-radius: 0; background: transparent; box-shadow: none; }
+.tv-ticker .rd-tile:last-child { border-inline-end: 0; }
+.tv-fuel { display: flex; gap: 4px; margin: 10px 0 4px; }
+.tv-fuel i { flex: 1; height: 9px; border-radius: 2px; background: #2b3322; transform: skewX(-14deg); }
+.tv-fuel i.is-full { background: var(--water, #38bdf8); }
+.tv-workouts-volt .rd-ex-list { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.tv-workouts-volt .rd-ex-list > * { margin-top: 0 !important; }
+@media (min-width: 900px) { .tv-workouts-volt .rd-ex-list { grid-template-columns: 1fr 1fr; align-items: start; } }
+.tv-plan-band { display: flex; align-items: center; gap: 16px; border-radius: 20px; padding: 16px 18px; }
+.tv-plan-band-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.tv-plan-band-copy strong { font-size: 18px; overflow-wrap: anywhere; }
+.tv-plan-band-lbl { font-size: 11px; font-weight: 700; opacity: .75; }
+.tv-plan-band-volt { background: #141a0f; border: 1px solid rgba(183,230,46,.28); color: #f2f5ea; }
+.tv-plan-band-volt .tv-charge { flex: 1; margin: 0; }
+.tv-plan-band-volt .tv-arena-pct { font-size: 38px; }
+.tv-profile-volt > div:first-child { border: 1px solid rgba(183,230,46,.35) !important; border-radius: 24px; }
+@media (min-width: 900px) {
+  .tv-profile-volt { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+  .tv-profile-volt > * { margin-top: 0 !important; }
+  .tv-profile-volt > div:first-child { grid-column: 1 / -1; }
+}
+
+/* ---- Calm recovery ---- */
+.tv-calm-head { background: #f4f7f0; border: 1px solid #d8e2d2; border-radius: 28px; padding: 20px; }
+.tv-calm-main { display: flex; align-items: center; gap: 18px; margin-top: 10px; }
+.tv-calm-copy { min-width: 0; }
+.tv-ring { position: relative; width: 96px; height: 96px; flex: 0 0 auto; }
+.tv-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.tv-ring circle { fill: none; stroke-width: 8; }
+.tv-ring-track { stroke: #dde7d6; }
+.tv-ring-fill { stroke: #3f6b4f; stroke-linecap: round; }
+.tv-ring span { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; color: #24402f; font-variant-numeric: tabular-nums; }
+.tv-ring-sm { width: 64px; height: 64px; }
+.tv-ring-sm span { font-size: 13px; }
+.tv-calm .rd-hero-actions { margin-top: 16px; }
+.tv-calm .rd-hero-actions .rd-btn { flex: 1 1 100%; min-height: 54px; border-radius: 999px; font-size: 16px; }
+.tv-drops { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0 4px; }
+.tv-drops i { width: 15px; height: 19px; border: 2px solid #9db8a4; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; }
+.tv-drops i.is-full { background: #5b8a72; border-color: #5b8a72; }
+.tv-calm .rd-tiles { gap: 12px; }
+.tv-workouts-calm .rd-ex-list { display: flex; flex-direction: column; gap: 16px; max-width: 760px; margin-inline: auto; width: 100%; }
+.tv-workouts-calm .rd-ex-list > * { margin-top: 0 !important; border-radius: 24px !important; }
+.tv-plan-band-calm { background: #f4f7f0; border: 1px solid #d8e2d2; color: #24402f; border-radius: 28px; }
+.tv-profile-calm { max-width: 760px; margin-inline: auto; width: 100%; display: flex; flex-direction: column; }
+.tv-profile-calm > * { border-radius: 26px !important; }
+
+/* ---- Scoreboard sheet ---- */
+.tv-score-strip { background: #171512; color: #f5efe2; border: 2px solid #171512; border-radius: 6px; padding: 18px; box-shadow: 6px 6px 0 rgba(23,21,18,.85); }
+.tv-score-strip .rd-lbl { color: #f08c2e; }
+.tv-score-strip .rd-hero-title { color: #f5efe2; }
+.tv-score-strip .rd-hero-meta { color: #cfc6b2; }
+.tv-score-main { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-top: 8px; }
+.tv-score-copy { min-width: 0; }
+.tv-score-fig { display: flex; align-items: baseline; gap: 5px; font-variant-numeric: tabular-nums; }
+.tv-score-fig strong { font-size: 52px; line-height: .95; font-weight: 900; color: #f08c2e; }
+.tv-score-fig span { font-size: 26px; opacity: .6; }
+.tv-score-strip .rd-hero-actions { margin-top: 14px; }
+.tv-score-strip .rd-hero-actions .rd-btn { flex: 1 1 100%; min-height: 54px; border-radius: 6px; font-size: 16px; }
+.tv-table { border: 2px solid #2a2620; border-radius: 6px; overflow: hidden; background: #fbf7ec; color: #211d16; box-shadow: 5px 5px 0 rgba(42,38,32,.8); }
+.tv-table-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 16px; border-bottom: 1px solid #d9d0ba; }
+.tv-table-row:last-child { border-bottom: 0; }
+.tv-table-row:nth-child(even) { background: #f3ecd9; }
+.tv-table-row strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.tv-score .rd-list .rd-row { border-bottom: 1px solid rgba(42,38,32,.25); border-radius: 0; }
+.tv-workouts-scoreboard .rd-ex-list { display: flex; flex-direction: column; gap: 0; border: 2px solid #2a2620; border-radius: 6px; overflow: hidden; }
+.tv-workouts-scoreboard .rd-ex-list > * { margin-top: 0 !important; border-radius: 0 !important; border-inline: 0 !important; border-top: 0 !important; }
+.tv-plan-band-scoreboard { background: #171512; color: #f5efe2; border: 2px solid #171512; border-radius: 6px; box-shadow: 6px 6px 0 rgba(23,21,18,.85); }
+.tv-plan-band-scoreboard .tv-score-fig strong { font-size: 40px; }
+.tv-profile-scoreboard > * { border-radius: 6px !important; }
+@media (min-width: 900px) {
+  .tv-dash.tv-volt, .tv-dash.tv-calm, .tv-dash.tv-score { gap: 18px; }
+  .tv-arena, .tv-calm-head, .tv-score-strip { padding: 26px; }
+  .tv-arena-pct { font-size: 76px; }
+  .tv-score-fig strong { font-size: 68px; }
+  .tv-ring { width: 120px; height: 120px; }
+  .tv-table-row { padding: 14px 20px; }
+}
+
+.tv-score-strip .rd-prog { width: 100%; margin-top: 14px; }
+
+/* ==================================================== UI fix pass v4 =======
+   User review pass: every theme measured as a user sees it. Contrast AA for
+   normal text, 44px touch targets, one-line nav labels. Identity unchanged. */
+
+/* Nav labels: six tabs at phone width wrapped «الملف الشخصي» onto two lines
+   and made the bar uneven. One line, sized to the cell, in every theme. */
+.gym-nav .th-nav-label {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-size: clamp(8px, 2.4vw, 10px);
+  line-height: 1.2;
+}
+[data-theme='scoreboard'] .gym-nav .th-nav-label { font-size: clamp(8px, 2.4vw, 10px); letter-spacing: 0; }
+[data-theme='cards'] .gym-nav .th-nav-label { font-size: clamp(8.5px, 2.4vw, 10px); }
+
+/* Touch targets: Classic and Cards get the same 44px floor the redesigned
+   themes already had; icon-only controls get a 40px width floor too. */
+@media (max-width: 639px) {
+  :is([data-theme='current'], [data-theme='cards']) .gym-shell :is(button, a) {
+    min-height: 44px;
+  }
+}
+.gym-shell :is(button, a)[aria-label] { min-width: 40px; }
+
+/* Cards: the export gradient button kept the ink --color-white token as its
+   label colour (2.9:1 on indigo). Filled accent surfaces take white text. */
+[data-theme='cards'] :is(button, a)[class*='from-red-'],
+[data-theme='cards'] :is(button, a)[class*='from-red-'] :is(span, svg, bdi) {
+  color: #ffffff;
+}
+
+/* Classic: helper text at white/80 on the red upload card read 4.2:1. */
+[data-theme='current'] .text-white\/80 { color: #ffffff; }
+
+/* Scoreboard small accent text deepens one step (3.55:1 -> 5.6:1 on paper);
+   the bright orange stays for large figures, fills and rules. */
+[data-theme='scoreboard'] .rd-lbl { color: #c62a00; }
+[data-theme='scoreboard'] { --ac: #d92e00; --water: #d92e00; --on: #ffffff; --on-water: #ffffff; }
+
+/* Volt inactive nav was the faintest label in the app; lift it and keep the
+   active tab clearly ahead of it. */
+[data-theme='volt'] .th-nav-compact-item { color: #a7b39c; }
+[data-theme='volt'] .th-nav-compact-item.is-on { color: #f2f5ea; }
+
+/* Visible keyboard focus in every theme, in the theme's own accent. */
+.gym-shell :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent, #b7e62e);
+  outline-offset: 2px;
+}
+[data-theme='current'] { --accent: #e0242e; }
+[data-theme='cards'] { --accent: #4f46e5; }
+
+/* v4 follow-ups from the measured re-audit. */
+[data-theme='calm'] .th-nav-pill-item { color: #526557; }
+[data-theme='calm'] .th-nav-pill-item.is-on { color: #385c46; }
+[data-theme='current'] .text-red-400 { color: #ff8a8a; }
+[data-theme='scoreboard'] .tv-score-strip .rd-lbl { color: #f08c2e; }
+:is([data-theme='current'], [data-theme='cards']) .gym-shell :is(button, a) { min-height: 44px; }
+@media (max-width: 639px) {
+  .gym-shell :is(button, a) { min-width: 44px; }
+}
+
+/* Hero meta wraps its last word under the ring/figure at phone width. */
+@media (max-width: 639px) {
+  .rd-hero-meta { font-size: 13.5px; }
+}
+
+/* ==================================================== layout fix pass v5 ====
+   User review of v4 (screencast + photo, Volt desktop): exercise cards were
+   tall and empty with the chevron dropped below the title, opening one card
+   squeezed its neighbour, and the profile forms were crammed into narrow
+   columns with half the screen empty. These were structural, not Volt-only,
+   so one grid now serves every theme and page. Identity/contrast untouched. */
+
+/* Exercise list: one grid for all themes. Cards size to content, columns can
+   never be pushed wider by an expanded card (minmax(0,1fr)), and an open
+   exercise takes the full row instead of squeezing its neighbour. */
+.rd-ex-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; }
+.rd-ex-list > * { margin-top: 0 !important; min-width: 0; }
+@media (min-width: 900px) {
+  .rd-ex-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rd-ex-list > .rd-ex-card.is-open { grid-column: 1 / -1; }
+}
+/* Calm/Scoreboard list containers from v3 give way to the shared grid. */
+.tv-workouts-calm .rd-ex-list { max-width: none; margin-inline: 0; }
+.tv-workouts-scoreboard .rd-ex-list { border: 0; border-radius: 0; overflow: visible; }
+.tv-workouts-scoreboard .rd-ex-list > .rd-ex-card { border-radius: 6px !important; border-inline-width: 2px !important; border-top-width: 2px !important; }
+
+/* Compact card head: number sits in the title row, chevron pinned beside the
+   title (never wraps below), tags on one tidy line under long names. */
+.tv-ex-num { margin-bottom: 0; }
+.rd-ex-head { min-height: 44px; }
+.rd-ex-chevron { min-width: 44px; min-height: 44px; justify-content: center; }
+.rd-ex-card .rd-tag { font-size: 12.5px; padding: 2px 9px; }
+
+/* Workouts page rhythm: sections closer, less dead air between bands. */
+.tv-workouts > * + * { margin-top: 12px; }
+
+/* Profile: one unified grid. In Volt the forms grid spans the full width
+   instead of nesting inside a half column; Calm drops its narrow column. */
+@media (min-width: 900px) {
+  .tv-profile-volt > .rd-profile-grid { grid-column: 1 / -1; }
+}
+.tv-profile-calm { max-width: none; margin-inline: 0; }
+.rd-profile-grid > * { min-width: 0; }
+.rd-profile-grid :is(input, select, textarea) { min-width: 0; }
+/* Password fields: room for the eye toggle at the inline end (RTL-safe), so
+   placeholders are never clipped by it. */
+.rd-profile-grid input[type='password'],
+.rd-profile-grid input[id^='change-'] { padding-inline-end: 52px; padding-inline-start: 14px; }
+.rd-profile-grid .relative > button[aria-label] {
+  inset-inline-end: 2px; inset-inline-start: auto; right: auto;
+  min-width: 44px; min-height: 44px; display: inline-flex;
+  align-items: center; justify-content: center;
+}
+/* Profile actions stay on one line. */
+.rd-profile-grid button[type='submit'] { white-space: nowrap; }
+
+/* Every page: cards and grids may shrink instead of overflowing. */
+.gym-shell :is(.gym-card, .rd-ex-card) { min-width: 0; }
+
+/* v5 follow-ups from the first screenshot read. */
+.rd-profile-grid .relative > button[aria-label] { right: 2px; }
+[dir='rtl'] .rd-profile-grid .relative > button[aria-label] { right: auto; left: 2px; }
+.rd-profile-grid :is(button, a) { max-width: 100%; }
+.tv-workouts .gym-card { padding: 14px; }
+.tv-workouts .gym-card > * + * { margin-top: 10px; }
+.tv-workouts-calm .rd-ex-list, .tv-workouts-scoreboard .rd-ex-list { display: grid; }
+.rd-profile-grid button:not([type='submit']) { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
