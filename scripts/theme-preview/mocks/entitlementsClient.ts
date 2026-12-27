@@ -51,3 +51,19 @@ export async function loadAdminEntitlementConfig() {
 export async function saveAdminEntitlementConfig(config: any) {
   return { success: true, config: normalizeEntitlementConfig(config) };
 }
+
+export async function loadAdminEntitlementReview() {
+  return {
+    success: true,
+    config: normalizeEntitlementConfig(scenario.entitlementsConfig || emptyEntitlementConfig()),
+    log: [],
+  };
+}
+
+export async function postAdminSubscriptionAction() {
+  return { success: true };
+}
+
+export async function deleteAdminAuditEntry() {
+  return { success: true };
+}

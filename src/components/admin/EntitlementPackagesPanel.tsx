@@ -770,6 +770,17 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                               </button>
                               <button
                                 type="button"
+                                data-testid={`make-default-${pkg.id}`}
+                                disabled={isFallback}
+                                aria-pressed={isFallback}
+                                onClick={() => update({ defaultPackageId: pkg.id })}
+                                className={`rounded-lg border px-2 py-1 text-[10px] font-bold ${isFallback ? 'border-amber-500/40 bg-amber-500/10 text-amber-200 cursor-default' : 'border-amber-500/30 text-amber-200 hover:bg-amber-500/10 cursor-pointer'}`}
+                                title={t(lang, 'Members with no package, or whose package ended, fall back to this one. Press Save packages to apply.', 'العضو اللي من غير باقة، أو باقته خلصت، بيقع على دي. دوس «احفظ الباقات» عشان تتطبق.')}
+                              >
+                                {isFallback ? t(lang, 'Default ✓', 'هي الافتراضية ✓') : t(lang, 'Make default', 'خليها الافتراضية')}
+                              </button>
+                              <button
+                                type="button"
                                 data-testid={`toggle-active-${pkg.id}`}
                                 aria-pressed={offered}
                                 onClick={() => update({ packages: draft.packages.map((p) => (p.id === pkg.id ? { ...p, active: !offered } : p)) })}
@@ -856,15 +867,27 @@ export const EntitlementPackagesPanel: React.FC<EntitlementPackagesPanelProps> =
                     {/* On a phone the row keeps one button and the rest live behind it:
                         four controls in a 390-wide card were a strip that ran off the edge. */}
                     <div className="flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        data-testid={`facts-toggle-${pkg.id}`}
-                        aria-expanded={open}
-                        onClick={() => setOpenFacts(open ? null : pkg.id)}
-                        className="rounded-lg border border-white/10 px-2 py-1 text-[10px] font-semibold text-neutral-300 cursor-pointer"
-                      >
-                        {open ? t(lang, 'Hide', 'اخفي') : t(lang, 'What it gives', 'بتدي إيه')}
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          data-testid={`facts-toggle-${pkg.id}`}
+                          aria-expanded={open}
+                          onClick={() => setOpenFacts(open ? null : pkg.id)}
+                          className="rounded-lg border border-white/10 px-2 py-1 text-[10px] font-semibold text-neutral-300 cursor-pointer"
+                        >
+                          {open ? t(lang, 'Hide', 'اخفي') : t(lang, 'What it gives', 'بتدي إيه')}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid={`make-default-${pkg.id}`}
+                          disabled={isFallback}
+                          aria-pressed={isFallback}
+                          onClick={() => update({ defaultPackageId: pkg.id })}
+                          className={`rounded-lg border px-2 py-1 text-[10px] font-bold ${isFallback ? 'border-amber-500/40 bg-amber-500/10 text-amber-200 cursor-default' : 'border-amber-500/30 text-amber-200 cursor-pointer'}`}
+                        >
+                          {isFallback ? t(lang, 'Default ✓', 'هي الافتراضية ✓') : t(lang, 'Make default', 'خليها الافتراضية')}
+                        </button>
+                      </div>
                       <RowMenu
                         lang={lang}
                         testId={`package-${pkg.id}-menu`}

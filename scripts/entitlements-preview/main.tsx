@@ -8,6 +8,10 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LangProvider } from '../../src/lib/lang';
 import { EntitlementPackagesPanel } from '../../src/components/admin/EntitlementPackagesPanel';
+import {
+  EntitlementStoreProvider,
+  useEntitlementStore,
+} from '../../src/components/admin/entitlementStore';
 import { EntitlementReviewPanel } from '../../src/components/admin/EntitlementReviewPanel';
 import { SecurityLogsDashboard } from '../../src/components/SecurityLogsDashboard';
 import ProgressOverview from '../../src/components/gym/progress/ProgressOverview';
@@ -381,6 +385,15 @@ const SecurityScenario: React.FC<{ kind: 'simulated' | 'empty' }> = ({ kind }) =
   </div>
 );
 
+/** The panel edits the shared store's draft, so seed it with the sample config. */
+const SeedDraft = () => {
+  const { setDraft } = useEntitlementStore();
+  useEffect(() => {
+    setDraft(sampleConfig);
+  }, [setDraft]);
+  return null;
+};
+
 const Scenario = () => {
   const [config, setConfig] = useState(sampleConfig);
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -407,8 +420,6 @@ const Scenario = () => {
           }}
         />
       ) : null}
-      {panel === 'ledger' ? (
-      ) : null}
       {panel !== 'packages' && panel !== 'ledger' ? (
         <div style={{ marginTop: panel === 'both' ? 18 : 0 }}>
           <EntitlementReviewPanel
@@ -430,6 +441,15 @@ const progressPreview = (window as any).__PREVIEW_SCENARIO?.progress === true;
 
 createRoot(document.getElementById('root')!).render(
   <LangProvider>
-    {progressPreview ? <ProgressScenario /> : securityKind ? <SecurityScenario kind={securityKind} /> : <Scenario />}
+    {progressPreview ? (
+      <ProgressScenario />
+    ) : securityKind ? (
+      <SecurityScenario kind={securityKind} />
+    ) : (
+      <EntitlementStoreProvider>
+        <SeedDraft />
+        <Scenario />
+      </EntitlementStoreProvider>
+    )}
   </LangProvider>,
 );
