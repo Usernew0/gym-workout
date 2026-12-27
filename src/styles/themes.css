@@ -30,17 +30,36 @@
 
 /* Set-entry fields (weight / reps / RPE): the placeholder is last session's
    value, not data entered today, so it must never read as a typed value.
-   Empty field = dashed border + faint italic placeholder; entered value =
-   solid border + semibold text (font-semibold on the input). currentColor
-   keeps the fade relative to each theme's ink, amber RPE included. */
-.rd-set-input:placeholder-shown {
+   On Ebrahim's Android the first pass (dashed + 40% italic) was nearly
+   invisible next to an entered value, so the empty state is now unmistakable
+   at a glance: hatched transparent fill instead of the solid entered fill,
+   a thicker, stronger dashed border, much fainter italic text, and the
+   kg/lbs pill faded with it. Entered value = solid fill + solid border +
+   semibold text (font-semibold on the input). Mid-grey hatch/border work on
+   the dark and light themes alike, and inherit+opacity fades relative to
+   each theme's ink (amber RPE included) without color-mix, which older
+   phone browsers drop. Focusing the field restores the solid look. */
+.gym-shell .rd-set-input:placeholder-shown:not(:focus) {
   border-style: dashed;
+  border-width: 0.125rem;
+  border-color: rgba(140, 140, 140, 0.75);
+  background-color: transparent;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(140, 140, 140, 0.18) 0,
+    rgba(140, 140, 140, 0.18) 0.375rem,
+    transparent 0.375rem,
+    transparent 0.75rem
+  );
 }
 .rd-set-input::placeholder {
-  color: color-mix(in srgb, currentColor 40%, transparent);
+  color: inherit;
   font-style: italic;
   font-weight: 400;
-  opacity: 1;
+  opacity: 0.32;
+}
+.gym-shell .rd-set-input:placeholder-shown:not(:focus) ~ .rd-unit-btn {
+  opacity: 0.35;
 }
 /* The kg/lbs toggle inside the weight field sizes to its label; the global
    touch-target floors would make it cover the value on a narrow phone. */
