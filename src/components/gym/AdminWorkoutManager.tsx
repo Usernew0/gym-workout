@@ -17,6 +17,7 @@ import {
 import {
   parseSheetFileAllSheets,
   ParsedWeekData,
+  ParsedSheetSession,
   splitSetsAndReps,
 } from '../../lib/sheetParser';
 import { exportWorkoutPlanToPdf } from '../../lib/workoutPdfExport';
@@ -99,6 +100,7 @@ export const AdminWorkoutManager: React.FC<AdminWorkoutManagerProps> = ({ userAc
     weeks: number;
     defaultWeightUnit: WeightUnit;
     sourceFileName?: string;
+    sessions?: ParsedSheetSession[];
     exercises: Array<{
       id?: string;
       day: string;
@@ -280,12 +282,14 @@ export const AdminWorkoutManager: React.FC<AdminWorkoutManagerProps> = ({ userAc
               defaultWeightUnit: bestTab.detectedWeightUnit || prev.defaultWeightUnit,
               sourceFileName: file.name,
               instructions: infoText || prev.instructions,
+              sessions: detected.flatMap(tab => tab.sessions || []),
               exercises: mapped,
             }
           : prev
       );
+      const sheetSessionWarnings = detected.flatMap(tab => tab.sessionWarnings || []);
       setWorksheetNotice(
-        `Loaded ${mapped.length} exercises from "${file.name}" (${usedIds.size} matched to preserve member's saved weights/reps). Click Save Update to apply.`
+        `Loaded ${mapped.length} exercises from "${file.name}" (${usedIds.size} matched to preserve member's saved weights/reps). Click Save Update to apply.${sheetSessionWarnings.length > 0 ? ` ${sheetSessionWarnings.join(' ')}` : ''}`
       );
     } catch (err: any) {
       setWorksheetNotice(`Failed to parse file: ${err?.message || String(err)}`);
@@ -306,7 +310,7 @@ const EXERCISE_FIELDS = [
  */
 function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
   const scalars: Record<string, unknown> = {};
-  const scalarKeys = ['title', 'description', 'instructions', 'weeks', 'defaultWeightUnit', 'sourceFileName'] as const;
+  const scalarKeys = ['title', 'description', 'instructions', 'weeks', 'defaultWeightUnit', 'sourceFileName', 'sessions'] as const;
   for (const key of scalarKeys) {
     if ((original as any)[key] !== (merged as any)[key]) scalars[key] = (merged as any)[key];
   }
@@ -348,6 +352,7 @@ function buildChangeSet(original: WorkoutPlan, merged: WorkoutPlan) {
         weeks: worksheetDraft.weeks,
         defaultWeightUnit: worksheetDraft.defaultWeightUnit,
         sourceFileName: worksheetDraft.sourceFileName,
+        sessions: worksheetDraft.sessions,
         exercises: worksheetDraft.exercises.map(row => {
           const split = splitSetsAndReps(row.sets);
           return {

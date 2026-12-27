@@ -15,7 +15,8 @@ import {
   supabaseDelete,
 } from './supabaseService.js';
 import { WorkoutPlan, WorkoutExercise, ExerciseLogEntry, SetLogEntry, SetType, WeightUnit } from '../types.js';
-import { ParsedExerciseRow, parseSetsCount, normalizeExerciseMatchKey } from './sheetParser.js';
+import { ParsedExerciseRow, parseSetsCount, normalizeExerciseMatchKey, type ParsedSheetSession } from './sheetParser.js';
+import { mergeSheetSessions } from './sessionSheet.js';
 
 import { anyLogMapHasField, previousLogsHaveField, warmupLogsHaveField } from './planColumns.js';
 import { stampPerformedAt } from './setTiming.js';
@@ -353,6 +354,8 @@ export interface NewWorkoutPlanInput {
   hasRpeColumn?: boolean;
   hasRirColumn?: boolean;
   exercises: ParsedExerciseRow[];
+  /** Session rows from the sheet's «وقت التمرين»/Duration column, restored into plan.sessions. */
+  sessions?: ParsedSheetSession[];
   importSheetData?: boolean; // Defaults to true: import pre-filled weights/reps/weeks/done if present
   sourceFileName?: string;
   createdBy: string;
@@ -677,6 +680,9 @@ export function buildWorkoutPlan(input: NewWorkoutPlanInput): WorkoutPlan {
     createdBy: input.createdBy,
     assignedByAdmin: !!input.assignedByAdmin,
     progress,
+    ...(shouldImportData && input.sessions?.length
+      ? { sessions: mergeSheetSessions([], input.sessions).sessions }
+      : {}),
     exerciseLogs,
     previousLogs,
     createdAt: now,
@@ -693,6 +699,8 @@ export interface MergeWorksheetUpdatesInput {
   hasRpeColumn?: boolean;
   hasRirColumn?: boolean;
   sourceFileName?: string;
+  /** Session rows from the sheet's «وقت التمرين»/Duration column; empty/invalid cells never erase a recorded duration. */
+  sessions?: ParsedSheetSession[];
   importSheetData?: boolean; // Defaults to true: fills missing week/exercise logs from sheet without overwriting saved logs
   replaceExistingWeekLogs?: boolean; // When true during update-sheet, replaces matching week set values with updated sheet values
   exercises: Array<
@@ -919,6 +927,10 @@ export function mergeUpdatedWorksheetIntoPlan(
     // Strictly preserve all saved workout data, warmups, & history + merge new prefilled slots
     warmupExercises: existing.warmupExercises || [],
     warmupLogs: existing.warmupLogs || {},
+    sessions:
+      shouldImportSheetData && updates.sessions?.length
+        ? mergeSheetSessions(existing.sessions, updates.sessions).sessions
+        : existing.sessions,
     progress: nextProgress,
     exerciseLogs: nextExerciseLogs,
     previousLogs: nextPreviousLogs,

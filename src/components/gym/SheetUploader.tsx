@@ -12,6 +12,7 @@ import {
   consolidateMultiTabWorkoutSheets,
   extractWeekNumberFromTabName,
   ParsedExerciseRow,
+  ParsedSheetSession,
   SheetRole,
   ManualColumnMappingRole,
   AssignableColumnKey,
@@ -145,6 +146,8 @@ interface SheetEntry {
   prefilledRowCount: number;
   hasRpeColumn: boolean;
   hasRirColumn: boolean;
+  sessions: ParsedSheetSession[];
+  sessionWarnings: string[];
 }
 
 const BASE_COLUMN_ROLE_OPTIONS: Array<{ value: ManualColumnMappingRole; label: string }> = [
@@ -435,6 +438,8 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
           prefilledRowCount: s.prefilledRowCount || 0,
           hasRpeColumn: Boolean(s.hasRpeColumn),
           hasRirColumn: Boolean(s.hasRirColumn),
+          sessions: s.sessions || [],
+          sessionWarnings: s.sessionWarnings || [],
         };
       });
 
@@ -985,6 +990,13 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
         }
       }
 
+      const allSheetSessions = sheets.flatMap(s => s.sessions || []);
+      const sheetSessionWarnings = sheets.flatMap(s => s.sessionWarnings || []);
+      const sessionsForPlan = (title: string, isFirst: boolean) =>
+        allSheetSessions.filter(
+          row => !row.planTitle || row.planTitle.trim().toLowerCase() === title.trim().toLowerCase() || (isFirst && plansToCreate.length === 1)
+        );
+
       setIsSaving(true);
       try {
         let firstPlanId: string | undefined;
@@ -1022,6 +1034,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
               hasRpeColumn: item.hasRpeColumn,
               hasRirColumn: item.hasRirColumn,
               exercises: item.exercises,
+              sessions: sessionsForPlan(item.title, idx === 0),
               importSheetData,
               replaceExistingWeekLogs,
               sourceFileName: fileName || existingMatch.sourceFileName,
@@ -1041,6 +1054,7 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
               hasRpeColumn: item.hasRpeColumn,
               hasRirColumn: item.hasRirColumn,
               exercises: item.exercises,
+              sessions: sessionsForPlan(item.title, idx === 0),
               importSheetData,
               sourceFileName: fileName || undefined,
               createdBy: currentUser,
@@ -1055,6 +1069,9 @@ export const SheetUploader: React.FC<SheetUploaderProps> = ({
         const statusParts: string[] = [];
         if (updatedCount > 0) statusParts.push(`updated ${updatedCount} existing plan${updatedCount > 1 ? 's' : ''} (saved logs & history preserved)`);
         if (createdCount > 0) statusParts.push(`created ${createdCount} new plan${createdCount > 1 ? 's' : ''}`);
+        if (sheetSessionWarnings.length > 0) {
+          setError(sheetSessionWarnings.join(' '));
+        }
         setSavedMsg(
           mode === 'admin'
             ? `Successfully ${statusParts.join(' & ')} for ${ownerUsername}.`

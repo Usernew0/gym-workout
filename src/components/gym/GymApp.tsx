@@ -87,6 +87,7 @@ import {
   normalizeExerciseMatchKey,
   parseRestSeconds,
   ParsedWeekData,
+  ParsedSheetSession,
 } from '../../lib/sheetParser';
 import { exportWorkoutPlanToPdf, exportWorkoutPlanToPdfBuffer, exportAllWorkoutPlansToPdf } from '../../lib/workoutPdfExport';
 import { exportWorkoutPlanToExcel, exportWorkoutPlanToExcelBuffer, exportAllWorkoutPlansToExcel } from '../../lib/workoutExcelExport';
@@ -1539,6 +1540,8 @@ export const GymApp: React.FC<GymAppProps> = ({
     hasRpeColumn?: boolean;
     hasRirColumn?: boolean;
     replaceExistingWeekLogs?: boolean;
+    sessions?: ParsedSheetSession[];
+    sessionWarnings?: string[];
     exercises: Array<{
       id?: string;
       day: string;
@@ -4666,13 +4669,17 @@ export const GymApp: React.FC<GymAppProps> = ({
               hasRpeColumn: consolidated.hasRpeColumn,
               hasRirColumn: consolidated.hasRirColumn,
               replaceExistingWeekLogs: prefilledCount > 0 ? true : Boolean(prev.replaceExistingWeekLogs),
+              sessions: detected.flatMap(tab => tab.sessions || []),
+              sessionWarnings: detected.flatMap(tab => tab.sessionWarnings || []),
               instructions: infoText || prev.instructions,
               exercises: mappedExercises,
             }
           : prev
       );
+      const sheetSessions = detected.flatMap(tab => tab.sessions || []);
+      const sheetSessionWarnings = detected.flatMap(tab => tab.sessionWarnings || []);
       setWorksheetImportNotice(
-        `Loaded ${mappedExercises.length} exercises from "${file.name}" (${usedExistingIds.size} matched${prefilledCount > 0 ? `, ${prefilledCount} rows with training data${weekSummaryList ? ` across ${weekSummaryList}` : ''}` : ''}). Click Save Worksheet to apply.`
+        `Loaded ${mappedExercises.length} exercises from "${file.name}" (${usedExistingIds.size} matched${prefilledCount > 0 ? `, ${prefilledCount} rows with training data${weekSummaryList ? ` across ${weekSummaryList}` : ''}` : ''})${sheetSessions.length > 0 ? `, ${sheetSessions.length} session duration row(s) will be restored on save` : ''}. Click Save Worksheet to apply.${sheetSessionWarnings.length > 0 ? ` ${sheetSessionWarnings.join(' ')}` : ''}`
       );
     } catch (err: any) {
       setWorksheetImportNotice(`Failed to read file: ${err?.message || String(err)}`);
@@ -4695,6 +4702,7 @@ export const GymApp: React.FC<GymAppProps> = ({
         hasRpeColumn: worksheetDraft.hasRpeColumn,
         hasRirColumn: worksheetDraft.hasRirColumn,
         replaceExistingWeekLogs: Boolean(worksheetDraft.replaceExistingWeekLogs),
+        sessions: worksheetDraft.sessions,
         exercises: worksheetDraft.exercises.map(row => {
           const split = splitSetsAndReps(row.sets, false);
           return {

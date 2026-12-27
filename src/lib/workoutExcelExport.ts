@@ -11,6 +11,12 @@ import { parseSetsCount, splitSetsAndReps } from './sheetParser.js';
 import { planFixedColumns, planWeekColumns, templateColumns, type ExportShape } from './exportContract.js';
 import { serializeSetTimes } from './setTiming.js';
 import { serializeSetTypes } from './setTypes.js';
+import {
+  SESSION_DURATION_HEADER,
+  SESSIONS_SHEET_NAME,
+  formatWorkoutDuration,
+  storedSessionDurationMinutes,
+} from './sessionSheet.js';
 
 const weekKey = (weekIdx: number) => `w${weekIdx + 1}`;
 
@@ -550,6 +556,95 @@ function populatePlanWorkoutSheet(
   return { dayOrder, dayExercisesMap, totalDone, totalPossible, overallPct, totalWeekColumns, showRpe, showRir };
 }
 
+
+/**
+ * Sessions tab: one row per recorded session, date beside «وقت التمرين (Duration)»
+ * as an editable clock value ("01:15"). On re-upload the parser recognises that
+ * column and puts the value back into the session (see sessionSheet.ts), so the
+ * duration round-trips instead of being lost. An open session exports an empty
+ * duration cell, which import treats as "leave it alone".
+ */
+function addSessionsSheet(wb: any, plans: WorkoutPlan[], combined: boolean): void {
+  const ws = wb.addWorksheet(combined ? 'Combined Sessions' : SESSIONS_SHEET_NAME, {
+    views: [{ state: 'frozen', ySplit: 4 }],
+  });
+  const headers: string[] = [
+    ...(combined ? ['Workout'] : []),
+    'Session Date',
+    SESSION_DURATION_HEADER,
+    'Day',
+    'Week',
+    'Started At',
+    'Ended At',
+  ];
+  const cols = headers.length;
+  const allRows: Array<Array<string | number>> = [];
+
+  const banner: Array<string | number> = [
+    'Workout Sessions  —  edit «وقت التمرين (Duration)» (e.g. 01:15 or 75) and re-upload; the site reads it back into the session',
+  ];
+  while (banner.length < cols) banner.push('');
+  const rBanner = ws.addRow(banner);
+  ws.mergeCells(1, 1, 1, cols);
+  styleBannerRow(rBanner, cols);
+  allRows.push(banner);
+
+  const meta: Array<string | number> = ['Sessions recorded', plans.reduce((n, p) => n + (p.sessions?.length || 0), 0)];
+  while (meta.length < cols) meta.push('');
+  styleMetaRow(ws.addRow(meta), cols);
+  allRows.push(meta);
+
+  const spacer = ws.addRow(['']);
+  spacer.height = 8;
+  allRows.push(['']);
+
+  styleHeaderRow(ws.addRow(headers), cols);
+  allRows.push(headers);
+
+  let rowIdx = 0;
+  plans.forEach((plan) => {
+    const sessions = [...(plan.sessions || [])].sort(
+      (a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime()
+    );
+    sessions.forEach((session) => {
+      const minutes = storedSessionDurationMinutes(session);
+      const start = new Date(session.startedAt);
+      const date = Number.isFinite(start.getTime())
+        ? `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`
+        : '';
+      const weekNum = /^w(\d+)$/i.exec(session.weekKey || '')?.[1];
+      const row: Array<string | number> = [
+        ...(combined ? [plan.title || 'Workout Plan'] : []),
+        date,
+        minutes !== null ? formatWorkoutDuration(minutes) : '',
+        session.day || '',
+        weekNum ? `Week ${weekNum}` : session.weekKey || '',
+        session.startedAt || '',
+        session.endedAt || '',
+      ];
+      const added = ws.addRow(row);
+      styleDataRow(added, cols, rowIdx % 2 === 1);
+      added.height = 22;
+      rowIdx++;
+      allRows.push(row);
+    });
+  });
+
+  if (rowIdx === 0) {
+    const empty: Array<string | number> = ['—', '', 'No sessions recorded yet — finish a workout and its duration will appear here.'];
+    while (empty.length < cols) empty.push('');
+    const added = ws.addRow(empty);
+    styleDataRow(added, cols, false);
+    allRows.push(empty);
+  }
+
+  if (ws.rowCount >= 4) {
+    ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: ws.rowCount, column: cols } };
+  }
+  applySheetColumnWidths(ws, allRows, 14, 44, 3);
+  styleAllWorksheetCellsCentered(ws);
+}
+
 /**
  * Builds a styled ExcelJS workbook with ALL cells centered horizontally & vertically,
  * NO volume columns/totals, and conditional RPE / RIR & Previous columns matching the uploaded sheet.
@@ -558,6 +653,7 @@ function populatePlanWorkoutSheet(
  *  3. Set-by-Set Log      (Flat filterable ledger across Warm-up, Previous & Main Workout)
  *  4. Warm-up & Hydration (Dedicated warm-up duration/sets/logs + daily water intake summary)
  *  5. Notes & Instructions(Instructions, Description, Exercise Week Notes & Session Feedback)
+ *  6. Sessions            (Session date + «وقت التمرين (Duration)», read back on re-upload)
  */
 export async function buildWorkoutPlanExcelWorkbook(
   plan: WorkoutPlan,
@@ -633,7 +729,7 @@ export async function buildWorkoutPlanExcelWorkbook(
   ];
   if (showRpe) analyticsHeaders.push('Avg RPE');
   if (showRir) analyticsHeaders.push('Avg RIR');
-  analyticsHeaders.push('Day Session Feedback');
+  analyticsHeaders.push(SESSION_DURATION_HEADER, 'Day Session Feedback');
 
   const ws2Cols = analyticsHeaders.length;
   const analyticsAllRows: Array<Array<string | number>> = [];
@@ -729,6 +825,10 @@ export async function buildWorkoutPlanExcelWorkbook(
       ];
       if (showRpe) rowData.push(avgRpeStr);
       if (showRir) rowData.push(avgRirStr);
+      const dayMinutes = (plan.sessions || [])
+        .filter((session) => session.weekKey === wKey && (!session.day || session.day === dayName))
+        .reduce((sum, session) => sum + (storedSessionDurationMinutes(session) || 0), 0);
+      rowData.push(dayMinutes > 0 ? formatWorkoutDuration(dayMinutes) : '');
       rowData.push(sessionFeedback);
 
       const added = ws2.addRow(rowData);
@@ -1118,6 +1218,8 @@ export async function buildWorkoutPlanExcelWorkbook(
   applySheetColumnWidths(ws5, notesAllRows, 14, 58, 3);
   styleAllWorksheetCellsCentered(ws5);
 
+  addSessionsSheet(wb, [plan], false);
+
   const safeSlug =
     (plan.title || 'workout-plan')
       .toLowerCase()
@@ -1145,7 +1247,7 @@ export async function buildAllWorkoutPlansExcelWorkbook(
   wb.creator = 'Gym Workout Tracker';
   wb.created = new Date();
 
-  const usedTabNames = new Set<string>(['all workouts summary', 'combined analytics', 'combined set-by-set log']);
+  const usedTabNames = new Set<string>(['all workouts summary', 'combined analytics', 'combined set-by-set log', 'combined sessions']);
 
   // Sheet 1: All Workouts Summary
   const wsSummary = wb.addWorksheet('All Workouts Summary', {
@@ -1339,6 +1441,8 @@ export async function buildAllWorkoutPlansExcelWorkbook(
   applySheetColumnWidths(wsCS, [csHeaders, ...combinedSetRows], 11, 40, 0);
   styleAllWorksheetCellsCentered(wsCS);
 
+  addSessionsSheet(wb, plans, true);
+
   const dateStamp = new Date().toISOString().slice(0, 10);
   const athleteSlug =
     (options.ownerName || plans[0]?.ownerUsername || 'athlete')
@@ -1466,6 +1570,7 @@ export async function buildStandardWorkoutTemplateWorkbook(
     ['Actual Reps', 'Optional', 'Completed reps per set ("8" or "8 / 8")', '8 / 8'],
     ['Notes', 'Optional', 'Coaching cues, tempo, rest time, or instructions', 'Control eccentric, pause on chest'],
     ['Video URL', 'Optional', 'Demo video link (URL or Excel hyperlink)', 'https://www.youtube.com/watch?v=...'],
+    ['Sessions tab / وقت التمرين (Duration)', 'Optional', 'One row per finished session: Session Date beside its duration as 01:15 or 75; on upload the site reads it back into that session. Empty or unreadable cells never erase a recorded duration', '2026-12-26 | 01:15'],
     ['Week 2..N Columns', 'Optional', `Add "Week 2 Weight (${unit})", "Week 2 Reps", "Week 2 RIR", "Week 2 Notes" (or separate "Week 2" tabs) for multi-week logs`, `Week 2 Weight (${unit}) | Week 2 Reps`],
   ];
   guideRows.forEach((gr, idx) => {
