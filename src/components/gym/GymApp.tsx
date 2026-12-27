@@ -6013,16 +6013,18 @@ export const GymApp: React.FC<GymAppProps> = ({
                                 </div>
                               </div>
 
-                              {/* Auto-fit like the working sets: one fluid template
-                                  on the wrapper, labels and rows share it via subgrid. */}
+                              {/* Auto-fit like the working sets: labels and every row
+                                  carry the same fluid template themselves. No subgrid:
+                                  browsers without it drop the template entirely and
+                                  the row stacks vertically (seen live 2026-12-28). */}
+                              <div className="flex flex-col gap-y-1.5">
                               <div
                                 className={`grid ${
                                   showRpe
                                     ? 'grid-cols-[auto_minmax(0,1.5fr)_minmax(4ch,0.8fr)_minmax(4ch,0.7fr)]'
                                     : 'grid-cols-[auto_minmax(0,1.5fr)_minmax(4ch,0.9fr)]'
-                                } gap-x-1.5 gap-y-1.5 sm:gap-x-2`}
+                                } gap-x-1.5 sm:gap-x-2 sm:hidden text-xs uppercase tracking-wider text-neutral-500 font-mono px-0.5`}
                               >
-                              <div className="grid grid-cols-subgrid col-span-full sm:hidden text-xs uppercase tracking-wider text-neutral-500 font-mono px-0.5">
                                 <span className="text-center">{t('ex.set')}</span><span>{t('ex.weight')}</span><span>{t('ex.reps')}</span>{showRpe && <span>RPE</span>}
                               </div>
 
@@ -6032,7 +6034,11 @@ export const GymApp: React.FC<GymAppProps> = ({
                                   return (
                                     <div
                                       key={sIdx}
-                                      className="grid grid-cols-subgrid col-span-full items-center"
+                                      className={`grid ${
+                                        showRpe
+                                          ? 'grid-cols-[auto_minmax(0,1.5fr)_minmax(4ch,0.8fr)_minmax(4ch,0.7fr)]'
+                                          : 'grid-cols-[auto_minmax(0,1.5fr)_minmax(4ch,0.9fr)]'
+                                      } gap-x-1.5 sm:gap-x-2 items-center`}
                                     >
                                       <span className="h-10 sm:h-auto px-2.5 sm:px-3 whitespace-nowrap flex items-center justify-center text-xs font-mono font-bold text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg sm:py-1">
                                         <span className="sm:hidden">W{sIdx + 1}</span>
@@ -6776,9 +6782,10 @@ export const GymApp: React.FC<GymAppProps> = ({
                              RIR reading and rest timer size to their own content
                              (auto), reps/RPE keep a character-based floor and then
                              share the leftover space, and the weight field takes the
-                             largest share. One template on the wrapper, shared by the
-                             labels and every row through subgrid, so an auto column
-                             is as wide as its widest cell and labels stay aligned. */
+                             largest share. Labels and every row carry the same
+                             template themselves — no subgrid, which browsers
+                             without support drop entirely, stacking the row
+                             vertically (seen live on Ebrahim's phone 2026-12-28). */
                           const setGridClasses =
                             showRpe && hasSheetRirDisplay
                               ? 'grid-cols-[auto_minmax(0,1.8fr)_minmax(3.25ch,0.5fr)_minmax(4.25ch,0.55fr)_auto_auto] sm:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.7fr)_auto_auto]'
@@ -6788,10 +6795,10 @@ export const GymApp: React.FC<GymAppProps> = ({
                               ? 'grid-cols-[auto_minmax(0,1.6fr)_minmax(4ch,0.6fr)_auto_auto] sm:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_auto_auto]'
                               : 'grid-cols-[auto_minmax(0,1.6fr)_minmax(4ch,0.6fr)_auto] sm:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_auto]';
                           return (
-                            <div className={`grid ${setGridClasses} gap-x-1 max-[22rem]:gap-x-0.5 gap-y-1.5 sm:gap-x-2`}>
+                            <div className="flex flex-col gap-y-1.5">
                               {/* column labels, phones only */}
                               <div
-                                className={`grid grid-cols-subgrid col-span-full sm:hidden text-[10px] text-neutral-500 font-mono px-0.5 ${rtl ? '' : 'uppercase tracking-wider'}`}
+                                className={`grid ${setGridClasses} gap-x-1 max-[22rem]:gap-x-0.5 sm:gap-x-2 sm:hidden text-[10px] text-neutral-500 font-mono px-0.5 ${rtl ? '' : 'uppercase tracking-wider'}`}
                               >
                                 <span className="text-center">{'#'}</span>
                                 <span className="ps-1 truncate">{t('sheet.weight')}</span>
@@ -6811,8 +6818,8 @@ export const GymApp: React.FC<GymAppProps> = ({
                                   const isTimerDone = isThisTimer && !!setRestTimer?.finished;
                                   const sheetRirDisplay = (setRow.rir || '').trim() || (ex.targetRir || '').trim();
 
-                                  /* The row inherits the wrapper's auto-fit template. */
-                                  const rowGridClasses = 'grid-cols-subgrid col-span-full';
+                                  /* The row carries the same auto-fit template as the labels. */
+                                  const rowGridClasses = `${setGridClasses} gap-x-1 max-[22rem]:gap-x-0.5 sm:gap-x-2`;
 
                             return <SetEntryRow
                               key={sIdx}
