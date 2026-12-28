@@ -1168,3 +1168,18 @@ export async function createSnapshot(body: any): Promise<Result> {
  * nav and charts, responsive on mobile and desktop; Classic and Cards rules
  * were not touched.
  */
+
+/**
+ * Card details dialog, no tonnage (preprodtest, 2026-12-28): the exercise card head
+ * no longer carries the plan's paperwork. Target sets x reps, RPE, RIR, superset
+ * group and day left the chip row beside the exercise name and now open from an info
+ * icon in the same row, in a dialog with the plan name, the week, the target, RPE,
+ * RIR, the superset group, the day and the last time that exercise was logged. The
+ * card face keeps what the member uses mid-set (set number, weight, reps, rest) and
+ * the sets card keeps its count. The tonnage figure (weight x reps) is gone from every
+ * member screen: the scoreboard week card, the progress stats row (now two cards:
+ * workouts and sets), the imported-history line and the streak month card. The weekly
+ * bars plot sets instead of volume, with whole-number ticks, and "best week" is the
+ * week with the most sets. Volume is still summed in planLoggedTotals and
+ * buildWeeklyRows for the counter proofs; nothing prints it.
+ */
