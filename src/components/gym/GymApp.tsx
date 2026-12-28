@@ -721,24 +721,6 @@ function dayNameOnly(day: string): string {
   return day.replace(/^\s*day\s*\d+\s*[-–—:·]\s*/i, '').trim() || day;
 }
 
-/**
- * What the exercise card's info dialog shows: the details the card head used to carry as
- * chips (target, RPE, RIR, superset, day, plan week, last time). The head keeps only what the
- * member uses standing at the rack, which is the row itself.
- */
-type ExerciseInfoPayload = {
-  name: string;
-  planTitle: string;
-  week: number;
-  weeks: number;
-  day?: string;
-  target?: string;
-  rpe?: string;
-  rir?: string;
-  superset?: string;
-  lastTime?: { label: string; sets: { weight: string; unit?: string; reps: string }[] };
-};
-
 function getExerciseTargetDisplay(ex: WorkoutExercise): { setsDisplay: string; repsDisplay: string } {
   const split = splitSetsAndReps(ex.sets);
   if (split) {
@@ -1520,18 +1502,19 @@ export const GymApp: React.FC<GymAppProps> = ({
 
   // Inline WebView video player state (plays directly inside exercise card)
   const [inlineVideoExId, setInlineVideoExId] = useState<string | null>(null);
-  /* The card head's details, opened from the info icon: target, RPE, RIR, superset, day,
-     plan week and last time. Everything the member reads while standing at the rack stays on
-     the card face; everything else waits behind this one tap. */
-  const [exerciseInfo, setExerciseInfo] = useState<ExerciseInfoPayload | null>(null);
+  /* Which exercise's details dialog is open. The dialog renders the live panels (plates and
+     warm-up ramp, records and the last five sessions) from the card's own values, so it holds
+     an id rather than a copy of them. Everything the member reads while standing at the rack
+     stays on the card face; everything else waits behind this one tap. */
+  const [exerciseInfoId, setExerciseInfoId] = useState<string | null>(null);
   useEffect(() => {
-    if (!exerciseInfo) return undefined;
+    if (!exerciseInfoId) return undefined;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setExerciseInfo(null);
+      if (event.key === 'Escape') setExerciseInfoId(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [exerciseInfo]);
+  }, [exerciseInfoId]);
 
 
   // Exercise cards start collapsed; which ones are open is remembered per member for the session.
@@ -6460,6 +6443,13 @@ export const GymApp: React.FC<GymAppProps> = ({
             const supersetRest = supersetHere?.next
               ? restBetweenPartners(ex.restSeconds, partner?.restSeconds, defaultRestSeconds)
               : restAfterRound(ex.restSeconds, defaultRestSeconds);
+            /* The dialog's "last time" line: the previous logged sets, newest week first. */
+            const infoLastSets = (prevWeekData?.setEntries || [])
+              .filter((row) => (row.weight || '').trim() !== '' || (row.reps || '').trim() !== '')
+              .slice(0, 6);
+            const infoLastLabel = prevWeekData
+              ? prevWeekData.sourceLabel.replace(/^Week (\d+)$/, (_whole, n: string) => `${t('gym.week')} ${n}`)
+              : '';
 
             const cardClasses = isJumpHighlighted
               ? 'border-amber-400 bg-amber-950/25 ring-2 ring-amber-400/60 shadow-lg shadow-amber-950/30'
@@ -6563,31 +6553,7 @@ export const GymApp: React.FC<GymAppProps> = ({
                         </div>
                         <button
                           type="button"
-                          onClick={() => setExerciseInfo({
-                            name: ex.name,
-                            planTitle: plan.title,
-                            week: selectedWeek,
-                            weeks: Math.max(1, plan.weeks || 1),
-                            day: ex.day || undefined,
-                            target: [setsDisplay, repsDisplay].filter(Boolean).join('\u00d7') || undefined,
-                            rpe: showRpe && ex.targetRpe ? String(ex.targetRpe) : undefined,
-                            rir: ex.targetRir?.trim() || undefined,
-                            /* The row's label already says "superset"; the value is the group
-                               letter, so the dialog does not print the word twice. */
-                            superset: isSuperset ? (ex.supersetGroup.trim() || '—') : undefined,
-                            lastTime: prevWeekData && prevWeekData.setEntries.length > 0
-                              ? {
-                                  label: prevWeekData.sourceLabel.replace(
-                                    /^Week (\d+)$/,
-                                    (_whole, n: string) => `${t('gym.week')} ${n}`,
-                                  ),
-                                  sets: prevWeekData.setEntries
-                                    .filter((row) => (row.weight || '').trim() !== '' || (row.reps || '').trim() !== '')
-                                    .slice(0, 6)
-                                    .map((row) => ({ weight: row.weight, unit: row.unit || plan.defaultWeightUnit || 'kg', reps: row.reps })),
-                                }
-                              : undefined,
-                          })}
+                          onClick={() => setExerciseInfoId(ex.id)}
                           aria-label={`${t('ex.infoTitle')}: ${ex.name}`}
                           title={t('ex.infoTitle')}
                           data-testid="exercise-info-button"
@@ -6754,18 +6720,9 @@ export const GymApp: React.FC<GymAppProps> = ({
                         <SupersetStrip position={supersetHere} rest={supersetRest} />
                       )}
 
-                      {showPlatePanel && (
-                        <PlateCalculator targetKg={platePick.kg} plateSet={plateSetFor} source={platePick.source} />
-                      )}
-
-                      {(exerciseRecords || showUnmatchedRecord) && (
-                        <ExerciseRecordsCard
-                          records={exerciseRecords}
-                          unmatched={!exerciseRecords && showUnmatchedRecord}
-                          unit={recordsUnit}
-                          record={recordFlash[exDKey] || null}
-                        />
-                      )}
+                      {/* Plates and warm-up, and the records with the last five sessions, moved
+                          into the info dialog: they are reading material, not something the member
+                          touches between sets. */}
 
                       {/* SETS TABLE (Weight + Reps + RPE + Per-Set Rest Timer) */}
                       <div className={`gym-card rd-set-card rounded-xl border p-2.5 sm:p-3 space-y-2 ${isSuperset ? 'border-fuchsia-500/30 bg-black/45' : 'border-white/10 bg-neutral-950/60'}`}>
@@ -7059,6 +7016,103 @@ export const GymApp: React.FC<GymAppProps> = ({
                       </>)}
                       </div>  
                    </div>
+
+                  {/* The card's reading material, behind the info icon: the plan's paperwork,
+                      the plates and warm-up ramp, and the records with the last five sessions.
+                      Portalled to the body so a card animation cannot trap the fixed overlay. */}
+                  {exerciseInfoId === ex.id && createPortal(
+                    <div
+                      className="fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+                      role="dialog"
+                      aria-modal="true"
+                      aria-labelledby={`exercise-info-title-${ex.id}`}
+                      data-testid="exercise-info-dialog"
+                      onClick={() => setExerciseInfoId(null)}
+                    >
+                      <div
+                        className="gym-card w-full max-w-md max-h-[92vh] overflow-y-auto bg-neutral-900 border-t sm:border border-white/15 rounded-t-3xl sm:rounded-3xl p-3 sm:p-4 pb-6 shadow-2xl space-y-3"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">{t('ex.infoTitle')}</p>
+                            <h3 id={`exercise-info-title-${ex.id}`} className="text-[15px] font-bold text-white truncate">{ex.name}</h3>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setExerciseInfoId(null)}
+                            aria-label={t('gym.close')}
+                            data-testid="exercise-info-close"
+                            className="shrink-0 p-1.5 text-neutral-400 hover:text-white rounded-lg hover:bg-white/10 cursor-pointer"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        <dl className="divide-y divide-white/5">
+                          {([
+                            { label: t('ex.infoPlan'), value: plan.title },
+                            { label: t('ex.infoWeek'), value: `${selectedWeek} ${t('dash.of')} ${Math.max(1, plan.weeks || 1)}` },
+                            ...([setsDisplay, repsDisplay].filter(Boolean).length
+                              ? [{ label: t('ex.infoTarget'), value: [setsDisplay, repsDisplay].filter(Boolean).join('\u00d7'), ltr: true }]
+                              : []),
+                            ...(showRpe && ex.targetRpe ? [{ label: 'RPE', value: String(ex.targetRpe), ltr: true }] : []),
+                            ...(ex.targetRir?.trim() ? [{ label: 'RIR', value: ex.targetRir.trim(), ltr: true }] : []),
+                            /* The row's label already says "superset"; the value is the group
+                               letter, so the dialog does not print the word twice. */
+                            ...(isSuperset ? [{ label: t('ex.infoSuperset'), value: ex.supersetGroup.trim() || '—' }] : []),
+                            ...(ex.day ? [{ label: t('ex.infoDay'), value: ex.day }] : []),
+                          ] as { label: string; value: string; ltr?: boolean }[]).map((row) => (
+                            <div key={row.label} className="flex items-center justify-between gap-3 py-2">
+                              <dt className="shrink-0 text-[12px] text-neutral-400">{row.label}</dt>
+                              <dd
+                                className={`text-end text-[13px] font-semibold text-white ${row.ltr ? 'gym-num' : ''}`}
+                                dir={row.ltr ? 'ltr' : undefined}
+                              >
+                                {row.value}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+
+                        {showPlatePanel && (
+                          <PlateCalculator targetKg={platePick.kg} plateSet={plateSetFor} source={platePick.source} />
+                        )}
+
+                        {(exerciseRecords || showUnmatchedRecord) && (
+                          <ExerciseRecordsCard
+                            records={exerciseRecords}
+                            unmatched={!exerciseRecords && showUnmatchedRecord}
+                            unit={recordsUnit}
+                            record={recordFlash[exDKey] || null}
+                          />
+                        )}
+
+                        <div className="rounded-xl border border-white/10 bg-neutral-950/60 p-2.5">
+                          <p className="text-[11px] font-bold text-neutral-300">
+                            {t('ex.infoLastTime')}{infoLastLabel ? ` · ${infoLastLabel}` : ''}
+                          </p>
+                          {infoLastSets.length > 0 ? (
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {infoLastSets.map((set, setIndex) => (
+                                <span
+                                  key={setIndex}
+                                  dir="ltr"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-black/40 px-2 py-1 text-[12px] font-mono text-neutral-100"
+                                >
+                                  <span className="text-neutral-500">#{setIndex + 1}</span>
+                                  <bdi>{set.weight ? `${set.weight} ${set.unit || plan.defaultWeightUnit || 'kg'}` : '—'} × {set.reps || '—'}</bdi>
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="mt-1 text-[12px] text-neutral-500">{t('ex.infoNoLastTime')}</p>
+                          )}
+                        </div>
+                      </div>
+                    </div>,
+                    document.body,
+                  )}
 
                   {/* Right: VIDEO THUMBNAIL CARD (Opens inline WebView player directly on page) */}
                   {isExerciseOpen(ex.id) && videoInfo && (
@@ -9353,83 +9407,6 @@ export const GymApp: React.FC<GymAppProps> = ({
                     Watch Demo Video <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Exercise card details: the chips that used to crowd the card head, in one dialog. */}
-      {exerciseInfo && (
-        <div
-          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="exercise-info-title"
-          data-testid="exercise-info-dialog"
-          onClick={() => setExerciseInfo(null)}
-        >
-          <div
-            className="gym-card w-full max-w-md max-h-[85vh] overflow-y-auto bg-neutral-900 border border-white/15 rounded-3xl p-4 shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">{t('ex.infoTitle')}</p>
-                <h3 id="exercise-info-title" className="text-[15px] font-bold text-white truncate">{exerciseInfo.name}</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setExerciseInfo(null)}
-                aria-label={t('gym.close')}
-                data-testid="exercise-info-close"
-                className="shrink-0 p-1.5 text-neutral-400 hover:text-white rounded-lg hover:bg-white/10 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <dl className="mt-3 divide-y divide-white/5">
-              {([
-                { label: t('ex.infoPlan'), value: exerciseInfo.planTitle },
-                { label: t('ex.infoWeek'), value: `${exerciseInfo.week} ${t('dash.of')} ${exerciseInfo.weeks}` },
-                ...(exerciseInfo.target ? [{ label: t('ex.infoTarget'), value: exerciseInfo.target, ltr: true }] : []),
-                ...(exerciseInfo.rpe ? [{ label: 'RPE', value: exerciseInfo.rpe, ltr: true }] : []),
-                ...(exerciseInfo.rir ? [{ label: 'RIR', value: exerciseInfo.rir, ltr: true }] : []),
-                ...(exerciseInfo.superset ? [{ label: t('ex.infoSuperset'), value: exerciseInfo.superset }] : []),
-                ...(exerciseInfo.day ? [{ label: t('ex.infoDay'), value: exerciseInfo.day }] : []),
-              ] as { label: string; value: string; ltr?: boolean }[]).map((row) => (
-                <div key={row.label} className="flex items-center justify-between gap-3 py-2">
-                  <dt className="shrink-0 text-[12px] text-neutral-400">{row.label}</dt>
-                  <dd
-                    className={`text-end text-[13px] font-semibold text-white ${row.ltr ? 'gym-num' : ''}`}
-                    dir={row.ltr ? 'ltr' : undefined}
-                  >
-                    {row.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-
-            <div className="mt-2 rounded-xl border border-white/10 bg-neutral-950/60 p-2.5">
-              <p className="text-[11px] font-bold text-neutral-300">
-                {t('ex.infoLastTime')}{exerciseInfo.lastTime ? ` · ${exerciseInfo.lastTime.label}` : ''}
-              </p>
-              {exerciseInfo.lastTime && exerciseInfo.lastTime.sets.length > 0 ? (
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {exerciseInfo.lastTime.sets.map((set, setIndex) => (
-                    <span
-                      key={setIndex}
-                      dir="ltr"
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-black/40 px-2 py-1 text-[12px] font-mono text-neutral-100"
-                    >
-                      <span className="text-neutral-500">#{setIndex + 1}</span>
-                      <bdi>{set.weight ? `${set.weight} ${set.unit}` : '—'} × {set.reps || '—'}</bdi>
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-1 text-[12px] text-neutral-500">{t('ex.infoNoLastTime')}</p>
               )}
             </div>
           </div>

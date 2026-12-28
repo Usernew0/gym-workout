@@ -1268,3 +1268,14 @@ export async function createSnapshot(body: any): Promise<Result> {
  * week with the most sets. Volume is still summed in planLoggedTotals and
  * buildWeeklyRows for the counter proofs; nothing prints it.
  */
+
+/**
+ * Card face keeps the rows (2026-12-28, main): the panels under the sets — plates and
+ * warm-up, the warm-up ramp, your records and the last five sessions with their
+ * footnote lines — were not meant to be deleted. They moved into the same info dialog
+ * as the header details, rendered from the card's own values and portalled to the body
+ * so a card animation cannot trap the fixed overlay. On phones the dialog is a
+ * full-width sheet, which gives those panels the same width they had on the card; on
+ * desktop it stays centred. The card face now shows the exercise name, the set rows
+ * with the save action, the week note and the weekly-history line.
+ */
