@@ -2,8 +2,9 @@
  * The Progress tab, in the order the member approved:
  *
  *   1. the title, then the ٧ أيام / ٣٠ يوم switch;
- *   2. three equal cards: workouts, total volume, sets, each with its change against the
- *      equal period before it;
+ *   2. two equal cards: workouts and sets, each with its change against the equal period
+ *      before it. There is no tonnage card: weight moved follows the load rather than the
+ *      work, so it cannot be compared across exercises;
  *   3. the body map, coloured by the volume each muscle got in the chosen period, with a
  *      legend;
  *   4. three lines: what improved, what was neglected, what to focus on next week.
@@ -208,13 +209,6 @@ export default function ProgressOverview({
           change={changeFor(current.workouts, previous.workouts)}
         />
         <Card
-          testId="stat-volume"
-          labelKey="progress.stat.volume"
-          value={grouped(current.volumeKg)}
-          unit={t('progress.kg')}
-          change={changeFor(current.volumeKg, previous.volumeKg)}
-        />
-        <Card
           testId="stat-sets"
           labelKey="progress.stat.sets"
           value={grouped(current.sets)}
@@ -235,8 +229,6 @@ export default function ProgressOverview({
           {t('progress.importedNote')}{' '}
           {/* One run: a figure and its unit never split across lines in either language. */}
           <span className="font-mono text-neutral-300 whitespace-nowrap" data-testid="progress-imported-figure">
-            <bdi>{grouped(dated.imported.volumeKg)} {t('progress.kg')}</bdi>
-            {' · '}
             <bdi>{grouped(dated.imported.sets)} {t('progress.importedSetsUnit')}</bdi>
           </span>
         </p>
