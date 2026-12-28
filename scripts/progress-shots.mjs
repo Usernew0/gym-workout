@@ -198,7 +198,7 @@ const readout = async () => page.evaluate(() => {
     heading: text('[data-testid="progress-overview"] h2'),
     switch: [...document.querySelectorAll('[data-testid="progress-period-switch"] button')]
       .map((b) => `${b.textContent.trim()}${b.getAttribute('aria-selected') === 'true' ? ' (on)' : ''}`),
-    stats: [stat('stat-workouts'), stat('stat-volume'), stat('stat-sets')],
+    stats: [stat('stat-workouts'), stat('stat-sets')],
     versus: text('[data-testid="progress-vs"]'),
     mapSets: text('[data-testid="progress-map"] .gym-num'),
     lines: [...document.querySelectorAll('[data-testid="progress-lines"] > div')]

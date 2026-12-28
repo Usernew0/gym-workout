@@ -42,15 +42,18 @@ const emptyBox = (text: string, hint: string) => (
 );
 
 /**
- * Training progress over the weeks of one plan: volume, sets, completion and the
- * top-set weight trend of a single exercise. Reads only what is already logged
- * (plan.exerciseLogs / plan.progress), so it works offline and adds no reads.
+ * Training progress over the weeks of one plan: sets, completion and the top-set weight
+ * trend of a single exercise. Reads only what is already logged (plan.exerciseLogs /
+ * plan.progress), so it works offline and adds no reads. No tonnage: weight moved follows the
+ * load rather than the work, so it cannot be compared across exercises.
  */
 const LBS_PER_KG_CONST = 2.2046226218;
 const fromKg = (kg: number, unit: WeightUnit) => (unit === 'lbs' ? kg * LBS_PER_KG_CONST : kg);
 
 /**
- * The weekly bars: volume, sets, top set and completion for each week of the plan.
+ * The weekly rows: sets, top set and completion for each week of the plan. Volume is still
+ * summed here because the counter proofs reconcile against it, but nothing on the screen
+ * prints it any more.
  *
  * Exported and pure so a proof can hold it against planLoggedTotals: a week's bar and the plan's
  * total are the same rule applied to different spans, and they must add up.
@@ -192,9 +195,9 @@ export default function ProgressTrends({
   );
 
   const loggedWeeks = weekly.filter((w) => w.sets > 0);
-  const totalVolume = weekly.reduce((sum, w) => sum + w.volume, 0);
   const totalSets = weekly.reduce((sum, w) => sum + w.sets, 0);
-  const bestWeek = weekly.reduce((best, w) => (w.volume > best.volume ? w : best), weekly[0]);
+  /* The best week is the one that carried the most hard sets, not the most tonnage. */
+  const bestWeek = weekly.reduce((best, w) => (w.sets > best.sets ? w : best), weekly[0]);
   const avgCompletion = Math.round((weekly.reduce((sum, w) => sum + w.completion, 0) / weeks) * 10) / 10;
 
   const exerciseOptions = useMemo(() => {
@@ -243,7 +246,7 @@ export default function ProgressTrends({
   const trendPoints = exerciseTrend.filter((p) => p.topSet !== null);
   // The peak is the week that carried the most, so a flat theme can draw one bar
   // and one dot in the accent colour without knowing any palette itself.
-  const peakVolumeIdx = weekly.reduce((best, w, i) => (w.volume > weekly[best].volume ? i : best), 0);
+  const peakSetsIdx = weekly.reduce((best, w, i) => (w.sets > weekly[best].sets ? i : best), 0);
   const peakTrendIdx = exerciseTrend.reduce(
     (best, p, i) => (p.topSet !== null && p.topSet > (exerciseTrend[best]?.topSet ?? -1) ? i : best),
     0,
@@ -258,12 +261,13 @@ export default function ProgressTrends({
 
   return (
     <div className="mt-3 space-y-3 border-t border-white/10 pt-3">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      {/* No tonnage tile: weight moved follows the load, not the work, so it cannot be
+          compared across exercises. The set count is the number that means something. */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         {[
-          { label: `${t('trends.volume')} (${displayUnit})`, value: totalVolume.toLocaleString() },
           { label: t('trends.setsLogged'), value: String(totalSets) },
           { label: t('trends.avgCompletion'), value: `${avgCompletion}%` },
-          { label: t('trends.bestWeek'), value: totalSets > 0 ? `${bestWeek.week} · ${bestWeek.volume.toLocaleString()}` : '—' },
+          { label: t('trends.bestWeek'), value: totalSets > 0 ? `${bestWeek.week} · ${bestWeek.sets}` : '—' },
         ].map((stat) => (
           <div key={stat.label} className="rounded-xl border border-white/10 bg-neutral-950/70 px-3 py-2">
             <div className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">{stat.label}</div>
@@ -281,14 +285,13 @@ export default function ProgressTrends({
         scan={streakScan}
         todayISO={todayISO}
         month={monthOf(todayISO)}
-        unit={displayUnit}
         importedSets={importedSets}
       />
 
       {shows('volume') && (
       <div data-chart="volume" className="gym-card rounded-xl border border-white/10 bg-neutral-950/60 p-3 space-y-2">
         <h4 className="text-xs font-bold text-neutral-200 uppercase tracking-wider flex items-center gap-2">
-          <BarChart3 className="chart-icon w-3.5 h-3.5 text-neutral-500" /> {t('trends.weeklyVolume')} ({displayUnit})
+          <BarChart3 className="chart-icon w-3.5 h-3.5 text-neutral-500" /> {t('trends.weeklySets')}
         </h4>
         {loggedWeeks.length === 0 ? (
           emptyBox(t('trends.noSets'), t('trends.noSetsHint'))
@@ -298,17 +301,18 @@ export default function ProgressTrends({
               <BarChart data={weekly} margin={{ top: 8, right: 12, left: -14, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#262626" />
                 <XAxis dataKey="week" stroke="#737373" tick={{ fill: '#a3a3a3', fontSize: 11 }} />
-                <YAxis stroke="#737373" tick={{ fill: '#a3a3a3', fontSize: 11 }} />
+                {/* A set count has no halves: 0.75 of a set on the axis reads as noise. */}
+                <YAxis allowDecimals={false} stroke="#737373" tick={{ fill: '#a3a3a3', fontSize: 11 }} />
                 <Tooltip
                   contentStyle={tooltipStyle}
-                  formatter={(val: unknown) => [`${val} ${displayUnit}`, t('trends.volume')]}
+                  formatter={(val: unknown) => [`${val}`, t('trends.setsLogged')]}
                   labelFormatter={(label) => (rtl ? `${t('progress.week')} ${String(label).replace('W', '')}` : `Week ${String(label).replace('W', '')}`)}
                 />
-                <Bar dataKey="volume" fill="#ef4444" radius={[6, 6, 0, 0]}>
+                <Bar dataKey="sets" fill="#ef4444" radius={[6, 6, 0, 0]}>
                   {weekly.map((w, i) => (
                     <Cell
                       key={w.week}
-                      className={i === peakVolumeIdx ? 'chart-bar chart-bar-peak' : 'chart-bar'}
+                      className={i === peakSetsIdx ? 'chart-bar chart-bar-peak' : 'chart-bar'}
                       fill="#ef4444"
                     />
                   ))}

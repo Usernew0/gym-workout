@@ -11,7 +11,6 @@ import { CalendarDays, Flame } from 'lucide-react';
 import { useLang } from '../../lib/lang';
 import { monthReport, streaks, type DayScan } from '../../lib/streak';
 import { nounForCount, phraseForCount } from '../../lib/counts';
-import type { WeightUnit } from '../../types';
 
 export interface StreakMonthCardProps {
   scan: DayScan;
@@ -19,8 +18,6 @@ export interface StreakMonthCardProps {
   todayISO: string;
   /** The month to report, YYYY-MM. */
   month: string;
-  /** The unit the volume is shown in. The scan itself is always in kilograms. */
-  unit?: WeightUnit;
   /**
    * The imported-set count from the same aggregation the body map reads, when the caller has it.
    *
@@ -32,20 +29,14 @@ export interface StreakMonthCardProps {
   importedSets?: number;
 }
 
-const LB_PER_KG = 2.2046226218;
-
 const fill = (template: string, values: Record<string, string | number>): string =>
   template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ''));
 
-const fmtNumber = (value: number): string =>
-  Math.abs(value) >= 1000 ? Math.round(value).toLocaleString('en-US') : String(Math.round(value * 10) / 10);
-
-const StreakMonthCard: React.FC<StreakMonthCardProps> = ({ scan, todayISO, month, unit = 'kg', importedSets }) => {
+const StreakMonthCard: React.FC<StreakMonthCardProps> = ({ scan, todayISO, month, importedSets }) => {
   const { t, lang } = useLang();
   const run = streaks(scan.days, todayISO);
   const report = monthReport(scan, month);
   const undatedSets = importedSets ?? report.undatedSets;
-  const volume = unit === 'lbs' ? report.volumeKg * LB_PER_KG : report.volumeKg;
 
   return (
     <div className="rd-streak rounded-xl border border-white/10 bg-neutral-900/70 p-3 space-y-2.5">
@@ -84,7 +75,9 @@ const StreakMonthCard: React.FC<StreakMonthCardProps> = ({ scan, todayISO, month
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 border-t border-white/10 pt-2">
+      {/* Days and working sets only: the month's tonnage used to sit in a third column and
+          was the number he asked to have removed. */}
+      <div className="grid grid-cols-2 gap-2 border-t border-white/10 pt-2">
         <div>
           <p className="text-[14px] font-bold text-white" data-month-days={report.trainedDays}>
             <bdi>{report.trainedDays}</bdi>
@@ -100,12 +93,6 @@ const StreakMonthCard: React.FC<StreakMonthCardProps> = ({ scan, todayISO, month
           <p className="text-[10px] text-neutral-500">
             {fill(t('streak.working'), { noun: nounForCount(lang, 'set', report.workingSets) })}
           </p>
-        </div>
-        <div>
-          <p className="text-[14px] font-bold text-white" data-month-volume={Math.round(volume)}>
-            <bdi>{fmtNumber(volume)}</bdi> <span className="text-[10px] text-neutral-400">{unit}</span>
-          </p>
-          <p className="text-[10px] text-neutral-500">{t('streak.monthVolume')}</p>
         </div>
       </div>
 
