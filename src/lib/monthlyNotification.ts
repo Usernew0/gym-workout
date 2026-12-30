@@ -70,12 +70,11 @@ export function composeMonthlyNotification(input: MonthlyNotificationInput): Mon
   const { lang } = input;
   const trained = phraseForCount(lang, 'day', report.trainedDays);
   const sets = phraseForCount(lang, 'set', report.workingSets);
-  const volume = `${Math.round(report.volumeKg).toLocaleString('en-US')} kg`;
 
   const title = lang === 'ar' ? `ملخص شهر ${month}` : `Your ${month} in the gym`;
   const body = lang === 'ar'
-    ? `${trained} تمرين، ${sets}، ${volume}. أطول سلسلة لحد دلوقتي: ${phraseForCount(lang, 'day', run.longest)}.`
-    : `${trained} trained, ${sets}, ${volume}. Longest run so far: ${phraseForCount(lang, 'day', run.longest)}.`;
+    ? `${trained} تمرين، ${sets}. أطول سلسلة لحد دلوقتي: ${phraseForCount(lang, 'day', run.longest)}.`
+    : `${trained} trained, ${sets}. Longest run so far: ${phraseForCount(lang, 'day', run.longest)}.`;
 
   return {
     month,

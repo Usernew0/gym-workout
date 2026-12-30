@@ -1183,3 +1183,18 @@ export async function createSnapshot(body: any): Promise<Result> {
  * week with the most sets. Volume is still summed in planLoggedTotals and
  * buildWeeklyRows for the counter proofs; nothing prints it.
  */
+
+/**
+ * Monthly summary without tonnage (preprodtest, 2026-12-30): the monthly message
+ * a member can be sent now reads "16 days trained, 96 sets. Longest run so far: 16
+ * days." The tonnage figure that used to sit between the set count and the run is
+ * gone from both languages, the same verdict that took it off the member screens:
+ * weight moved follows the load rather than the work, so it cannot be compared
+ * across exercises. Nothing else in the message changed: same title, same day count,
+ * same set count, same run, and the Arabic wording still writes the dual and the
+ * plural as it did. composeMonthlyNotification still returns the month's volumeKg in
+ * its numbers, which no text reads, so the counter proofs keep pinning the same
+ * month; scripts/monthly-notification-proof.ts now also fails if "kg" appears in
+ * either language. No package lists this notification yet, so no member's chat
+ * changes today: this is what the message will say when one does.
+ */

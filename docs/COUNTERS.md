@@ -19,7 +19,7 @@ does not know, and a workout recorded outside the plan.
 | Per-exercise records (`buildRecords`) | best set, estimated 1RM, last five sessions | working sets with a load, no date needed | **intended difference**: a record needs the set, not the day |
 | Recording card and day's list (`summariseSession`) | sets, volume, warm-ups named, what was left out | working sets in that session | same rule, one session |
 | Export (`exportContract`) | set-by-set rows | it lists the rows; it counts nothing | n/a, it is a listing |
-| Monthly summary (`monthlyNotification`) | days, sets, volume for a month | the streak's scan over plans plus free sessions | same rule |
+| Monthly summary (`monthlyNotification`) | days and sets for a month | the streak's scan over plans plus free sessions | same rule |
 
 ## Why the intended differences are intended
 

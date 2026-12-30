@@ -53,10 +53,14 @@ check('and the text says those numbers', (message?.body || '').includes('2 days 
 check('the run it quotes is the run so far, not one it pretends belongs to the month',
   (message?.body || '').includes('Longest run so far'), message?.body);
 check('the title names the month', (message?.title || '').includes('2026-11'), message?.title);
+check('no tonnage figure in the text: weight moved is not work and he does not read it',
+  !/kg|كجم/.test(`${message?.title || ''} ${message?.body || ''}`), `${message?.title} / ${message?.body}`);
 
 const arabic = composeMonthlyNotification({ scan, todayISO: TODAY, lang: 'ar' });
 check('the Arabic message is Arabic', /[\u0600-\u06FF]/.test(arabic?.body || ''), arabic?.body);
 check('and it writes the dual as a dual', (arabic?.body || '').includes('يومين'), arabic?.body);
+check('and the Arabic text carries no tonnage figure either',
+  !/kg|كجم/.test(`${arabic?.title || ''} ${arabic?.body || ''}`), arabic?.body);
 
 const emptyScan = scanDays({}, CAIRO);
 eq('a month with nothing in it sends nothing', composeMonthlyNotification({ scan: emptyScan, todayISO: TODAY, lang: 'en' }), null);
